@@ -56,10 +56,31 @@ barrendero/
 
 ### Requisitos previos
 
-- [Rust](https://rustup.rs) con `rustup` (la versión exacta, 1.100, la fija `rust-toolchain.toml` y se instala sola)
-- [Node.js](https://nodejs.org) 22+ y [pnpm](https://pnpm.io) 12 (`corepack enable` o `npm i -g pnpm`)
+- [Rust](https://rustup.rs) con `rustup`. La versión exacta (1.100) la fija `rust-toolchain.toml`; instálala con `rustup toolchain install` desde la raíz del repo.
+- [Node.js](https://nodejs.org) 22+ y [pnpm](https://pnpm.io) 12 (`corepack enable` o `npm i -g pnpm`). pnpm cambia solo a la versión de `packageManager`.
 - [OpenSpec](https://github.com/Fission-AI/OpenSpec) (`openspec` CLI)
-- macOS: Xcode Command Line Tools · Windows: [requisitos de Tauri](https://tauri.app/start/prerequisites/) (WebView2, Build Tools de Visual Studio)
+- macOS: Xcode Command Line Tools · Windows: [requisitos de Tauri](https://tauri.app/start/prerequisites/) (WebView2, Build Tools de Visual Studio con «Desarrollo para el escritorio con C++»)
+
+#### Windows 11 desde cero
+
+Comprobado en un PC con Windows 11 x64 (Rust y pnpm instalados así; Node y Visual Studio ya estaban). WebView2 ya viene con Windows 11.
+
+```powershell
+winget install -e --id Rustlang.Rustup
+winget install -e --id pnpm.pnpm
+winget install -e --id OpenJS.NodeJS.LTS            # si no tienes Node 22+
+winget install -e --id Microsoft.VisualStudio.2022.BuildTools --override "--quiet --wait --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"   # si no tienes Visual Studio con C++
+```
+
+Abre una terminal nueva (para que coja el `PATH`) y, en la raíz del repo:
+
+```powershell
+rustup toolchain install
+pnpm install
+pnpm --filter ui exec playwright install chromium
+```
+
+No hace falta cambiar `core.autocrlf`: `.gitattributes` fuerza LF en el repo.
 
 ### Cómo se trabaja
 

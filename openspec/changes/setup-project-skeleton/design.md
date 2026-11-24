@@ -82,6 +82,7 @@ SvelteKit con `@sveltejs/adapter-static`, `ssr = false` y `fallback: 'index.html
 
 - Identificador `com.barrendero.desktop`. Se evita que acabe en `.app`, que Tauri desaconseja en macOS, y no lleva datos personales.
 - Ventana «Barrendero» de 1280×800, mínimo 960×640, con color de fondo `#111317` para evitar el destello blanco al abrir (valor provisional; en 0.2 se sustituye por el token `bg.canvas`).
+- **Manifiesto de Windows en todos los binarios** (ajuste en la implementación): `tauri-build` solo incrusta en los ejecutables de la app el manifiesto que activa Common Controls v6. Sin él, los ejecutables de prueba que enlazan Tauri no arrancan en Windows (`STATUS_ENTRYPOINT_NOT_FOUND`). `src-tauri/build.rs` desactiva el manifiesto de `tauri-build` (`WindowsAttributes::new_without_app_manifest()`) y lo incrusta para todos los binarios con `/MANIFEST:EMBED` y `/MANIFESTINPUT:windows-app-manifest.xml`. Se detectó en la comprobación manual en Windows (5.3).
 - Icono de app **provisional** (`src-tauri/app-icon.png`, cuadrado oscuro liso, y `src-tauri/icons/` generado con `pnpm tauri icon`): Tauri lo exige para compilar, sobre todo en Windows. El icono definitivo llega con 3.1 `add-release-pipeline`.
 - CSP restrictiva (`default-src 'self'`, más `ipc:` y `http://ipc.localhost` en `connect-src`). Sin permisos de red ni de sistema de ficheros en las *capabilities* de Tauri más allá de `core:default`. Coherente con RNF-6 (sin telemetría).
 
@@ -139,7 +140,7 @@ No aplica: no hay código previo. Para deshacer el change basta con revertir el 
 
 | Documento | Cambio |
 |---|---|
-| `README.md` | Sección «Desarrollo»: comandos reales, CI desactivada, (`pnpm install`, `pnpm dev`, `pnpm tauri dev`, `pnpm lint`, `pnpm test`, `pnpm test:e2e`) y la tabla de estado (hito 0.1 hecho) |
+| `README.md` | Sección «Desarrollo»: comandos reales, CI desactivada, instalación en Windows 11 desde cero (winget), (`pnpm install`, `pnpm dev`, `pnpm tauri dev`, `pnpm lint`, `pnpm test`, `pnpm test:e2e`) y la tabla de estado (hito 0.1 hecho) |
 | `AGENTS.md` | Sección «Comandos»: los mismos comandos, cómo regenerar `bindings.ts` (`pnpm bindings`), la selección del backend simulado y las convenciones de SvelteKit 3 |
 | `docs/02-arquitectura.md` | ADR-2: precisar «SvelteKit (adapter-static, SPA)». §3: añadir los ficheros de la raíz (`package.json`, `pnpm-workspace.yaml`, `rust-toolchain.toml`, `.github/`), `capabilities/`, `e2e/` y `ui/src/lib/ipc/bindings.ts` (generado). §5.1: añadir `app_info` como comando de diagnóstico y cómo se generan y comprueban los tipos (`pnpm bindings`, `bindings_are_up_to_date`, *feature* `specta`). §6: interfaz `Backend`, selección del backend y convenciones de SvelteKit 3 (`#lib`, configuración en `vite.config.ts`, imports con extensión) |
 | `docs/03-planificacion.md` | CI desactivada: la definición de terminado (§1.3) pide las pruebas en local, y la fila de 0.1 y el riesgo de diferencias entre SO lo reflejan. Al archivar: marcar 0.1 como hecho en la tabla del hito 0 |
