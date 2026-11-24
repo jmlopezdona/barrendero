@@ -88,7 +88,7 @@ Los identificadores de change siguen la convención `verbo-objeto` en kebab-case
 
 | # | Change | Capacidad | Cubre | Tamaño |
 |---|---|---|---|---|
-| 0.1 | `setup-project-skeleton` | — (`--skip-specs`) | Workspace Cargo, `barrendero-core`, `src-tauri`, `ui/` Svelte, lint y tests en macOS + Windows (CI definida pero desactivada), backend simulado vacío | M |
+| 0.1 ✅ | `setup-project-skeleton` | — (`--skip-specs`) | Workspace Cargo, `barrendero-core`, `src-tauri`, `ui/` Svelte, lint y tests en macOS + Windows (CI definida pero desactivada), backend simulado vacío | M |
 | 0.2 | `add-design-tokens` | `design-system` | Tokens (color, tipo, espacio, radio, movimiento) y temas; fuentes incluidas | S |
 | 0.3 | `add-base-components` | `design-system` | Botones, checkbox, radio, barras, badge, chip, tarjeta, banner, toast, diálogo, breadcrumbs, catálogo `/catalog` | M |
 
@@ -193,5 +193,6 @@ openspec/specs/
 ## 5. Siguiente paso
 
 1. ~~Cerrar las preguntas abiertas~~ → hecho, ver [01-funcional.md §7](01-funcional.md).
-2. Instalar Rust (`rustup`) en el Mac y el PC.
-3. ~~`openspec init`~~ → hecho. Siguiente: `/openspec-propose setup-project-skeleton`.
+2. ~~Instalar Rust (`rustup`) en el Mac y el PC~~ → hecho (en Windows con winget, ver `README.md`).
+3. ~~`openspec init`~~ → hecho.
+4. ~~0.1 `setup-project-skeleton`~~ → hecho y archivado el 2026-11-25. Siguiente: `/openspec-propose add-design-tokens` (0.2).
