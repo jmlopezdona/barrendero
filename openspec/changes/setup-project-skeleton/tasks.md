@@ -34,7 +34,7 @@
 ## 5. Verificación final
 
 - [x] 5.1 Revisar `docs/` frente a lo implementado (`01-funcional`, `02-arquitectura`, `03-planificacion`, `04-diseno-ui`, `design-hifi/`) y confirmar que solo cambia lo previsto en «Impacto en docs/» del design, o actualizar lo que se haya desviado
-- [ ] 5.2 Comprobación manual en macOS: clonar en limpio, `pnpm install`, `pnpm tauri dev` muestra la ventana con `macos/aarch64`, y `pnpm lint`, `pnpm test` y `pnpm test:e2e` pasan
+- [x] 5.2 Comprobación manual en macOS: clonar en limpio, `pnpm install`, `pnpm tauri dev` muestra la ventana con `macos/aarch64`, y `pnpm lint`, `pnpm test` y `pnpm test:e2e` pasan
 - [ ] 5.3 Comprobación manual en Windows 11: instalar los prerrequisitos (Rust, Node, pnpm, WebView2, Build Tools), clonar, `pnpm install`, `pnpm tauri dev` muestra la ventana con `windows/x86_64` (o `aarch64`), y lint y pruebas pasan; anotar en `README.md` cualquier paso de instalación que faltara
 - [x] 5.4 Ejecutar `openspec validate setup-project-skeleton --strict` y verificar que pasa
 
@@ -42,6 +42,7 @@
 
 - 3.1: verificado que `pnpm tauri dev` abre la ventana «Barrendero» de 1280×800 (comprobado con System Events) y que el webview carga la UI.
 - 3.3: comprobado por el usuario en macOS: `pnpm tauri dev` muestra `v0.0.1 · macos/aarch64` y `VITE_BACKEND=mock pnpm tauri dev` muestra `v0.0.0-mock · mock/web`. Se añadió `color-scheme: dark` a la pantalla provisional para que el texto se lea sobre el fondo oscuro.
+- 5.2: comprobado por el agente en un clon limpio de `f7577cb` en un directorio temporal. `pnpm install`, `pnpm lint`, `pnpm test` y `pnpm test:e2e` pasan y `git status` queda limpio. `pnpm tauri dev` abre la ventana «Barrendero» de 1280×800; su texto, leído por accesibilidad (System Events), es «Barrendero» y `v0.0.1 · macos/aarch64`.
 - 4.2: CI desactivada por decisión del usuario: solo `workflow_dispatch`, sin `push` ni `pull_request`. `actionlint` no está instalado. YAML revisado a mano y parseado sin errores; `pnpm tauri build --debug --no-bundle` pasa en local. La primera ejecución real queda pendiente hasta crear el remoto.
 
 ## Workflow follow-up
