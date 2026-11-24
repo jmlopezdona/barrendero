@@ -82,6 +82,8 @@ pnpm --filter ui exec playwright install chromium
 
 No hace falta cambiar `core.autocrlf`: `.gitattributes` fuerza LF en el repo.
 
+La primera vez que ejecutes `pnpm tauri dev`, el Firewall de Windows pregunta si Node.js puede aceptar conexiones de red. Lo provoca el servidor de desarrollo de Vite y la app no necesita red, así que puedes pulsar **Cancelar**.
+
 ### Cómo se trabaja
 
 Cada funcionalidad es un **change de OpenSpec**: propuesta → specs → diseño → tareas → implementación → archivo. Los changes están ordenados en [docs/03-planificacion.md](docs/03-planificacion.md) y cada uno deja la app funcionando y la documentación de `docs/` al día.
