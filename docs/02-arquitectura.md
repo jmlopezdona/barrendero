@@ -7,7 +7,7 @@
 | # | Decisión | Alternativas descartadas | Motivo |
 |---|---|---|---|
 | ADR-1 | **Tauri 2** (Rust + webview del sistema) | Electron, Flutter, apps nativas separadas | Un solo código para Mac y Windows, binario ~10 MB, Rust para el recorrido masivo del disco |
-| ADR-2 | **Svelte 5 + TypeScript + Vite** para la UI | React | Menos código repetitivo y reactividad fina para animar miles de bloques; se puede revisar antes de empezar |
+| ADR-2 | **Svelte 5 + TypeScript + Vite** para la UI, con **SvelteKit (adapter-static, SPA)** | React; Vite + Svelte sin Kit con un router de terceros | Menos código repetitivo y reactividad fina para animar miles de bloques. SvelteKit en modo SPA (`ssr = false`, `fallback: 'index.html'`) da enrutado por ficheros sin otra dependencia; Tauri sirve `ui/build/` |
 | ADR-3 | Icicle dibujado en **Canvas 2D** con capa de accesibilidad en DOM | SVG, WebGL | SVG no aguanta decenas de miles de rectángulos; WebGL es excesivo |
 | ADR-4 | El **árbol vive en Rust** y la UI pide vistas recortadas | Mandar el árbol entero a la UI | 5 M de nodos no caben cómodos en el webview; el recálculo es O(profundidad) en Rust |
 | ADR-5 | Sugerencias con **reglas fijas en TOML** | LLM / agente | Deterministas, sin conexión, privadas y fiables para la etiqueta «Seguro» |
@@ -58,16 +58,25 @@ flowchart LR
 
 ```
 barrendero/
-├── Cargo.toml                 # workspace
+├── Cargo.toml                 # workspace (edición 2024, lints comunes)
+├── rust-toolchain.toml        # versión de Rust fijada (1.100, rustfmt, clippy)
+├── rustfmt.toml
+├── package.json               # pnpm: scripts de desarrollo y @tauri-apps/cli
+├── pnpm-workspace.yaml        # paquete ui
+├── .github/workflows/ci.yml   # CI macos-14 + windows-latest (desactivada: solo manual)
 ├── crates/
 │   ├── barrendero-core/       # lógica: drives, scanner, tree, delete, rules…
 │   └── barrendero-cli/        # CLI de depuración y benchmarks (scan, dump, bench)
 ├── src-tauri/                 # app Tauri: comandos, eventos, permisos, empaquetado
-├── ui/                        # Svelte + Vite
+│   ├── tauri.conf.json        # ventana, CSP, comandos de build
+│   └── capabilities/          # permisos de Tauri (solo core:default)
+├── ui/                        # SvelteKit (SPA) + Vite; configuración de Kit en vite.config.ts
 │   ├── src/lib/design/        # tokens + componentes del sistema de diseño
 │   ├── src/lib/viz/           # icicle (y treemap)
-│   ├── src/lib/ipc/           # cliente tipado + backend simulado (mock)
+│   ├── src/lib/ipc/           # interfaz Backend, tauri.ts, mock.ts
+│   │   └── bindings.ts        # GENERADO por tauri-specta (se versiona; no editar a mano)
 │   ├── src/routes/            # pantallas
+│   ├── e2e/                   # pruebas de Playwright (contra el mock)
 │   └── fixtures/              # árboles de ejemplo para desarrollar sin backend
 ├── rules/                     # reglas de sugerencias (*.toml)
 ├── docs/
@@ -199,6 +208,7 @@ group = "Desarrollo"
 
 | Comando | Entrada | Salida |
 |---|---|---|
+| `app_info` | — | `AppInfo` (nombre, versión, SO, arquitectura). Diagnóstico |
 | `list_drives` | — | `Drive[]` |
 | `start_scan` | `drive_id`, `Channel<ScanEvent>` | `scan_id` |
 | `cancel_scan` | `scan_id` | — |
@@ -218,7 +228,12 @@ group = "Desarrollo"
 
 Eventos: `tree://changed`, `drives://changed`, `scan://stale`.
 
-Los tipos se generan para TypeScript con `specta` + `tauri-specta`, así el cliente de la UI está tipado y no se desincroniza.
+Los tipos se generan para TypeScript con `specta` + `tauri-specta` (versiones RC fijadas con `=`), así el cliente de la UI está tipado y no se desincroniza:
+
+- Todos los comandos se registran en `specta_builder()` (`src-tauri/src/lib.rs`), que alimenta tanto el *invoke handler* como la exportación.
+- `ui/src/lib/ipc/bindings.ts` se regenera al arrancar en depuración (`pnpm tauri dev`) o con `pnpm bindings`.
+- La prueba `bindings_are_up_to_date` falla si el fichero versionado no coincide con los tipos actuales.
+- Los tipos de `barrendero-core` derivan `specta::Type` solo con su *feature* `specta`, que activa `src-tauri`.
 
 ### 5.2 Permisos
 
@@ -241,7 +256,8 @@ Los tipos se generan para TypeScript con `specta` + `tauri-specta`, así el clie
   5. **Capa accesible**: lista de `<button>` invisibles sincronizada con los bloques visibles, para lector de pantalla y teclado (RF-EXP-7).
   6. **Menú contextual** (RF-EXP-9): menú propio en HTML (no el nativo) para compartir diseño y lógica entre el icicle y la lista; se abre con clic derecho, `Shift+F10` o la tecla de menú. Solo marca, nunca borra.
 - **Treemap** (hito 4): segundo componente en `lib/viz/treemap` que consume el mismo `get_view` y los mismos stores; el selector Icicle / Treemap solo cambia el componente que dibuja.
-- **Backend simulado**: `lib/ipc` expone la misma interfaz con una implementación `mock` que carga `fixtures/*.json`. Permite desarrollar y probar la UI en el navegador sin Tauri (ver [04-diseno-ui.md](04-diseno-ui.md)).
+- **Backend simulado**: `lib/ipc` define la interfaz `Backend` con dos implementaciones, `tauri.ts` (sobre `bindings.ts`) y `mock.ts` (datos fijos y, más adelante, `fixtures/*.json`). Se usa Tauri si existe `window.__TAURI_INTERNALS__`; si no, el mock. `VITE_BACKEND=mock` fuerza el mock incluso dentro de Tauri. Permite desarrollar y probar la UI en el navegador sin Tauri (ver [04-diseno-ui.md](04-diseno-ui.md)).
+- **SvelteKit 3**: la configuración de Kit va en `vite.config.ts` (`sveltekit({ adapter })`, no hay `svelte.config.js`); el alias de `src/lib` es `#lib` (campo `imports` de `ui/package.json`) y los imports usan extensión explícita (`#lib/ipc/index.ts`).
 - **i18n**: `paraglide-js` o diccionarios simples; es / en.
 
 ## 7. Pruebas

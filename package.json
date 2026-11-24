@@ -1,0 +1,24 @@
+{
+  "name": "barrendero",
+  "private": true,
+  "packageManager": "pnpm@12.4.1",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm --filter ui dev",
+    "tauri": "tauri",
+    "build:ui": "pnpm --filter ui build",
+    "bindings": "cargo test -p barrendero --lib -- --ignored --exact tests::write_bindings",
+    "lint": "pnpm lint:rust && pnpm lint:ui",
+    "lint:rust": "pnpm build:ui && cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings",
+    "lint:ui": "pnpm --filter ui lint && pnpm --filter ui check",
+    "test": "pnpm test:rust && pnpm test:ui",
+    "test:rust": "pnpm build:ui && cargo test --workspace",
+    "test:ui": "pnpm --filter ui test",
+    "test:e2e": "pnpm --filter ui test:e2e"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.12.6"
+  }
+}

@@ -79,13 +79,30 @@ Ojo con: firmlinks de APFS (`/System/Volumes/Data`), hardlinks, no cruzar volúm
 
 ## Comandos
 
-> El proyecto aún no tiene código. Esta sección se completa en el change `setup-project-skeleton`.
+Desde la raíz del repo (todo con pnpm; la CLI de Tauri busca `src-tauri/` desde ahí):
 
 ```bash
+pnpm install                      # dependencias de la UI y CLI de Tauri
+pnpm dev                          # UI en el navegador con el backend simulado (http://localhost:5173)
+pnpm tauri dev                    # app real (compila Rust y regenera bindings.ts)
+pnpm lint                         # rustfmt + clippy -D warnings + prettier + eslint + svelte-check
+pnpm test                         # cargo test --workspace + vitest
+pnpm test:e2e                     # Playwright (Chromium) contra vite preview con el mock
+pnpm bindings                     # regenera ui/src/lib/ipc/bindings.ts sin abrir la app
+pnpm tauri build --debug --no-bundle   # compilación de depuración sin instaladores
+cargo run -p barrendero-cli -- version # CLI de depuración
+
 openspec list                     # changes en curso
 openspec validate <id> --strict   # validar un change
 openspec view                     # panel interactivo
 ```
+
+- **Tipos IPC**: `ui/src/lib/ipc/bindings.ts` es generado; nunca lo edites a mano. Tras añadir o cambiar un comando o un tipo, regenera con `pnpm bindings` (o arrancando `pnpm tauri dev`) y versiona el resultado. La prueba `bindings_are_up_to_date` falla si se te olvida.
+- **Backend simulado**: fuera de Tauri se usa siempre el mock. Para forzarlo dentro de la app: `VITE_BACKEND=mock pnpm tauri dev` (en PowerShell, `$env:VITE_BACKEND="mock"; pnpm tauri dev`).
+- `pnpm lint` y `pnpm test` compilan antes la UI (`pnpm build:ui`), porque `src-tauri` necesita `ui/build/` para compilar.
+- **SvelteKit 3**: la configuración de Kit va en `ui/vite.config.ts` (no hay `svelte.config.js`), `src/lib` se importa como `#lib/...` y los imports llevan extensión (`#lib/ipc/index.ts`, `./mock.ts`).
+- **CI desactivada**: `.github/workflows/ci.yml` solo se ejecuta a mano (`workflow_dispatch`). Las pruebas se ejecutan en local en cada change, en macOS y en Windows.
+- Playwright necesita Chromium una vez por máquina: `pnpm --filter ui exec playwright install chromium`.
 
 ## Al terminar una tarea
 

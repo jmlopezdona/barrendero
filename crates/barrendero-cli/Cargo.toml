@@ -1,0 +1,19 @@
+[package]
+name = "barrendero-cli"
+description = "Debugging and benchmarking CLI for Barrendero."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "barrendero-cli"
+path = "src/main.rs"
+
+[dependencies]
+barrendero-core = { workspace = true }
+clap = { workspace = true }
+
+[lints]
+workspace = true

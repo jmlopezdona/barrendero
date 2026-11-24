@@ -15,14 +15,14 @@ App de escritorio para **macOS** y **Windows 11** que muestra, de arriba abajo, 
 
 ## Estado
 
-🚧 **En diseño, sin código todavía.**
+🚧 **Esqueleto del proyecto listo; empieza el MVP de solo lectura.** La app abre una ventana provisional con su versión y plataforma.
 
 | Fase | Estado |
 |---|---|
 | Requisitos, arquitectura y planificación | ✅ [docs/](docs/README.md) |
 | Diseño de alta fidelidad del flujo principal y sistema de diseño | ✅ [docs/design-hifi/](docs/design-hifi/README.md) |
 | OpenSpec configurado | ✅ [openspec/](openspec/config.yaml) |
-| Hito 0 · Esqueleto del proyecto | ⏳ Siguiente |
+| Hito 0 · Esqueleto del proyecto | ⏳ En curso (0.1 `setup-project-skeleton` ✅) |
 | Hito 1 · MVP de solo lectura | — |
 | Hito 2 · Borrado seguro (v0.1) | — |
 
@@ -50,14 +50,14 @@ barrendero/
 └── openspec/              # specs y changes (desarrollo guiado por specs)
 ```
 
-> Hoy solo existen `docs/` y `openspec/`; el resto lo crea el primer change (`setup-project-skeleton`).
+> `rules/` llega con las sugerencias de limpieza (hito 2).
 
 ## Desarrollo
 
 ### Requisitos previos
 
-- [Rust](https://rustup.rs) estable
-- [Node.js](https://nodejs.org) 22+ y pnpm
+- [Rust](https://rustup.rs) con `rustup` (la versión exacta, 1.100, la fija `rust-toolchain.toml` y se instala sola)
+- [Node.js](https://nodejs.org) 22+ y [pnpm](https://pnpm.io) 12 (`corepack enable` o `npm i -g pnpm`)
 - [OpenSpec](https://github.com/Fission-AI/OpenSpec) (`openspec` CLI)
 - macOS: Xcode Command Line Tools · Windows: [requisitos de Tauri](https://tauri.app/start/prerequisites/) (WebView2, Build Tools de Visual Studio)
 
@@ -70,7 +70,25 @@ openspec list            # changes en curso
 openspec view            # panel interactivo
 ```
 
-Los comandos para arrancar la app, ejecutar las pruebas y generar instaladores se añadirán aquí con el change `setup-project-skeleton`.
+### Comandos
+
+Todos desde la raíz del repo:
+
+```bash
+pnpm install                         # dependencias (UI + CLI de Tauri)
+pnpm --filter ui exec playwright install chromium   # una vez, para las pruebas e2e
+
+pnpm dev                             # UI en el navegador con backend simulado → http://localhost:5173
+pnpm tauri dev                       # app de escritorio real
+pnpm lint                            # formato y lint de Rust y de la UI
+pnpm test                            # pruebas de Rust y de la UI (vitest)
+pnpm test:e2e                        # pruebas e2e con Playwright contra el backend simulado
+pnpm bindings                        # regenera los tipos IPC (ui/src/lib/ipc/bindings.ts)
+cargo run -p barrendero-cli -- version   # CLI de depuración
+```
+
+- Para usar el backend simulado dentro de la app: `VITE_BACKEND=mock pnpm tauri dev` (PowerShell: `$env:VITE_BACKEND="mock"; pnpm tauri dev`).
+- Cada change ejecuta en local `pnpm lint`, `pnpm test` y `pnpm test:e2e` en macOS y Windows. La CI de GitHub Actions (`.github/workflows/ci.yml`) está definida pero **desactivada**: solo se lanza a mano. Los instaladores llegan con el change `add-release-pipeline`.
 
 ### Para agentes de IA
 

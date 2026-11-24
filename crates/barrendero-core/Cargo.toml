@@ -1,0 +1,22 @@
+[package]
+name = "barrendero-core"
+description = "Barrendero core logic (pure Rust, no Tauri)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# Derives `specta::Type` on IPC-facing types. Off by default so the core stays free of IPC concerns.
+specta = ["dep:specta"]
+
+[dependencies]
+serde = { workspace = true }
+specta = { workspace = true, optional = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

@@ -21,7 +21,7 @@ El repositorio solo contiene documentación y no hay ningún código sobre el qu
   - Rust: `rustfmt`, `clippy -D warnings`, `cargo test`.
   - UI: `prettier`, `eslint`, `svelte-check`, `vitest`, y Playwright con una prueba de humo contra el backend simulado.
 - **Scripts de desarrollo** en la raíz (pnpm workspace): `pnpm dev` (UI con mock en el navegador), `pnpm tauri dev` (app real), `pnpm test`, `pnpm lint`.
-- **CI** en GitHub Actions con matriz `macos-14` y `windows-latest`: lint, pruebas de Rust y de la UI, y compilación de la app Tauri en modo debug.
+- **CI** en GitHub Actions con matriz `macos-14` y `windows-latest`: lint, pruebas de Rust y de la UI, y compilación de la app Tauri en modo debug. Queda **desactivada** (solo ejecución manual): las pruebas se ejecutan en local en cada change.
 
 ## Capabilities
 
@@ -41,7 +41,7 @@ Ninguna.
 - Firma, notarización, instaladores y actualizaciones → 3.1 `add-release-pipeline`.
 - Barra de título superpuesta en macOS y Mica en Windows → con las pantallas reales.
 - Internacionalización → 3.5 `add-i18n-english`.
-- Crear el repositorio remoto en GitHub. La CI queda definida, pero solo se ejecutará cuando haya remoto.
+- Crear el repositorio remoto en GitHub. La CI queda definida pero desactivada.
 
 ## Impact
 

@@ -9,7 +9,7 @@ desktop.ini
 
 # Node / UI
 node_modules/
-ui/dist/
+ui/build/
 ui/.svelte-kit/
 *.tsbuildinfo
 .vite/

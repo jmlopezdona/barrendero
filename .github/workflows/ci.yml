@@ -1,0 +1,55 @@
+name: CI
+
+# Disabled for now: tests run locally in every change (pnpm lint / test / test:e2e).
+# To re-enable, add back:
+#   push:
+#     branches: [main]
+#   pull_request:
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-14, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+
+      # 1. pnpm (version read from packageManager in package.json) and Node with cache.
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      # 2. Rust toolchain pinned in rust-toolchain.toml, plus build cache.
+      - name: Install Rust toolchain
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+
+      # 3. Dependencies.
+      - run: pnpm install --frozen-lockfile
+      - name: Install Playwright Chromium
+        run: pnpm --filter ui exec playwright install --with-deps chromium
+
+      # 4. The UI build must exist before compiling src-tauri (generate_context! needs frontendDist).
+      - run: pnpm build:ui
+
+      # 5-7. Lint, unit tests (incl. bindings_are_up_to_date) and e2e against the mock backend.
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm test:e2e
+
+      # 8. Debug build of the desktop app, without installers.
+      - run: pnpm tauri build --debug --no-bundle

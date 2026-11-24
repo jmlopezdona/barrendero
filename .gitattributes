@@ -1,0 +1,5 @@
+# Keep LF everywhere so generated files (bindings.ts) compare byte for byte on Windows too.
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.icns binary

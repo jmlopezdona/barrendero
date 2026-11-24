@@ -1,0 +1,60 @@
+//! Barrendero core: pure Rust logic with no dependency on Tauri or the UI.
+
+use serde::{Deserialize, Serialize};
+
+/// Basic information about the application build and the platform it runs on.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct AppInfo {
+    /// Human-readable application name.
+    pub name: String,
+    /// Semantic version of the build (`CARGO_PKG_VERSION`).
+    pub version: String,
+    /// Operating system, as reported by `std::env::consts::OS` (e.g. `macos`, `windows`).
+    pub os: String,
+    /// CPU architecture, as reported by `std::env::consts::ARCH` (e.g. `aarch64`, `x86_64`).
+    pub arch: String,
+}
+
+/// Application name shown to the user.
+pub const APP_NAME: &str = "Barrendero";
+
+/// Returns the application name, version and current platform.
+pub fn app_info() -> AppInfo {
+    AppInfo {
+        name: APP_NAME.to_owned(),
+        version: env!("CARGO_PKG_VERSION").to_owned(),
+        os: std::env::consts::OS.to_owned(),
+        arch: std::env::consts::ARCH.to_owned(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn app_info_reports_name_version_and_platform() {
+        let info = app_info();
+        assert_eq!(info.name, "Barrendero");
+        assert_eq!(info.version, env!("CARGO_PKG_VERSION"));
+        assert_eq!(info.os, std::env::consts::OS);
+        assert_eq!(info.arch, std::env::consts::ARCH);
+        assert_ne!(info.version, "");
+    }
+
+    #[test]
+    fn app_info_serializes_with_expected_fields() {
+        let json = serde_json::to_value(app_info()).unwrap();
+        let keys: Vec<&str> = json
+            .as_object()
+            .unwrap()
+            .keys()
+            .map(String::as_str)
+            .collect();
+        assert_eq!(keys.len(), 4);
+        for key in ["name", "version", "os", "arch"] {
+            assert!(keys.contains(&key), "missing key {key}");
+        }
+    }
+}

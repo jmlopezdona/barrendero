@@ -57,7 +57,7 @@ openspec view                                # panel interactivo
 Un change solo se archiva cuando:
 
 1. `openspec validate <change> --strict` pasa.
-2. `cargo test`, `cargo clippy -D warnings`, `vitest` y las capturas de Playwright pasan en CI.
+2. `cargo test`, `cargo clippy -D warnings`, `vitest` y las capturas de Playwright pasan en local (`pnpm lint`, `pnpm test`, `pnpm test:e2e`) en macOS y Windows. La CI está desactivada por ahora.
 3. Se ha probado **a mano en el MacBook y en el PC con Windows 11** (checklist en `tasks.md`).
 4. Las pantallas afectadas coinciden con su mesa del canvas en todos los estados (vacío, cargando, error, datos extremos).
 5. Si toca borrado: test que demuestra que una ruta protegida es rechazada por el backend.
@@ -88,7 +88,7 @@ Los identificadores de change siguen la convención `verbo-objeto` en kebab-case
 
 | # | Change | Capacidad | Cubre | Tamaño |
 |---|---|---|---|---|
-| 0.1 | `setup-project-skeleton` | — (`--skip-specs`) | Workspace Cargo, `barrendero-core`, `src-tauri`, `ui/` Svelte, CI con lint y tests en macOS + Windows, backend simulado vacío | M |
+| 0.1 | `setup-project-skeleton` | — (`--skip-specs`) | Workspace Cargo, `barrendero-core`, `src-tauri`, `ui/` Svelte, lint y tests en macOS + Windows (CI definida pero desactivada), backend simulado vacío | M |
 | 0.2 | `add-design-tokens` | `design-system` | Tokens (color, tipo, espacio, radio, movimiento) y temas; fuentes incluidas | S |
 | 0.3 | `add-base-components` | `design-system` | Botones, checkbox, radio, barras, badge, chip, tarjeta, banner, toast, diálogo, breadcrumbs, catálogo `/catalog` | M |
 
@@ -187,7 +187,7 @@ openspec/specs/
 |---|---|
 | 1.2 y 1.4 son L y bloquean todo | Hacer primero un *spike* de rendimiento en `barrendero-cli` sobre el disco real de ambas máquinas antes de cerrar el `design.md` de 1.2 |
 | Deshacer en macOS (2.4) puede no ser viable con la API pública | Si no lo es, se archiva 2.4 reduciendo el alcance a «abrir la Papelera» y se actualiza RF-DEL-6 |
-| Diferencias de comportamiento entre SO detectadas tarde | Checklist de prueba manual en ambos SO en cada change; CI con matriz desde 0.1 |
+| Diferencias de comportamiento entre SO detectadas tarde | Checklist de prueba manual y ejecución de las pruebas en ambos SO en cada change; CI con matriz definida desde 0.1 y activable cuando haga falta |
 | El diseño cambia a mitad de implementación | Cerrar la mesa hi-fi de cada pantalla antes de proponer el change que la implementa (ver 04-diseno-ui §5) |
 
 ## 5. Siguiente paso
