@@ -29,6 +29,11 @@
 </main>
 
 <style>
+	/* Matches the dark window background (#111317) so the default text colour is readable. */
+	:global(html) {
+		color-scheme: dark;
+	}
+
 	main {
 		font-family: system-ui, sans-serif;
 		padding: 2rem;

@@ -19,7 +19,7 @@
 
 - [x] 3.1 Crear `src-tauri/` con Tauri 2: `tauri.conf.json` con identificador `com.barrendero.desktop`, ventana de 1280×800 (mínimo 960×640), `backgroundColor` `#111317`, CSP restrictiva y comandos `before*`, `devUrl` y `frontendDist` de D2/D7, y la *capability* `core:default`; añadir `@tauri-apps/cli` en la raíz; verificar que `pnpm tauri dev` abre la ventana «Barrendero» en macOS
 - [x] 3.2 Exponer el comando `app_info` con `tauri-specta` (versiones exactas fijadas) y exportar los tipos a `ui/src/lib/ipc/bindings.ts` en el arranque de depuración (D4); verificar que el fichero se genera y que el tipo `AppInfo` coincide con el de Rust
-- [ ] 3.3 Implementar `ui/src/lib/ipc/tauri.ts` sobre `bindings.ts`; verificar en `pnpm tauri dev` que la pantalla muestra la versión real y `macos/aarch64`, y que con `VITE_BACKEND=mock` muestra los datos del mock
+- [x] 3.3 Implementar `ui/src/lib/ipc/tauri.ts` sobre `bindings.ts`; verificar en `pnpm tauri dev` que la pantalla muestra la versión real y `macos/aarch64`, y que con `VITE_BACKEND=mock` muestra los datos del mock
 - [x] 3.4 Añadir la prueba `bindings_are_up_to_date`, que falla si `bindings.ts` no coincide con los tipos actuales; verificar que pasa y que falla al modificar el fichero a mano
 - [x] 3.5 Actualizar `docs/02-arquitectura.md`: ADR-2 pasa a «SvelteKit (adapter-static, SPA)», §3 incorpora los ficheros de la raíz y `bindings.ts` (generado), y §5.1 incluye `app_info` como comando de diagnóstico; verificar que las rutas citadas existen en el repo
 
@@ -41,7 +41,7 @@
 ## Notas de implementación
 
 - 3.1: verificado que `pnpm tauri dev` abre la ventana «Barrendero» de 1280×800 (comprobado con System Events) y que el webview carga la UI.
-- 3.3: pendiente la comprobación visual en la app; el agente no tiene permiso de grabación de pantalla para capturar la ventana.
+- 3.3: comprobado por el usuario en macOS: `pnpm tauri dev` muestra `v0.0.1 · macos/aarch64` y `VITE_BACKEND=mock pnpm tauri dev` muestra `v0.0.0-mock · mock/web`. Se añadió `color-scheme: dark` a la pantalla provisional para que el texto se lea sobre el fondo oscuro.
 - 4.2: CI desactivada por decisión del usuario: solo `workflow_dispatch`, sin `push` ni `pull_request`. `actionlint` no está instalado. YAML revisado a mano y parseado sin errores; `pnpm tauri build --debug --no-bundle` pasa en local. La primera ejecución real queda pendiente hasta crear el remoto.
 
 ## Workflow follow-up
