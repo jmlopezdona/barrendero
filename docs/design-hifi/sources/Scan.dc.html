@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Barrendero · Analizando</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#111317}
+a{color:#F5B544}a:hover{color:#FFD27A}
+@keyframes bz-shimmer{0%{background-position:-200px 0}100%{background-position:200px 0}}
+.bz-progress{background-image:linear-gradient(90deg,rgba(255,255,255,0) 0,rgba(255,255,255,.28) 50%,rgba(255,255,255,0) 100%);background-size:200px 100%;background-repeat:no-repeat;animation:bz-shimmer 1.6s linear infinite}
+</style>
+</helmet>
+<div style="width: 100%; min-height: 820px; box-sizing: border-box; background: #111317; color: #E8EAED; font-family: Inter, system-ui, sans-serif; padding: 32px 48px 48px; display: flex; flex-direction: column; gap: 28px;">
+
+  <header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;">
+    <nav aria-label="Ruta" style="display: flex; align-items: center; gap: 8px; font-size: 14px;">
+      <a href="Main.dc.html" style="color: #9AA0A6; text-decoration: none;">Unidades</a>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6B717A" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg>
+      <span style="color: #E8EAED; font-weight: 600;">Macintosh HD</span>
+    </nav>
+    <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+      <button type="button" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid #3A3F49; background: transparent; color: #E8EAED; font: 500 14px Inter, sans-serif; cursor: pointer;">Cancelar</button>
+      <a href="Explorer.dc.html" style="min-height: 44px; padding: 0 18px; display: flex; align-items: center; border-radius: 10px; background: #F5B544; color: #111317; font-weight: 600; font-size: 14px; text-decoration: none;">Explorar resultados parciales</a>
+    </div>
+  </header>
+
+  <section aria-label="Progreso" style="display: flex; flex-direction: column; gap: 14px; padding: 28px; border-radius: 16px; background: #1A1D23; border: 1px solid #2A2E36;">
+    <div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 12px;">
+      <h1 style="margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em;">Analizando Macintosh HD</h1>
+      <span style="font-size: 40px; font-weight: 700; letter-spacing: -0.03em; font-family: 'JetBrains Mono', monospace; color: #F5B544;">62 %</span>
+    </div>
+    <div role="progressbar" aria-label="Progreso del análisis" aria-valuenow="62" aria-valuemin="0" aria-valuemax="100" style="height: 14px; border-radius: 8px; background: #2A2E36; overflow: hidden;">
+      <div class="bz-progress" style="width: 62%; height: 100%; border-radius: 8px; background-color: #F5B544;"></div>
+    </div>
+    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-size: 13px; color: #9AA0A6;">
+      <span>485 GB recorridos de los 782 GB que el sistema reporta como usados</span>
+      <span>Quedan unos 15 s</span>
+    </div>
+    <div style="display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 8px; background: #14161A; font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #C3C8CF; min-width: 0;">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9AA0A6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 auto;"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
+      <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">/Users/jomalopez/Library/Developer/CoreSimulator/Devices/4F1C…/data/Containers</span>
+    </div>
+  </section>
+
+  <section aria-label="Estadísticas" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px;">
+    <sc-for list="{{stats}}" as="s" hint-placeholder-count="4">
+      <div style="display: flex; flex-direction: column; gap: 6px; padding: 18px 20px; border-radius: 12px; background: #1A1D23; border: 1px solid #2A2E36;">
+        <span style="font-size: 13px; color: #9AA0A6;">{{s.label}}</span>
+        <span style="font-size: 24px; font-weight: 600; font-family: 'JetBrains Mono', monospace; letter-spacing: -0.02em;">{{s.value}}</span>
+      </div>
+    </sc-for>
+  </section>
+
+  <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start;">
+    <section aria-label="Carpetas más grandes" style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 14px; padding: 24px; border-radius: 16px; background: #1A1D23; border: 1px solid #2A2E36;">
+      <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap;">
+        <h2 style="margin: 0; font-size: 16px; font-weight: 600;">Lo más grande encontrado hasta ahora</h2>
+        <span style="font-size: 13px; color: #9AA0A6;">Se reordena en vivo</span>
+      </div>
+      <ol style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 12px;">
+        <sc-for list="{{top}}" as="t" hint-placeholder-count="6">
+          <li style="display: flex; flex-direction: column; gap: 6px;">
+            <div style="display: flex; justify-content: space-between; gap: 12px; font-size: 14px;">
+              <span style="font-family: 'JetBrains Mono', monospace; color: #C3C8CF; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;">{{t.path}}</span>
+              <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; flex: 0 0 auto;">{{t.size}}</span>
+            </div>
+            <div style="height: 6px; border-radius: 4px; background: #2A2E36;">
+              <div style="height: 100%; width: {{t.pct}}%; border-radius: 4px; background: {{t.color}};"></div>
+            </div>
+          </li>
+        </sc-for>
+      </ol>
+    </section>
+
+    <section aria-label="Avisos" style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 14px; padding: 24px; border-radius: 16px; background: #1A1D23; border: 1px solid #2A2E36;">
+      <h2 style="margin: 0; font-size: 16px; font-weight: 600;">Avisos</h2>
+      <div style="display: flex; gap: 12px;">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F5B544" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 auto;"><path d="M12 3 2 21h20z"></path><path d="M12 10v5"></path><path d="M12 18h.01"></path></svg>
+        <div style="display: flex; flex-direction: column; gap: 4px;">
+          <strong style="font-size: 14px; font-weight: 600;">37 carpetas sin permiso de lectura</strong>
+          <span style="font-size: 13px; color: #9AA0A6; line-height: 1.45;">Su tamaño no se cuenta. Suelen ser cachés del sistema protegidas por SIP.</span>
+          <a href="#" style="font-size: 13px; font-weight: 500;">Ver lista</a>
+        </div>
+      </div>
+      <div style="display: flex; gap: 12px;">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#9AA0A6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 auto;"><circle cx="12" cy="12" r="9"></circle><path d="M12 8h.01"></path><path d="M11 12h1v5h1"></path></svg>
+        <div style="display: flex; flex-direction: column; gap: 4px;">
+          <strong style="font-size: 14px; font-weight: 600;">Se omiten otros volúmenes</strong>
+          <span style="font-size: 13px; color: #9AA0A6; line-height: 1.45;">/Volumes y los firmlinks de APFS no se recorren dos veces.</span>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":820}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const top = [
+      { path: '~/Library/Developer', size: '78,7 GB', g: 78.7, color: '#F08A3C' },
+      { path: '~/Movies/Final Cut Library', size: '71,4 GB', g: 71.4, color: '#A78BFA' },
+      { path: '/System', size: '63,8 GB', g: 63.8, color: '#8A919C' },
+      { path: '~/Library/Application Support', size: '45,0 GB', g: 45.0, color: '#F08A3C' },
+      { path: '~/Development/personal/ml-experiments', size: '29,9 GB', g: 29.9, color: '#5B9BF8' },
+      { path: '~/Library/Caches', size: '29,4 GB', g: 29.4, color: '#F08A3C' }
+    ].map((t) => ({ ...t, pct: ((t.g / 78.7) * 100).toFixed(1) }));
+    return {
+      top,
+      stats: [
+        { label: 'Ficheros', value: '1.284.311' },
+        { label: 'Carpetas', value: '212.904' },
+        { label: 'Velocidad', value: '61 k/s' },
+        { label: 'Tiempo', value: '00:21' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

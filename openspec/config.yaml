@@ -1,0 +1,73 @@
+schema: spec-driven
+
+context: |
+  Language: es
+  All artifacts must be written in es.
+  Keep OpenSpec structural headings and SHALL/MUST keywords in English.
+
+  # Proyecto
+  Barrendero: app de escritorio para macOS 13+ y Windows 11 que muestra en un icicle
+  (de arriba abajo) qué carpetas ocupan el espacio de cada unidad y permite borrarlas,
+  recalculando los tamaños sin volver a analizar el disco.
+
+  # Fuentes de verdad (leer antes de proponer)
+  - docs/01-funcional.md: requisitos RF-* / RNF-* por capacidad y decisiones de producto (§7).
+  - docs/02-arquitectura.md: stack, módulos, modelo de datos, comandos IPC, pruebas.
+  - docs/03-planificacion.md: hitos y lista ordenada de changes con sus dependencias.
+  - docs/04-diseno-ui.md: sistema de diseño, estados por pantalla, estrategia de maquetación.
+  - docs/design-hifi/: diseño validado (capturas por pantalla y estado, sistema de diseño).
+
+  # Stack
+  - Tauri 2. Núcleo en Rust puro (crates/barrendero-core, sin dependencia de Tauri),
+    CLI de depuración (crates/barrendero-cli), capa de app (src-tauri).
+  - UI: Svelte 5 + TypeScript + Vite en ui/. Icicle en Canvas 2D con capa accesible en DOM.
+  - El árbol vive en Rust (arena con índices u32); la UI pide vistas recortadas (get_view).
+  - Tipos IPC generados con specta + tauri-specta.
+  - Sugerencias con reglas TOML en rules/ (sin IA). IA solo opcional (ai-explain).
+
+  # Capacidades (nombres de spec)
+  design-system, drive-listing, disk-scan, folder-explorer, protected-paths,
+  folder-deletion, permissions, scan-cache, fs-sync, cleanup-suggestions, ai-explain.
+
+  # Convenciones
+  - Nombres de carpetas y ficheros de código en inglés; documentación y textos de UI en español.
+  - Ids de change: verbo-objeto en kebab-case, los de docs/03-planificacion.md (p. ej. add-drive-listing).
+  - Los colores, tamaños y duraciones salen de tokens (ui/src/lib/design/tokens.json); nunca valores a mano.
+  - Ningún borrado sin confirmación explícita; las rutas protegidas se comprueban SIEMPRE en el backend.
+  - Sin telemetría; nada sale del equipo salvo ai-explain activado por el usuario.
+  - docs/ es documentación viva: si un change altera requisitos, arquitectura, planificación o diseño,
+    los documentos afectados se actualizan dentro del mismo change, nunca después.
+
+rules:
+  proposal:
+    - Citar los requisitos RF-* / RNF-* de docs/01-funcional.md que cubre el change.
+    - Indicar el hito y el número del change según docs/03-planificacion.md, y los changes de los que depende.
+    - Incluir una sección explícita de fuera de alcance.
+    - "Mantener el change pequeño: si supera ~3 sesiones de trabajo, proponer dividirlo."
+  specs:
+    - Usar solo las capacidades listadas en el contexto; no inventar nombres nuevos sin justificarlo.
+    - Cada requisito necesita al menos un escenario WHEN/THEN; incluir casos de macOS y Windows cuando el comportamiento difiera.
+    - Para borrado, incluir siempre un escenario de ruta protegida rechazada por el backend.
+  design:
+    - Si el change toca UI, enlazar las capturas de docs/design-hifi/ que implementa y listar los estados cubiertos (docs/04-diseno-ui.md §3).
+    - Si el código obliga a cambiar el diseño, indicarlo y actualizar el canvas y docs/design-hifi/ en el mismo change.
+    - "Respetar la regla de dependencias: barrendero-core no conoce Tauri ni la UI."
+    - Incluir una sección «Impacto en docs/» que liste qué documentos de docs/ cambian y por qué (o «ninguno» justificado).
+  tasks:
+    - Incluir tareas de pruebas (cargo test / vitest / capturas Playwright con backend simulado según corresponda).
+    - Incluir una tarea por cada documento de docs/ afectado (01-funcional, 02-arquitectura, 03-planificacion, 04-diseno-ui, design-hifi/), describiendo el cambio concreto.
+    - Incluir siempre una tarea final de revisión de docs/ frente a lo implementado, aunque el design diga que no hay impacto.
+    - Terminar con una tarea de comprobación manual en macOS y otra en Windows 11.
+    - Terminar con openspec validate <change> --strict.
+
+operations:
+  apply:
+    guidance:
+      - Desarrollar la UI primero contra el backend simulado (ui/src/lib/ipc/mock + fixtures) y después conectarla a Tauri.
+      - No marcar una tarea como hecha si sus pruebas fallan; informar del fallo.
+      - Si durante la implementación algo se desvía de docs/ (un comando IPC distinto, una decisión nueva, un requisito que cambia, un estado de UI nuevo), actualizar el documento en ese momento y añadirlo a la sección «Impacto en docs/» del design.
+  archive:
+    guidance:
+      - Archivar solo cuando se cumpla la definición de terminado de docs/03-planificacion.md §1.3.
+      - Antes de archivar, comprobar que docs/ refleja lo implementado; marcar el change como hecho en la tabla de hitos de docs/03-planificacion.md.
+      - Los changes de infraestructura sin specs (setup-project-skeleton, add-release-pipeline) se archivan con --skip-specs.

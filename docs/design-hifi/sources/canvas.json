@@ -1,0 +1,40 @@
+{
+  "v": 3,
+  "createdOnFiles": {"v": 1, "at": "2026-11-24T10:00:00Z"},
+  "title": "Barrendero — UI/UX",
+  "launch": {"view": "canvas"},
+  "pages": [
+    {"id": "flujo", "name": "Flujo principal"},
+    {"id": "estados", "name": "Explorador · estados"},
+    {"id": "ds", "name": "Sistema de diseño"}
+  ],
+  "boards": {
+    "Main.dc.html": {"x": 0, "y": 0, "w": 1280, "h": 800, "title": "1 · Unidades", "expand": "fill", "is_interactive": true, "page": "flujo"},
+    "Scan.dc.html": {"x": 1360, "y": 0, "w": 1280, "h": 820, "title": "2 · Analizando", "expand": "fill", "is_interactive": true, "page": "flujo"},
+    "Explorer.dc.html": {"x": 0, "y": 940, "w": 1440, "h": 1060, "title": "3 · Explorador — interactivo (Tweaks: plataforma, escenario, IA)", "expand": "fill", "is_interactive": true, "page": "flujo"},
+    "Sugerencias.dc.html": {"x": 1520, "y": 940, "w": 1280, "h": 1000, "title": "4 · Sugerencias de limpieza", "expand": "fill", "is_interactive": true, "page": "flujo"},
+
+    "ExplorerMarcadas.dc.html": {"x": 0, "y": 0, "w": 1440, "h": 1060, "title": "3.1 · Carpetas marcadas", "expand": "fill", "is_interactive": true, "page": "estados"},
+    "ExplorerMenu.dc.html": {"x": 1520, "y": 0, "w": 1440, "h": 1060, "title": "3.2 · Menú contextual (con IA activada)", "expand": "fill", "is_interactive": true, "page": "estados"},
+    "ExplorerConfirmar.dc.html": {"x": 0, "y": 1180, "w": 1440, "h": 1060, "title": "3.3 · Confirmar borrado", "expand": "fill", "is_interactive": true, "page": "estados"},
+    "ExplorerPapelera.dc.html": {"x": 1520, "y": 1180, "w": 1440, "h": 1060, "title": "3.4 · Tras mover a la Papelera (segmento «En Papelera»)", "expand": "fill", "is_interactive": true, "page": "estados"},
+    "ExplorerVaciar.dc.html": {"x": 0, "y": 2360, "w": 1440, "h": 1060, "title": "3.5 · Vaciar Papelera", "expand": "fill", "is_interactive": true, "page": "estados"},
+    "ExplorerDefinitivo.dc.html": {"x": 1520, "y": 2360, "w": 1440, "h": 1060, "title": "3.6 · Tras eliminar definitivamente", "expand": "fill", "is_interactive": true, "page": "estados"},
+    "ExplorerFicheros.dc.html": {"x": 0, "y": 3540, "w": 1440, "h": 1060, "title": "3.7 · Ficheros grandes (≥ 1 GB)", "expand": "fill", "is_interactive": true, "page": "estados"},
+    "ExplorerWindows.dc.html": {"x": 1520, "y": 3540, "w": 1440, "h": 1060, "title": "3.8 · Windows · Papelera de reciclaje", "expand": "fill", "is_interactive": true, "page": "estados"},
+
+    "DesignSystem.dc.html": {"x": 0, "y": 0, "w": 1440, "h": 3000, "title": "Sistema de diseño v0.1", "expand": "fill", "page": "ds"}
+  },
+  "order": [
+    "Main.dc.html", "Scan.dc.html", "Explorer.dc.html", "Sugerencias.dc.html",
+    "ExplorerMarcadas.dc.html", "ExplorerMenu.dc.html", "ExplorerConfirmar.dc.html", "ExplorerPapelera.dc.html",
+    "ExplorerVaciar.dc.html", "ExplorerDefinitivo.dc.html", "ExplorerFicheros.dc.html", "ExplorerWindows.dc.html",
+    "DesignSystem.dc.html"
+  ],
+  "notes": {
+    "flow": {"x": 0, "y": -300, "text": "Barrendero — flujo principal", "kind": "title1", "maxW": 2800, "page": "flujo"},
+    "estados": {"x": 0, "y": -300, "text": "Explorador — estados del borrado", "kind": "title1", "maxW": 2960, "page": "estados"},
+    "ds": {"x": 0, "y": -300, "text": "Sistema de diseño", "kind": "title1", "maxW": 1440, "page": "ds"}
+  },
+  "designSystems": []
+}

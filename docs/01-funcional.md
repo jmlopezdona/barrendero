@@ -1,0 +1,164 @@
+# Barrendero — Documento funcional
+
+> Estado: borrador v0.1 · 2026-11-24
+> Concepto visual validado: [canvas «Barrendero — UI/UX»](https://claude.ai/artifact/X3ppyBxynjZQefJi9DgsVQ)
+
+## 1. Visión
+
+Barrendero es una app de escritorio para **macOS y Windows 11** que muestra, de arriba abajo y de forma muy visual, **qué carpetas ocupan el espacio de cada unidad**, y permite **borrarlas desde la propia vista**, recalculando al instante el tamaño del resto de carpetas y el espacio libre, sin volver a analizar el disco.
+
+### Objetivos
+
+1. Responder en segundos a «¿qué se está comiendo mi disco?».
+2. Llevar de la respuesta a la acción (borrar) sin cambiar de herramienta.
+3. Que borrar sea **seguro**: revisión previa, Papelera por defecto, carpetas del sistema protegidas.
+4. Una sola app con el mismo comportamiento en Mac y en Windows.
+
+### Fuera de alcance (por ahora)
+
+- Búsqueda de ficheros duplicados.
+- Limpieza automática o programada sin intervención del usuario.
+- Unidades en la nube (iCloud Drive, OneDrive) más allá de lo que ya ocupe en local.
+- Linux (la arquitectura no lo impide, pero no se prueba).
+
+## 2. Usuarios
+
+| Perfil | Necesidad |
+|---|---|
+| Desarrollador con Mac y PC (usuario principal) | Recuperar espacio ocupado por cachés de Xcode, Docker, `node_modules`, simuladores, proyectos viejos |
+| Usuario avanzado general | Encontrar vídeos, descargas e instaladores olvidados |
+
+## 3. Glosario
+
+| Término | Significado |
+|---|---|
+| **Unidad** | Volumen montado: `Macintosh HD`, disco externo, `C:`, `D:`… |
+| **Análisis** | Recorrido completo de una unidad que construye el árbol de carpetas con sus tamaños |
+| **Nodo** | Una carpeta del árbol analizado |
+| **Fichero grande** | Fichero cuyo tamaño supera el umbral (1 GB por defecto, configurable). Tiene bloque propio y se puede marcar y borrar |
+| **Otros ficheros** | Pseudo-nodo que agrupa los ficheros sueltos de una carpeta que no llegan al umbral (no se puede marcar) |
+| **En Papelera** | Espacio movido a la Papelera por Barrendero que el disco todavía no ha liberado |
+| **Icicle** | Gráfico de bloques apilados de arriba abajo: cada fila es un nivel y el ancho de cada bloque es proporcional a su tamaño |
+| **Foco** | Carpeta que ocupa la fila superior del icicle en un momento dado |
+| **Marcar** | Añadir una carpeta a la lista «Para borrar» sin borrarla todavía |
+| **Protegida** | Carpeta que la app nunca permite borrar (sistema, raíz de unidad, carpeta personal…) |
+| **Tamaño en disco** | Bloques realmente ocupados (no el tamaño lógico). Es el que se usa siempre |
+
+## 4. Capacidades y requisitos
+
+Cada capacidad corresponde a una **spec de OpenSpec** (`openspec/specs/<capacidad>/spec.md`). Los identificadores `RF-*` se usan para trazar requisitos en los changes.
+
+### 4.1 `drive-listing` — Unidades
+
+- **RF-DRV-1** Listar las unidades montadas con nombre, tipo (interno, externo, red, extraíble), sistema de ficheros, tamaño total, usado y libre.
+- **RF-DRV-2** Los datos de espacio vienen del sistema operativo y se muestran al instante, sin analizar.
+- **RF-DRV-3** Resaltar las unidades con más de un 85 % de uso.
+- **RF-DRV-4** Actualizar la lista al conectar o desconectar una unidad.
+- **RF-DRV-5** Si existe un análisis previo guardado, ofrecer «Ver último análisis» con su fecha.
+
+### 4.2 `disk-scan` — Análisis
+
+- **RF-SCN-1** Analizar una unidad completa construyendo el árbol de carpetas con tamaño en disco agregado, nº de ficheros y nº de carpetas.
+- **RF-SCN-2** Mostrar progreso real calculado sobre el espacio usado que reporta el sistema, más ficheros/s, tiempo y ruta actual.
+- **RF-SCN-3** Mostrar en vivo las carpetas más grandes encontradas.
+- **RF-SCN-4** Permitir cancelar y permitir abrir el explorador con resultados parciales.
+- **RF-SCN-5** No cruzar a otros volúmenes montados; en macOS, no contar dos veces los firmlinks de APFS.
+- **RF-SCN-6** Contar una sola vez los ficheros con varios enlaces duros (hardlinks).
+- **RF-SCN-7** Registrar las carpetas sin permiso de lectura, mostrarlas como aviso y no abortar el análisis.
+- **RF-SCN-8** (Windows, opcional) Análisis rápido leyendo la MFT de NTFS cuando la app tiene permisos de administrador.
+- **RF-SCN-9** Los ficheros que superan el umbral (1 GB por defecto, configurable en Ajustes) se registran como nodos propios; el resto se suma en «Otros ficheros» de su carpeta.
+
+### 4.3 `folder-explorer` — Explorador
+
+- **RF-EXP-1** Mostrar el árbol como icicle de arriba abajo con N niveles (por defecto 4, configurable de 2 a 5).
+- **RF-EXP-2** Clic en un bloque con subcarpetas → pasa a ser el foco. Clic en la fila superior → sube un nivel. Ruta de navegación (breadcrumbs) siempre visible.
+- **RF-EXP-3** Color por tipo de contenido: Sistema, Documentos, Cachés, Desarrollo, Multimedia, Aplicaciones (con leyenda).
+- **RF-EXP-4** Panel lateral con la carpeta seleccionada (ruta, tamaño, % del disco, tipo) y la lista de hijos del foco ordenada por tamaño.
+- **RF-EXP-5** Barra de la unidad con usado / en Papelera / marcado / libre y el espacio libre resultante tras borrar lo marcado.
+- **RF-EXP-6** «Mostrar en Finder» / «Mostrar en el Explorador de archivos».
+- **RF-EXP-7** Navegación completa con teclado (flechas por el icicle, Intro para entrar, Retroceso para subir, Espacio para marcar).
+- **RF-EXP-8** (Hito 4) Vista alternativa treemap, con un selector Icicle / Treemap que conserva foco, selección y marcadas.
+- **RF-EXP-9** Menú contextual en cada bloque (y en cada fila de la lista): *Marcar para borrar*, *Mostrar en Finder / Explorador*, *Copiar ruta* y, si la IA está activada, *¿Qué es esto?*. **El menú no borra**: solo marca.
+- **RF-EXP-10** Los ficheros grandes (RF-SCN-9) se distinguen visualmente de las carpetas (icono de fichero, sin hijos).
+
+### 4.4 `folder-deletion` — Borrado
+
+- **RF-DEL-1** Marcar y desmarcar carpetas y ficheros grandes desde la lista, desde el menú contextual del icicle o con Espacio. Marcar una carpeta desmarca a sus descendientes (no se cuentan dos veces). El borrado **siempre** pasa por la confirmación de RF-DEL-3; no hay borrado directo desde el gráfico.
+- **RF-DEL-2** Panel «Para borrar» con el total y cada carpeta marcada, quitables una a una.
+- **RF-DEL-3** Diálogo de confirmación con la lista de rutas y la elección *Mover a la Papelera* (por defecto) o *Eliminar definitivamente*.
+- **RF-DEL-4** Tras borrar, **restar los tamaños a todos los antepasados sin reanalizar** y animar el cambio en la vista.
+- **RF-DEL-5** Si el foco o la selección se borran, saltar al antepasado más cercano que siga existiendo.
+- **RF-DEL-6** Deshacer un borrado a la Papelera desde el aviso posterior.
+- **RF-DEL-7** Fallos parciales (fichero en uso, sin permiso): informar de qué no se borró y recalcular solo con lo realmente borrado.
+- **RF-DEL-8** Las carpetas protegidas no se pueden marcar (candado visible).
+- **RF-DEL-9** Lo movido a la Papelera se muestra como segmento **«En Papelera»** en la barra de la unidad, separado del espacio libre real, porque el sistema no lo libera hasta vaciarla.
+- **RF-DEL-10** El aviso posterior a mover a la Papelera ofrece *Deshacer* y *Vaciar Papelera…*. Vaciar pide confirmación, indica el tamaño total de la Papelera de esa unidad (no solo lo movido por Barrendero) y no se puede deshacer.
+
+### 4.5 `protected-paths` — Protección
+
+- **RF-PRT-1** Lista de rutas protegidas por sistema operativo (p. ej. `/System`, `/Library`, `/private`, `/bin`, `C:\Windows`, `C:\Program Files`, la raíz de cada unidad y la carpeta personal en sí).
+- **RF-PRT-2** La comprobación se hace **en el backend** antes de cada borrado, aunque la UI ya lo impida.
+
+### 4.6 `fs-sync` — Cambios externos
+
+- **RF-SYN-1** Detectar cambios hechos fuera de la app en la unidad analizada y actualizar los tamaños afectados.
+- **RF-SYN-2** Indicar cuándo el análisis está desfasado y ofrecer reanalizar.
+
+### 4.7 `scan-cache` — Análisis guardados
+
+- **RF-CCH-1** Guardar el último análisis de cada unidad para abrirlo al instante.
+- **RF-CCH-2** Mostrar su antigüedad y permitir reanalizar.
+
+### 4.8 `cleanup-suggestions` — Sugerencias
+
+- **RF-SUG-1** Detectar con **reglas fijas** (sin IA) sitios que acumulan basura: cachés de desarrollo, `node_modules`, `DerivedData`, simuladores, Docker, temporales, instaladores, descargas antiguas.
+- **RF-SUG-2** Clasificar cada sugerencia como *Seguro* (se regenera solo) o *Revisar*, con explicación breve.
+- **RF-SUG-3** Seleccionar sugerencias y borrarlas con el mismo flujo de confirmación de RF-DEL-3.
+- **RF-SUG-4** Las reglas viven en un fichero de datos versionado, no en el código.
+
+### 4.9 `ai-explain` — «¿Qué es esto?» (opcional)
+
+- **RF-AI-1** Desactivado por defecto. Al activarlo se elige proveedor: API de Claude (clave del usuario) o modelo local (Ollama).
+- **RF-AI-2** Para una carpeta concreta, enviar solo ruta, tamaño y una muestra de nombres y extensiones; nunca contenido de ficheros.
+- **RF-AI-3** Mostrar una explicación y una recomendación. **Nunca marca ni borra nada por sí mismo.**
+
+### 4.10 `permissions` — Permisos
+
+- **RF-PER-1** macOS: detectar si falta «Acceso total al disco» y abrir el panel de Ajustes correspondiente.
+- **RF-PER-2** Windows: ofrecer relanzar como administrador para el análisis rápido y para carpetas restringidas.
+
+## 5. Flujos principales
+
+```
+Unidades ──Analizar──▶ Analizando ──(fin o "parciales")──▶ Explorador ⇄ Sugerencias
+   │                                                        │
+   └──Ver último análisis───────────────────────────────────┘
+```
+
+**Flujo de borrado**: Explorador → marcar 1..n carpetas o ficheros grandes (lista, menú contextual o Espacio) → ver «libre tras borrar» → *Revisar y borrar…* → elegir Papelera / definitivo → confirmar → animación de recálculo → aviso con *Deshacer* y *Vaciar Papelera…* → (opcional) confirmar vaciado → el segmento «En Papelera» pasa a libre.
+
+## 6. Requisitos no funcionales
+
+| Id | Requisito |
+|---|---|
+| RNF-1 Rendimiento de análisis | 1 M de ficheros en SSD en < 30 s (macOS y Windows sin MFT); < 5 s con MFT |
+| RNF-2 Fluidez | Navegación y animaciones del icicle a 60 fps con 2 M de nodos cargados |
+| RNF-3 Memoria | < 600 MB con 5 M de nodos |
+| RNF-4 Recalcular tras borrar | < 50 ms en la UI, independiente del tamaño del árbol |
+| RNF-5 Seguridad | Ningún borrado sin confirmación explícita; comprobación de rutas protegidas en backend |
+| RNF-6 Privacidad | Sin telemetría. Nada sale del equipo salvo con `ai-explain` activado por el usuario |
+| RNF-7 Accesibilidad | Contraste AA, foco visible, todo operable por teclado, alternativa en lista al gráfico, respeta «reducir movimiento» |
+| RNF-8 Plataformas | macOS 13+ (Apple Silicon e Intel), Windows 11 x64 y ARM64 |
+| RNF-9 Idioma | Español por defecto, inglés como segundo idioma |
+| RNF-10 Distribución | Instalador `.dmg` firmado y notarizado; `.msi` / `.exe` para Windows |
+
+## 7. Decisiones de producto (cerradas el 2026-11-24)
+
+| # | Pregunta | Decisión | Requisitos |
+|---|---|---|---|
+| 1 | ¿Icicle, treemap o ambos? | Icicle en el MVP; treemap en el hito 4 como alternativa con el mismo estado | RF-EXP-1, RF-EXP-8 |
+| 2 | ¿Borrar directamente desde el icicle? | Menú contextual que **marca** (más Espacio); el borrado siempre pasa por la confirmación | RF-EXP-9, RF-DEL-1 |
+| 3 | ¿Cómo tratar la Papelera? | Papelera por defecto; segmento «En Papelera» en la barra y opción *Vaciar Papelera…* en el aviso | RF-DEL-9, RF-DEL-10 |
+| 4 | ¿Ficheros grandes? | Ficheros ≥ 1 GB (configurable) como bloques propios marcables; el resto en «Otros ficheros» | RF-SCN-9, RF-EXP-10 |
+
+No quedan preguntas abiertas.

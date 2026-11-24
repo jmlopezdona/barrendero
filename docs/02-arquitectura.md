@@ -1,0 +1,276 @@
+# Barrendero — Documento de arquitectura
+
+> Estado: borrador v0.1 · 2026-11-24 · Requisitos en [01-funcional.md](01-funcional.md)
+
+## 1. Decisiones principales
+
+| # | Decisión | Alternativas descartadas | Motivo |
+|---|---|---|---|
+| ADR-1 | **Tauri 2** (Rust + webview del sistema) | Electron, Flutter, apps nativas separadas | Un solo código para Mac y Windows, binario ~10 MB, Rust para el recorrido masivo del disco |
+| ADR-2 | **Svelte 5 + TypeScript + Vite** para la UI | React | Menos código repetitivo y reactividad fina para animar miles de bloques; se puede revisar antes de empezar |
+| ADR-3 | Icicle dibujado en **Canvas 2D** con capa de accesibilidad en DOM | SVG, WebGL | SVG no aguanta decenas de miles de rectángulos; WebGL es excesivo |
+| ADR-4 | El **árbol vive en Rust** y la UI pide vistas recortadas | Mandar el árbol entero a la UI | 5 M de nodos no caben cómodos en el webview; el recálculo es O(profundidad) en Rust |
+| ADR-5 | Sugerencias con **reglas fijas en TOML** | LLM / agente | Deterministas, sin conexión, privadas y fiables para la etiqueta «Seguro» |
+| ADR-6 | IA solo como explicación opcional y bajo demanda | Agente autónomo | Ver [01-funcional.md §4.9](01-funcional.md) |
+
+## 2. Vista general
+
+```mermaid
+flowchart LR
+  subgraph UI["Webview · Svelte"]
+    Screens["Pantallas<br/>Unidades · Análisis · Explorador · Sugerencias"]
+    DS["Sistema de diseño<br/>tokens + componentes"]
+    Icicle["Icicle (Canvas)"]
+    Store["Stores<br/>foco · selección · marcadas"]
+  end
+
+  subgraph App["src-tauri · capa de app"]
+    Cmd["Comandos IPC"]
+    Ev["Eventos / Channels"]
+    Perm["Permisos y elevación"]
+  end
+
+  subgraph Core["barrendero-core · Rust puro"]
+    Drives["drives"]
+    Scanner["scanner<br/>jwalk / MFT"]
+    Tree["tree (arena)"]
+    Del["delete<br/>papelera / definitivo"]
+    Prot["protected"]
+    Watch["watch (notify)"]
+    Rules["suggest (reglas)"]
+    Cache["cache"]
+    AI["ai (opcional)"]
+  end
+
+  Screens --> Store --> Cmd
+  Cmd --> Drives & Scanner & Del & Rules & AI & Cache
+  Scanner --> Tree
+  Del --> Prot
+  Del --> Tree
+  Watch --> Tree
+  Tree --> Ev --> Store
+  Icicle --> Store
+```
+
+**Regla de dependencias**: `barrendero-core` no conoce Tauri ni la UI. Se puede probar con `cargo test` y reutilizar desde una CLI de depuración.
+
+## 3. Estructura del repositorio
+
+```
+barrendero/
+├── Cargo.toml                 # workspace
+├── crates/
+│   ├── barrendero-core/       # lógica: drives, scanner, tree, delete, rules…
+│   └── barrendero-cli/        # CLI de depuración y benchmarks (scan, dump, bench)
+├── src-tauri/                 # app Tauri: comandos, eventos, permisos, empaquetado
+├── ui/                        # Svelte + Vite
+│   ├── src/lib/design/        # tokens + componentes del sistema de diseño
+│   ├── src/lib/viz/           # icicle (y treemap)
+│   ├── src/lib/ipc/           # cliente tipado + backend simulado (mock)
+│   ├── src/routes/            # pantallas
+│   └── fixtures/              # árboles de ejemplo para desarrollar sin backend
+├── rules/                     # reglas de sugerencias (*.toml)
+├── docs/
+└── openspec/                  # specs y changes
+```
+
+## 4. Núcleo (`barrendero-core`)
+
+### 4.1 `drives`
+
+- Crate `sysinfo` para enumerar discos, con un ajuste por SO:
+  - **macOS**: `statfs` por volumen; se filtran los volúmenes internos de APFS (`/System/Volumes/VM`, `Preboot`, `Update`…) y se presenta `Macintosh HD` una sola vez.
+  - **Windows**: `GetLogicalDrives` + `GetDiskFreeSpaceExW` + `GetVolumeInformationW` (letra, etiqueta, NTFS/FAT32/exFAT, tipo de unidad).
+- Suscripción a montaje/desmontaje (`DiskArbitration` en macOS, `WM_DEVICECHANGE` en Windows) o sondeo cada 5 s como primera versión.
+
+### 4.2 `tree` — modelo de datos
+
+Árbol **en arena** (vectores planos, índices `u32`) para reducir memoria y evitar punteros:
+
+```rust
+pub struct NodeId(u32);
+
+pub struct Node {
+    parent: Option<NodeId>,
+    first_child: Option<NodeId>,
+    next_sibling: Option<NodeId>,
+    name: NameRef,          // offset + longitud en un buffer de nombres compartido
+    own_bytes: u64,         // ficheros sueltos de esta carpeta ("Otros ficheros")
+    total_bytes: u64,       // agregado (own + hijos)
+    files: u32,
+    dirs: u32,
+    kind: Kind,             // Sistema, Documentos, Cachés, Desarrollo, Multimedia, Apps
+    flags: Flags,           // FILE, PROTECTED, UNREADABLE, DELETED, TRASHED, SYMLINK…
+}
+
+pub struct Tree {
+    nodes: Vec<Node>,
+    names: String,
+    root: NodeId,
+    generation: u64,        // sube con cada cambio, la UI lo usa para invalidar
+}
+```
+
+- ~48 bytes por carpeta + nombre ⇒ ~350 MB para 5 M de carpetas (RNF-3). Hay nodos para **carpetas** y para **ficheros grandes** (≥ umbral, 1 GB por defecto; flag `FILE`, sin hijos). El resto de ficheros se suma en `own_bytes` («Otros ficheros»). Incluso un disco lleno de ficheros grandes añade solo unos miles de nodos.
+- **Restar tras borrar** (RF-DEL-4): `subtract(node)` recorre los antepasados restando `total_bytes`, `files` y `dirs`, y marca el nodo `DELETED`. O(profundidad).
+- **Vistas recortadas** para la UI: `view(focus, depth, min_fraction)` devuelve solo los nodos visibles (ancho > ~0,3 % del foco), normalmente < 2.000 aunque el árbol tenga millones.
+- **Clasificación `kind`**: por reglas de ruta (`~/Library/Caches` → Cachés, `~/Movies` → Multimedia, `*.app` → Aplicaciones…) heredadas a los hijos salvo que una regla diga otra cosa.
+
+### 4.3 `scanner`
+
+- **Recorrido paralelo** con `jwalk` (rayon). Cada hilo construye subárboles locales que se fusionan en la arena, evitando un bloqueo global.
+- **Tamaño en disco**:
+  - Unix: `st_blocks * 512`.
+  - Windows: `GetCompressedFileSizeW` (cubre comprimidos y *sparse*); en modo rápido, los atributos de la MFT.
+- **No cruzar volúmenes** (RF-SCN-5): comparar `st_dev` con el de la raíz. En macOS el análisis de `Macintosh HD` empieza en `/` y entra en el volumen de datos por los firmlinks (`/Users`, `/Applications`…), pero **omite `/System/Volumes/Data`** para no duplicar.
+- **Hardlinks** (RF-SCN-6): `HashSet<(dev, inode)>` solo para ficheros con `nlink > 1`. En Windows, `nNumberOfLinks` + `FileIndex`.
+- **Ficheros grandes** (RF-SCN-9): al recorrer, un fichero con tamaño en disco ≥ `ScanOptions.large_file_threshold` crea un nodo `FILE`; si no, se suma a `own_bytes`. Cambiar el umbral requiere reanalizar (o se aplica en el siguiente análisis).
+- **Errores**: permisos denegados → flag `UNREADABLE` y aviso; nunca se aborta.
+- **Progreso** (RF-SCN-2): `bytes_vistos / bytes_usados_según_SO`, emitido como máximo 10 veces por segundo por un `tauri::ipc::Channel`, junto con contadores, ruta actual y top-N provisional.
+- **Cancelación**: `AtomicBool` comprobado por los hilos del recorrido.
+- **Modo rápido NTFS** (RF-SCN-8, fase posterior): leer la MFT con `FSCTL_ENUM_USN_DATA` / lectura directa del volumen (requiere administrador). Detrás del trait `Scanner` para poder intercambiarlo:
+
+```rust
+pub trait Scanner {
+    fn scan(&self, root: &Path, opts: ScanOptions, sink: &dyn ProgressSink, cancel: &AtomicBool) -> Result<Tree>;
+}
+```
+
+### 4.4 `protected`
+
+- Lista por SO (constantes + `rules/protected.toml`): raíces de unidad, carpeta personal, `/System`, `/Library`, `/private`, `/usr`, `/bin`, `/sbin`, `C:\Windows`, `C:\Program Files*`, `C:\ProgramData`, la propia carpeta de la app, etc.
+- `is_protected(path)` normaliza la ruta (resuelve `..`, mayúsculas en Windows, firmlinks) antes de comparar. Se usa en la UI (candado) **y** como guarda obligatoria en `delete` (RF-PRT-2).
+
+### 4.5 `delete`
+
+- **Papelera**: crate `trash`. En macOS se envuelve `NSFileManager.trashItem(at:resultingItemURL:)` vía `objc2` para **guardar la ruta resultante** y poder deshacer moviendo de vuelta; en Windows, `IFileOperation` con `FOFX_RECYCLEONDELETE` y restauración desde la Papelera de reciclaje.
+- **Definitivo**: `remove_dir_all` en un hilo de fondo con progreso.
+- **Resultado** por carpeta: `Ok`, `Partial { bytes_freed, errors }` o `Failed`. Para un borrado parcial se resta solo lo borrado, reanalizando esa subcarpeta concreta (RF-DEL-7).
+- Tras borrar se emite `tree://changed { generation, removed, ancestors_updated }`.
+- **Deshacer** (RF-DEL-6): mover de vuelta desde la Papelera y volver a sumar el subárbol guardado (no se descarta de la arena hasta que se cierra el aviso o pasan N minutos).
+- **Contabilidad de la Papelera** (RF-DEL-9): lo movido a la Papelera se resta del árbol pero se acumula en `trashed_bytes` por unidad, que la UI muestra como segmento propio. El libre real se vuelve a leer del SO tras cada operación (`statfs` / `GetDiskFreeSpaceExW`), de modo que la barra nunca contradice al sistema.
+- **Vaciar Papelera** (RF-DEL-10):
+  - Tamaño: suma de la Papelera de esa unidad (`~/.Trash` para el volumen de arranque, `/Volumes/<X>/.Trashes/<uid>` para externos; `SHQueryRecycleBinW` en Windows).
+  - Vaciado: en macOS, borrado del contenido de esas carpetas (requiere Acceso total al disco; alternativa: `tell application "Finder" to empty trash`, que pide permiso de Automatización y vacía todas las papeleras). En Windows, `SHEmptyRecycleBinW(raíz_unidad, SHERB_NOCONFIRMATION)` tras nuestra propia confirmación.
+  - Al terminar, `trashed_bytes = 0` y se emite `drives://changed`.
+
+### 4.6 `watch`
+
+- Crate `notify` (FSEvents en macOS, `ReadDirectoryChangesW` en Windows), con rebote (*debounce*) de 2 s.
+- Cada evento marca la carpeta como sucia; un trabajador reanaliza solo esa subcarpeta y aplica la diferencia a los antepasados.
+- Si los eventos se desbordan (FSEvents `MustScanSubDirs`), se marca el análisis como desfasado (RF-SYN-2).
+
+### 4.7 `suggest`
+
+- Reglas en `rules/*.toml`, incluidas en el binario y sobrescribibles por el usuario:
+
+```toml
+[[rule]]
+id = "xcode-derived-data"
+os = "macos"
+title = "Xcode DerivedData"
+match = { path = "~/Library/Developer/Xcode/DerivedData" }
+safety = "safe"
+why = "Xcode la regenera en la siguiente compilación."
+
+[[rule]]
+id = "node-modules"
+os = "any"
+title = "node_modules"
+match = { dir_name = "node_modules", sibling = "package.json", older_than_days = 60 }
+safety = "safe"
+group = "Desarrollo"
+```
+
+- Evaluación sobre el árbol en memoria (sin tocar el disco), salvo las reglas de herramientas externas (`docker system df`, `xcrun simctl list`) que se ejecutan con tiempo límite.
+
+### 4.8 `cache`
+
+- Serialización del árbol con `postcard` + `zstd` en el directorio de datos de la app (`~/Library/Application Support/Barrendero`, `%APPDATA%\Barrendero`). Un fichero por unidad, identificado por el UUID del volumen.
+
+### 4.9 `ai` (opcional)
+
+- Trait `Explainer` con implementaciones `ClaudeExplainer` (API de Claude, clave en el llavero del SO: Keychain / Credential Manager) y `OllamaExplainer`.
+- Entrada limitada (ruta, tamaño, ≤ 50 nombres de muestra, histograma de extensiones). Sin contenido de ficheros.
+
+## 5. Capa de app (`src-tauri`)
+
+### 5.1 Comandos IPC
+
+| Comando | Entrada | Salida |
+|---|---|---|
+| `list_drives` | — | `Drive[]` |
+| `start_scan` | `drive_id`, `Channel<ScanEvent>` | `scan_id` |
+| `cancel_scan` | `scan_id` | — |
+| `open_cached_scan` | `drive_id` | `TreeMeta \| null` |
+| `get_view` | `focus`, `depth`, `min_fraction` | `ViewNode[]` (plano, con `parent`, `offset`, `width`) |
+| `get_children` | `node`, `limit` | `NodeSummary[]` |
+| `get_node` | `node` | `NodeDetail` (ruta, tamaño, %, kind, protegida) |
+| `delete_nodes` | `node[]`, `mode` | `DeleteReport` |
+| `undo_delete` | `delete_id` | `DeleteReport` |
+| `get_trash_info` | `drive_id` | `TrashInfo` (total de la Papelera y parte movida por Barrendero) |
+| `empty_trash` | `drive_id` | `EmptyTrashReport` |
+| `copy_path` | `node` | — (al portapapeles) |
+| `reveal_in_file_manager` | `node` | — |
+| `get_suggestions` | — | `Suggestion[]` |
+| `explain_node` | `node` | `Explanation` (solo con IA activada) |
+| `check_permissions` / `open_permission_settings` / `relaunch_elevated` | — | — |
+
+Eventos: `tree://changed`, `drives://changed`, `scan://stale`.
+
+Los tipos se generan para TypeScript con `specta` + `tauri-specta`, así el cliente de la UI está tipado y no se desincroniza.
+
+### 5.2 Permisos
+
+- **macOS**: detectar el Acceso total al disco intentando leer una ruta protegida por TCC (p. ej. `~/Library/Safari`) y abrir `x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles`.
+- **Windows**: comprobar el token de elevación; relanzar con `ShellExecuteW(..., "runas", ...)`.
+
+### 5.3 Ventana
+
+- macOS: `titleBarStyle: "Overlay"` para integrar los semáforos en la cabecera.
+- Windows 11: decoraciones nativas; efecto Mica opcional (`window-vibrancy`).
+
+## 6. Interfaz (`ui/`)
+
+- **Estado**: stores de Svelte (`$state` de runes) para unidad, foco, selección, marcadas, modo de borrado y avisos. **Las marcadas viven solo en la UI** hasta confirmar.
+- **Icicle** (`lib/viz/icicle`):
+  1. Pide `get_view(focus, depth)` y obtiene posiciones relativas ya calculadas en Rust.
+  2. Interpola posiciones y anchos entre vistas (≈ 450 ms, `cubic-bezier(.2,.8,.2,1)`, desactivado con *reduced motion*).
+  3. Dibuja en Canvas con `devicePixelRatio`; las etiquetas solo si el bloque mide > 64 px.
+  4. Detección de clic con búsqueda por fila (array ordenado por `offset`).
+  5. **Capa accesible**: lista de `<button>` invisibles sincronizada con los bloques visibles, para lector de pantalla y teclado (RF-EXP-7).
+  6. **Menú contextual** (RF-EXP-9): menú propio en HTML (no el nativo) para compartir diseño y lógica entre el icicle y la lista; se abre con clic derecho, `Shift+F10` o la tecla de menú. Solo marca, nunca borra.
+- **Treemap** (hito 4): segundo componente en `lib/viz/treemap` que consume el mismo `get_view` y los mismos stores; el selector Icicle / Treemap solo cambia el componente que dibuja.
+- **Backend simulado**: `lib/ipc` expone la misma interfaz con una implementación `mock` que carga `fixtures/*.json`. Permite desarrollar y probar la UI en el navegador sin Tauri (ver [04-diseno-ui.md](04-diseno-ui.md)).
+- **i18n**: `paraglide-js` o diccionarios simples; es / en.
+
+## 7. Pruebas
+
+| Nivel | Herramienta | Qué cubre |
+|---|---|---|
+| Core unitario | `cargo test` + `tempfile` | Tamaños agregados, hardlinks, no cruzar volúmenes, protegidas, restar tras borrar |
+| Core propiedades | `proptest` | «total = own + Σ hijos» tras cualquier secuencia de borrados |
+| Rendimiento | `barrendero-cli bench` + `criterion` | RNF-1 a RNF-4 sobre árboles sintéticos de 1–5 M |
+| UI unitario | `vitest` | Layout del icicle, cálculo de marcadas, reducers de estado |
+| UI visual | Playwright sobre Vite + mock | Capturas por pantalla y estado (regresión visual) |
+| Manual por SO | Checklist en cada change | Comprobación real en el MacBook y en el PC con Windows 11 |
+
+> El *WebDriver* de Tauri no funciona en macOS, por eso las pruebas automáticas de UI se hacen en el navegador con el backend simulado.
+
+## 8. Construcción y distribución
+
+- GitHub Actions con matriz `macos-14` (universal: `aarch64` + `x86_64`) y `windows-latest` (x64 y ARM64) usando `tauri-action`.
+- macOS: firma con *Developer ID* y notarización (requiere cuenta de Apple Developer; sin ella, `.dmg` sin firmar para uso propio).
+- Windows: `.msi` (WiX) y `.exe` (NSIS); firma opcional.
+- Actualizaciones con `tauri-plugin-updater` sobre GitHub Releases.
+
+## 9. Riesgos técnicos
+
+| Riesgo | Impacto | Mitigación |
+|---|---|---|
+| Deshacer desde la Papelera en macOS | Alto | Envolver `trashItem` vía `objc2` y guardar la URL resultante; si falla, Deshacer no se ofrece |
+| Firmlinks y volúmenes APFS mal contados | Medio | Tests con la estructura real de `/`; comparar el total con `df` |
+| Memoria con discos de muchos millones de ficheros | Medio | Arena compacta, nombres en buffer único, benchmark temprano |
+| Rendimiento de `jwalk` en Windows (sin MFT) | Medio | Medir pronto; MFT como change posterior |
+| Lectura de la MFT exige administrador | Bajo | Siempre opcional, con `jwalk` como alternativa |
+| Vaciar la Papelera en macOS sin permisos | Medio | Con Acceso total al disco se borra directamente; sin él, AppleScript a Finder (permiso de Automatización) o abrir la Papelera para que el usuario la vacíe |

@@ -1,0 +1,197 @@
+# Barrendero — Planificación con OpenSpec
+
+> Estado: borrador v0.1 · 2026-11-24
+> Requisitos: [01-funcional.md](01-funcional.md) · Arquitectura: [02-arquitectura.md](02-arquitectura.md) · UI/UX: [04-diseno-ui.md](04-diseno-ui.md)
+
+## 1. Cómo se trabaja
+
+Cada funcionalidad se implementa como un **change de OpenSpec** pequeño, que se puede revisar en una sesión y que deja la app funcionando.
+
+### 1.1 Preparación (hecha el 2026-11-24)
+
+```bash
+openspec init --tools claude --language es    # OpenSpec 1.16
+```
+
+- `openspec/config.yaml` contiene el contexto del proyecto (stack, capacidades, convenciones, enlaces a estos documentos) y reglas por artefacto que aplican lo de este documento: citar `RF-*`, enlazar `design-hifi/` en los changes de UI, pruebas y comprobación manual en ambos SO en `tasks.md`.
+- `.claude/skills/` contiene los comandos de Claude Code:
+
+| Comando | Para qué |
+|---|---|
+| `/openspec-explore` | Pensar o aclarar un change antes de proponerlo |
+| `/openspec-propose <id>` | Crear el change completo (proposal, specs, design, tasks) |
+| `/openspec-update-change` | Revisar un change ya propuesto manteniendo coherentes sus artefactos |
+| `/openspec-apply-change <id>` | Implementar sus tareas |
+| `/openspec-sync-specs` | Pasar las specs del change a `openspec/specs/` sin archivar |
+| `/openspec-archive-change <id>` | Archivar al cumplir la definición de terminado |
+
+Hay más flujos opcionales (`new`, `continue`, `ff`, `verify`, `onboard`…) activables con `openspec config profile`.
+
+### 1.2 Ciclo de cada change (esquema `spec-driven`)
+
+```
+proposal ─▶ specs ─▶ design ─▶ tasks ─▶ implementar ─▶ validar ─▶ archivar
+```
+
+| Paso | Contenido | Fuente |
+|---|---|---|
+| `proposal.md` | Por qué, qué cambia, impacto. Cita los `RF-*` que cubre | 01-funcional |
+| `specs/<capacidad>/spec.md` | Requisitos `ADDED` / `MODIFIED` con escenarios *WHEN / THEN* | 01-funcional |
+| `design.md` | Decisiones técnicas del change; para UI, enlace a la mesa del canvas y estados | 02-arquitectura, 04-diseno-ui |
+| `tasks.md` | Lista de tareas marcables, incluidas pruebas y la comprobación en ambos SO | — |
+
+```bash
+# En Claude Code
+/openspec-propose add-drive-listing
+/openspec-apply-change add-drive-listing
+/openspec-archive-change add-drive-listing   # fusiona las specs en openspec/specs/
+
+# Por CLI
+openspec list                                # changes activos
+openspec validate add-drive-listing --strict
+openspec view                                # panel interactivo
+```
+
+### 1.3 Definición de terminado
+
+Un change solo se archiva cuando:
+
+1. `openspec validate <change> --strict` pasa.
+2. `cargo test`, `cargo clippy -D warnings`, `vitest` y las capturas de Playwright pasan en CI.
+3. Se ha probado **a mano en el MacBook y en el PC con Windows 11** (checklist en `tasks.md`).
+4. Las pantallas afectadas coinciden con su mesa del canvas en todos los estados (vacío, cargando, error, datos extremos).
+5. Si toca borrado: test que demuestra que una ruta protegida es rechazada por el backend.
+6. **`docs/` refleja lo implementado.** Si el change ha alterado requisitos, arquitectura, planificación o diseño, los documentos afectados se han actualizado en el mismo change (listados en la sección «Impacto en docs/» de su `design.md`), y el change aparece como hecho en la tabla de hitos de este documento.
+
+> Estas reglas están codificadas en `openspec/config.yaml`: cada `design.md` incluye «Impacto en docs/», cada `tasks.md` incluye una tarea por documento afectado y una revisión final de `docs/`, y al implementar cualquier desviación se documenta en el momento.
+
+### 1.4 Ejemplo de spec dentro de un change
+
+```markdown
+## ADDED Requirements
+
+### Requirement: Recalcular tamaños tras borrar
+El sistema SHALL restar el tamaño de cada carpeta borrada a todos sus antepasados sin volver a analizar el disco.
+
+#### Scenario: Borrar una subcarpeta
+- **WHEN** el usuario mueve a la Papelera `~/Library/Developer/Xcode/DerivedData` (41,2 GB)
+- **THEN** `Developer`, `Library`, `jomalopez`, `Users` y la raíz reducen su tamaño en 41,2 GB
+- **AND** el espacio libre mostrado aumenta en 41,2 GB
+- **AND** el icicle anima el cambio en menos de 500 ms
+```
+
+## 2. Hitos y changes
+
+Los identificadores de change siguen la convención `verbo-objeto` en kebab-case. Tamaño: **S** ≈ 1 sesión, **M** ≈ 2–3, **L** ≈ 4+.
+
+### Hito 0 · Fundaciones
+
+| # | Change | Capacidad | Cubre | Tamaño |
+|---|---|---|---|---|
+| 0.1 | `setup-project-skeleton` | — (`--skip-specs`) | Workspace Cargo, `barrendero-core`, `src-tauri`, `ui/` Svelte, CI con lint y tests en macOS + Windows, backend simulado vacío | M |
+| 0.2 | `add-design-tokens` | `design-system` | Tokens (color, tipo, espacio, radio, movimiento) y temas; fuentes incluidas | S |
+| 0.3 | `add-base-components` | `design-system` | Botones, checkbox, radio, barras, badge, chip, tarjeta, banner, toast, diálogo, breadcrumbs, catálogo `/catalog` | M |
+
+**Resultado**: app vacía que arranca en ambos SO, con catálogo de componentes revisable.
+
+### Hito 1 · MVP de solo lectura
+
+| # | Change | Capacidad | Cubre | Tamaño |
+|---|---|---|---|---|
+| 1.1 | `add-drive-listing` | `drive-listing` | RF-DRV-1..4 · pantalla Unidades | S |
+| 1.2 | `add-scan-engine` | `disk-scan` | RF-SCN-1, 5, 6, 7, 9 · árbol en arena con ficheros grandes, `barrendero-cli scan` y bench | L |
+| 1.3 | `add-scan-progress` | `disk-scan` | RF-SCN-2..4 · pantalla Analizando, cancelar, parciales | M |
+| 1.4 | `add-icicle-explorer` | `folder-explorer` | RF-EXP-1..3, 5, 10 · `get_view`, icicle Canvas, foco, breadcrumbs, leyenda, bloques de fichero | L |
+| 1.5 | `add-folder-panel` | `folder-explorer` | RF-EXP-4, 6, 7, 9 · panel de detalle, lista de hijos, menú contextual (Mostrar en Finder/Explorador, Copiar ruta), teclado | M |
+
+**Resultado**: se puede analizar un disco y explorarlo. Primer hito útil de verdad.
+
+### Hito 2 · Borrado seguro
+
+| # | Change | Capacidad | Cubre | Tamaño |
+|---|---|---|---|---|
+| 2.1 | `add-protected-paths` | `protected-paths` | RF-PRT-1, 2 · candado en UI, guarda en backend | S |
+| 2.2 | `add-deletion-cart` | `folder-deletion` | RF-DEL-1, 2, 8 · marcar desde lista, menú contextual y Espacio; panel «Para borrar»; «libre tras borrar» | M |
+| 2.3 | `add-folder-deletion` | `folder-deletion` | RF-DEL-3, 4, 5, 7, 9 · diálogo, Papelera / definitivo, recálculo animado, fallos parciales, segmento «En Papelera» | L |
+| 2.4 | `add-undo-delete` | `folder-deletion` | RF-DEL-6 · deshacer desde la Papelera en ambos SO | M |
+| 2.5 | `add-empty-trash` | `folder-deletion` | RF-DEL-10 · tamaño de la Papelera por unidad y «Vaciar Papelera…» con confirmación | S |
+
+**Resultado**: el flujo completo del concepto funciona. Versión 0.1 para uso propio.
+
+### Hito 3 · Robustez y distribución
+
+| # | Change | Capacidad | Cubre | Tamaño |
+|---|---|---|---|---|
+| 3.1 | `add-release-pipeline` | — (`--skip-specs`) | Builds `.dmg` / `.msi` en CI, firma, updater | M |
+| 3.2 | `add-permissions-onboarding` | `permissions` | RF-PER-1, 2 · aviso en Unidades, abrir Ajustes, relanzar elevado | S |
+| 3.3 | `add-scan-cache` | `scan-cache` | RF-CCH-1, 2, RF-DRV-5 · «Ver último análisis» | M |
+| 3.4 | `add-fs-sync` | `fs-sync` | RF-SYN-1, 2 · vigilancia de cambios externos | M |
+| 3.5 | `add-i18n-english` | — | RNF-9 | S |
+
+### Hito 4 · Valor añadido
+
+| # | Change | Capacidad | Cubre | Tamaño |
+|---|---|---|---|---|
+| 4.1 | `add-cleanup-suggestions` | `cleanup-suggestions` | RF-SUG-1..4 · motor de reglas + pantalla Sugerencias | L |
+| 4.2 | `add-treemap-view` | `folder-explorer` | RF-EXP-8 · selector Icicle / Treemap con estado compartido | M |
+| 4.3 | `add-ntfs-fast-scan` | `disk-scan` | RF-SCN-8 · lectura de la MFT | L |
+| 4.4 | `add-ai-folder-explain` | `ai-explain` | RF-AI-1..3 · opcional | M |
+
+### Dependencias
+
+```mermaid
+flowchart LR
+  A[0.1 skeleton] --> B[0.2 tokens] --> C[0.3 componentes]
+  A --> D[1.1 unidades]
+  A --> E[1.2 motor de análisis]
+  C --> D
+  E --> F[1.3 progreso]
+  D --> F
+  F --> G[1.4 icicle]
+  G --> H[1.5 panel]
+  H --> I[2.1 protegidas] --> J[2.2 marcar] --> K[2.3 borrar] --> L[2.4 deshacer]
+  K --> T[2.5 vaciar Papelera]
+  K --> M[3.1 release]
+  E --> N[3.3 caché]
+  K --> O[3.4 sync]
+  K --> P[4.1 sugerencias]
+  G --> Q[4.2 treemap]
+  E --> R[4.3 MFT]
+  H --> S[4.4 IA]
+```
+
+**Trabajo en paralelo posible**: 0.2–0.3 (diseño) con 1.2 (motor en Rust); 3.3 con el hito 2; 4.3 en cualquier momento tras 1.2.
+
+## 3. Capacidades (specs) resultantes
+
+Al archivar los changes, `openspec/specs/` contendrá:
+
+```
+openspec/specs/
+├── design-system/
+├── drive-listing/
+├── disk-scan/
+├── folder-explorer/
+├── protected-paths/
+├── folder-deletion/
+├── permissions/
+├── scan-cache/
+├── fs-sync/
+├── cleanup-suggestions/
+└── ai-explain/
+```
+
+## 4. Riesgos de planificación
+
+| Riesgo | Mitigación |
+|---|---|
+| 1.2 y 1.4 son L y bloquean todo | Hacer primero un *spike* de rendimiento en `barrendero-cli` sobre el disco real de ambas máquinas antes de cerrar el `design.md` de 1.2 |
+| Deshacer en macOS (2.4) puede no ser viable con la API pública | Si no lo es, se archiva 2.4 reduciendo el alcance a «abrir la Papelera» y se actualiza RF-DEL-6 |
+| Diferencias de comportamiento entre SO detectadas tarde | Checklist de prueba manual en ambos SO en cada change; CI con matriz desde 0.1 |
+| El diseño cambia a mitad de implementación | Cerrar la mesa hi-fi de cada pantalla antes de proponer el change que la implementa (ver 04-diseno-ui §5) |
+
+## 5. Siguiente paso
+
+1. ~~Cerrar las preguntas abiertas~~ → hecho, ver [01-funcional.md §7](01-funcional.md).
+2. Instalar Rust (`rustup`) en el Mac y el PC.
+3. ~~`openspec init`~~ → hecho. Siguiente: `/openspec-propose setup-project-skeleton`.

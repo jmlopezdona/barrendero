@@ -1,0 +1,95 @@
+# AGENTS.md
+
+Instrucciones para agentes de IA que desarrollan Barrendero. Léelo entero antes de tocar nada.
+
+## El proyecto en una línea
+
+App de escritorio (Tauri 2: núcleo en Rust + UI en Svelte 5) para macOS 13+ y Windows 11 que muestra en un icicle qué carpetas ocupan cada unidad y permite borrarlas, recalculando los tamaños sin reanalizar.
+
+## Fuentes de verdad
+
+Lee lo que corresponda **antes** de proponer o implementar. No contradigas estos documentos sin actualizarlos (ver «Documentación viva»).
+
+| Documento | Úsalo para |
+|---|---|
+| `docs/01-funcional.md` | Requisitos `RF-*` / `RNF-*` y decisiones de producto cerradas (§7). No reabras esas decisiones |
+| `docs/02-arquitectura.md` | Módulos, modelo de datos, comandos IPC, pruebas, distribución |
+| `docs/03-planificacion.md` | Orden de los changes, dependencias, definición de terminado (§1.3) |
+| `docs/04-diseno-ui.md` | Tokens, componentes, estados obligatorios por pantalla, accesibilidad |
+| `docs/design-hifi/` | Diseño validado: la UI tiene que coincidir con estas capturas |
+| `openspec/config.yaml` | Contexto y reglas que se aplican a cada change |
+
+## Flujo de trabajo: OpenSpec
+
+Todo trabajo funcional va en un **change de OpenSpec**. No implementes funcionalidades fuera de un change.
+
+1. Elige el siguiente change de `docs/03-planificacion.md` cuyas dependencias estén archivadas. Usa exactamente su id (p. ej. `add-drive-listing`).
+2. Proponlo con `/openspec-propose <id>` (o la skill `openspec-propose`). Si hay dudas de alcance, primero `/openspec-explore`.
+3. Implementa con `/openspec-apply-change <id>`, tarea a tarea, marcándolas solo cuando sus pruebas pasan.
+4. Valida con `openspec validate <id> --strict`.
+5. Archiva con `/openspec-archive-change <id>` solo cuando se cumpla la definición de terminado. Los changes de infraestructura sin specs se archivan con `--skip-specs`.
+
+Las reglas por artefacto de `openspec/config.yaml` son obligatorias: citar `RF-*`, sección «Impacto en docs/» en `design.md`, pruebas y comprobación manual en ambos SO en `tasks.md`.
+
+## Documentación viva
+
+`docs/` debe reflejar siempre lo implementado.
+
+- Si implementar un change cambia un requisito, un comando IPC, el modelo de datos, la planificación o un estado de UI, **actualiza el documento en ese mismo momento** y anótalo en «Impacto en docs/» del `design.md`.
+- Si cambia el diseño visual, actualiza también el canvas y vuelve a exportar las capturas afectadas a `docs/design-hifi/`.
+- Al archivar, marca el change como hecho en la tabla de hitos de `docs/03-planificacion.md`.
+- Mantén `README.md` al día cuando cambien los comandos de desarrollo o el estado del proyecto.
+
+## Idioma y nombres
+
+- **Español** para documentación, artefactos de OpenSpec, textos de la UI y mensajes al usuario. Cuida tildes y signos (¿ ¡ « »).
+- **Inglés** para nombres de carpetas y ficheros de código, identificadores, comentarios de código y mensajes de commit. Los encabezados estructurales de OpenSpec y las palabras SHALL/MUST también van en inglés.
+- Formato numérico de la UI: `41,2 GB` en español, `41.2 GB` en inglés; GB decimales.
+
+## Arquitectura: reglas que no se rompen
+
+- `crates/barrendero-core` es Rust puro: **no depende de Tauri ni de la UI**. Toda la lógica va ahí y se prueba con `cargo test`.
+- `src-tauri` solo expone comandos y eventos, gestiona permisos y empaqueta.
+- El árbol de carpetas vive en Rust (arena con índices `u32`). La UI nunca recibe el árbol entero, sino vistas recortadas (`get_view`).
+- Tras borrar se restan tamaños a los antepasados (O(profundidad)); **nunca se reanaliza el disco** para actualizar la vista.
+- Los tipos de IPC se generan con `specta` / `tauri-specta`; no escribas a mano tipos TypeScript que dupliquen los de Rust.
+- En la UI, ningún color, tamaño ni duración escritos a mano: todo sale de `ui/src/lib/design/tokens.json`. Un valor nuevo se añade primero a los tokens y al catálogo `/catalog`.
+- La UI se desarrolla primero contra el backend simulado (`ui/src/lib/ipc/mock` + `ui/fixtures/`) y después se conecta a Tauri.
+
+## Seguridad del borrado (crítico)
+
+Esta app borra ficheros de usuarios. Trátalo con el máximo cuidado.
+
+- Ningún borrado sin confirmación explícita del usuario en la UI. El menú contextual **solo marca**, nunca borra.
+- Las rutas protegidas (`docs/01-funcional.md` RF-PRT-1) se comprueban **siempre en el backend** antes de borrar, aunque la UI ya lo impida. Normaliza la ruta antes de comparar.
+- La Papelera es el modo por defecto. El borrado definitivo debe ser una elección explícita.
+- Todo change que toque borrado necesita un test que demuestre que una ruta protegida es rechazada.
+- **En desarrollo y en pruebas, borra solo dentro de directorios temporales** (`tempfile`). Nunca ejecutes borrados contra rutas reales del usuario, ni para probar.
+
+## Privacidad
+
+- Sin telemetría ni llamadas de red, salvo `ai-explain` cuando el usuario lo activa.
+- Los fixtures que vengan de discos reales se anonimizan (`barrendero-cli dump --anonymize`) antes de entrar en el repo.
+
+## Plataformas
+
+Todo debe funcionar igual en **macOS** y **Windows 11**. Cuando el comportamiento difiere (Papelera, permisos, rutas, atajos, textos), cúbrelo en specs y pruebas para ambos. Diferencias clave en `docs/04-diseno-ui.md` §2.8 y `docs/02-arquitectura.md` §4.
+
+Ojo con: firmlinks de APFS (`/System/Volumes/Data`), hardlinks, no cruzar volúmenes, «Acceso total al disco» en macOS, elevación de administrador en Windows.
+
+## Comandos
+
+> El proyecto aún no tiene código. Esta sección se completa en el change `setup-project-skeleton`.
+
+```bash
+openspec list                     # changes en curso
+openspec validate <id> --strict   # validar un change
+openspec view                     # panel interactivo
+```
+
+## Al terminar una tarea
+
+- Las pruebas pasan (`cargo test`, `cargo clippy -D warnings`, `vitest`, capturas visuales según corresponda).
+- La tarea está marcada en `tasks.md` y no hay tareas marcadas cuyas pruebas fallen.
+- `docs/` y `README.md` reflejan lo hecho.
+- Informa con honestidad: qué está hecho y verificado, qué no, y qué queda por probar a mano en cada SO.

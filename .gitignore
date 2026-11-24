@@ -1,0 +1,40 @@
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Rust
+/target/
+**/target/
+
+# Node / UI
+node_modules/
+ui/dist/
+ui/.svelte-kit/
+*.tsbuildinfo
+.vite/
+
+# Tauri
+src-tauri/gen/schemas/
+
+# Tests
+coverage/
+test-results/
+playwright-report/
+
+# Editors
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+
+# Claude Code: personal settings (shared skills in .claude/skills are committed)
+.claude/settings.local.json
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log

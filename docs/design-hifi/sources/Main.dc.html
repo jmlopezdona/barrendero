@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Barrendero · Unidades</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#111317}
+a{color:#F5B544}a:hover{color:#FFD27A}
+</style>
+</helmet>
+<div style="width: 100%; min-height: 800px; box-sizing: border-box; background: #111317; color: #E8EAED; font-family: Inter, system-ui, sans-serif; padding: 40px 48px 56px; display: flex; flex-direction: column; gap: 32px;">
+
+  <header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;">
+    <div style="display: flex; align-items: center; gap: 14px;">
+      <div style="width: 44px; height: 44px; border-radius: 12px; background: #F5B544; display: flex; align-items: center; justify-content: center;">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#111317" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 3 11 11"></path><path d="M11 11c-2-1-5 0-6 2l-2 7c3 0 6-1 8-3"></path><path d="M11 11c1 2 0 5-2 6"></path><path d="M6 19l2-3"></path></svg>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 2px;">
+        <h1 style="margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em;">Barrendero</h1>
+        <p style="margin: 0; font-size: 14px; color: #9AA0A6;">Elige una unidad para ver qué carpetas ocupan el espacio</p>
+      </div>
+    </div>
+    <div style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #9AA0A6;">
+      <span style="font-family: 'JetBrains Mono', monospace;">{{platformLabel}}</span>
+    </div>
+  </header>
+
+  <section aria-label="Permisos" style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; padding: 18px 20px; border-radius: 12px; background: #1E1A12; border: 1px solid #4A3B1C;">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F5B544" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>
+    <div style="flex: 999 1 420px; display: flex; flex-direction: column; gap: 4px; min-width: 0;">
+      <strong style="font-size: 15px; font-weight: 600; color: #F7E3B8;">{{bannerTitle}}</strong>
+      <span style="font-size: 14px; color: #C9BFA8; line-height: 1.45;">{{bannerText}}</span>
+    </div>
+    <button type="button" style="flex: 0 0 auto; min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid #6B5528; background: transparent; color: #F7E3B8; font: 600 14px Inter, sans-serif; cursor: pointer;">{{bannerAction}}</button>
+  </section>
+
+  <section aria-label="Unidades" style="display: flex; flex-direction: column; gap: 16px;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: #9AA0A6;">Unidades</h2>
+    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px;">
+      <sc-for list="{{drives}}" as="d" hint-placeholder-count="3">
+        <article style="display: flex; flex-direction: column; gap: 18px; padding: 22px; border-radius: 14px; background: #1A1D23; border: 1px solid #2A2E36;">
+          <div style="display: flex; align-items: center; gap: 14px;">
+            <div style="width: 44px; height: 44px; border-radius: 10px; background: #23272F; display: flex; align-items: center; justify-content: center; flex: 0 0 auto;">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#C3C8CF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"></rect><path d="M3 14h18"></path><circle cx="17" cy="16.5" r="0.6"></circle></svg>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0;">
+              <h3 style="margin: 0; font-size: 17px; font-weight: 600;">{{d.name}}</h3>
+              <span style="font-size: 13px; color: #9AA0A6;">{{d.sub}}</span>
+            </div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 8px;">
+            <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px;">
+              <span style="font-size: 26px; font-weight: 700; letter-spacing: -0.02em;">{{d.pctLabel}}</span>
+              <span style="font-size: 13px; color: #9AA0A6; font-family: 'JetBrains Mono', monospace;">{{d.usedLabel}} / {{d.totalLabel}}</span>
+            </div>
+            <div role="img" aria-label="{{d.aria}}" style="height: 10px; border-radius: 6px; background: #2A2E36; overflow: hidden; display: flex;">
+              <div style="height: 100%; width: {{d.pct}}%; background: {{d.barColor}}; border-radius: 6px;"></div>
+            </div>
+            <div style="display: flex; justify-content: space-between; gap: 8px; font-size: 13px;">
+              <span style="color: {{d.freeColor}}; font-weight: 500;">{{d.freeLabel}} libres</span>
+              <span style="color: #9AA0A6;">{{d.last}}</span>
+            </div>
+          </div>
+
+          <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+            <a href="Scan.dc.html" style="flex: 1 1 auto; min-height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 10px; background: #F5B544; color: #111317; font-weight: 600; font-size: 14px; text-decoration: none;">Analizar</a>
+            <sc-if value="{{d.hasPrev}}" hint-placeholder-val="{{ true }}">
+              <a href="Explorer.dc.html" style="flex: 1 1 auto; min-height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 10px; border: 1px solid #3A3F49; color: #E8EAED; font-weight: 500; font-size: 14px; text-decoration: none;">Ver último análisis</a>
+            </sc-if>
+          </div>
+        </article>
+      </sc-for>
+    </div>
+  </section>
+
+  <p style="margin: 0; font-size: 13px; color: #9AA0A6;">Los porcentajes vienen del sistema de ficheros y se muestran al instante; el análisis de carpetas empieza solo cuando pulsas «Analizar».</p>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"platform":{"editor":"enum","options":["macOS","Windows"],"default":"macOS"},"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  fmt(g) {
+    if (g >= 1000) return (g / 1000).toFixed(1).replace('.', ',') + ' TB';
+    if (g >= 100) return Math.round(g) + ' GB';
+    return g.toFixed(1).replace('.', ',') + ' GB';
+  }
+  renderVals() {
+    const win = (this.props.platform ?? 'macOS') === 'Windows';
+    const raw = win ? [
+      { name: 'Windows (C:)', sub: 'NVMe interno · NTFS', total: 476.3, used: 431.8, last: 'Analizado hace 5 días', hasPrev: true },
+      { name: 'Datos (D:)', sub: 'Disco duro · NTFS', total: 1863, used: 1104, last: 'Sin analizar', hasPrev: false },
+      { name: 'USB (E:)', sub: 'Extraíble · FAT32', total: 57.6, used: 12.1, last: 'Sin analizar', hasPrev: false }
+    ] : [
+      { name: 'Macintosh HD', sub: 'SSD interno · APFS', total: 994.7, used: 782.3, last: 'Analizado hace 2 días', hasPrev: true },
+      { name: 'Samsung T7', sub: 'SSD externo · exFAT', total: 1000.2, used: 640.5, last: 'Sin analizar', hasPrev: false },
+      { name: 'Backups', sub: 'Unidad de red · SMB', total: 3998, used: 2710, last: 'Sin analizar', hasPrev: false }
+    ];
+    const drives = raw.map((d) => {
+      const pct = (d.used / d.total) * 100;
+      const warn = pct > 85;
+      return {
+        ...d,
+        pct: pct.toFixed(1),
+        pctLabel: Math.round(pct) + ' %',
+        usedLabel: this.fmt(d.used),
+        totalLabel: this.fmt(d.total),
+        freeLabel: this.fmt(d.total - d.used),
+        barColor: warn ? '#F08A3C' : '#5B9BF8',
+        freeColor: warn ? '#F6A66A' : '#C3C8CF',
+        aria: Math.round(pct) + ' por ciento usado'
+      };
+    });
+    return {
+      drives,
+      platformLabel: win ? 'Windows 11' : 'macOS',
+      bannerTitle: win ? 'Reinicia como administrador para el análisis rápido' : 'Concede «Acceso total al disco» a Barrendero',
+      bannerText: win
+        ? 'Con permisos de administrador Barrendero lee la tabla MFT de NTFS directamente: C: se analiza en segundos en lugar de minutos.'
+        : 'Sin este permiso macOS oculta parte de ~/Library, Mail y Mensajes, y el análisis se queda corto en el espacio usado.',
+      bannerAction: win ? 'Reiniciar como administrador' : 'Abrir Ajustes del Sistema'
+    };
+  }
+}
+</script>
+</body>
+</html>

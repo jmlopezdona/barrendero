@@ -1,0 +1,43 @@
+# Diseño de alta fidelidad (nivel 2) · v0.1
+
+Instantánea del [canvas «Barrendero — UI/UX»](https://claude.ai/artifact/X3ppyBxynjZQefJi9DgsVQ) **validada el 2026-11-24**. Incorpora las decisiones de producto de [01-funcional.md §7](../01-funcional.md) y sustituye al concepto inicial (disponible en el historial de versiones del canvas) como referencia para implementar.
+
+## Flujo principal
+
+| # | Pantalla | Captura |
+|---|---|---|
+| 1 | Unidades (macOS) | ![](01-unidades-macos.png) |
+| 1 | Unidades (Windows) | ![](01-unidades-windows.png) |
+| 2 | Analizando | ![](02-analizando.png) |
+| 3 | Explorador · estado inicial | ![](03-explorador.png) |
+| 4 | Sugerencias (macOS) | ![](04-sugerencias-macos.png) |
+| 4 | Sugerencias (Windows) | ![](04-sugerencias-windows.png) |
+
+## Explorador · estados
+
+| # | Estado | Requisitos | Captura |
+|---|---|---|---|
+| 3.1 | Carpetas marcadas | RF-DEL-1, 2 · RF-EXP-5 | ![](03.1-marcadas.png) |
+| 3.2 | Menú contextual (con IA activada) | RF-EXP-9 · RF-AI-1 | ![](03.2-menu-contextual.png) |
+| 3.3 | Confirmar borrado | RF-DEL-3 | ![](03.3-confirmar.png) |
+| 3.4 | Tras mover a la Papelera: segmento «En Papelera», Deshacer y Vaciar | RF-DEL-4, 6, 9, 10 | ![](03.4-tras-papelera.png) |
+| 3.5 | Vaciar Papelera | RF-DEL-10 | ![](03.5-vaciar-papelera.png) |
+| 3.6 | Tras eliminar definitivamente | RF-DEL-4 | ![](03.6-tras-definitivo.png) |
+| 3.7 | Ficheros grandes (≥ 1 GB) | RF-SCN-9 · RF-EXP-10 | ![](03.7-ficheros-grandes.png) |
+| 3.8 | Windows · Papelera de reciclaje | RNF-8 · 04-diseno-ui §2.8 | ![](03.8-windows-papelera.png) |
+
+## Sistema de diseño
+
+Tokens (color, tipografía, espaciado, radios, movimiento) y catálogo de componentes con sus variantes: [05-sistema-de-diseno.png](05-sistema-de-diseno.png). Es la referencia visual de los changes `add-design-tokens` y `add-base-components` ([03-planificacion.md](../03-planificacion.md)).
+
+## Pendiente para cerrar el nivel 2
+
+Según [04-diseno-ui.md §3](../04-diseno-ui.md), faltan:
+
+- Estados de Unidades (sin permisos, unidad desconectada…), Analizando (cancelando, error) y Sugerencias (vacía, herramienta externa no disponible).
+- Primer arranque y Ajustes.
+- Tema claro.
+
+## Ficheros fuente
+
+`sources/` contiene los `.dc.html` y el `canvas.json` exactos del canvas. Los datos de ejemplo cuadran entre pantallas: en macOS, 776 GB en uso + 6,8 GB en la Papelera = 212 GB libres; en Windows, 44,5 GB libres. Sirven como base para los fixtures del backend simulado ([04-diseno-ui.md §4, nivel 3](../04-diseno-ui.md)).

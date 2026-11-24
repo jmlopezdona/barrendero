@@ -1,0 +1,215 @@
+# Barrendero — Sistema de diseño y estrategia de maquetación
+
+> Estado: borrador v0.1 · 2026-11-24
+> Punto de partida: [canvas conceptual «Barrendero — UI/UX»](https://claude.ai/artifact/X3ppyBxynjZQefJi9DgsVQ) (Unidades, Analizando, Explorador, Sugerencias)
+
+## 1. Principios
+
+1. **El tamaño es la interfaz.** Lo grande se ve grande: el ancho de cada bloque transmite el dato antes que cualquier número.
+2. **Primero ver, luego actuar.** Marcar no borra; siempre se muestra cuánto se liberará antes de confirmar.
+3. **Seguro por defecto.** Papelera por defecto, candado en lo protegido, confirmación con la lista de rutas.
+4. **Respuesta inmediata.** Cada acción se refleja en < 100 ms; los cambios de tamaño se animan para que se entienda qué ha pasado.
+5. **Nativa en ambos SO.** Mismo diseño, pero con las convenciones de cada plataforma (atajos, nombres «Papelera» / «Papelera de reciclaje», «Finder» / «Explorador de archivos»).
+
+## 2. Sistema de diseño
+
+### 2.1 Organización de los tokens
+
+Una única fuente, `ui/src/lib/design/tokens.json` (formato W3C Design Tokens), desde la que un script genera:
+
+- `tokens.css` → variables CSS (`--bz-*`) para los componentes.
+- `tokens.ts` → constantes para el Canvas del icicle, que no puede leer variables CSS de forma eficiente.
+
+Tres capas:
+
+| Capa | Ejemplo | Uso |
+|---|---|---|
+| **Primitivos** | `gray.900 = #111317`, `amber.400 = #F5B544` | Solo se usan dentro de los tokens |
+| **Semánticos** | `bg.canvas`, `bg.surface`, `text.secondary`, `accent`, `danger` | Componentes y pantallas |
+| **De dominio** | `kind.cache`, `kind.dev`, `usage.used`, `usage.marked`, `usage.free` | Visualizaciones |
+
+### 2.2 Color (tema oscuro, valores del concepto)
+
+| Token semántico | Valor | Uso |
+|---|---|---|
+| `bg.canvas` | `#111317` | Fondo de ventana |
+| `bg.sunken` | `#0C0E11` | Fondo del icicle, rutas |
+| `bg.surface` | `#1A1D23` | Tarjetas y paneles |
+| `bg.raised` | `#23272F` | Elemento activo, hover |
+| `border.default` | `#2A2E36` | Bordes de tarjeta |
+| `border.strong` | `#3A3F49` | Botones secundarios |
+| `text.primary` | `#E8EAED` | Texto principal |
+| `text.secondary` | `#9AA0A6` | Texto secundario (≥ 4,5:1 sobre `bg.canvas` y `bg.surface`) |
+| `accent` | `#F5B544` | Acción principal, lo marcado, la marca |
+| `accent.surface` / `accent.border` | `#1E1A12` / `#4A3B1C` | Panel «Para borrar», avisos |
+| `danger` | `#F07167` | Eliminar definitivamente |
+| `success` | `#1F7A55` | Confirmaciones en el toast |
+
+**Colores por tipo de contenido** (`kind.*`), elegidos para diferenciarse también en luminosidad y con texto oscuro `#0B0D10` encima:
+
+| Tipo | Color |
+|---|---|
+| Sistema | `#8A919C` |
+| Documentos | `#E879A6` |
+| Cachés | `#F08A3C` |
+| Desarrollo | `#5B9BF8` |
+| Multimedia | `#A78BFA` |
+| Aplicaciones | `#34C3B0` |
+
+**Barra de la unidad** (`usage.*`): `usage.used = #5B9BF8`, `usage.trash = #6B717A` con rayado fino (ocupa espacio pero ya está en la Papelera), `usage.marked = accent` rayado, `usage.free = #262A31`. El orden es siempre usado → en Papelera → marcado → libre.
+
+**Marcado para borrar**: rayado diagonal del color del tipo con `accent` (`repeating-linear-gradient(135deg, …)`). No depende solo del color, así que también lo distinguen las personas con daltonismo.
+
+**Tema claro**: se define en el change `add-design-tokens` con los mismos semánticos; la app sigue la preferencia del sistema. El oscuro es el de referencia.
+
+### 2.3 Tipografía
+
+- **Inter** (interfaz) y **JetBrains Mono** (tamaños, rutas, contadores), **incluidas en la app** (la app funciona sin conexión; nada de Google Fonts).
+- Números siempre en monoespaciada con cifras tabulares para que no «bailen» al recalcular.
+
+| Estilo | Tamaño / peso | Uso |
+|---|---|---|
+| `display` | 40 / 700 mono | Porcentaje de análisis, total seleccionado |
+| `title-1` | 28 / 700 | Título de pantalla |
+| `title-2` | 20 / 600 | Título de diálogo, nombre de la selección |
+| `body` | 14 / 400 | Texto general |
+| `label` | 13 / 500 | Etiquetas, leyendas |
+| `overline` | 13 / 600, mayúsculas, +0,08 em | Encabezados de sección |
+| `mono-sm` | 12–13 / 400 mono | Rutas y tamaños |
+
+Formato numérico según el idioma: `41,2 GB` en español, `41.2 GB` en inglés; GB decimales (como Finder y el Explorador de Windows 11).
+
+### 2.4 Espaciado, radios, elevación y movimiento
+
+- **Espaciado**: escala de 4 px → `4, 8, 12, 16, 20, 24, 32, 40, 48`.
+- **Radios**: `6` (bloques del icicle), `8` (controles pequeños), `10` (botones), `12–14` (tarjetas), `16` (diálogos), `999` (chips).
+- **Elevación**: solo para lo que flota (toast, diálogo): `0 12px 32px rgba(0,0,0,.45)`.
+- **Movimiento**:
+  - `motion.resize = 450ms cubic-bezier(.2,.8,.2,1)` → cambios de tamaño (icicle, barras).
+  - `motion.fast = 150ms` → hover y foco.
+  - Con «reducir movimiento» activo, las transiciones de tamaño pasan a 0 ms.
+- **Áreas de clic** ≥ 44 px (≥ 36 px en controles secundarios dentro de listas densas).
+
+### 2.5 Iconos
+
+**Lucide** (`lucide-svelte`): trazo de 2 px, coherente con los iconos del concepto. Ningún emoji en la interfaz.
+
+### 2.6 Inventario de componentes
+
+| Componente | Variantes / estados | Aparece en |
+|---|---|---|
+| `Button` | primary, secondary, ghost, danger · hover, focus, disabled, loading | Todas |
+| `IconButton` | ghost, outline · requiere `aria-label` | Explorador, toast |
+| `Checkbox`, `Radio` | normal, marcado, deshabilitado, indeterminado (checkbox) | Explorador, Sugerencias, diálogo |
+| `UsageBar` | simple (unidad) · apilada usado / en Papelera / marcado / libre · aviso > 85 % | Unidades, Explorador |
+| `ContextMenu` | elementos con atajo, separador, elemento deshabilitado, elemento opcional (IA) | Icicle, lista |
+| `ProgressBar` | determinada con brillo animado | Analizando |
+| `Badge` | seguro, revisar, protegida | Sugerencias, Explorador |
+| `Chip` | eliminable | Panel «Para borrar» |
+| `Card` | surface, accent | Todas |
+| `Banner` | aviso (permisos), info | Unidades, Analizando |
+| `StatTile` | etiqueta + valor mono | Analizando |
+| `Breadcrumbs` | con elemento actual | Analizando, Explorador |
+| `FolderRow` | color, nombre, tamaño, barra %, candado, checkbox, abrir | Explorador |
+| `DriveCard` | analizada / sin analizar / poco espacio | Unidades |
+| `Toast` | éxito con Deshacer + Vaciar Papelera, éxito sin deshacer (definitivo), error | Explorador |
+| `Dialog` | confirmación de borrado · confirmación de vaciar Papelera | Explorador, Sugerencias |
+| `Tooltip` | nombre + tamaño + ruta | Icicle |
+| `Legend` | colores por tipo | Explorador |
+| `Skeleton` | filas, tarjetas | Carga inicial |
+| `Icicle` (viz) | niveles 2–5 · seleccionado · marcado · «Otros ficheros» (atenuado) · fichero grande (icono de fichero, sin hijos) | Explorador |
+| `Treemap` (viz, hito 4) | mismos estados que `Icicle` | Explorador |
+| `ViewToggle` (hito 4) | Icicle / Treemap | Explorador |
+
+### 2.7 Accesibilidad
+
+- Contraste AA en todos los textos, incluidos los grises de 11–13 px.
+- Foco visible: anillo blanco de 2 px (dentro del bloque en el icicle).
+- Icicle manejable con teclado: ←/→ hermanos, ↓ entrar, ↑ / Retroceso subir, Espacio marcar, Intro abrir.
+- El icicle tiene un **equivalente en lista** (el panel lateral) y una capa de botones accesibles por encima del Canvas.
+- Los diálogos atrapan el foco y se cierran con Esc.
+
+### 2.8 Adaptación a cada SO
+
+| Aspecto | macOS | Windows 11 |
+|---|---|---|
+| Barra de título | Superpuesta, semáforos a la izquierda; dejar 80 px libres | Nativa con botones a la derecha |
+| Atajos | ⌘⌫ mover a la Papelera, ⌘R reanalizar | Supr, Ctrl+R |
+| Textos | «Papelera», «Mostrar en Finder» | «Papelera de reciclaje», «Mostrar en el Explorador» |
+| Permisos | «Acceso total al disco» | «Ejecutar como administrador» |
+
+## 3. Pantallas y estados
+
+Cada pantalla debe diseñarse y probarse en **todos** sus estados, no solo en el ideal del concepto:
+
+| Pantalla | Estados obligatorios |
+|---|---|
+| Unidades | normal · sin permisos · unidad casi llena · unidad desconectada · solo una unidad · unidad de red lenta |
+| Analizando | inicio (0 %) · en curso · con avisos de permisos · cancelando · error fatal (unidad desmontada) |
+| Explorador | normal · foco profundo (ruta larga) · nombres muy largos · carpeta con 1 hijo · carpeta con 2.000 hijos pequeños · con ficheros grandes · menú contextual abierto · con marcadas · diálogo abierto (Papelera / definitivo) · borrando · borrado parcial · toast con Deshacer y Vaciar Papelera · diálogo de vaciar Papelera · barra con segmento «En Papelera» · análisis desfasado |
+| Sugerencias | normal · sin sugerencias · todas desmarcadas · herramienta externa no disponible (Docker apagado) |
+| Ajustes (nueva) | general · IA desactivada / activada · reglas |
+| Primer arranque (nueva) | bienvenida + permisos |
+
+## 4. Estrategia de maquetación
+
+Se avanza en **cuatro niveles de fidelidad**, cada uno validado antes de pasar al siguiente.
+
+### Nivel 1 · Concepto (hecho)
+
+Canvas con las 4 pantallas y el Explorador interactivo. Valida el flujo, la jerarquía visual y la mecánica de marcar → confirmar → recálculo. Sustituido por el nivel 2; su versión queda en el historial del canvas.
+
+**Al cerrar cada nivel de diseño en el canvas**, se vuelven a exportar sus capturas a `docs/` para que el repositorio no dependa del enlace.
+
+### Nivel 2 · Alta fidelidad en el canvas (en curso)
+
+> **Estado 2026-11-24**: validados el flujo principal, los 8 estados del Explorador (incluida la variante Windows) y la página «Sistema de diseño». Instantánea en [design-hifi/](design-hifi/README.md). Pendiente: estados del resto de pantallas, primer arranque, Ajustes y tema claro.
+
+En el mismo canvas, una **página por pantalla** con:
+
+1. Una mesa por cada estado de la tabla §3.
+2. Variantes macOS / Windows donde cambian (cabecera, textos, permisos).
+3. Tema claro de las pantallas principales.
+4. Una página **«Sistema de diseño»** con tokens y componentes (el inventario §2.6) como referencia visual.
+
+Debe reflejar las decisiones de producto de [01-funcional.md §7](01-funcional.md): menú contextual, segmento «En Papelera», vaciar Papelera y bloques de fichero grande (ya incorporados en las mesas validadas).
+
+### Nivel 3 · Componentes reales con backend simulado
+
+Ya en código, dentro de los changes `add-design-tokens` y `add-base-components`:
+
+- **Catálogo en la propia app** (`/catalog`, solo en desarrollo): cada componente con todas sus variantes. Es más ligero que Storybook y usa exactamente el mismo entorno.
+- **Desarrollo en el navegador**: `pnpm dev` levanta la UI en Vite con el **backend simulado** (`lib/ipc/mock`) y **fixtures** JSON:
+  - `fixtures/mac-dev.json`: el árbol de ejemplo de [design-hifi/sources](design-hifi/README.md) (~995 GB).
+  - `fixtures/windows-c.json`: unidad C: casi llena.
+  - `fixtures/huge.json`: 2 M de carpetas generadas para medir rendimiento.
+  - `fixtures/edge-cases.json`: nombres largos, Unicode, 1 hijo, 2.000 hijos.
+- Los fixtures reales se generan con `barrendero-cli dump --anonymize` (nombres cambiados por otros genéricos) desde el Mac y el PC.
+
+### Nivel 4 · Pantallas integradas
+
+Cada change de pantalla (1.1, 1.3, 1.4, 1.5, 2.2, 2.3, 4.1…):
+
+1. En `design.md` enlaza su página del canvas y lista los estados que cubre.
+2. Se maqueta primero contra el backend simulado y se compara con la mesa.
+3. Las **capturas de Playwright** por estado (`tests/visual/<pantalla>/<estado>.png`) quedan como referencia de regresión.
+4. Solo después se conecta al backend real y se prueba en ambos SO.
+
+```
+Concepto ─▶ Hi-fi + estados (canvas) ─▶ Catálogo + mock (código) ─▶ Pantalla real (Tauri)
+   ✔            changes 0.2/0.3 empiezan aquí           cada change de pantalla
+```
+
+## 5. Reglas de trabajo diseño ⇄ código
+
+1. **No se propone un change de pantalla sin su mesa hi-fi cerrada** (nivel 2).
+2. **Los tokens mandan.** Ningún color, tamaño o duración escritos a mano en componentes; un valor nuevo se añade primero a `tokens.json`.
+3. **Si el código obliga a cambiar el diseño**, se actualiza la mesa del canvas en el mismo change y se anota en `design.md`.
+4. **Cada componente nuevo entra en el catálogo** antes de usarse en una pantalla.
+
+## 6. Próximos entregables de diseño
+
+1. Página «Sistema de diseño» en el canvas con tokens y componentes.
+2. Estados del Explorador (es la pantalla más compleja y la de más riesgo).
+3. Primer arranque + Ajustes.
+4. Tema claro.

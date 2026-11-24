@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Barrendero · Sugerencias de limpieza</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#111317}
+a{color:#F5B544}a:hover{color:#FFD27A}
+.bz-item:hover{border-color:#4A4F59}
+</style>
+</helmet>
+<div style="width: 100%; min-height: 1000px; box-sizing: border-box; background: #111317; color: #E8EAED; font-family: Inter, system-ui, sans-serif; padding: 32px 48px 48px; display: flex; flex-direction: column; gap: 24px;">
+
+  <header style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px;">
+    <div style="display: flex; flex-direction: column; gap: 8px;">
+      <a href="Explorer.dc.html" style="display: flex; align-items: center; gap: 6px; font-size: 14px; color: #9AA0A6; text-decoration: none; min-height: 32px;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9AA0A6" stroke-width="2" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg>
+        Volver al explorador
+      </a>
+      <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.02em;">Sugerencias de limpieza</h1>
+      <p style="margin: 0; font-size: 14px; color: #9AA0A6; max-width: 640px; line-height: 1.5;">Sitios que suelen acumular basura en {{platformName}}. Lo marcado como «Seguro» se regenera solo; «Revisar» puede contener algo que quieras conservar.</p>
+    </div>
+  </header>
+
+  <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start;">
+    <div style="flex: 999 1 600px; min-width: 0; display: flex; flex-direction: column; gap: 24px;">
+      <sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+        <section style="display: flex; flex-direction: column; gap: 10px;">
+          <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px;">
+            <h2 style="margin: 0; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: #9AA0A6;">{{g.name}}</h2>
+            <span style="font-size: 13px; color: #9AA0A6; font-family: 'JetBrains Mono', monospace;">{{g.total}}</span>
+          </div>
+          <sc-for list="{{g.items}}" as="it" hint-placeholder-count="3">
+            <label class="bz-item" style="display: flex; gap: 14px; align-items: flex-start; padding: 16px 18px; border-radius: 12px; background: #1A1D23; border: 1px solid {{it.border}}; cursor: pointer;">
+              <input type="checkbox" checked="{{it.checked}}" onChange="{{it.toggle}}" style="width: 18px; height: 18px; accent-color: #F5B544; margin: 2px 0 0; flex: 0 0 auto;">
+              <span style="display: flex; flex-direction: column; gap: 6px; flex: 1 1 auto; min-width: 0;">
+                <span style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px;">
+                  <strong style="font-size: 15px; font-weight: 600;">{{it.name}}</strong>
+                  <span style="font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: {{it.badgeBg}}; color: {{it.badgeColor}};">{{it.badge}}</span>
+                </span>
+                <span style="font-size: 12px; font-family: 'JetBrains Mono', monospace; color: #9AA0A6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{it.path}}</span>
+                <span style="font-size: 13px; color: #C3C8CF; line-height: 1.45;">{{it.why}}</span>
+              </span>
+              <span style="font-size: 16px; font-weight: 600; font-family: 'JetBrains Mono', monospace; flex: 0 0 auto;">{{it.size}}</span>
+            </label>
+          </sc-for>
+        </section>
+      </sc-for>
+    </div>
+
+    <aside aria-label="Resumen" style="flex: 1 1 300px; display: flex; flex-direction: column; gap: 16px; padding: 22px; border-radius: 16px; background: #1E1A12; border: 1px solid #4A3B1C;">
+      <span style="font-size: 13px; color: #C9BFA8;">Seleccionado</span>
+      <span style="font-size: 40px; font-weight: 700; letter-spacing: -0.03em; font-family: 'JetBrains Mono', monospace; color: #F5B544;">{{totalLabel}}</span>
+      <span style="font-size: 14px; color: #C9BFA8;">{{count}} de {{allCount}} sugerencias · el espacio libre pasaría de {{freeNowLabel}} a {{afterLabel}}</span>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+        <button type="button" onClick="{{selectSafe}}" style="min-height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #6B5528; background: transparent; color: #F7E3B8; font: 500 13px Inter, sans-serif; cursor: pointer;">Solo las seguras</button>
+        <button type="button" onClick="{{selectNone}}" style="min-height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #6B5528; background: transparent; color: #F7E3B8; font: 500 13px Inter, sans-serif; cursor: pointer;">Ninguna</button>
+      </div>
+      <button type="button" style="min-height: 48px; border-radius: 10px; border: none; background: #F5B544; color: #111317; font: 600 15px Inter, sans-serif; cursor: pointer;">Mover a la Papelera</button>
+      <p style="margin: 0; font-size: 12px; color: #A89E86; line-height: 1.5;">Las sugerencias usan el último análisis. Al borrar, el explorador actualiza los tamaños sin volver a analizar.</p>
+    </aside>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"platform":{"editor":"enum","options":["macOS","Windows"],"default":"macOS"},"$preview":{"width":1280,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { off: {} };
+  }
+  fmt(g) {
+    if (g >= 100) return Math.round(g) + ' GB';
+    return g.toFixed(1).replace('.', ',') + ' GB';
+  }
+  data(win) {
+    if (win) return [
+      { name: 'Desarrollo', items: [
+        { id: 'w1', name: 'node_modules (31 carpetas)', path: 'C:\\Users\\jomalopez\\source\\**\\node_modules', g: 21.7, safe: true, why: 'Se reinstalan con npm install. Ninguno modificado en los últimos 60 días.' },
+        { id: 'w2', name: 'Imágenes de Docker sin usar', path: 'C:\\Users\\jomalopez\\AppData\\Local\\Docker\\wsl', g: 18.3, safe: false, why: '11 imágenes sin contenedor asociado.' },
+        { id: 'w3', name: 'Caché de NuGet', path: 'C:\\Users\\jomalopez\\.nuget\\packages', g: 6.4, safe: true, why: 'Se descarga de nuevo al compilar.' } ] },
+      { name: 'Sistema y apps', items: [
+        { id: 'w4', name: 'Ficheros temporales', path: '%TEMP%', g: 9.8, safe: true, why: 'Temporales de instaladores y apps cerradas.' },
+        { id: 'w5', name: 'Caché de Windows Update', path: 'C:\\Windows\\SoftwareDistribution\\Download', g: 7.2, safe: true, why: 'Actualizaciones ya instaladas. Requiere administrador.' },
+        { id: 'w6', name: 'Papelera de reciclaje', path: 'C:\\$Recycle.Bin', g: 4.1, safe: true, why: 'Ya está en la papelera; vaciarla libera el espacio.' } ] },
+      { name: 'Descargas', items: [
+        { id: 'w7', name: 'Instaladores .exe y .msi', path: 'C:\\Users\\jomalopez\\Downloads', g: 12.9, safe: true, why: 'Programas que ya están instalados.' },
+        { id: 'w8', name: 'Descargas de hace más de 1 año', path: 'C:\\Users\\jomalopez\\Downloads', g: 8.6, safe: false, why: '214 ficheros que no se abren desde 2025.' } ] }
+    ];
+    return [
+      { name: 'Desarrollo', items: [
+        { id: 'm1', name: 'Xcode DerivedData', path: '~/Library/Developer/Xcode/DerivedData', g: 41.2, safe: true, why: 'Xcode la regenera en la siguiente compilación.' },
+        { id: 'm2', name: 'Simuladores de iOS sin usar', path: '~/Library/Developer/CoreSimulator/Devices', g: 33.4, safe: false, why: 'Simuladores de iOS 16 y 17 que no se arrancan desde hace 8 meses.' },
+        { id: 'm3', name: 'Imágenes de Docker sin usar', path: '~/Library/Application Support/Docker', g: 22.6, safe: false, why: '14 imágenes sin contenedor asociado.' },
+        { id: 'm4', name: 'node_modules (23 carpetas)', path: '~/Development/**/node_modules', g: 18.4, safe: true, why: 'Se reinstalan con npm install. Ninguno modificado en los últimos 60 días.' } ] },
+      { name: 'Cachés', items: [
+        { id: 'm5', name: 'Cachés de usuario', path: '~/Library/Caches', g: 29.4, safe: true, why: 'Las apps las recrean cuando las necesitan.' },
+        { id: 'm6', name: 'Papelera', path: '~/.Trash', g: 6.8, safe: true, why: 'Ya está en la Papelera; vaciarla libera el espacio.' } ] },
+      { name: 'Descargas', items: [
+        { id: 'm7', name: 'Instaladores .dmg y .pkg', path: '~/Downloads', g: 19.7, safe: true, why: 'Apps que ya están en /Applications.' },
+        { id: 'm8', name: 'Descargas de hace más de 1 año', path: '~/Downloads', g: 9.4, safe: false, why: '186 ficheros que no se abren desde 2025.' } ] }
+    ];
+  }
+  renderVals() {
+    const win = (this.props.platform ?? 'macOS') === 'Windows';
+    const off = this.state.off;
+    const isOn = (it) => (it.id in off ? !off[it.id] : it.safe);
+    const set = (id, v) => this.setState({ off: { ...this.state.off, [id]: !v } });
+    const raw = this.data(win);
+    let total = 0, count = 0, all = 0;
+    const groups = raw.map((g) => {
+      let gt = 0;
+      const items = g.items.map((it) => {
+        const on = isOn(it);
+        all++;
+        gt += it.g;
+        if (on) { total += it.g; count++; }
+        return {
+          name: it.name, path: it.path, why: it.why, size: this.fmt(it.g),
+          checked: on,
+          border: on ? '#6B5528' : '#2A2E36',
+          badge: it.safe ? 'Seguro' : 'Revisar',
+          badgeBg: it.safe ? '#16302A' : '#33261A',
+          badgeColor: it.safe ? '#7EE0B5' : '#F6B06A',
+          toggle: () => set(it.id, !on)
+        };
+      });
+      return { name: g.name, total: this.fmt(gt), items };
+    });
+    const allItems = raw.flatMap((g) => g.items);
+    return {
+      groups,
+      platformName: win ? 'Windows' : 'macOS',
+      totalLabel: this.fmt(total),
+      freeNowLabel: this.fmt(win ? 44.5 : 212.4),
+      afterLabel: this.fmt((win ? 44.5 : 212.4) + total),
+      count, allCount: all,
+      selectSafe: () => { const o = {}; allItems.forEach((it) => { o[it.id] = !it.safe; }); this.setState({ off: o }); },
+      selectNone: () => { const o = {}; allItems.forEach((it) => { o[it.id] = true; }); this.setState({ off: o }); }
+    };
+  }
+}
+</script>
+</body>
+</html>
