@@ -333,26 +333,15 @@ La pantalla SHALL ofrecer «Cancelar», que para el análisis, descarta el árbo
 - **THEN** se comporta como «Cancelar»
 
 ### Requirement: Fin del análisis en la pantalla
-Cuando el análisis termina completo, la pantalla SHALL abrir los resultados; si termina con error, MUST mostrar el estado de error con el motivo y «Volver a Unidades».
+Cuando el análisis termina completo, la pantalla SHALL abrir el Explorador de ese análisis; si termina con error, MUST mostrar el estado de error con el motivo y «Volver a Unidades».
 
 #### Scenario: Análisis completo
 - **WHEN** llega el mensaje final de un análisis completo
-- **THEN** la pantalla muestra brevemente «100 %» y abre los resultados
+- **THEN** la pantalla muestra brevemente «100 %» y abre el Explorador
 
 #### Scenario: Unidad desmontada
 - **WHEN** llega el error de unidad desmontada
 - **THEN** la pantalla muestra «Se ha desconectado <unidad>» con el texto de que el análisis no se puede completar y «Volver a Unidades»
-
-### Requirement: Resultados provisionales
-Hasta que exista el Explorador, los resultados SHALL mostrarse en una pantalla provisional con el nombre de la unidad, si el análisis es completo o parcial, el tamaño total, los ficheros, las carpetas, las carpetas sin permiso y «Volver a Unidades», que cierra el análisis.
-
-#### Scenario: Resultados parciales
-- **WHEN** se abren los resultados de un análisis parado a mitad
-- **THEN** la pantalla indica «Resultados parciales» junto a los totales de lo recorrido
-
-#### Scenario: Sin análisis abierto
-- **WHEN** se abre la pantalla de resultados de un análisis que ya no existe (p. ej. tras recargar)
-- **THEN** muestra «No hay ningún análisis abierto» y «Volver a Unidades»
 
 ### Requirement: Accesibilidad de la pantalla Analizando
 La pantalla SHALL ser operable con teclado y MUST anunciar el avance al lector de pantalla de forma moderada: el porcentaje en una región educada como mucho cada 10 puntos, y el inicio, la cancelación, el fin y los errores al producirse; la lista en vivo y la ruta actual no se anuncian (RNF-7).
