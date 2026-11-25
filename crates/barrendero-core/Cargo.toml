@@ -9,11 +9,31 @@ publish.workspace = true
 
 [features]
 # Derives `specta::Type` on IPC-facing types. Off by default so the core stays free of IPC concerns.
-specta = ["dep:specta"]
+specta = ["dep:specta", "dep:specta-typescript"]
 
 [dependencies]
 serde = { workspace = true }
 specta = { workspace = true, optional = true }
+specta-typescript = { workspace = true, optional = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# Mount table without touching the volumes (getfsstat with MNT_NOWAIT).
+libc = "0.2"
+# Volume names, flags and the free space Finder shows (NSURL resource values).
+objc2 = "0.6"
+objc2-foundation = "0.3"
+# Only for SSD vs. hard disk (IOKit), which Foundation does not expose.
+sysinfo = { version = "0.40", default-features = false, features = ["disk"] }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_IO",
+    "Win32_System_Ioctl",
+    "Win32_System_Diagnostics_Debug",
+] }
 
 [dev-dependencies]
 serde_json = { workspace = true }

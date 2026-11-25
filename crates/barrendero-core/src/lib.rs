@@ -1,5 +1,7 @@
 //! Barrendero core: pure Rust logic with no dependency on Tauri or the UI.
 
+pub mod drives;
+
 use serde::{Deserialize, Serialize};
 
 /// Basic information about the application build and the platform it runs on.
