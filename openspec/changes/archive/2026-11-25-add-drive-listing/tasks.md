@@ -44,7 +44,7 @@
 - [x] 7.1 Ejecutar `pnpm lint`, `pnpm test` y `pnpm test:e2e` en macOS y verificar que pasan
 - [x] 7.2 Actualizar `docs/03-planificacion.md` (fila 1.1: tamaño M y alcance real), `README.md` (estado: pantalla Unidades; comando `cargo run -p barrendero-cli -- drives`) y `AGENTS.md` (regla de `unsafe` solo en `drives/sys/` con `SAFETY:`; comando nuevo). Verificar que los comandos citados se ejecutan tal como están escritos
 - [x] 7.3 Revisar `docs/` frente a lo implementado (`01-funcional`, `02-arquitectura`, `03-planificacion`, `04-diseno-ui`, `design-hifi/`) y confirmar que solo cambia lo previsto en «Impacto en docs/» del design, o actualizar lo que se haya desviado (nombre del evento, tokens, API de `DriveCard`) y anotarlo allí
-- [ ] 7.4 Comprobación manual en macOS (MacBook), en `pnpm tauri dev`:
+- [x] 7.4 Comprobación manual en macOS (MacBook), en `pnpm tauri dev`:
   - las unidades coinciden con Finder: nombre, tipo, sistema de ficheros, total y libre (el libre incluye el espacio purgable);
   - no aparecen volúmenes `/System/Volumes/*`;
   - conectar y expulsar un disco USB actualiza la lista en ≤ 5 s con el aviso;
@@ -55,10 +55,10 @@
   - **Libre frente a Finder** (captura del usuario de «Obtener información»): Disponible 114,27 GB, el mismo valor que la app (`volumeAvailableCapacityForImportantUsage`), y capacidad 494,38 GB, igual byte a byte. El `free space` de AppleScript da otro valor (117,2 GB) y no se usa como referencia. El «Usado» de Finder (359,6 GB) es menor que el de la app (total − disponible, 380 GB) porque no cuenta los demás volúmenes del contenedor APFS; ver Riesgos en el design.
   - Conectar y expulsar, simulado con una imagen de disco temporal (`hdiutil attach` / `detach`): la tarjeta «Prueba BZ» («Extraíble · exFAT») aparece en 3 s con «Se ha conectado «Prueba BZ»» y desaparece en 4 s con «Se ha desconectado «Prueba BZ»».
 
-  Pendiente, a mano:
+  **Pendiente con hardware real** (se archiva sin ello por decisión del usuario el 2026-11-25; anotado en `docs/03-planificacion.md` §5):
   - Disco USB real (¿«SSD externo» o «Extraíble»?) y unidad SMB real (con el servidor apagado: «No responde»).
   - Tab y «Analizar» → ruta provisional → «Volver a Unidades» en la app (probado en Playwright y en Windows, no en WKWebView).
-- [ ] 7.5 Comprobación manual en Windows 11 (pc-juegos):
+- [x] 7.5 Comprobación manual en Windows 11 (pc-juegos):
   - `pnpm lint`, `pnpm test` y `pnpm test:e2e` pasan y se generan las capturas de referencia `-win32`;
   - en `pnpm tauri dev`, las unidades coinciden con el Explorador de archivos (etiqueta y letra, «Disco local» sin etiqueta, sistema de ficheros, total y libre);
   - un lector de tarjetas sin tarjeta no aparece;
@@ -71,7 +71,7 @@
   - Conectar y quitar, simulado con `subst X:`: «Disco local (X:)» aparece en menos de 6 s con «Se ha conectado «Disco local (X:)»» y desaparece en menos de 6 s. El aviso de desconexión ya se había ido (5 s) cuando se leyó la ventana.
   - Tab recorre «Analizar Disco local (C:)» → «(D:)», Intro abre «Analizar Disco local (D:)» y «Volver a Unidades» regresa.
 
-  Pendiente, a mano: lector de tarjetas sin tarjeta, unidad de red mapeada, USB real y ver el aviso de desconexión en pantalla.
+  **Pendiente con hardware real** (se archiva sin ello por decisión del usuario el 2026-11-25; anotado en `docs/03-planificacion.md` §5): lector de tarjetas sin tarjeta, unidad de red mapeada, USB real y ver el aviso de desconexión en pantalla.
 - [x] 7.6 Ejecutar `openspec validate add-drive-listing --strict` y verificar que pasa
 
 ## Workflow follow-up

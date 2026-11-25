@@ -23,7 +23,7 @@ App de escritorio para **macOS** y **Windows 11** que muestra, de arriba abajo, 
 | Diseño de alta fidelidad del flujo principal y sistema de diseño | ✅ [docs/design-hifi/](docs/design-hifi/README.md) |
 | OpenSpec configurado | ✅ [openspec/](openspec/config.yaml) |
 | Hito 0 · Esqueleto del proyecto | ✅ Hecho (0.1 `setup-project-skeleton` · 0.2 `add-design-tokens` · 0.3 `add-base-components`: componentes base en `/catalog`) |
-| Hito 1 · MVP de solo lectura | 🚧 1.1 `add-drive-listing`: pantalla Unidades |
+| Hito 1 · MVP de solo lectura | 🚧 1.1 ✅ `add-drive-listing` (pantalla Unidades; pendiente probar con USB y unidades de red reales) · siguiente: 1.2 `add-scan-engine` |
 | Hito 2 · Borrado seguro (v0.1) | — |
 
 Plan completo en [docs/03-planificacion.md](docs/03-planificacion.md).
