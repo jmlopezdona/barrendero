@@ -174,17 +174,12 @@ test.describe('connecting and disconnecting (RF-DRV-4)', () => {
 	});
 });
 
-test('«Analizar» opens the drive’s analysis screen and comes back', async ({ page }) => {
+test('«Analizar» opens the drive’s analysis screen and «Cancelar» comes back', async ({ page }) => {
 	await open(page);
 	await page.getByRole('button', { name: 'Analizar Samsung T7' }).click();
 	await expect(page).toHaveURL(/\/scan\/%2FVolumes%2FSamsung%20T7$/);
-	await expect(page.getByRole('heading', { name: 'Analizar Samsung T7' })).toBeVisible();
-	await page.getByRole('button', { name: 'Volver a Unidades' }).click();
+	await expect(page.getByRole('heading', { name: 'Analizando Samsung T7' })).toBeVisible();
+	await page.getByRole('button', { name: 'Cancelar' }).click();
 	await expect(page).toHaveURL(/\/$/);
 	await expect(cards(page)).toHaveCount(3);
-});
-
-test('the analysis screen says when the drive is gone', async ({ page }) => {
-	await page.goto('/scan/%2FVolumes%2FNada');
-	await expect(page.getByRole('heading', { name: 'La unidad ya no está conectada' })).toBeVisible();
 });

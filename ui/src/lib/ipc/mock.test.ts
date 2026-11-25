@@ -5,7 +5,13 @@ import type { Drive, DriveKind, DriveMedia } from './types.ts';
 describe('mock backend', () => {
 	it('appInfo returns the fixed mock data', async () => {
 		const info = await createMockBackend().appInfo();
-		expect(info).toEqual({ name: 'Barrendero', version: '0.0.0-mock', os: 'mock', arch: 'web' });
+		expect(info).toEqual({
+			name: 'Barrendero',
+			version: '0.0.0-mock',
+			os: 'mock',
+			arch: 'web',
+			homeDir: '/Users/jomalopez'
+		});
 	});
 
 	it('appInfo returns a copy that callers cannot use to mutate the fixture', async () => {

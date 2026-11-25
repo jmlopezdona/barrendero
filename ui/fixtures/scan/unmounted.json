@@ -1,0 +1,33 @@
+{
+	"description": "Samsung T7 (macOS, externo) que se desconecta al 40 % (mesa 02.5)",
+	"durationMs": 20000,
+	"failAt": 40,
+	"totals": {
+		"bytes": 638000000000,
+		"files": 412339,
+		"dirs": 20117
+	},
+	"largest": [
+		{
+			"path": "/Volumes/Samsung T7/Fotos",
+			"bytes": 212000000000,
+			"from": 0.0
+		},
+		{
+			"path": "/Volumes/Samsung T7/Vídeos/2025",
+			"bytes": 180400000000,
+			"from": 0.2
+		},
+		{
+			"path": "/Volumes/Samsung T7/Copias/MacBook",
+			"bytes": 96100000000,
+			"from": 0.3
+		}
+	],
+	"paths": [
+		"/Volumes/Samsung T7/Fotos/2024/Japón",
+		"/Volumes/Samsung T7/Vídeos/2025/Boda",
+		"/Volumes/Samsung T7/Copias/MacBook/Documents"
+	],
+	"unreadable": []
+}

@@ -24,3 +24,22 @@ Listas de unidades para la pantalla Unidades (`add-drive-listing`), con los dato
 | `error`        | La primera consulta falla y las siguientes devuelven `macos` («Reintentar»)           |
 
 Para simular que se conecta o se desconecta una unidad, en la consola del navegador o en Playwright: `window.__barrenderoMock.setDrives('single')` (un escenario) o `setDrives([...])` (una lista). Emite el mismo aviso que `drives://changed` en la app real. Solo existe con el backend simulado.
+
+## Análisis (`scan/`)
+
+Análisis simulados para la pantalla Analizando (`add-scan-progress`), con los datos de las mesas `docs/design-hifi/02*.png`. `src/lib/ipc/mock-scan.ts` reproduce cada uno como mensajes `ScanEvent` con el mismo contrato que el backend real: un `started`, avances que nunca retroceden (10 por segundo) y un único `finished` o `failed`. Cada fichero da los totales al terminar, la duración, las carpetas de «Lo más grande» con su tamaño final y en qué momento empiezan a crecer, las rutas que se van leyendo y las carpetas sin permiso.
+
+Se elige con `?scan=<escenario>` en la URL; sin él, `windows` para una unidad `C:\…` y `normal` para las demás:
+
+| Escenario   | Contenido                                                              |
+| ----------- | ---------------------------------------------------------------------- |
+| `normal`    | Macintosh HD, ~34 s, sin carpetas sin permiso                          |
+| `warnings`  | Como `normal`, con 37 carpetas sin permiso                             |
+| `windows`   | Windows (C:), con rutas `C:\…` y 12 carpetas sin permiso               |
+| `unmounted` | Samsung T7, que se desconecta al 40 %                                  |
+| `error`     | `startScan` se rechaza («La unidad no responde»)                       |
+| `instant`   | Termina enseguida, completo (con el fixture que toque según la unidad) |
+
+`&at=<n>` congela el análisis en el n % del usado, para las capturas (`at=0`: solo el inicio). «Cancelar» tarda 400 ms en terminar, para poder ver el estado «Cancelando…»; `&stop=<ms>` cambia ese tiempo (las capturas usan uno largo).
+
+Desde la consola o Playwright: `window.__barrenderoMock.scan.advanceTo(62)`, `.finish()` y `.unmount()`. Quitar la unidad con `setDrives` también hace fallar el análisis como desmontada, igual que en la app real.

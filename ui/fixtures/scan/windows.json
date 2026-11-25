@@ -1,0 +1,73 @@
+{
+	"description": "Windows (C:) (Windows 11): datos de la mesa 02.6-windows.png",
+	"durationMs": 19000,
+	"totals": {
+		"bytes": 428900000000,
+		"files": 1941379,
+		"dirs": 398515
+	},
+	"largest": [
+		{
+			"path": "C:\\Users\\jomalopez\\AppData\\Local",
+			"bytes": 48200000000,
+			"from": 0.05,
+			"to": 0.45
+		},
+		{
+			"path": "C:\\Program Files\\Steam\\steamapps\\common",
+			"bytes": 41700000000,
+			"from": 0.2,
+			"to": 0.45
+		},
+		{
+			"path": "C:\\Windows\\WinSxS",
+			"bytes": 12400000000,
+			"from": 0.0,
+			"to": 0.45
+		},
+		{
+			"path": "C:\\Users\\jomalopez\\Videos",
+			"bytes": 9800000000,
+			"from": 0.4,
+			"to": 0.45
+		},
+		{
+			"path": "C:\\Windows\\System32",
+			"bytes": 6100000000,
+			"from": 0.0,
+			"to": 0.45
+		},
+		{
+			"path": "C:\\ProgramData\\Package Cache",
+			"bytes": 3200000000,
+			"from": 0.3,
+			"to": 0.45
+		},
+		{
+			"path": "C:\\Program Files\\Microsoft Office",
+			"bytes": 2900000000,
+			"from": 0.25,
+			"to": 0.45
+		}
+	],
+	"paths": [
+		"C:\\Users\\jomalopez\\AppData\\Local\\Packages\\Microsoft.WindowsTerminal_8wekyb3d8bbwe\\LocalCache",
+		"C:\\Windows\\WinSxS\\amd64_microsoft-windows-servicingstack_31bf3856ad364e35",
+		"C:\\Program Files\\Steam\\steamapps\\common\\Hades II\\Content",
+		"C:\\Users\\jomalopez\\Videos\\Capturas"
+	],
+	"unreadable": [
+		"C:\\System Volume Information",
+		"C:\\Windows\\CSC",
+		"C:\\Windows\\System32\\LogFiles\\WMI\\RtBackup",
+		"C:\\ProgramData\\Microsoft\\Windows\\WER\\Temp",
+		"C:\\Users\\Default User",
+		"C:\\Users\\Invitado",
+		"C:\\$Recycle.Bin\\S-1-5-18",
+		"C:\\Windows\\ServiceProfiles\\NetworkService\\AppData",
+		"C:\\Windows\\ServiceProfiles\\LocalService\\AppData",
+		"C:\\Windows\\Temp\\MsEdgeCrashpad",
+		"C:\\ProgramData\\Microsoft\\Crypto\\SystemKeys",
+		"C:\\Windows\\System32\\config\\systemprofile"
+	]
+}

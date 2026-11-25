@@ -9,7 +9,14 @@ export type {
 	Drive,
 	DriveKind,
 	DriveMedia,
-	DriveSpace
+	DriveSpace,
+	ScanEvent,
+	ScanFailed,
+	ScanFailure,
+	ScanFinished,
+	ScanFolder,
+	ScanProgress,
+	ScanStarted
 } from './types.ts';
 
 let backend: Promise<Backend> | undefined;

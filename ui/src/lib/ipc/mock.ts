@@ -3,6 +3,14 @@ import macos from '../../../fixtures/drives/macos.json' with { type: 'json' };
 import single from '../../../fixtures/drives/single.json' with { type: 'json' };
 import unresponsive from '../../../fixtures/drives/unresponsive.json' with { type: 'json' };
 import windows from '../../../fixtures/drives/windows.json' with { type: 'json' };
+import {
+	MOCK_SCAN_ERROR,
+	MockScan,
+	SCAN_FIXTURES,
+	realClock,
+	type Clock,
+	type ScanFixture
+} from './mock-scan.ts';
 import type { AppInfo, Backend, Drive } from './types.ts';
 
 /** Fixed data returned by the simulated backend. */
@@ -10,7 +18,8 @@ export const MOCK_APP_INFO: AppInfo = {
 	name: 'Barrendero',
 	version: '0.0.0-mock',
 	os: 'mock',
-	arch: 'web'
+	arch: 'web',
+	homeDir: '/Users/jomalopez'
 };
 
 /**
@@ -32,6 +41,26 @@ export const MOCK_DRIVES_ERROR = 'No se pudo consultar el sistema de ficheros (o
 export interface MockControls {
 	/** Replaces the drive list and notifies `onDrivesChanged`, like `drives://changed`. */
 	setDrives(next: Drive[] | string): void;
+	/** The scan in progress, to drive it from Playwright (add-scan-progress, D9). */
+	scan: {
+		/** Jumps to this percentage of the used space. */
+		advanceTo(pct: number): void;
+		/** Ends it complete. */
+		finish(): void;
+		/** The drive disappears: the scan fails as unmounted. */
+		unmount(): void;
+	};
+}
+
+/** How the simulated scan behaves: `?scan=<scenario>&at=<percentage>` in the URL. */
+export interface MockScanSettings {
+	/** A fixture of `ui/fixtures/scan/` (by default, `windows` for `C:\…` and `normal` otherwise), `error` (`startScan` is rejected) or `instant` (finishes at once). */
+	scenario?: string | null;
+	/** Freeze at this percentage (0: only `started`). */
+	at?: number | null;
+	/** How long «Cancelar» takes to end the scan, in ms (`&stop=`, to capture «Cancelando…»). */
+	stopDelayMs?: number | null;
+	clock?: Clock;
 }
 
 declare global {
@@ -43,6 +72,20 @@ declare global {
 function scenarioFromUrl(): string {
 	if (typeof location === 'undefined') return 'macos';
 	return new URLSearchParams(location.search).get('drives') ?? 'macos';
+}
+
+function scanSettingsFromUrl(): MockScanSettings {
+	if (typeof location === 'undefined') return {};
+	const params = new URLSearchParams(location.search);
+	const number = (key: string) => (params.get(key) === null ? null : Number(params.get(key)));
+	return { scenario: params.get('scan'), at: number('at'), stopDelayMs: number('stop') };
+}
+
+const RUNNING = 'Ya hay un análisis en curso';
+
+function scanFixture(scenario: string | null | undefined, root: string): ScanFixture {
+	if (scenario && SCAN_FIXTURES[scenario]) return SCAN_FIXTURES[scenario];
+	return /^[A-Za-z]:\\/.test(root) ? SCAN_FIXTURES.windows : SCAN_FIXTURES.normal;
 }
 
 function fixture(name: string): Drive[] {
@@ -57,17 +100,31 @@ function fixture(name: string): Drive[] {
  * Simulated backend used in the browser (`pnpm dev`), in Playwright and when forced with
  * `VITE_BACKEND=mock`. Drives come from `ui/fixtures/drives/`.
  */
-export function createMockBackend(scenario: string = scenarioFromUrl()): Backend {
+export function createMockBackend(
+	scenario: string = scenarioFromUrl(),
+	scanSettings: MockScanSettings = scanSettingsFromUrl()
+): Backend {
 	let drives = fixture(scenario);
 	let failNext = scenario === 'error';
 	const listeners = new Set<(drives: Drive[]) => void>();
+	let nextScanId = 0;
+	let scan: MockScan | null = null;
+	const clock = scanSettings.clock ?? realClock;
 
 	const controls: MockControls = {
 		setDrives(next) {
 			drives = typeof next === 'string' ? fixture(next) : structuredClone(next);
 			for (const listener of listeners) listener(structuredClone(drives));
+			// Like the real backend, a scan whose drive is gone fails as unmounted.
+			if (scan && !scan.isEnded && !drives.some((d) => d.id === scanDrive)) scan.unmount();
+		},
+		scan: {
+			advanceTo: (pct) => scan?.advanceTo(pct),
+			finish: () => scan?.finish(),
+			unmount: () => scan?.unmount()
 		}
 	};
+	let scanDrive = '';
 	if (typeof window !== 'undefined') window.__barrenderoMock = controls;
 
 	return {
@@ -85,6 +142,36 @@ export function createMockBackend(scenario: string = scenarioFromUrl()): Backend
 		async onDrivesChanged(listener) {
 			listeners.add(listener);
 			return () => listeners.delete(listener);
+		},
+		async startScan(driveId, onEvent) {
+			const drive = drives.find((d) => d.id === driveId);
+			if (!drive) throw new Error('La unidad ya no está conectada');
+			if (!drive.space || scanSettings.scenario === 'error') throw new Error(MOCK_SCAN_ERROR);
+			if (scan && !scan.isEnded) throw new Error(RUNNING);
+			nextScanId += 1;
+			scanDrive = driveId;
+			scan = new MockScan({
+				scanId: nextScanId,
+				root: drive.mountPoint,
+				usedBytes: drive.space.usedBytes,
+				fixture: scanFixture(scanSettings.scenario, drive.mountPoint),
+				at: scanSettings.at,
+				instant: scanSettings.scenario === 'instant',
+				stopDelayMs: scanSettings.stopDelayMs,
+				clock,
+				// Asynchronous, like a channel: the id is known before the first event.
+				emit: (event) => clock.after(0, () => onEvent(event))
+			});
+			const started = scan;
+			clock.after(0, () => started.start());
+			return nextScanId;
+		},
+		async cancelScan(scanId) {
+			if (scan?.scanId === scanId) scan.cancel();
+		},
+		async closeScan(scanId) {
+			if (scan?.scanId === scanId && !scan.isEnded) scan.unmount();
+			if (scan?.scanId === scanId) scan = null;
 		}
 	};
 }

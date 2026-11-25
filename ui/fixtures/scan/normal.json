@@ -1,0 +1,68 @@
+{
+	"description": "Macintosh HD (macOS): datos de la mesa 02-analizando.png",
+	"durationMs": 33600,
+	"totals": {
+		"bytes": 776400000000,
+		"files": 2071467,
+		"dirs": 343394
+	},
+	"largest": [
+		{
+			"path": "/Users/jomalopez/Library/Developer",
+			"bytes": 78700000000,
+			"from": 0.05,
+			"to": 0.6
+		},
+		{
+			"path": "/Users/jomalopez/Movies/Final Cut Library",
+			"bytes": 71400000000,
+			"from": 0.25,
+			"to": 0.6
+		},
+		{
+			"path": "/System/Library",
+			"bytes": 63800000000,
+			"from": 0.0,
+			"to": 0.6
+		},
+		{
+			"path": "/Users/jomalopez/Library/Application Support",
+			"bytes": 45000000000,
+			"from": 0.1,
+			"to": 0.6
+		},
+		{
+			"path": "/Users/jomalopez/Development/personal/ml-experiments",
+			"bytes": 29900000000,
+			"from": 0.35,
+			"to": 0.6
+		},
+		{
+			"path": "/Users/jomalopez/Library/Caches",
+			"bytes": 29400000000,
+			"from": 0.15,
+			"to": 0.6
+		},
+		{
+			"path": "/Applications/Xcode.app",
+			"bytes": 12600000000,
+			"from": 0.0,
+			"to": 0.6
+		},
+		{
+			"path": "/Users/jomalopez/Downloads",
+			"bytes": 9800000000,
+			"from": 0.5,
+			"to": 1
+		}
+	],
+	"paths": [
+		"/Users/jomalopez/Library/Developer/CoreSimulator/Devices/4F1C2B7E-93A0-4D5C-8E61-0B2F7A9C1D34/data/Containers",
+		"/System/Library/Frameworks/AppKit.framework/Versions/C/Resources",
+		"/Users/jomalopez/Movies/Final Cut Library/Proyecto 2026.fcpbundle/Original Media",
+		"/Users/jomalopez/Library/Application Support/Code/User/workspaceStorage",
+		"/Users/jomalopez/Development/personal/ml-experiments/checkpoints",
+		"/Users/jomalopez/Library/Caches/com.apple.dt.Xcode"
+	],
+	"unreadable": []
+}

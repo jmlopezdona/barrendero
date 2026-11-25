@@ -1,66 +1,539 @@
 <!--
-  PROVISIONAL screen (add-drive-listing, D7): where «Analizar» leads until the Analizando screen
-  arrives with add-scan-progress (1.3). `id` is the drive id (its mount point), URL-encoded.
+  Analizando screen (add-scan-progress, RF-SCN-2..4, 7): docs/design-hifi/02-analizando.png and
+  the mesas 02.1 (start), 02.2 (permission notices), 02.3 (list), 02.4 (cancelling),
+  02.5 (unmounted) and 02.6 (Windows). `id` is the drive id (its mount point), URL-encoded.
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
-	import { Button, Icon } from '#lib/components/index.ts';
+	import Unplug from '@lucide/svelte/icons/unplug';
+	import CircleAlert from '@lucide/svelte/icons/circle-alert';
+	import {
+		Breadcrumbs,
+		Button,
+		Dialog,
+		Icon,
+		Notice,
+		PathBox,
+		ProgressBar,
+		SizeRow,
+		StatTile
+	} from '#lib/components/index.ts';
 	import { driveName } from '#lib/drives/labels.ts';
-	import { getBackend } from '#lib/ipc/index.ts';
+	import { formatBytes } from '#lib/format/size.ts';
+	import { formatCount, formatElapsed, formatRate } from '#lib/format/number.ts';
+	import { getBackend, type Backend, type ScanEvent } from '#lib/ipc/index.ts';
+	import { percentAnnouncement, phaseAnnouncement } from '#lib/scan/announce.ts';
+	import { displayPath, isWindowsPath, truncateMiddle } from '#lib/scan/paths.ts';
+	import {
+		initialView,
+		percent,
+		reduce,
+		rejected,
+		requestStop,
+		walkedText,
+		type ScanView
+	} from '#lib/scan/progress.ts';
+	import { filesPerSecond, remainingText } from '#lib/scan/rate.ts';
+	import { rememberResult } from '#lib/scan/session.ts';
+	import { problemTexts, skippedNotice, unreadableText, unreadableTitle } from '#lib/scan/texts.ts';
 
-	const id = $derived(page.params.id ?? '');
-	let name = $state<string | null | undefined>();
+	/** How long «100 %» stays before opening the results (0 with reduced motion). */
+	const DONE_PAUSE_MS = 400;
+	/** Characters of the current path before it is cut in the middle. */
+	const PATH_CHARS = 96;
 
-	onMount(async () => {
-		try {
-			const drives = await (await getBackend()).listDrives();
-			const drive = drives.find((d) => d.id === id);
-			name = drive ? driveName(drive) : null;
-		} catch {
-			name = null;
+	const driveId = $derived(page.params.id ?? '');
+
+	let backend: Backend | undefined;
+	let name = $state('');
+	let home = $state<string | null>(null);
+	let view = $state<ScanView>(initialView());
+	/** What the user asked for: nothing yet, stop and go back, or stop and explore. */
+	let intent = $state<'none' | 'cancel' | 'explore'>('none');
+	let listOpen = $state(false);
+	let announcement = $state('');
+	let lastPercent = 0;
+	let leaving = false;
+	let errorSection: HTMLElement | undefined = $state();
+
+	const pct = $derived(percent(view));
+	const windows = $derived(isWindowsPath(view.root || driveId));
+	const stopping = $derived(view.phase === 'stopping');
+	const failed = $derived(view.phase === 'failed');
+	const problem = $derived(view.problem ? problemTexts(view.problem, name || driveId) : null);
+	const skipped = $derived(skippedNotice(windows));
+	const largest = $derived(
+		view.largest.map((folder) => ({
+			path: folder.path,
+			label: displayPath(folder.path, home),
+			size: formatBytes(folder.bytes),
+			fraction: view.largest[0].bytes > 0 ? folder.bytes / view.largest[0].bytes : 0
+		}))
+	);
+	const stats = $derived([
+		{ label: 'Ficheros', value: formatCount(view.files) },
+		{ label: 'Carpetas', value: formatCount(view.dirs) },
+		{ label: 'Velocidad', value: formatRate(filesPerSecond(view.samples)) },
+		{ label: 'Tiempo', value: formatElapsed(view.elapsedMs) }
+	]);
+	const hiddenUnreadable = $derived(Math.max(0, view.unreadable - view.unreadablePaths.length));
+
+	function announce(text: string | null) {
+		if (text) announcement = text;
+	}
+
+	function reducedMotion(): boolean {
+		return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+	}
+
+	function leave(to: 'drives' | 'results') {
+		leaving = true;
+		if (to === 'drives') {
+			goto(resolve('/'));
+		} else if (view.scanId !== null) {
+			goto(resolve('/explore/[scanId]', { scanId: String(view.scanId) }));
 		}
+	}
+
+	function onFinished() {
+		if (view.scanId === null) return;
+		if (intent === 'cancel') {
+			backend?.closeScan(view.scanId);
+			leave('drives');
+			return;
+		}
+		rememberResult({
+			scanId: view.scanId,
+			drive: name || driveId,
+			complete: view.complete,
+			bytes: view.bytes,
+			files: view.files,
+			dirs: view.dirs,
+			unreadable: view.unreadable
+		});
+		if (intent === 'explore' || reducedMotion()) leave('results');
+		else setTimeout(() => !leaving && leave('results'), DONE_PAUSE_MS);
+	}
+
+	function onEvent(event: ScanEvent) {
+		if (leaving) return;
+		const before = view.phase;
+		view = reduce(view, event);
+		const next = percent(view);
+		announce(percentAnnouncement(lastPercent, next));
+		lastPercent = next;
+		if (view.phase !== before) {
+			announce(phaseAnnouncement(view.phase, name, view.complete));
+			if (view.phase === 'finished') onFinished();
+			if (view.phase === 'failed')
+				queueMicrotask(() => errorSection?.querySelector('button')?.focus());
+		}
+	}
+
+	function stop(next: 'cancel' | 'explore') {
+		if (view.phase !== 'starting' && view.phase !== 'running') return;
+		intent = next;
+		view = requestStop(view);
+		announce(phaseAnnouncement('stopping', name));
+		if (view.scanId !== null) backend?.cancelScan(view.scanId);
+	}
+
+	function backToDrives() {
+		if (view.phase === 'starting' || view.phase === 'running') stop('cancel');
+		else if (view.phase !== 'stopping') leave('drives');
+	}
+
+	onMount(() => {
+		let gone = false;
+		(async () => {
+			backend = await getBackend();
+			const [drives, info] = await Promise.all([
+				backend.listDrives().catch(() => []),
+				backend.appInfo().catch(() => null)
+			]);
+			if (gone) return;
+			home = info?.homeDir ?? null;
+			const drive = drives.find((d) => d.id === driveId);
+			name = drive ? driveName(drive) : driveId;
+			view = initialView(drive?.mountPoint ?? driveId, drive?.space?.usedBytes ?? 0);
+			try {
+				const scanId = await backend.startScan(driveId, onEvent);
+				if (gone) {
+					backend.closeScan(scanId);
+					return;
+				}
+				view = { ...view, scanId };
+				// «Cancelar» pressed before the id arrived.
+				if (view.phase === 'stopping') backend.cancelScan(scanId);
+			} catch (error) {
+				view = rejected(view, error instanceof Error ? error.message : String(error));
+				announce(phaseAnnouncement('failed', name));
+				queueMicrotask(() => errorSection?.querySelector('button')?.focus());
+			}
+		})();
+		return () => {
+			gone = true;
+			// Leaving by other means (history, closing the route): stop it without keeping it.
+			const unfinished = view.phase === 'starting' || view.phase === 'running';
+			if (!leaving && unfinished && view.scanId !== null) backend?.closeScan(view.scanId);
+		};
 	});
 </script>
 
-<main class="screen">
-	{#if name === undefined}
-		<p class="secondary" aria-busy="true">Cargando…</p>
-	{:else if name === null}
-		<h1 class="title">La unidad ya no está conectada</h1>
-		<p class="secondary">Vuelve a Unidades y elige otra.</p>
+<main class="screen" data-phase={view.phase}>
+	<header class="header">
+		<Breadcrumbs
+			label="Ruta"
+			items={[
+				{ id: 'drives', label: 'Unidades' },
+				{ id: 'drive', label: name }
+			]}
+			onselect={backToDrives}
+		/>
+		{#if !failed}
+			<div class="actions">
+				<Button
+					loading={stopping && intent === 'cancel'}
+					disabled={stopping && intent !== 'cancel'}
+					onclick={() => stop('cancel')}
+				>
+					Cancelar
+				</Button>
+				<Button
+					variant="primary"
+					loading={stopping && intent === 'explore'}
+					disabled={stopping && intent !== 'explore'}
+					onclick={() => stop('explore')}
+				>
+					Explorar resultados parciales
+				</Button>
+			</div>
+		{/if}
+	</header>
+
+	{#if failed && problem}
+		<section class="card error" role="alert" data-testid="scan-error" bind:this={errorSection}>
+			<div class="error-icon">
+				<Icon icon={view.problem?.reason === 'unmounted' ? Unplug : CircleAlert} size="22" />
+			</div>
+			<div class="error-text">
+				<h1 class="error-title">{problem.title}</h1>
+				<p class="error-body">{problem.text}</p>
+			</div>
+			<Button onclick={() => leave('drives')}>Volver a Unidades</Button>
+		</section>
 	{:else}
-		<h1 class="title">Analizar {name}</h1>
-		<p class="secondary">El análisis de carpetas llegará en una próxima versión.</p>
+		<section class="card progress" aria-labelledby="scan-title" data-testid="scan-progress">
+			<div class="title-row">
+				<h1 id="scan-title" class="title">{stopping ? 'Cancelando…' : `Analizando ${name}`}</h1>
+				<span class="percent bz-mono" class:muted={stopping} data-testid="scan-percent">
+					{pct}&nbsp;%
+				</span>
+			</div>
+			<ProgressBar value={pct} label="Progreso del análisis" paused={stopping} />
+			<div class="meta">
+				<span data-testid="scan-walked">{walkedText(view)}</span>
+				<span data-testid="scan-eta">
+					{stopping ? 'Terminando las lecturas en curso…' : remainingText(view)}
+				</span>
+			</div>
+			<PathBox
+				data-testid="scan-path"
+				label="Leyendo"
+				path={view.currentPath}
+				text={truncateMiddle(view.currentPath, PATH_CHARS)}
+			/>
+		</section>
+
+		<section class="stats" aria-label="Estadísticas">
+			{#each stats as stat (stat.label)}
+				<StatTile label={stat.label} value={stat.value} />
+			{/each}
+		</section>
+
+		<div class="lower">
+			<section class="card largest" aria-labelledby="largest-title" data-testid="scan-largest">
+				<div class="section-head">
+					<h2 id="largest-title" class="section-title">Lo más grande encontrado hasta ahora</h2>
+					<span class="hint">Se reordena en vivo</span>
+				</div>
+				{#if largest.length > 0}
+					<ol class="rows">
+						{#each largest as folder (folder.path)}
+							<li>
+								<SizeRow
+									label={folder.label}
+									fullLabel={folder.path}
+									size={folder.size}
+									fraction={folder.fraction}
+									color="usage.used"
+								/>
+							</li>
+						{/each}
+					</ol>
+				{:else}
+					<p class="waiting">Buscando las carpetas más grandes…</p>
+				{/if}
+			</section>
+
+			<section class="card notices" aria-labelledby="notices-title" data-testid="scan-notices">
+				<h2 id="notices-title" class="section-title">Avisos</h2>
+				{#if view.unreadable > 0}
+					<Notice
+						data-testid="notice-unreadable"
+						title={unreadableTitle(view.unreadable)}
+						actionLabel="Ver lista"
+						onaction={() => (listOpen = true)}
+					>
+						{unreadableText(windows)}
+					</Notice>
+				{/if}
+				<Notice variant="info" title={skipped.title}>{skipped.text}</Notice>
+			</section>
+		</div>
 	{/if}
-	<div>
-		<Button onclick={() => goto(resolve('/'))}>
-			<Icon icon={ArrowLeft} size="18" />
-			Volver a Unidades
-		</Button>
-	</div>
+
+	<div class="visually-hidden" aria-live="polite" data-testid="scan-announcer">{announcement}</div>
 </main>
+
+<Dialog
+	bind:open={listOpen}
+	size="sm"
+	title={unreadableTitle(view.unreadable)}
+	description="Su contenido no se ha podido leer, así que su tamaño no se cuenta en el análisis."
+	initialFocus="[data-close]"
+	onclose={() => (listOpen = false)}
+>
+	<!-- Focusable so the list can be scrolled with the keyboard. -->
+	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+	<ul
+		class="unreadable bz-mono"
+		data-testid="unreadable-list"
+		tabindex="0"
+		aria-label="Carpetas sin permiso de lectura"
+	>
+		{#each view.unreadablePaths as path (path)}
+			<li title={path}>{displayPath(path, home)}</li>
+		{/each}
+	</ul>
+	{#if hiddenUnreadable > 0}
+		<p class="more">Y {formatCount(hiddenUnreadable)} más.</p>
+	{/if}
+	{#snippet actions()}
+		<Button data-close onclick={() => (listOpen = false)}>Cerrar</Button>
+	{/snippet}
+</Dialog>
 
 <style>
 	.screen {
 		display: flex;
 		flex-direction: column;
+		gap: var(--bz-space-28);
+		min-height: 100vh;
+		box-sizing: border-box;
+		padding: var(--bz-space-32) var(--bz-space-48) var(--bz-space-48);
+	}
+
+	.header {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
 		gap: var(--bz-space-16);
-		padding: var(--bz-space-40) var(--bz-space-48);
+		min-height: var(--bz-target-min);
+	}
+
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--bz-space-10);
+	}
+
+	.card {
+		display: flex;
+		flex-direction: column;
+		gap: var(--bz-space-14);
+		padding: var(--bz-space-24);
+		border-radius: var(--bz-radius-16);
+		background: var(--bz-bg-surface);
+		border: var(--bz-stroke-1) solid var(--bz-border);
+	}
+
+	.progress {
+		padding: var(--bz-space-28);
+	}
+
+	.title-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: var(--bz-space-12);
 	}
 
 	.title {
 		margin: 0;
-		font-size: var(--bz-type-size-22);
+		font-size: var(--bz-type-size-26);
 		font-weight: var(--bz-type-weight-bold);
+		letter-spacing: var(--bz-type-tracking-tight);
 	}
 
-	.secondary {
-		margin: 0;
+	.percent {
+		font-size: var(--bz-type-size-40);
+		font-weight: var(--bz-type-weight-bold);
+		letter-spacing: var(--bz-type-tracking-tighter);
+		color: var(--bz-accent);
+	}
+
+	.percent.muted {
 		color: var(--bz-text-secondary);
+	}
+
+	.meta {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: var(--bz-space-8);
+		font-size: var(--bz-type-size-13);
+		color: var(--bz-text-secondary);
+	}
+
+	.stats {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(calc(var(--bz-space-40) * 5), 1fr));
+		gap: var(--bz-space-12);
+	}
+
+	.lower {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-start;
+		gap: var(--bz-space-20);
+	}
+
+	.largest {
+		flex: 999 1 calc(var(--bz-space-40) * 14);
+		min-width: 0;
+	}
+
+	.notices {
+		flex: 1 1 calc(var(--bz-space-40) * 8);
+	}
+
+	.section-head {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: var(--bz-space-12);
+	}
+
+	.section-title {
+		margin: 0;
+		font-size: var(--bz-type-size-16);
+		font-weight: var(--bz-type-weight-semibold);
+	}
+
+	.hint,
+	.waiting,
+	.more {
+		font-size: var(--bz-type-size-13);
+		color: var(--bz-text-secondary);
+	}
+
+	.waiting {
+		margin: 0;
+		padding: var(--bz-space-24) 0;
 		font-size: var(--bz-type-size-14);
+	}
+
+	.rows {
+		display: flex;
+		flex-direction: column;
+		gap: var(--bz-space-12);
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.error {
+		flex-direction: row;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--bz-space-16) var(--bz-space-20);
+		padding: var(--bz-space-28);
+	}
+
+	.error-icon {
+		display: flex;
+		flex: none;
+		align-items: center;
+		justify-content: center;
+		width: var(--bz-tile-md);
+		height: var(--bz-tile-md);
+		border-radius: var(--bz-radius-10);
+		background: var(--bz-danger-icon-surface);
+		color: var(--bz-danger);
+	}
+
+	.error-text {
+		display: flex;
+		flex: 999 1 calc(var(--bz-space-40) * 10);
+		flex-direction: column;
+		gap: var(--bz-space-6);
+		min-width: 0;
+	}
+
+	.error-title {
+		margin: 0;
+		font-size: var(--bz-type-size-22);
+		font-weight: var(--bz-type-weight-bold);
+		letter-spacing: var(--bz-type-tracking-snug);
+	}
+
+	.error-body {
+		margin: 0;
+		font-size: var(--bz-type-size-14);
+		line-height: var(--bz-type-line-height-snug);
+		color: var(--bz-text-secondary);
+	}
+
+	.unreadable {
+		display: flex;
+		flex-direction: column;
+		gap: var(--bz-space-8);
+		max-height: var(--bz-dialog-list-max);
+		margin: 0;
+		padding: var(--bz-space-12) var(--bz-space-16);
+		overflow-y: auto;
+		list-style: none;
+		border-radius: var(--bz-radius-10);
+		background: var(--bz-bg-code);
+		font-size: var(--bz-type-size-13);
+		color: var(--bz-text-body);
+	}
+
+	.unreadable li {
+		flex: none;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.more {
+		margin: 0;
+	}
+
+	.visually-hidden {
+		position: absolute;
+		width: var(--bz-stroke-1);
+		height: var(--bz-stroke-1);
+		margin: 0;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
 	}
 </style>
