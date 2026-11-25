@@ -56,10 +56,20 @@
   - «Reducir movimiento» no se pudo activar: macOS no deja escribir esa preferencia. Se emuló en Playwright WebKit: sin brillo y transición de 0 s.
 
   La comparación en WebKit llevó a aplicar el plan B de D3.
-- [ ] 7.4 Comprobación manual en Windows 11 (pc-juegos):
+- [x] 7.4 Comprobación manual en Windows 11 (pc-juegos):
   - `pnpm lint`, `pnpm test` y `pnpm test:e2e` pasan y se generan las capturas de referencia `-win32`;
   - en `pnpm tauri dev` (WebView2), el mismo recorrido con Tab, el diálogo y Esc se comportan como en macOS;
   - con «Efectos de animación» desactivado, la barra de progreso no tiene brillo y las barras no se animan.
+
+  Hecho el 2026-11-25 por SSH:
+  - `pnpm lint`, `pnpm test` (97 de vitest) y `pnpm test:e2e` (32) pasan;
+  - capturas `-win32` regeneradas desde cero.
+
+  En `pnpm tauri dev` (WebView2, `devUrl` en `/catalog`, lanzado con una tarea `/IT`) se manejó la UI con UI Automation y `SendKeys`:
+  - diálogo: abre con Intro desde «Confirmar borrado», foco inicial en «Cancelar», Tab y Mayús+Tab no salen del diálogo, la página de detrás no recibe el foco;
+  - Esc cierra el diálogo y devuelve el foco a quien lo abrió; confirmar con Intro también lo devuelve;
+  - Espacio en la casilla, estado «mixto» (Indeterminate), flechas en los radios, Intro en el chip, botones deshabilitados;
+  - con «Efectos de animación» desactivado (`SPI_SETCLIENTAREAANIMATION`), la duración mostrada pasa de 450 ms a 0 ms; el ajuste se restauró al acabar.
 - [x] 7.5 Ejecutar `openspec validate add-base-components --strict` y verificar que pasa
 
 ## Workflow follow-up
