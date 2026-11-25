@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 /// Basic information about the application build and the platform it runs on.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
 pub struct AppInfo {
     /// Human-readable application name.
     pub name: String,
@@ -18,6 +19,8 @@ pub struct AppInfo {
     pub os: String,
     /// CPU architecture, as reported by `std::env::consts::ARCH` (e.g. `aarch64`, `x86_64`).
     pub arch: String,
+    /// The user's home folder, to show paths under it as `~/…` on macOS. `None` if unknown.
+    pub home_dir: Option<String>,
 }
 
 /// Application name shown to the user.
@@ -30,6 +33,7 @@ pub fn app_info() -> AppInfo {
         version: env!("CARGO_PKG_VERSION").to_owned(),
         os: std::env::consts::OS.to_owned(),
         arch: std::env::consts::ARCH.to_owned(),
+        home_dir: std::env::home_dir().map(|home| home.to_string_lossy().into_owned()),
     }
 }
 
@@ -56,8 +60,8 @@ mod tests {
             .keys()
             .map(String::as_str)
             .collect();
-        assert_eq!(keys.len(), 4);
-        for key in ["name", "version", "os", "arch"] {
+        assert_eq!(keys.len(), 5);
+        for key in ["name", "version", "os", "arch", "homeDir"] {
             assert!(keys.contains(&key), "missing key {key}");
         }
     }
