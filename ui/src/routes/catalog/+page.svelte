@@ -52,7 +52,8 @@
 	const space = Object.keys(tokens.space).map((k) => `space.${k}`);
 	/**
 	 * Component sizes (add-base-components, D2): icons, controls, dialogs and bars; the icicle and
-	 * its tooltip (add-icicle-explorer, D2). `opacity` is a plain number, not px.
+	 * its tooltip and breadcrumbs (add-icicle-explorer, D2); the menu and the rows of the panel's list
+	 * (add-folder-panel). `opacity` is a plain number, not px.
 	 */
 	const SIZE_GROUPS = [
 		'icon',
@@ -62,7 +63,10 @@
 		'tile',
 		'card',
 		'icicle',
-		'tooltip'
+		'tooltip',
+		'crumb',
+		'menu',
+		'row'
 	] as const;
 	const sizes = [
 		...SIZE_GROUPS.flatMap((g) =>

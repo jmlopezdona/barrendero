@@ -139,7 +139,7 @@ export const es = {
 		files: (n: number, count: string) => (n === 1 ? '1 fichero' : `${count} ficheros`),
 		rescan: 'Reanalizar',
 		map: 'Mapa de carpetas',
-		hint: 'Clic: entrar · flechas: moverse · Retroceso: subir',
+		hint: 'Clic: entrar · clic derecho: acciones · Retroceso: subir',
 		/** «78,0 % del disco · Sistema». */
 		share: (percent: string, kind: string) => `${percent} del disco · ${kind}`,
 		selection: 'Selección',
@@ -151,6 +151,32 @@ export const es = {
 			up: (name: string, size: string) => `${name}, ${size}. Subir un nivel`
 		},
 		showing: (name: string) => `Mostrando ${name}`,
+		/** Panel with the children of the focus (add-folder-panel). */
+		panel: {
+			title: (name: string) => `Dentro de ${name}`,
+			items: (n: number, count: string) => (n === 1 ? '1 elemento' : `${count} elementos`),
+			/** Footer when the list is cut at 200: «y 1.800 más». */
+			rest: (count: string) => `y ${count} más`,
+			empty: 'No hay nada dentro',
+			open: (name: string) => `Entrar en ${name}`,
+			/** Button of the panel's header that goes up one level. */
+			up: (name: string) => `Subir a ${name}`,
+			list: (name: string) => `Contenido de ${name}`
+		},
+		/** Context menu of a block or a row (add-folder-panel). */
+		menu: {
+			label: (name: string) => `Acciones de ${name}`,
+			copyPath: 'Copiar ruta'
+		},
+		copied: 'Ruta copiada',
+		closeNotice: 'Cerrar aviso',
+		/** Why «Mostrar en…» or «Copiar ruta» failed. */
+		actionErrors: {
+			pathGone: 'Ya no está en el disco',
+			pathGoneText: (name: string) => `«${name}» se ha movido o borrado desde el análisis.`,
+			noSuchNode: 'Esa carpeta no está en el análisis.',
+			failed: 'No se pudo completar la acción'
+		},
 		loading: 'Cargando el análisis',
 		noneTitle: 'No hay ningún análisis abierto',
 		noneText: 'Vuelve a Unidades y analiza una unidad.',
@@ -160,7 +186,8 @@ export const es = {
 			noSuchNode: 'Esa carpeta no está en el análisis.',
 			invalidDepth: 'La profundidad pedida no es válida.',
 			invalidFraction: 'El tamaño mínimo de bloque pedido no es válido.',
-			notAFolder: 'Solo se puede entrar en carpetas.'
+			notAFolder: 'Solo se puede entrar en carpetas.',
+			invalidLimit: 'No se pudo leer el contenido de la carpeta.'
 		}
 	}
 };

@@ -19,8 +19,12 @@
 
 	type Props = {
 		view: View;
-		/** Index of the selected block in `view.nodes`. */
-		selected: number;
+		/**
+		 * Index of the selected block in `view.nodes`; `undefined` when the selection has no block
+		 * (a child too small for the icicle, selected in the panel's list): no ring, and the tab
+		 * goes to the focus.
+		 */
+		selected: number | undefined;
 		/** Rows shown: the depth the view was asked with (2–5). */
 		depth: number;
 		/** The focus is not the root: a click on the top row goes up. */
@@ -36,6 +40,12 @@
 		onselect: (index: number) => void;
 		onenter: (id: NodeId) => void;
 		onup: () => void;
+		/**
+		 * Asks for the context menu of a block (add-folder-panel, D7): right click at the pointer,
+		 * or Mayús+F10 / the menu key at the bottom-left corner of the block. `x` and `y` are in
+		 * viewport coordinates; `origin` is the block's button, to give the focus back.
+		 */
+		oncontextmenu?: (index: number, x: number, y: number, origin: HTMLElement) => void;
 		/** Time spent drawing each frame, in ms (RNF-2 measurement). */
 		onframe?: (ms: number) => void;
 	};
@@ -53,8 +63,28 @@
 		onselect,
 		onenter,
 		onup,
+		oncontextmenu,
 		onframe
 	}: Props = $props();
+
+	/** When the keyboard last opened a menu: the browser may follow with its own `contextmenu`. */
+	let keyboardMenuAt = Number.NEGATIVE_INFINITY;
+
+	function menuFromKeyboard(event: KeyboardEvent, index: number) {
+		event.preventDefault();
+		keyboardMenuAt = performance.now();
+		hovered = undefined;
+		const button = event.currentTarget as HTMLElement;
+		const rect = button.getBoundingClientRect();
+		oncontextmenu?.(index, rect.left, rect.bottom, button);
+	}
+
+	function menuFromPointer(event: MouseEvent, index: number) {
+		event.preventDefault();
+		if (performance.now() - keyboardMenuAt < 500) return;
+		hovered = undefined;
+		oncontextmenu?.(index, event.clientX, event.clientY, event.currentTarget as HTMLElement);
+	}
 
 	const ROWS: Rows = {
 		heights: [
@@ -81,7 +111,7 @@
 	const keys = $derived(keysOf(view));
 	const blocks = $derived(toPx(geosOf(view), width, ROWS, LABEL_MIN, PAD_MIN));
 	const hits = $derived(hitIndex(blocks));
-	const active = $derived(Math.min(Math.max(selected, 0), view.nodes.length - 1));
+	const active = $derived(Math.min(Math.max(selected ?? 0, 0), view.nodes.length - 1));
 
 	// What is on screen: the target view's blocks, or a frame of the animation towards it.
 	let shown: View | undefined;
@@ -111,7 +141,11 @@
 			width,
 			height,
 			texts,
-			{ selected: keys[active], hovered: hovered && keys[hovered.index], canGoUp },
+			{
+				selected: selected === undefined ? undefined : keys[active],
+				hovered: hovered && keys[hovered.index],
+				canGoUp
+			},
 			measurer
 		);
 		onframe?.(performance.now() - started);
@@ -189,6 +223,10 @@
 	}
 
 	function onkeydown(event: KeyboardEvent, index: number) {
+		if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+			menuFromKeyboard(event, index);
+			return;
+		}
 		const action = keyAction(view, index, event.key);
 		if (!action) return;
 		event.preventDefault();
@@ -233,7 +271,7 @@
 					data-index={block.index}
 					data-key={keys[block.index]}
 					tabindex={block.index === active ? 0 : -1}
-					aria-current={block.index === active ? 'true' : undefined}
+					aria-current={selected !== undefined && block.index === active ? 'true' : undefined}
 					aria-label={blockLabel(block.index)}
 					style:left={`${block.px}px`}
 					style:top={`${block.py}px`}
@@ -241,6 +279,7 @@
 					style:height={`${block.ph}px`}
 					onclick={() => activate(block.index)}
 					onkeydown={(event) => onkeydown(event, block.index)}
+					oncontextmenu={(event) => menuFromPointer(event, block.index)}
 				></button>
 			{/each}
 		</div>

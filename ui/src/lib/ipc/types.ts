@@ -1,9 +1,12 @@
 import type {
+	ActionError,
 	AppInfo_Serialize as AppInfo,
+	ChildEntry,
 	Crumb,
 	DriveKind,
 	DriveMedia,
 	DriveSpace,
+	FolderChildren,
 	Kind,
 	Language,
 	NodeDetail,
@@ -28,12 +31,15 @@ import type {
  * generated bindings).
  */
 export type {
+	ActionError,
 	AppInfo,
+	ChildEntry,
 	Crumb,
 	Drive,
 	DriveKind,
 	DriveMedia,
 	DriveSpace,
+	FolderChildren,
 	Kind,
 	Language,
 	NodeDetail,
@@ -88,6 +94,18 @@ export interface Backend {
 	getView(scanId: number, focus: NodeId, depth: number, minFraction: number): Promise<View>;
 	/** Details of one folder or large file, with its full path. */
 	getNode(scanId: number, node: NodeId): Promise<NodeDetail>;
+	/**
+	 * The `limit` (1 to 1 000) largest children of a folder, largest first, with how many and how
+	 * much are left out and the size of its loose files (add-folder-panel).
+	 */
+	getChildren(scanId: number, node: NodeId, limit: number): Promise<FolderChildren>;
+	/**
+	 * Opens Finder or File Explorer with the node selected. The backend builds the path from the
+	 * tree. Rejects with an `ActionError` code (`pathGone` if it is no longer on the disk).
+	 */
+	revealInFileManager(scanId: number, node: NodeId): Promise<void>;
+	/** Copies the node's full path to the clipboard. Rejects with an `ActionError` code. */
+	copyPath(scanId: number, node: NodeId): Promise<void>;
 }
 
 export type BackendKind = 'tauri' | 'mock';

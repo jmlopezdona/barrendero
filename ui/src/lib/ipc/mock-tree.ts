@@ -1,14 +1,25 @@
 // Simulated scanned trees for the mock backend (add-folder-views, D4). Turns a fixture of
-// `ui/fixtures/trees/` into an arena like the Rust one and answers `getTreeSummary`, `getView`
-// and `getNode` with the same contract: the same view algorithm and bound as
-// `crates/barrendero-core/src/view.rs`, and the same rejection codes. The kinds come from the
+// `ui/fixtures/trees/` into an arena like the Rust one and answers `getTreeSummary`, `getView`,
+// `getNode` and `getChildren` with the same contract: the same view algorithm and bound as
+// `crates/barrendero-core/src/view.rs`, the same list as `children.rs`, and the same rejection
+// codes. The kinds come from the
 // fixture: the mock does not duplicate the classification rules.
 
 import edgeCases from '../../../fixtures/trees/edge-cases.json' with { type: 'json' };
 import macos from '../../../fixtures/trees/macos.json' with { type: 'json' };
 import windows from '../../../fixtures/trees/windows.json' with { type: 'json' };
 import { hugeStore } from './mock-huge.ts';
-import type { Kind, NodeDetail, NodeId, TreeError, TreeSummary, View, ViewNode } from './types.ts';
+import type {
+	ChildEntry,
+	FolderChildren,
+	Kind,
+	NodeDetail,
+	NodeId,
+	TreeError,
+	TreeSummary,
+	View,
+	ViewNode
+} from './types.ts';
 
 /**
  * One entry of a tree fixture. A folder without `children` stands for one whose content is not
@@ -47,6 +58,8 @@ export const MIN_DEPTH = 2;
 export const MAX_DEPTH = 5;
 export const MIN_FRACTION = 0.003;
 export const MAX_BLOCKS = 1400;
+/** Same limit as the core (`children.rs`). */
+export const MAX_CHILDREN = 1000;
 
 export interface ArenaNode {
 	name: string;
@@ -221,6 +234,50 @@ export class MockTree {
 			kind: node.kind,
 			isFile: node.isFile,
 			unreadable: node.unreadable
+		};
+	}
+
+	/**
+	 * The `limit` largest children of `node` and what is left out (design D2 of
+	 * `add-folder-panel`), or a `TreeError` thrown.
+	 */
+	children(id: NodeId, limit: number): FolderChildren {
+		if (!Number.isInteger(limit) || limit < 1 || limit > MAX_CHILDREN) {
+			throw treeError('invalidLimit');
+		}
+		if (!this.contains(id)) throw treeError('noSuchNode');
+		const node = this.store.node(id);
+		if (node.isFile) throw treeError('notAFolder');
+		if (node.undetailed) {
+			// Its content is subfolders the fixture does not list: all of it is left out.
+			const total = Math.max(1, node.dirs);
+			return {
+				generation: this.generation,
+				node: id,
+				items: [],
+				total,
+				restCount: total,
+				restBytes: node.totalBytes,
+				looseBytes: 0
+			};
+		}
+		const items: ChildEntry[] = [];
+		// Children are sorted largest first, ties by name.
+		for (let i = 0; i < Math.min(limit, node.children.length); i++) {
+			const childId = node.children[i];
+			const { name, totalBytes, kind, isFile, unreadable } = this.store.node(childId);
+			const { hasChildren } = this.block(childId, null, 0, 0, 0);
+			items.push({ id: childId, name, bytes: totalBytes, kind, isFile, hasChildren, unreadable });
+		}
+		const shown = items.reduce((sum, item) => sum + item.bytes, 0);
+		return {
+			generation: this.generation,
+			node: id,
+			items,
+			total: node.children.length,
+			restCount: node.children.length - items.length,
+			restBytes: node.totalBytes - node.ownBytes - shown,
+			looseBytes: node.ownBytes
 		};
 	}
 

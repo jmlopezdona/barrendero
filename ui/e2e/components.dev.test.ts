@@ -506,3 +506,84 @@ test.describe('Legend and Tooltip (add-icicle-explorer)', () => {
 		});
 	});
 });
+
+test.describe('FolderRow · ContextMenu (add-folder-panel)', () => {
+	test('the rows are options of a named listbox; select, open and menu are reported', async ({
+		page
+	}) => {
+		const list = page.getByRole('listbox', { name: 'Contenido de Macintosh HD' });
+		await expect(list.getByRole('option')).toHaveCount(6);
+		const users = list.getByRole('option', { name: 'Users, 530 GB' });
+		await expect(users).toHaveAttribute('aria-selected', 'false');
+		await users.click();
+		await expect(lastAction(page)).toHaveText('select Users');
+		await expect(users).toHaveAttribute('aria-selected', 'true');
+		await expect(users).toHaveAttribute('tabindex', '0');
+		await page.getByRole('button', { name: 'Entrar en Users' }).click();
+		await expect(lastAction(page)).toHaveText('open Users');
+		await users.click({ button: 'right' });
+		await expect(lastAction(page)).toHaveText('menu Users');
+		// Files, loose files and folders without a button have nothing to open.
+		await expect(
+			page.getByRole('button', { name: /Entrar en (entrevista|Otros|System)/ })
+		).toHaveCount(0);
+		await expect(
+			list.getByRole('option', { name: 'Fichero entrevista-completa.mov, 12,1 GB' })
+		).toBeVisible();
+	});
+
+	test('a long name is cut with an ellipsis and keeps the size whole', async ({ page }) => {
+		const row = page.getByTestId('row-Carpeta');
+		const text = row.locator('.text');
+		await expect(text).toHaveCSS('text-overflow', 'ellipsis');
+		const [name, size, line] = await Promise.all([
+			text.boundingBox(),
+			row.locator('.size').boundingBox(),
+			row.locator('.line').boundingBox()
+		]);
+		expect(name!.x + name!.width).toBeLessThanOrEqual(size!.x);
+		expect(size!.x + size!.width).toBeLessThanOrEqual(line!.x + line!.width + 1);
+	});
+
+	test('the menu: role, keyboard skipping the disabled entry, and closing', async ({ page }) => {
+		await page.getByTestId('menu-open').click();
+		const menu = page.getByTestId('menu-live');
+		await expect(menu).toHaveAttribute('role', 'menu');
+		await expect(menu.getByRole('menuitem')).toHaveCount(4);
+		// «Marcar para borrar» is disabled: the focus starts on «Mostrar en Finder».
+		await expect(menu.getByRole('menuitem', { name: 'Mostrar en Finder' })).toBeFocused();
+		await page.keyboard.press('ArrowUp');
+		await expect(menu.getByRole('menuitem', { name: /¿Qué es esto\?/ })).toBeFocused();
+		await page.keyboard.press('ArrowDown');
+		await expect(menu.getByRole('menuitem', { name: 'Mostrar en Finder' })).toBeFocused();
+		await page.keyboard.press('ArrowDown');
+		await page.keyboard.press('Enter');
+		await expect(lastAction(page)).toHaveText('menu copy');
+		await expect(menu).toHaveCount(0);
+
+		await page.getByTestId('menu-open').click();
+		await page.keyboard.press('Escape');
+		await expect(lastAction(page)).toHaveText('menu close');
+		await expect(page.getByTestId('menu-live')).toHaveCount(0);
+
+		await page.getByTestId('menu-open').click();
+		await page.getByRole('heading', { name: 'FolderRow · ContextMenu' }).click();
+		await expect(page.getByTestId('menu-live')).toHaveCount(0);
+	});
+
+	test('the menu is mirrored next to the corner and stays inside its box', async ({ page }) => {
+		const box = await page.getByTestId('menu-box').boundingBox();
+		const edge = page.getByTestId('menu-edge');
+		await expect(edge).toHaveAttribute('data-side-x', 'left');
+		await expect(edge).toHaveAttribute('data-side-y', 'above');
+		const menu = await edge.boundingBox();
+		expect(menu!.x + menu!.width).toBeLessThanOrEqual(box!.x + box!.width + 1);
+		expect(menu!.y + menu!.height).toBeLessThanOrEqual(box!.y + box!.height + 1);
+	});
+
+	test('looks like the design', async ({ page }) => {
+		await expect(page.getByTestId('panel-parts')).toHaveScreenshot('panel-parts.png', {
+			animations: 'disabled'
+		});
+	});
+});

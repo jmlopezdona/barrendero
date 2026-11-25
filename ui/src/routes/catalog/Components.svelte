@@ -5,6 +5,10 @@
 -->
 <script lang="ts">
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import CircleHelp from '@lucide/svelte/icons/circle-help';
+	import Copy from '@lucide/svelte/icons/copy';
+	import Folder from '@lucide/svelte/icons/folder';
+	import SquareCheck from '@lucide/svelte/icons/square-check';
 	import HardDrive from '@lucide/svelte/icons/hard-drive';
 	import Lock from '@lucide/svelte/icons/lock';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -17,8 +21,10 @@
 		Card,
 		Checkbox,
 		Chip,
+		ContextMenu,
 		Dialog,
 		DriveCard,
+		FolderRow,
 		IconButton,
 		Legend,
 		Notice,
@@ -64,6 +70,34 @@
 		{ color: 'kind.media', label: 'Multimedia' },
 		{ color: 'kind.apps', label: 'Aplicaciones' }
 	];
+	// FolderRow and ContextMenu (add-folder-panel): the rows of «Dentro de Macintosh HD» and the
+	// menu in its two looks (all entries, and only what 1.5 has).
+	let selectedRow = $state('Applications');
+	const fullMenu = [
+		{
+			id: 'mark',
+			label: 'Marcar para borrar',
+			icon: SquareCheck,
+			shortcut: 'Espacio',
+			disabled: true
+		},
+		{ id: 'show', label: 'Mostrar en Finder', icon: Folder },
+		{ id: 'copy', label: 'Copiar ruta', icon: Copy, shortcut: '⌥⌘C' },
+		'separator' as const,
+		{ id: 'explain', label: '¿Qué es esto?', icon: CircleHelp, badge: 'IA' }
+	];
+	const panelMenu = [
+		{ id: 'show', label: 'Mostrar en Finder', icon: Folder },
+		{ id: 'copy', label: 'Copiar ruta', icon: Copy }
+	];
+	const derived = {
+		name: 'DerivedData',
+		size: '41,2 GB',
+		path: '/Users/jomalopez/Library/Developer/Xcode/DerivedData'
+	};
+	let menuBoxWidth = $state(0);
+	let menuBoxHeight = $state(0);
+	let menuOpen = $state(false);
 	let tipBoxWidth = $state(0);
 	let tipBoxHeight = $state(0);
 	let chips = $state([
@@ -342,6 +376,91 @@
 				/>
 			</div>
 		</article>
+		<article class="card wide" data-testid="panel-parts">
+			<h3>FolderRow · ContextMenu</h3>
+			<span class="note">
+				FolderRow · normal, seleccionada, de fichero, atenuada, sin botón y con nombre largo
+			</span>
+			<ul class="rows" role="listbox" aria-label="Contenido de Macintosh HD" data-testid="rows">
+				{#each [{ name: 'Users', size: '530 GB', fraction: 0.68, color: 'kind.docs', open: true }, { name: 'Applications', size: '98,1 GB', fraction: 0.13, color: 'kind.apps', open: true }, { name: 'entrevista-completa.mov', size: '12,1 GB', fraction: 0.04, color: 'kind.media', file: true }, { name: 'Otros ficheros', size: '9,3 GB', fraction: 0.03, color: 'kind.cache', dim: true }, { name: 'System', size: '63,8 GB', fraction: 0.08, color: 'kind.sys' }, { name: 'Carpeta con un nombre larguísimo para comprobar que nada se desborda en la interfaz', size: '30,0 GB', fraction: 0.46, color: 'kind.docs', open: true }] as row (row.name)}
+					<FolderRow
+						data-testid={`row-${row.name.split(' ')[0]}`}
+						color={row.color}
+						name={row.name}
+						size={row.size}
+						fraction={row.fraction}
+						label={`${row.file ? 'Fichero ' : ''}${row.name}, ${row.size}`}
+						file={row.file}
+						dim={row.dim}
+						selected={selectedRow === row.name}
+						tabindex={selectedRow === row.name ? 0 : -1}
+						openLabel={row.open ? `Entrar en ${row.name}` : undefined}
+						onselect={() => {
+							selectedRow = row.name;
+							record(`select ${row.name}`);
+						}}
+						onopen={() => record(`open ${row.name}`)}
+						oncontextmenu={(event) => {
+							event.preventDefault();
+							record(`menu ${row.name}`);
+						}}
+					/>
+				{/each}
+			</ul>
+			<div
+				class="menu-box"
+				data-testid="menu-box"
+				bind:clientWidth={menuBoxWidth}
+				bind:clientHeight={menuBoxHeight}
+			>
+				<span class="note">ContextMenu · completo, el de 1.5 y reflejado junto a la esquina</span>
+				<ContextMenu
+					data-testid="menu-full"
+					x={8}
+					y={32}
+					bounds={{ width: menuBoxWidth, height: menuBoxHeight }}
+					header={derived}
+					items={fullMenu}
+					label="Acciones de DerivedData"
+					autofocus={false}
+					onselect={(id) => record(`menu ${id}`)}
+					onclose={() => {}}
+				/>
+				<ContextMenu
+					data-testid="menu-edge"
+					x={menuBoxWidth - 30}
+					y={menuBoxHeight - 30}
+					bounds={{ width: menuBoxWidth, height: menuBoxHeight }}
+					items={panelMenu}
+					label="Acciones de Caches"
+					autofocus={false}
+					onselect={(id) => record(`menu ${id}`)}
+					onclose={() => {}}
+				/>
+				<Button data-testid="menu-open" variant="secondary" onclick={() => (menuOpen = true)}>
+					Abrir menú
+				</Button>
+				{#if menuOpen}
+					<ContextMenu
+						data-testid="menu-live"
+						x={menuBoxWidth / 2 - 145}
+						y={120}
+						bounds={{ width: menuBoxWidth, height: menuBoxHeight }}
+						header={derived}
+						items={fullMenu}
+						label="Acciones de DerivedData"
+						onselect={(id) => {
+							record(`menu ${id}`);
+							menuOpen = false;
+						}}
+						onclose={() => {
+							record('menu close');
+							menuOpen = false;
+						}}
+					/>
+				{/if}
+			</div>
+		</article>
 		<article class="card wide" data-testid="drive-cards">
 			<h3>DriveCard · Skeleton</h3>
 			<div class="drive-grid">
@@ -520,6 +639,29 @@
 </section>
 
 <style>
+	.rows {
+		display: flex;
+		flex-direction: column;
+		max-width: calc(var(--bz-space-40) * 12);
+		margin: 0;
+		padding: var(--bz-space-6);
+		border-radius: var(--bz-radius-14);
+		background: var(--bz-bg-surface);
+	}
+
+	.menu-box {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: flex-end;
+		gap: var(--bz-space-8);
+		min-height: calc(var(--bz-space-56) * 8);
+		padding: var(--bz-space-8);
+		border-radius: var(--bz-radius-12);
+		background: var(--bz-bg-sunken);
+	}
+
 	.tip-box {
 		position: relative;
 		display: flex;

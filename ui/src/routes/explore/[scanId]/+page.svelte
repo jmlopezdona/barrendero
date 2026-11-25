@@ -1,8 +1,11 @@
 <!--
   Explorer (add-icicle-explorer, D5): the scanned drive as an icicle. Header (back to Drives,
   drive, when and how many files, «Análisis parcial», «Reanalizar»), drive space (used / free),
-  breadcrumbs, icicle, legend and, as the only right column, the selection card. States:
-  docs/design-hifi/03.9–03.18. Everything comes from the tree the backend keeps for `scanId`.
+  breadcrumbs, icicle, legend and, on the right, the selection card and (add-folder-panel, D7)
+  the panel with the children of the focus. The icicle and the list share the selection and the
+  context menu («Mostrar en Finder / el Explorador», «Copiar ruta»), whose results are told in a
+  toast. States: docs/design-hifi/03.9–03.27. Everything comes from the tree the backend keeps
+  for `scanId`.
 -->
 <script lang="ts" module>
 	/** `kind.cache` → `var(--bz-kind-cache)`. */
@@ -28,11 +31,37 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
+	import ArrowUp from '@lucide/svelte/icons/arrow-up';
 	import Brush from '@lucide/svelte/icons/brush';
-	import { Badge, Breadcrumbs, Button, Icon, Legend, UsageBar } from '#lib/components/index.ts';
+	import Copy from '@lucide/svelte/icons/copy';
+	import Folder from '@lucide/svelte/icons/folder';
+	import X from '@lucide/svelte/icons/x';
+	import {
+		Badge,
+		Breadcrumbs,
+		Button,
+		ContextMenu,
+		FolderRow,
+		Icon,
+		IconButton,
+		Legend,
+		Toast,
+		UsageBar,
+		type MenuItem
+	} from '#lib/components/index.ts';
+	import { tokens } from '#lib/design/tokens.ts';
 	import { driveName } from '#lib/drives/labels.ts';
-	import { DEPTH, Explorer } from '#lib/explore/state.svelte.ts';
+	import { listKey } from '#lib/explore/list-keys.ts';
+	import {
+		blockTarget,
+		panel as panelOf,
+		rowCard,
+		rowTarget,
+		type MenuTarget,
+		type PanelRow
+	} from '#lib/explore/panel.ts';
+	import { DEPTH, Explorer, sameSelection } from '#lib/explore/state.svelte.ts';
 	import { scanTime } from '#lib/explore/scan-time.ts';
 	import {
 		blockLabel,
@@ -43,9 +72,11 @@
 		nodePath,
 		selectionCard
 	} from '#lib/explore/texts.ts';
+	import { isWindowsPath } from '#lib/format/path.ts';
 	import { formatBytes } from '#lib/format/size.ts';
 	import { i18n } from '#lib/i18n/index.svelte.ts';
 	import { getBackend, type NodeId } from '#lib/ipc/index.ts';
+	import type { ActionError, Backend } from '#lib/ipc/types.ts';
 	import Icicle from '#lib/viz/icicle/Icicle.svelte';
 
 	const t = $derived(i18n.t);
@@ -73,24 +104,66 @@
 				)
 			: ''
 	);
-	const card = $derived(
-		view && summary && explorer
-			? selectionCard(
-					t,
-					language,
-					view,
-					explorer.selected,
-					{ name: rootName, path: summary.rootPath, isRoot },
-					drive?.space?.totalBytes
-				)
+	const focusName = $derived(view ? blockName(t, view.nodes[0], rootName, isRoot) : '');
+	const panel = $derived(
+		view && explorer?.children
+			? panelOf(t, language, explorer.children, {
+					name: focusName,
+					bytes: view.nodes[0].bytes,
+					kind: view.nodes[0].kind
+				})
 			: undefined
 	);
-	const focusName = $derived(view ? blockName(t, view.nodes[0], rootName, isRoot) : '');
+	/** The folder above the focus, for the panel's «Subir a …» button; none at the root. */
+	const parentName = $derived(view ? crumbs(view, rootName).at(-2)?.label : undefined);
+	/** Row of the selection in the list, or -1 (the focus, or a block deeper than its children). */
+	const selectedRow = $derived(
+		panel && explorer
+			? panel.rows.findIndex((row) => sameSelection(row.selection, explorer!.selection))
+			: -1
+	);
+	const card = $derived.by(() => {
+		if (!view || !summary || !explorer) return undefined;
+		const selected = explorer.selected;
+		if (selected !== undefined) {
+			return selectionCard(
+				t,
+				language,
+				view,
+				selected,
+				{ name: rootName, path: summary.rootPath, isRoot },
+				drive?.space?.totalBytes
+			);
+		}
+		// A child too small for a block, selected in the list.
+		const row = panel?.rows[selectedRow];
+		return row
+			? rowCard(t, language, view, row, summary.rootPath, drive?.space?.totalBytes)
+			: undefined;
+	});
+	/** «Mostrar en Finder» or «Mostrar en el Explorador», after the scanned drive. */
+	const os = $derived(summary && isWindowsPath(summary.rootPath) ? 'windows' : 'macos');
+	const menuItems: MenuItem[] = $derived([
+		{ id: 'show', label: t.os.showInFileManager[os], icon: Folder },
+		{ id: 'copy', label: t.explore.menu.copyPath, icon: Copy }
+	]);
 	const space = $derived(drive?.space);
+
+	let backend: Backend | undefined;
+	/** The screen, for the menu's coordinates and bounds. */
+	let screen: HTMLElement | undefined = $state();
+	let screenWidth = $state(0);
+	let screenHeight = $state(0);
+	/** The open context menu: where, on what, and who gets the focus back. */
+	let menu = $state<
+		{ x: number; y: number; target: MenuTarget; origin: HTMLElement } | undefined
+	>();
+	let notice = $state<{ variant: 'success' | 'error'; title: string; detail?: string }>();
+	let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 
 	onMount(() => {
 		(async () => {
-			const backend = await getBackend();
+			backend = await getBackend();
 			const next = new Explorer(backend, scanId);
 			explorer = next;
 			await next.load();
@@ -116,11 +189,99 @@
 	}
 
 	function enter(id: NodeId) {
+		menu = undefined;
 		explorer?.focus(id);
+	}
+
+	function openMenu(target: MenuTarget, clientX: number, clientY: number, origin: HTMLElement) {
+		const rect = screen?.getBoundingClientRect();
+		if (!rect) return;
+		menu = { x: clientX - rect.left, y: clientY - rect.top, target, origin };
+	}
+
+	function closeMenu() {
+		const origin = menu?.origin;
+		menu = undefined;
+		origin?.focus();
+	}
+
+	function tell(next: { variant: 'success' | 'error'; title: string; detail?: string }) {
+		clearTimeout(noticeTimer);
+		notice = next;
+		// Errors stay until closed; a success goes away by itself.
+		if (next.variant === 'success') {
+			noticeTimer = setTimeout(() => (notice = undefined), tokens.motion.toast.duration);
+		}
+	}
+
+	async function act(id: string) {
+		const target = menu?.target;
+		closeMenu();
+		if (!target || !backend) return;
+		try {
+			if (id === 'show') {
+				await backend.revealInFileManager(scanId, target.node);
+			} else {
+				await backend.copyPath(scanId, target.node);
+				tell({ variant: 'success', title: t.explore.copied, detail: target.header.path });
+			}
+		} catch (error) {
+			const code = (error as Partial<ActionError> | null)?.code;
+			if (code === 'scanNotOpen') explorer?.lost();
+			else if (code === 'pathGone') {
+				tell({
+					variant: 'error',
+					title: t.explore.actionErrors.pathGone,
+					detail: t.explore.actionErrors.pathGoneText(target.name)
+				});
+			} else if (code === 'noSuchNode') {
+				tell({ variant: 'error', title: t.explore.actionErrors.noSuchNode });
+			} else {
+				const detail = (error as { detail?: string } | null)?.detail;
+				tell({ variant: 'error', title: t.explore.actionErrors.failed, detail });
+			}
+		}
+	}
+
+	function rowElement(index: number): HTMLElement | null | undefined {
+		return screen?.querySelector<HTMLElement>(`[data-row="${index}"] [role="option"]`);
+	}
+
+	function onrowkey(event: KeyboardEvent, index: number, row: PanelRow) {
+		if (!panel || !view || !summary) return;
+		if (event.key === 'ContextMenu' || (event.shiftKey && event.key === 'F10')) {
+			event.preventDefault();
+			explorer?.selectNode(row.selection);
+			const origin = event.currentTarget as HTMLElement;
+			const rect = origin.getBoundingClientRect();
+			openMenu(rowTarget(view, row, summary.rootPath, focusName), rect.left, rect.bottom, origin);
+			return;
+		}
+		const action = listKey(event.key, index, panel.rows.length, row.enter !== undefined);
+		if (!action) return;
+		event.preventDefault();
+		if (action.type === 'select') {
+			explorer?.selectNode(panel.rows[action.index].selection);
+			tick().then(() => {
+				const next = rowElement(action.index);
+				next?.focus();
+				next?.scrollIntoView({ block: 'nearest' });
+			});
+		} else if (action.type === 'enter' && row.enter !== undefined) {
+			enter(row.enter);
+		} else if (action.type === 'up') {
+			menu = undefined;
+			explorer?.up();
+		}
 	}
 </script>
 
-<main class="screen">
+<main
+	class="screen"
+	bind:this={screen}
+	bind:clientWidth={screenWidth}
+	bind:clientHeight={screenHeight}
+>
 	<header class="header">
 		<div class="identity">
 			<button type="button" class="logo" aria-label={t.common.backToDrives} onclick={back}>
@@ -213,7 +374,23 @@
 					announcement={t.explore.showing(focusName)}
 					onselect={(i) => explorer?.select(i)}
 					onenter={enter}
-					onup={() => explorer?.up()}
+					onup={() => {
+						menu = undefined;
+						explorer?.up();
+					}}
+					oncontextmenu={(i, x, y, origin) => {
+						explorer?.select(i);
+						openMenu(
+							blockTarget(t, language, view, i, {
+								name: rootName,
+								path: summary.rootPath,
+								isRoot
+							}),
+							x,
+							y,
+							origin
+						);
+					}}
 					onframe={(ms) => recordFrame(ms)}
 				/>
 				<div class="foot">
@@ -242,8 +419,82 @@
 						<span class="selection-detail">{card.detail}</span>
 					</div>
 				</section>
+				{#if panel}
+					<section class="panel children" data-testid="children-panel">
+						<div class="children-head">
+							{#if parentName !== undefined}
+								<IconButton
+									icon={ArrowUp}
+									label={t.explore.panel.up(parentName)}
+									title={t.explore.panel.up(parentName)}
+									variant="outline"
+									onclick={() => {
+										menu = undefined;
+										explorer?.up();
+									}}
+								/>
+							{/if}
+							<h3 class="children-title" title={panel.title}>{panel.title}</h3>
+							{#if panel.count}<span class="children-count">{panel.count}</span>{/if}
+						</div>
+						{#if panel.rows.length === 0}
+							<p class="secondary children-empty">{t.explore.panel.empty}</p>
+						{:else}
+							<ul class="rows" role="listbox" aria-label={panel.listLabel}>
+								{#each panel.rows as row, index (row.key)}
+									<FolderRow
+										data-row={index}
+										color={row.color}
+										name={row.name}
+										size={row.size}
+										fraction={row.fraction}
+										label={row.label}
+										file={row.file}
+										dim={row.dim}
+										selected={index === selectedRow}
+										tabindex={index === Math.max(selectedRow, 0) ? 0 : -1}
+										openLabel={row.enter !== undefined ? t.explore.panel.open(row.name) : undefined}
+										onselect={() => explorer?.selectNode(row.selection)}
+										onopen={() => row.enter !== undefined && enter(row.enter)}
+										oncontextmenu={(event) => {
+											event.preventDefault();
+											explorer?.selectNode(row.selection);
+											openMenu(
+												rowTarget(view, row, summary.rootPath, focusName),
+												event.clientX,
+												event.clientY,
+												event.currentTarget as HTMLElement
+											);
+										}}
+										onkeydown={(event) => onrowkey(event, index, row)}
+									/>
+								{/each}
+							</ul>
+						{/if}
+						{#if panel.rest}
+							<p class="children-rest" data-testid="children-rest">
+								<span>{panel.rest.label}</span>
+								<span class="bz-mono">{panel.rest.size}</span>
+							</p>
+						{/if}
+					</section>
+				{/if}
 			</aside>
 		</div>
+
+		{#if menu}
+			<ContextMenu
+				data-testid="context-menu"
+				x={menu.x}
+				y={menu.y}
+				bounds={{ width: screenWidth, height: screenHeight }}
+				header={menu.target.header}
+				items={menuItems}
+				label={t.explore.menu.label(menu.target.header.name)}
+				onselect={act}
+				onclose={closeMenu}
+			/>
+		{/if}
 	{:else}
 		<div
 			class="loading"
@@ -274,13 +525,34 @@
 			</div>
 		</div>
 	{/if}
+
+	<div class="notice" data-testid="explore-notice" aria-live="polite">
+		{#if notice}
+			<Toast variant={notice.variant} title={notice.title}>
+				{#if notice.detail}<span class:bz-mono={notice.variant === 'success'}>
+						{notice.detail}
+					</span>{/if}
+				{#snippet actions()}
+					<IconButton icon={X} label={t.explore.closeNotice} onclick={() => (notice = undefined)} />
+				{/snippet}
+			</Toast>
+		{/if}
+	</div>
 </main>
 
 <style>
+	/*
+	 * The screen is as tall as the window (add-folder-panel): the right column never goes past
+	 * it and the list of children scrolls inside the panel, so a maximized window has no page
+	 * scroll. Only a window too low for the icicle scrolls.
+	 */
 	.screen {
+		position: relative;
 		display: flex;
 		flex-direction: column;
 		gap: var(--bz-space-20);
+		box-sizing: border-box;
+		height: 100dvh;
 		padding: var(--bz-space-24) var(--bz-space-32) var(--bz-space-40);
 	}
 
@@ -400,9 +672,11 @@
 
 	.body {
 		display: flex;
+		flex: 1 1 auto;
 		flex-wrap: wrap;
 		align-items: flex-start;
 		gap: var(--bz-space-20);
+		min-height: 0;
 	}
 
 	.map {
@@ -431,6 +705,7 @@
 		flex-direction: column;
 		gap: var(--bz-space-14);
 		min-width: 0;
+		max-height: 100%;
 	}
 
 	.selection {
@@ -475,6 +750,80 @@
 	.selection-size {
 		font-size: var(--bz-type-size-20);
 		color: var(--bz-text-primary);
+	}
+
+	.children {
+		gap: 0;
+		min-height: 0;
+		padding: 0;
+		overflow: hidden;
+	}
+
+	.children-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--bz-space-8);
+		padding: var(--bz-space-14) var(--bz-space-18) var(--bz-space-10);
+	}
+
+	.children-title {
+		flex: 1 1 auto;
+		margin: 0;
+		min-width: 0;
+		overflow: hidden;
+		font-size: var(--bz-type-size-13);
+		font-weight: var(--bz-type-weight-semibold);
+		letter-spacing: var(--bz-type-tracking-wide);
+		text-overflow: ellipsis;
+		text-transform: uppercase;
+		white-space: nowrap;
+		color: var(--bz-text-secondary);
+	}
+
+	.children-count {
+		flex: none;
+		font-size: var(--bz-type-size-13);
+		color: var(--bz-text-secondary);
+	}
+
+	.children-empty {
+		padding: var(--bz-space-4) var(--bz-space-18) var(--bz-space-18);
+		font-size: var(--bz-type-size-14);
+	}
+
+	.rows {
+		display: flex;
+		flex: 0 1 auto;
+		flex-direction: column;
+		/* At least three rows; below that the page scrolls instead. */
+		min-height: calc(var(--bz-target-min) * 3);
+		margin: 0;
+		padding: 0 var(--bz-space-6) var(--bz-space-8);
+		overflow-y: auto;
+	}
+
+	.children-rest {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--bz-space-10);
+		margin: 0;
+		padding: var(--bz-space-12) var(--bz-space-18) var(--bz-space-14);
+		border-top: var(--bz-stroke-1) solid var(--bz-border);
+		font-size: var(--bz-type-size-14);
+		color: var(--bz-text-secondary);
+	}
+
+	.children-rest .bz-mono {
+		font-size: var(--bz-type-size-13);
+	}
+
+	.notice {
+		position: fixed;
+		left: var(--bz-space-32);
+		bottom: var(--bz-space-24);
+		z-index: 10;
 	}
 
 	.empty {

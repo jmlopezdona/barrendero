@@ -28,7 +28,13 @@ const SPANISH_SENTINELS = [
 	'Otros ficheros',
 	'del disco',
 	'Análisis parcial',
-	'Mostrando'
+	'Mostrando',
+	'Dentro de',
+	'elementos',
+	'Mostrar en',
+	'Copiar ruta',
+	'Ruta copiada',
+	'Ya no está'
 ];
 
 async function expectEnglish(page: Page) {
@@ -241,6 +247,40 @@ test.describe('Scanning in English', () => {
 		const box = (await film.boundingBox())!;
 		await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
 		await expect(page.getByTestId('icicle-tooltip')).toContainText('entrevista-completa.mov');
+		await expectEnglish(page);
+	});
+
+	test('Explorer: the panel and the context menu (add-folder-panel)', async ({ page }) => {
+		await page.setViewportSize({ width: 1440, height: 1060 });
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await page.goto(`${MAC}?scan=instant&lang=en&gone=Containers`);
+		const panel = page.getByTestId('children-panel');
+		await expect(panel.getByRole('heading')).toHaveText('Inside Macintosh HD');
+		await expect(panel).toContainText('6 items');
+		for (const name of ['Users', 'jomalopez', 'Library']) {
+			await panel.getByRole('button', { name: `Open ${name}`, exact: true }).click();
+		}
+		await expect(panel.getByRole('listbox', { name: 'Contents of Library' })).toBeVisible();
+		await expect(panel.getByRole('option', { name: /^Other files, / })).toBeVisible();
+		await expect(
+			page.getByText('Click: open · right-click: actions · Backspace: go up')
+		).toBeVisible();
+
+		const map = page.getByRole('group', { name: 'Folder map' });
+		await map.getByRole('button', { name: /^DerivedData,/ }).click({ button: 'right' });
+		const menu = page.getByRole('menu', { name: 'Actions for DerivedData' });
+		await expect(menu.getByRole('menuitem')).toHaveText(['Show in Finder', 'Copy path']);
+		await expectEnglish(page);
+		await expectNoOverflow(page);
+		await screenshot(page, 'en-explore-menu.png');
+
+		await menu.getByRole('menuitem', { name: 'Copy path' }).click();
+		await expect(page.getByRole('status').filter({ hasText: 'Path copied' })).toBeVisible();
+		await panel.getByRole('option', { name: /^Containers,/ }).click({ button: 'right' });
+		await page.getByRole('menuitem', { name: 'Show in Finder' }).click();
+		const alert = page.getByRole('alert');
+		await expect(alert).toContainText('It’s no longer on the disk');
+		await expect(alert).toContainText('“Containers” was moved or deleted after the scan.');
 		await expectEnglish(page);
 	});
 

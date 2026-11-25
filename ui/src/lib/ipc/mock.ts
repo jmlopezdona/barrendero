@@ -15,10 +15,12 @@ import {
 import { treeError, treeFor, type MockTree } from './mock-tree.ts';
 import { pickLanguage } from '#lib/i18n/pick.ts';
 import type {
+	ActionError,
 	AppInfo,
 	Backend,
 	Drive,
 	Language,
+	NodeId,
 	ScanFinished,
 	StartScanError,
 	TreeSummary
@@ -76,12 +78,22 @@ export interface MockScanSettings {
 	tree?: string | null;
 	/** How long the tree summary takes to arrive, in ms (`&load=`, to capture the Explorer loading). */
 	treeDelayMs?: number | null;
+	/** «Show in Finder» and «Copy path» reject with `pathGone` for nodes with this name (`&gone=`). */
+	gone?: string | null;
 	clock?: Clock;
+}
+
+/** «Show in Finder» or «Copy path» as the mock received it, with the path the backend built. */
+export interface MockAction {
+	action: 'reveal' | 'copy';
+	path: string;
 }
 
 declare global {
 	interface Window {
 		__barrenderoMock?: MockControls;
+		/** What the actions of the context menu did, for the end-to-end tests. */
+		__barrenderoMockActions?: MockAction[];
 	}
 }
 
@@ -99,12 +111,14 @@ function scanSettingsFromUrl(): MockScanSettings {
 		at: number('at'),
 		stopDelayMs: number('stop'),
 		tree: params.get('tree'),
-		treeDelayMs: number('load')
+		treeDelayMs: number('load'),
+		gone: params.get('gone')
 	};
 }
 
 const RUNNING: StartScanError = { code: 'alreadyRunning' };
 const SCAN_NOT_OPEN = treeError('scanNotOpen');
+const ACTION_SCAN_NOT_OPEN: ActionError = { code: 'scanNotOpen' };
 
 /** The tree of the last finished simulated scan, until it is closed or replaced. */
 interface OpenTree {
@@ -262,6 +276,33 @@ export function createMockBackend(
 		},
 		async getNode(scanId, node) {
 			return openTree(scanId).tree.detail(node);
+		},
+		async getChildren(scanId, node, limit) {
+			return openTree(scanId).tree.children(node, limit);
+		},
+		async revealInFileManager(scanId, node) {
+			act('reveal', scanId, node);
+		},
+		async copyPath(scanId, node) {
+			const path = act('copy', scanId, node);
+			// In the development browser the real clipboard is harmless (and may be refused).
+			await navigator.clipboard?.writeText(path).catch(() => undefined);
 		}
 	};
+
+	/** Resolves the path like the real backend and records the action, or throws its code. */
+	function act(action: MockAction['action'], scanId: number, node: NodeId): string {
+		if (open?.scanId !== scanId) throw ACTION_SCAN_NOT_OPEN;
+		const tree = open.tree;
+		if (!tree.contains(node)) throw { code: 'noSuchNode' } satisfies ActionError;
+		if (scanSettings.gone && tree.detail(node).name === scanSettings.gone) {
+			throw { code: 'pathGone' } satisfies ActionError;
+		}
+		const path = tree.path(node);
+		if (typeof window !== 'undefined') {
+			window.__barrenderoMockActions ??= [];
+			window.__barrenderoMockActions.push({ action, path });
+		}
+		return path;
+	}
 }

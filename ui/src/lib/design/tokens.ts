@@ -78,7 +78,8 @@ export const tokens = {
 		"menu": "0 16px 40px rgba(0,0,0,.55)",
 		"dialog": "0 24px 64px rgba(0,0,0,.5)",
 		"block-edge": "inset 0 0 0 2px rgba(11,13,16,.32)",
-		"block-selected": "inset 0 0 0 3px #FFFFFF"
+		"block-selected": "inset 0 0 0 3px #FFFFFF",
+		"row-focus": "inset 0 0 0 2px #FFFFFF"
 	},
 	"kind": {
 		"sys": "#8A919C",
@@ -306,6 +307,13 @@ export const tokens = {
 	"crumb": {
 		"max": 320
 	},
+	"menu": {
+		"width": 290
+	},
+	"row": {
+		"bar": 4,
+		"swatch": 9
+	},
 	"opacity": {
 		"other": 0.55
 	}
@@ -365,6 +373,7 @@ export const descriptions: Readonly<Record<string, string>> = {
 	"shadow.dialog": "Diálogo",
 	"shadow.block-edge": "Bloques de fichero del icicle",
 	"shadow.block-selected": "Bloque seleccionado del icicle",
+	"shadow.row-focus": "Foco de teclado en una fila de la lista del Explorador",
 	"kind.sys": "Sistema",
 	"kind.docs": "Documentos",
 	"kind.cache": "Cachés",
@@ -434,6 +443,9 @@ export const descriptions: Readonly<Record<string, string>> = {
 	"icicle.pad-min": "Ancho mínimo de un bloque para darle relleno interior",
 	"tooltip.max": "Ancho máximo del tooltip del icicle",
 	"crumb.max": "Ancho máximo de un nivel de la ruta de navegación (se recorta con «…»)",
+	"menu.width": "Ancho del menú contextual",
+	"row.bar": "Barra de proporción de una fila de carpeta",
+	"row.swatch": "Muestra de color de una fila de carpeta",
 	"opacity.other": "Bloque «Otros ficheros» del icicle (atenuado)"
 };
 

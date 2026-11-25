@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createMockBackend } from './mock.ts';
 import { SCAN_FIXTURES, type Clock } from './mock-scan.ts';
 import {
 	MAX_BLOCKS,
+	MAX_CHILDREN,
 	MAX_DEPTH,
 	MIN_DEPTH,
 	MIN_FRACTION,
@@ -86,6 +87,8 @@ function assertView(tree: MockTree, view: View, focus: number, depth: number, fr
 		});
 		const visible = children.reduce((sum, c) => sum + c.bytes, 0);
 		const widths = children.reduce((sum, c) => sum + c.width, 0);
+		// An empty focus has no size: its blocks have no width (the core uses a scale of 0).
+		if (total === 0) return;
 		expect(Math.abs(widths + (parent.bytes - visible) / total - parent.width)).toBeLessThan(1e-6);
 	});
 }
@@ -315,5 +318,114 @@ describe('simulated tree commands', () => {
 		await expect(backend.getTreeSummary(running)).rejects.toEqual({ code: 'scanNotOpen' });
 		flush();
 		await expect(backend.getTreeSummary(running)).resolves.toMatchObject({ complete: true });
+	});
+});
+
+describe('simulated children keep the contract of the core (add-folder-panel, D4)', () => {
+	it('every folder of every fixture: largest first, totals add up, the same as its view', () => {
+		for (const name of Object.keys(TREE_FIXTURES)) {
+			const tree = new MockTree(TREE_FIXTURES[name]);
+			tree.nodes.forEach((node, id) => {
+				if (node.isFile || node.undetailed) return;
+				const all = tree.children(id, MAX_CHILDREN);
+				expect(all.items.map((item) => item.id)).toEqual([...node.children].slice(0, MAX_CHILDREN));
+				all.items.forEach((item, i) => {
+					if (i > 0) expect(all.items[i - 1].bytes).toBeGreaterThanOrEqual(item.bytes);
+				});
+				expect(all.total).toBe(node.children.length);
+				const shown = all.items.reduce((sum, item) => sum + item.bytes, 0);
+				expect(shown + all.restBytes + all.looseBytes).toBe(node.totalBytes);
+				expect(all.looseBytes).toBe(node.ownBytes);
+
+				const two = tree.children(id, 2);
+				expect(two.items).toEqual(all.items.slice(0, 2));
+				expect(two.restCount).toBe(Math.max(0, all.total - 2));
+				expect(two.restBytes).toBe(
+					all.items.slice(2).reduce((sum, item) => sum + item.bytes, 0) + all.restBytes
+				);
+
+				const view = tree.view(id, 2, MIN_FRACTION);
+				for (const block of view.nodes.filter((n) => n.level === 1 && !n.other)) {
+					const item = all.items.find((i) => i.id === block.id);
+					expect(item).toMatchObject({
+						name: block.name,
+						bytes: block.bytes,
+						kind: block.kind,
+						isFile: block.isFile,
+						hasChildren: block.hasChildren,
+						unreadable: block.unreadable
+					});
+				}
+			});
+		}
+	});
+
+	it('2.000 small children are cut at the limit; an empty folder has nothing', () => {
+		const tree = new MockTree(TREE_FIXTURES['edge-cases']);
+		const id = (name: string) => tree.nodes.findIndex((n) => n.name === name);
+		const many = tree.children(id('Miles de carpetas'), 200);
+		expect(many.items).toHaveLength(200);
+		expect([many.total, many.restCount]).toEqual([2000, 1800]);
+		expect(many.restBytes).toBe(1800 * 5_000_000);
+		const empty = tree.children(id('Carpeta vacía'), 200);
+		expect(empty).toMatchObject({ items: [], total: 0, restCount: 0, restBytes: 0, looseBytes: 0 });
+	});
+
+	it('a folder whose content the fixture does not detail: all of it is left out', () => {
+		const tree = new MockTree(TREE_FIXTURES.macos);
+		const id = tree.nodes.findIndex((n) => n.undetailed && n.dirs > 0);
+		const node = tree.nodes[id];
+		expect(tree.children(id, 200)).toMatchObject({
+			items: [],
+			total: node.dirs,
+			restCount: node.dirs,
+			restBytes: node.totalBytes,
+			looseBytes: 0
+		});
+	});
+
+	it('rejects with the same codes as the core', () => {
+		const tree = new MockTree(TREE_FIXTURES.macos);
+		const file = tree.nodes.findIndex((n) => n.isFile);
+		expect(() => tree.children(0, 0)).toThrow(expect.objectContaining({ code: 'invalidLimit' }));
+		expect(() => tree.children(0, MAX_CHILDREN + 1)).toThrow(
+			expect.objectContaining({ code: 'invalidLimit' })
+		);
+		expect(() => tree.children(99_999, 10)).toThrow(
+			expect.objectContaining({ code: 'noSuchNode' })
+		);
+		expect(() => tree.children(file, 10)).toThrow(expect.objectContaining({ code: 'notAFolder' }));
+	});
+});
+
+describe('simulated actions of the context menu (add-folder-panel, D4)', () => {
+	it('show and copy build the path like the backend and record it', async () => {
+		vi.stubGlobal('window', {});
+		try {
+			const { backend, id } = await finishedScan('C:\\', null, 'windows');
+			const view = await backend.getView(id, 0, 5, MIN_FRACTION);
+			const local = view.nodes.find((n) => n.name === 'Local')?.id ?? -1;
+			await backend.revealInFileManager(id, local);
+			await backend.copyPath(id, 0);
+			expect(window.__barrenderoMockActions).toEqual([
+				{ action: 'reveal', path: 'C:\\Users\\jomalopez\\AppData\\Local' },
+				{ action: 'copy', path: 'C:\\' }
+			]);
+		} finally {
+			vi.unstubAllGlobals();
+		}
+	});
+
+	it('rejects with ActionError codes: gone, missing node, closed scan', async () => {
+		const { clock, flush } = instantClock();
+		const backend = createMockBackend('macos', { scenario: 'instant', gone: 'Library', clock });
+		const id = await backend.startScan('/', () => {});
+		flush();
+		const view = await backend.getView(id, 0, 4, MIN_FRACTION);
+		const library = view.nodes.find((n) => n.name === 'Library')?.id ?? -1;
+		await expect(backend.revealInFileManager(id, library)).rejects.toEqual({ code: 'pathGone' });
+		await expect(backend.revealInFileManager(id, 99_999)).rejects.toEqual({ code: 'noSuchNode' });
+		await backend.closeScan(id);
+		await expect(backend.copyPath(id, 0)).rejects.toEqual({ code: 'scanNotOpen' });
 	});
 });

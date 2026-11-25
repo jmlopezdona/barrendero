@@ -1,5 +1,5 @@
 {
-	"description": "Casos extremos (unidad externa): nombre de 200 caracteres, tildes, eñes y emoji, una carpeta con una sola hija, otra con 2.000 hijas pequeñas, un foco a 12 niveles y una carpeta sin permiso",
+	"description": "Casos extremos (unidad externa): nombre de 200 caracteres, tildes, eñes y emoji, una carpeta con una sola hija, otra con 2.000 hijas pequeñas, un foco a 12 niveles, una carpeta vacía y una carpeta sin permiso",
 	"root": {
 		"name": "/Volumes/Casos extremos",
 		"kind": "docs",
@@ -2115,6 +2115,10 @@
 						]
 					}
 				]
+			},
+			{
+				"name": "Carpeta vacía",
+				"children": []
 			},
 			{
 				"name": "Sin permiso",

@@ -19,6 +19,13 @@ export function createTauriBackend(): Backend {
 		getTreeSummary: (scanId) => commands.getTreeSummary(scanId),
 		getView: (scanId, focus, depth, minFraction) =>
 			commands.getView(scanId, focus, depth, minFraction),
-		getNode: (scanId, node) => commands.getNode(scanId, node)
+		getNode: (scanId, node) => commands.getNode(scanId, node),
+		getChildren: (scanId, node, limit) => commands.getChildren(scanId, node, limit),
+		revealInFileManager: async (scanId, node) => {
+			await commands.revealInFileManager(scanId, node);
+		},
+		copyPath: async (scanId, node) => {
+			await commands.copyPath(scanId, node);
+		}
 	};
 }

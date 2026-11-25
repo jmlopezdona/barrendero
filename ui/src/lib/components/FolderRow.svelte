@@ -1,0 +1,214 @@
+<!--
+  Folder row (add-folder-panel, D6): one child of the Explorer's focus in the panel's list. A
+  colour swatch (the name of a `kind.*` token), the name cut with an ellipsis, the size and a thin
+  bar with its share of the focus; optionally a dimmed look («Otros ficheros»), the selected
+  state, and on the right a button to open the folder or, for a large file, the file icon.
+
+  The row itself is the `option` of the screen's `listbox` (roving tabindex: the screen gives
+  `tabindex` and handles the keys). The open button sits beside it, out of the tab order, so that
+  no interactive element is nested in the option; Intro does the same from the keyboard.
+  `leading` and `trailing` keep the places of the checkbox (2.2) and the padlock (2.1).
+-->
+<script lang="ts">
+	import type { Snippet } from 'svelte';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import FileIcon from '@lucide/svelte/icons/file';
+	import Icon from './Icon.svelte';
+	import IconButton from './IconButton.svelte';
+
+	type Props = {
+		/** Token of the swatch and bar colour, e.g. `kind.cache`. */
+		color: string;
+		name: string;
+		/** Already formatted («530 GB»). */
+		size: string;
+		/** Share of the focus, 0–1; clamped. */
+		fraction: number;
+		/** Accessible name of the row, e.g. «Fichero entrevista-completa.mov, 12,1 GB». */
+		label: string;
+		file?: boolean;
+		/** Dimmed («Otros ficheros»). */
+		dim?: boolean;
+		selected?: boolean;
+		/** `0` for the one row of the list that takes the tab, `-1` for the rest. */
+		tabindex?: 0 | -1;
+		/** Accessible name of the open button («Entrar en Users»); without it there is no button. */
+		openLabel?: string;
+		onselect?: () => void;
+		onopen?: () => void;
+		oncontextmenu?: (event: MouseEvent) => void;
+		onkeydown?: (event: KeyboardEvent) => void;
+		/** Before the swatch: the checkbox, from 2.2. */
+		leading?: Snippet;
+		/** After the name: the padlock, from 2.1. */
+		trailing?: Snippet;
+		[key: `data-${string}`]: unknown;
+	};
+
+	let {
+		color,
+		name,
+		size,
+		fraction,
+		label,
+		file = false,
+		dim = false,
+		selected = false,
+		tabindex = -1,
+		openLabel,
+		onselect,
+		onopen,
+		oncontextmenu,
+		onkeydown,
+		leading,
+		trailing,
+		...rest
+	}: Props = $props();
+
+	const width = $derived(Number.isFinite(fraction) ? Math.min(Math.max(fraction, 0), 1) * 100 : 0);
+	/** `kind.cache` → `--bz-kind-cache`. */
+	const fill = $derived(`var(--bz-${color.replaceAll('.', '-')})`);
+</script>
+
+<li class="row" class:selected role="none" {...rest}>
+	{#if leading}{@render leading()}{/if}
+	<div
+		class="option"
+		role="option"
+		aria-selected={selected}
+		aria-label={label}
+		{tabindex}
+		onclick={onselect}
+		{oncontextmenu}
+		{onkeydown}
+	>
+		<span class="line">
+			<span class="name" class:dim>
+				<span class="swatch" aria-hidden="true" style:background={fill}></span>
+				<span class="text" title={name}>{name}</span>
+				{#if trailing}{@render trailing()}{/if}
+			</span>
+			<span class="size bz-mono">{size}</span>
+		</span>
+		<span class="track" aria-hidden="true">
+			<span class="fill" style:width={`${width}%`} style:background={fill}></span>
+		</span>
+	</div>
+	{#if openLabel}
+		<IconButton
+			icon={ChevronRight}
+			label={openLabel}
+			variant="outline"
+			tabindex={-1}
+			onclick={onopen}
+		/>
+	{:else if file}
+		<!-- Decorative: the row's accessible name already says it is a file. -->
+		<span class="file-icon" aria-hidden="true"><Icon icon={FileIcon} size="14" /></span>
+	{/if}
+</li>
+
+<style>
+	.row {
+		display: flex;
+		align-items: center;
+		gap: var(--bz-space-10);
+		min-height: var(--bz-target-min);
+		padding: var(--bz-space-6) var(--bz-space-8) var(--bz-space-6) var(--bz-space-10);
+		border-radius: var(--bz-radius-8);
+		list-style: none;
+	}
+
+	.row:hover {
+		background: var(--bz-bg-row-hover);
+	}
+
+	.row.selected {
+		background: var(--bz-bg-raised);
+	}
+
+	.row:has(> .option:focus-visible) {
+		box-shadow: var(--bz-shadow-row-focus);
+	}
+
+	.option {
+		display: flex;
+		flex: 1 1 auto;
+		flex-direction: column;
+		gap: var(--bz-space-4);
+		min-width: 0;
+		cursor: pointer;
+		outline: none;
+	}
+
+	.line {
+		display: flex;
+		justify-content: space-between;
+		gap: var(--bz-space-8);
+		font-size: var(--bz-type-size-14);
+		color: var(--bz-text-primary);
+	}
+
+	.name {
+		display: flex;
+		align-items: center;
+		gap: var(--bz-space-6);
+		min-width: 0;
+	}
+
+	.name.dim {
+		opacity: var(--bz-opacity-other);
+	}
+
+	.selected .text {
+		font-weight: var(--bz-type-weight-semibold);
+	}
+
+	.swatch {
+		flex: none;
+		width: var(--bz-row-swatch);
+		height: var(--bz-row-swatch);
+		border-radius: var(--bz-radius-2);
+	}
+
+	.file-icon {
+		display: inline-flex;
+		flex: none;
+		align-items: center;
+		justify-content: center;
+		width: var(--bz-target-dense);
+		height: var(--bz-target-dense);
+		color: var(--bz-text-secondary);
+	}
+
+	.text {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+
+	.size {
+		flex: none;
+		font-size: var(--bz-type-size-13);
+	}
+
+	.track {
+		display: block;
+		height: var(--bz-row-bar);
+		border-radius: var(--bz-radius-2);
+		background: var(--bz-border);
+	}
+
+	.fill {
+		display: block;
+		height: 100%;
+		border-radius: var(--bz-radius-2);
+		transition: width var(--bz-motion-resize-duration) var(--bz-motion-resize-easing);
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.fill {
+			transition: none;
+		}
+	}
+</style>

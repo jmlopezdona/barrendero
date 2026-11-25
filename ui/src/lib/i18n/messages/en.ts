@@ -134,7 +134,7 @@ export const en: Messages = {
 		files: (n, count) => (n === 1 ? '1 file' : `${count} files`),
 		rescan: 'Rescan',
 		map: 'Folder map',
-		hint: 'Click: open · arrows: move · Backspace: go up',
+		hint: 'Click: open · right-click: actions · Backspace: go up',
 		share: (percent, kind) => `${percent} of disk · ${kind}`,
 		selection: 'Selection',
 		block: {
@@ -145,6 +145,27 @@ export const en: Messages = {
 			up: (name, size) => `${name}, ${size}. Go up one level`
 		},
 		showing: (name) => `Showing ${name}`,
+		panel: {
+			title: (name) => `Inside ${name}`,
+			items: (n, count) => (n === 1 ? '1 item' : `${count} items`),
+			rest: (count) => `and ${count} more`,
+			empty: 'Nothing inside',
+			open: (name) => `Open ${name}`,
+			up: (name) => `Up to ${name}`,
+			list: (name) => `Contents of ${name}`
+		},
+		menu: {
+			label: (name) => `Actions for ${name}`,
+			copyPath: 'Copy path'
+		},
+		copied: 'Path copied',
+		closeNotice: 'Close notice',
+		actionErrors: {
+			pathGone: 'It’s no longer on the disk',
+			pathGoneText: (name) => `“${name}” was moved or deleted after the scan.`,
+			noSuchNode: 'That folder is not in the scan.',
+			failed: 'That couldn’t be done'
+		},
 		loading: 'Loading the scan',
 		noneTitle: 'No scan is open',
 		noneText: 'Go back to Drives and scan a drive.',
@@ -154,7 +175,8 @@ export const en: Messages = {
 			noSuchNode: 'That folder is not in the scan.',
 			invalidDepth: 'The requested depth is not valid.',
 			invalidFraction: 'The requested minimum block size is not valid.',
-			notAFolder: 'Only folders can be opened.'
+			notAFolder: 'Only folders can be opened.',
+			invalidLimit: 'The folder’s contents could not be read.'
 		}
 	}
 };

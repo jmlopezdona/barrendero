@@ -27,3 +27,7 @@ export { default as Notice } from './Notice.svelte';
 export { default as Legend } from './Legend.svelte';
 export { default as Tooltip } from './Tooltip.svelte';
 export { placeTooltip } from './tooltip.ts';
+// Explorer panel and menu (add-folder-panel).
+export { default as FolderRow } from './FolderRow.svelte';
+export { default as ContextMenu } from './ContextMenu.svelte';
+export { placeMenu, nextEnabled, type MenuItem } from './menu.ts';
