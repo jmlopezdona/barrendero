@@ -34,7 +34,10 @@ const SPANISH_SENTINELS = [
 	'Mostrar en',
 	'Copiar ruta',
 	'Ruta copiada',
-	'Ya no está'
+	'Ya no está',
+	'Para borrar',
+	'Marcar',
+	'marcada'
 ];
 
 async function expectEnglish(page: Page) {
@@ -279,14 +282,16 @@ test.describe('Scanning in English', () => {
 		const up = panel.getByRole('button', { name: 'Up to jomalopez', exact: true });
 		await expect(up).toHaveText('jomalopez');
 		await expect(panel.getByRole('option', { name: /^Other files, / })).toBeVisible();
-		await expect(
-			page.getByText('Click: open · right-click: actions · Backspace: go up')
-		).toBeVisible();
+		await expect(page.getByText('Click: open · right-click: actions · Space: mark')).toBeVisible();
 
 		const map = page.getByRole('group', { name: 'Folder map' });
 		await map.getByRole('button', { name: /^DerivedData,/ }).click({ button: 'right' });
 		const menu = page.getByRole('menu', { name: 'Actions for DerivedData' });
-		await expect(menu.getByRole('menuitem')).toHaveText(['Show in Finder', 'Copy path']);
+		await expect(menu.getByRole('menuitem')).toHaveText([
+			/^\s*Mark for deletion\s*Space\s*$/,
+			/^\s*Show in Finder\s*$/,
+			/^\s*Copy path\s*$/
+		]);
 		await expectEnglish(page);
 		await expectNoOverflow(page);
 		await screenshot(page, 'en-explore-menu.png');
@@ -299,6 +304,40 @@ test.describe('Scanning in English', () => {
 		await expect(alert).toContainText('It’s no longer on the disk');
 		await expect(alert).toContainText('“Containers” was moved or deleted after the scan.');
 		await expectEnglish(page);
+	});
+
+	test('Explorer: marking for deletion (add-deletion-cart)', async ({ page }) => {
+		await page.setViewportSize({ width: 1440, height: 1060 });
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await page.goto(`${MAC}?scan=instant&lang=en`);
+		const panel = page.getByTestId('children-panel');
+		for (const name of ['Users', 'jomalopez', 'Library']) {
+			await panel.getByRole('option', { name: new RegExp(`^${name},`) }).click();
+			await expect(panel.getByRole('heading')).toHaveText(`Inside ${name}`);
+		}
+		await page.getByRole('checkbox', { name: 'Mark Developer for deletion' }).click();
+		await page.getByRole('checkbox', { name: 'Mark Caches for deletion' }).click();
+		const cart = page.getByRole('region', { name: 'To delete' });
+		await expect(cart.getByTestId('cart-total')).toHaveText(/^108\sGB$/);
+		await expect(cart.getByRole('button', { name: 'Remove Caches' })).toBeVisible();
+		await expect(cart.getByRole('button', { name: 'Review and delete…' })).toBeDisabled();
+		await expect(page.getByTestId('free-after')).toHaveText(
+			/→ up to 321\sGB free after deleting what’s marked/
+		);
+		await expect(panel.getByRole('option', { name: /^Caches, .*, marked$/ })).toBeVisible();
+		const map = page.getByRole('group', { name: 'Folder map' });
+		await map
+			.getByRole('button', { name: /^Library,/ })
+			.first()
+			.click({ button: 'right' });
+		const menu = page.getByRole('menu');
+		await expect(
+			menu.getByRole('menuitem', { name: 'Mark for deletion. Protected: can’t be deleted' })
+		).toBeDisabled();
+		await expectEnglish(page);
+		await expectNoOverflow(page);
+		await page.mouse.move(0, 0);
+		await screenshot(page, 'en-explore-cart.png');
 	});
 
 	test('Explorer: no scan open', async ({ page }) => {

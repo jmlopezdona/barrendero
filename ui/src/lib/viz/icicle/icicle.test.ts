@@ -232,6 +232,11 @@ describe('keys', () => {
 		expect(keyAction(inner, 0, 'Backspace')).toEqual({ type: 'up' });
 	});
 
+	it('Espacio asks to mark the active block, whatever it is (add-deletion-cart)', () => {
+		expect(keyAction(view, users, ' ')).toEqual({ type: 'mark', index: users });
+		expect(keyAction(view, 0, ' ')).toEqual({ type: 'mark', index: 0 });
+	});
+
 	it('other keys do nothing', () => {
 		expect(keyAction(view, users, 'a')).toBeNull();
 	});

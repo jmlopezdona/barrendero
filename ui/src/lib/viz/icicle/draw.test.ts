@@ -30,6 +30,8 @@ function recorder() {
 		'stroke',
 		'fillText',
 		'clearRect',
+		'moveTo',
+		'lineTo',
 		'translate',
 		'scale',
 		'setTransform'
@@ -113,5 +115,33 @@ describe('drawIcicle', () => {
 		expect(blockName(other, { ...texts, other: 'Other files' }, { canGoUp: false })).toBe(
 			'Other files'
 		);
+	});
+
+	it('stripes the marked blocks with accent, and only them (add-deletion-cart)', () => {
+		const { ctx, calls } = recorder();
+		const blocks = toPx(geosOf(view), 1000, ROWS, 64, 40);
+		const users = blocks.find((b) => b.node.name === 'Users')!;
+		drawIcicle(
+			ctx,
+			blocks,
+			1000,
+			300,
+			texts,
+			{ canGoUp: false, marked: new Set([users.key]) },
+			new Measurer(ctx)
+		);
+		const strokes = calls.filter((c) => c.op === 'stroke');
+		const striped = calls.filter((c) => c.op === 'lineTo');
+		expect(striped.length).toBeGreaterThan(users.pw / (tokens.icicle.stripe * 3));
+		// Every stripe ends inside the clip of the Users block.
+		for (const c of striped) {
+			const [x, y] = c.args as number[];
+			expect(y).toBe(users.py);
+			expect(x).toBeGreaterThanOrEqual(users.px - 1);
+		}
+		const { ctx: plainCtx, calls: plain } = recorder();
+		drawIcicle(plainCtx, blocks, 1000, 300, texts, { canGoUp: false }, new Measurer(plainCtx));
+		expect(plain.some((c) => c.op === 'lineTo')).toBe(false);
+		expect(strokes.length).toBeGreaterThan(plain.filter((c) => c.op === 'stroke').length);
 	});
 });

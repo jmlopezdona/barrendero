@@ -153,6 +153,7 @@
 				class="item"
 				tabindex="-1"
 				disabled={item.disabled}
+				aria-label={item.detail ? `${item.label}. ${item.detail}` : undefined}
 				onclick={() => choose(index)}
 			>
 				<Icon icon={item.icon} size="14" />
@@ -160,6 +161,10 @@
 				{#if item.badge}<Badge size="small">{item.badge}</Badge>{/if}
 				{#if item.shortcut}<kbd class="bz-mono">{item.shortcut}</kbd>{/if}
 			</button>
+			{#if item.detail}
+				<!-- Already part of the entry's accessible name. -->
+				<span class="detail" aria-hidden="true">{item.detail}</span>
+			{/if}
 		{/if}
 	{/each}
 </div>
@@ -259,6 +264,14 @@
 
 	.label {
 		flex: 1 1 auto;
+	}
+
+	/* Why an entry is disabled (add-deletion-cart, D6): under its label, aligned with it. */
+	.detail {
+		padding: 0 var(--bz-space-10) var(--bz-space-6)
+			calc(var(--bz-space-10) + var(--bz-icon-14) + var(--bz-space-10));
+		font-size: var(--bz-type-size-12);
+		color: var(--bz-text-secondary);
 	}
 
 	kbd {

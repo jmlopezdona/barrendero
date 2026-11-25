@@ -9,14 +9,19 @@
   `tabindex` and handles the keys). It has no buttons: a click on an `openable` row reports
   `onopen` (the folder is entered, as with Intro), and on any other row `onselect`.
   With `lockLabel` the row is protected (add-protected-paths, D7): a padlock after the name that
-  is never cut with it. `leading` keeps the place of the checkbox (2.2); `trailing` takes anything
-  else after the name.
+  is never cut with it. `trailing` takes anything else after the name.
+
+  On the left, the place of the checkbox is always kept (add-deletion-cart, D4): with `mark` the
+  row shows a checkbox there, outside the `option`, so its click never selects or opens the row.
+  It is out of the tab order: the list marks with Espacio on the row. `marked` strikes the name
+  through.
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import FileIcon from '@lucide/svelte/icons/file';
 	import FolderIcon from '@lucide/svelte/icons/folder';
 	import Lock from '@lucide/svelte/icons/lock';
+	import Checkbox from './Checkbox.svelte';
 	import Icon from './Icon.svelte';
 
 	type Props = {
@@ -44,8 +49,16 @@
 		onopen?: () => void;
 		oncontextmenu?: (event: MouseEvent) => void;
 		onkeydown?: (event: KeyboardEvent) => void;
-		/** Before the swatch: the checkbox, from 2.2. */
-		leading?: Snippet;
+		/** The checkbox on the left; without it, its place stays empty («Otros ficheros»). */
+		mark?: {
+			checked: boolean;
+			disabled?: boolean;
+			/** Accessible name («Marcar Caches para borrar»). */
+			label: string;
+			ontoggle: () => void;
+		};
+		/** Marked for deletion: the name is struck through. */
+		marked?: boolean;
 		/** After the name (and the padlock). */
 		trailing?: Snippet;
 		[key: `data-${string}`]: unknown;
@@ -67,7 +80,8 @@
 		onopen,
 		oncontextmenu,
 		onkeydown,
-		leading,
+		mark,
+		marked = false,
 		trailing,
 		...rest
 	}: Props = $props();
@@ -78,7 +92,18 @@
 </script>
 
 <li class="row" class:selected role="none" {...rest}>
-	{#if leading}{@render leading()}{/if}
+	<span class="mark" data-testid="mark">
+		{#if mark}
+			<Checkbox
+				checked={mark.checked}
+				disabled={mark.disabled}
+				aria-label={mark.label}
+				tabindex={-1}
+				onclick={(event) => event.stopPropagation()}
+				onchange={() => mark.ontoggle()}
+			/>
+		{/if}
+	</span>
 	<div
 		class="option"
 		role="option"
@@ -92,7 +117,7 @@
 		<span class="line">
 			<span class="name" class:dim>
 				<span class="swatch" aria-hidden="true" style:background={fill}></span>
-				<span class="text" title={name}>{name}</span>
+				<span class="text" class:marked title={name}>{name}</span>
 				{#if lockLabel}
 					<span class="lock" title={lockLabel} data-testid="lock">
 						<Icon icon={Lock} size="12" label={lockLabel} />
@@ -166,6 +191,17 @@
 
 	.selected .text {
 		font-weight: var(--bz-type-weight-semibold);
+	}
+
+	.text.marked {
+		text-decoration: line-through;
+	}
+
+	.mark {
+		display: inline-flex;
+		flex: none;
+		align-items: center;
+		width: var(--bz-control-check);
 	}
 
 	.swatch {

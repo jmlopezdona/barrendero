@@ -1,10 +1,14 @@
-// Keyboard of the icicle (add-icicle-explorer, D4; RF-EXP-7 without Space). Pure: from the
-// current view, the active block and a key, what should happen.
+// Keyboard of the icicle (add-icicle-explorer, D4; RF-EXP-7; Espacio marks since
+// add-deletion-cart, D5). Pure: from the current view, the active block and a key, what should
+// happen.
 
 import type { NodeId, View } from '#lib/ipc/types.ts';
 
 export type KeyAction =
-	{ type: 'select'; index: number } | { type: 'enter'; id: NodeId } | { type: 'up' };
+	| { type: 'select'; index: number }
+	| { type: 'enter'; id: NodeId }
+	| { type: 'up' }
+	| { type: 'mark'; index: number };
 
 /** A block that can become the focus: a folder with something inside. */
 export function canEnter(view: View, index: number): boolean {
@@ -38,6 +42,9 @@ export function keyAction(view: View, index: number, key: string): KeyAction | n
 		}
 		case 'Backspace':
 			return view.ancestors.length > 1 ? { type: 'up' } : null;
+		case ' ':
+			// Whether it can be marked is the screen's decision: it also says why not.
+			return { type: 'mark', index };
 		default:
 			return null;
 	}

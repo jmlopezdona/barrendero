@@ -256,6 +256,25 @@ describe('Explorer state', () => {
 		expect(again.error).toBe('scanNotOpen');
 	});
 
+	it('keeps the marks across focus changes (add-deletion-cart)', async () => {
+		const { explorer } = await opened();
+		const users = idOf(explorer.view!, 'Users');
+		await explorer.focus(users);
+		await explorer.focus(idOf(explorer.view!, 'jomalopez'));
+		await explorer.focus(idOf(explorer.view!, 'Library'));
+		const caches = explorer.children!.items.find((i) => i.name === 'Caches')!;
+		expect(explorer.toggleMark(explorer.childTarget(caches)!)).toBe(true);
+		await explorer.up();
+		await explorer.focus(explorer.summary!.root);
+		expect(explorer.cart.marks.map((m) => m.name)).toEqual(['Caches']);
+		expect(explorer.markedBytes).toBe(caches.bytes);
+		expect(explorer.isMarked(caches.id)).toBe(true);
+		const system = explorer.blockTarget(indexOf(explorer.view!, 'System'))!;
+		expect(explorer.toggleMark(system)).toBe(false);
+		explorer.unmark(caches.id);
+		expect(explorer.markedBytes).toBe(0);
+	});
+
 	it('works without the drive in the list (unplugged)', async () => {
 		const { explorer } = await opened('edge-cases');
 		expect(explorer.status).toBe('ready');

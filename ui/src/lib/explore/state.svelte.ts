@@ -6,9 +6,24 @@
 // From add-folder-panel (D5) the focus also loads the panel's list of children, and the selection
 // is a node, shared by the icicle and the list: a child too small for a block can be selected
 // from the list.
+//
+// From add-deletion-cart (D2) it also keeps the deletion cart: what is marked lives only here,
+// across focus changes, until the scan is closed.
 
+import {
+	EMPTY_CART,
+	blockMarkTarget,
+	chainOfChild,
+	isMarked,
+	remove,
+	toggle,
+	total,
+	type Cart,
+	type MarkTarget
+} from './cart.ts';
 import type {
 	Backend,
+	ChildEntry,
 	Drive,
 	FolderChildren,
 	NodeId,
@@ -71,6 +86,9 @@ export class Explorer {
 	readonly selected = $derived(this.view ? blockOf(this.view, this.selection) : undefined);
 	/** Time from asking for a view to having it, for the RNF-2 measurement (a new object each time). */
 	lastNavigation = $state<{ ms: number } | undefined>();
+	/** What is marked for deletion (add-deletion-cart). */
+	cart = $state<Cart>(EMPTY_CART);
+	readonly markedBytes = $derived(total(this.cart));
 
 	private request = 0;
 
@@ -135,6 +153,39 @@ export class Explorer {
 	/** Selects a child of the focus or its loose files (from the list). */
 	selectNode(selection: Selection): void {
 		this.selection = selection;
+	}
+
+	/**
+	 * Marks or unmarks a block of the view or a child of the focus; nothing happens if it cannot
+	 * be marked. Returns whether the cart changed.
+	 */
+	toggleMark(target: MarkTarget): boolean {
+		const next = toggle(this.cart, target);
+		if (next === this.cart) return false;
+		this.cart = next;
+		return true;
+	}
+
+	/** Whether `id` is marked by itself (not because a folder above it is). */
+	isMarked(id: NodeId): boolean {
+		return isMarked(this.cart, id);
+	}
+
+	/** Takes a mark out of the cart (its chip's remove button). */
+	unmark(id: NodeId): void {
+		this.cart = remove(this.cart, id);
+	}
+
+	/** The mark target of block `index` of the view. */
+	blockTarget(index: number): MarkTarget | undefined {
+		return this.view && index >= 0 && index < this.view.nodes.length
+			? blockMarkTarget(this.view, index)
+			: undefined;
+	}
+
+	/** The mark target of a child of the focus (a row of the list); `undefined` for loose files. */
+	childTarget(child: ChildEntry): MarkTarget | undefined {
+		return this.view ? { ...child, chain: chainOfChild(this.view) } : undefined;
 	}
 
 	/** An action of the menu found the scan closed: show «No hay ningún análisis abierto». */

@@ -1,7 +1,8 @@
 <!--
   Removable chip of the «Para borrar» panel (add-base-components). The remove button is named
   with `removeLabel` («Quitar <label>», already in the active language) and is at least
-  `control.chip-remove` (28 px) wide.
+  `control.chip-remove` (28 px) wide. A chip is at most `control.chip-max` wide: the text is cut
+  with an ellipsis (whole in its `title`) and the remove button stays visible (add-deletion-cart).
 -->
 <script lang="ts">
 	import X from '@lucide/svelte/icons/x';
@@ -21,7 +22,9 @@
 </script>
 
 <span class="chip">
-	<span class="text">{detail ? `${label} · ${detail}` : label}</span>
+	<span class="text" title={detail ? `${label} · ${detail}` : label}>
+		{detail ? `${label} · ${detail}` : label}
+	</span>
 	<button type="button" class="remove" aria-label={removeLabel} onclick={() => onremove?.()}>
 		<Icon icon={X} size="12" />
 	</button>
@@ -37,8 +40,16 @@
 		border-radius: var(--bz-radius-full);
 		background: var(--bz-accent-chip);
 		color: var(--bz-accent-text);
+		max-width: var(--bz-control-chip-max);
+		box-sizing: border-box;
 		font-size: var(--bz-type-size-13);
 		white-space: nowrap;
+	}
+
+	.text {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 
 	.remove {

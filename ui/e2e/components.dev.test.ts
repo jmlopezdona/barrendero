@@ -538,7 +538,7 @@ test.describe('FolderRow · ContextMenu (add-folder-panel)', () => {
 		page
 	}) => {
 		const list = page.getByRole('listbox', { name: 'Contenido de Macintosh HD' });
-		await expect(list.getByRole('option')).toHaveCount(8);
+		await expect(list.getByRole('option')).toHaveCount(10);
 		// No row has a button of its own (update-panel-navigation, D1).
 		await expect(list.getByRole('button')).toHaveCount(0);
 		// A click on a folder with something inside opens it instead of selecting it.
@@ -597,6 +597,41 @@ test.describe('FolderRow · ContextMenu (add-folder-panel)', () => {
 		);
 	});
 
+	test('the checkbox marks without opening or selecting the row (add-deletion-cart)', async ({
+		page
+	}) => {
+		const row = page.getByTestId('row-Users');
+		const box = row.getByRole('checkbox', { name: 'Marcar Users para borrar' });
+		await expect(box).not.toBeChecked();
+		// Out of the tab order: the list marks with Espacio on the row.
+		await expect(box).toHaveAttribute('tabindex', '-1');
+		await box.click();
+		await expect(lastAction(page)).toHaveText('mark Users');
+		await expect(box).toBeChecked();
+		await expect(page.getByTestId('row-Users').locator('.text')).toHaveCSS(
+			'text-decoration-line',
+			'line-through'
+		);
+		const list = page.getByRole('listbox', { name: 'Contenido de Macintosh HD' });
+		await expect(list.getByRole('option', { name: 'Users, 530 GB, marcada' })).toHaveAttribute(
+			'aria-selected',
+			'false'
+		);
+		// Protected, and inside a marked folder: disabled.
+		await expect(page.getByRole('checkbox', { name: 'Marcar System para borrar' })).toBeDisabled();
+		const inside = page.getByRole('checkbox', { name: 'Marcar DerivedData para borrar' });
+		await expect(inside).toBeDisabled();
+		await expect(inside).toBeChecked();
+		// The loose files have no checkbox, but keep its place: the swatches line up.
+		await expect(page.getByTestId('row-Otros').getByRole('checkbox')).toHaveCount(0);
+		const swatches = await Promise.all(
+			['Users', 'Otros', 'entrevista-completa.mov'].map((name) =>
+				page.getByTestId(`row-${name}`).locator('.swatch').boundingBox()
+			)
+		);
+		expect(new Set(swatches.map((b) => Math.round(b!.x))).size).toBe(1);
+	});
+
 	test('a long name is cut with an ellipsis and keeps the size whole', async ({ page }) => {
 		const row = page.getByTestId('row-Carpeta');
 		const text = row.locator('.text');
@@ -620,7 +655,12 @@ test.describe('FolderRow · ContextMenu (add-folder-panel)', () => {
 		const menu = page.getByTestId('menu-live');
 		await expect(menu).toHaveAttribute('role', 'menu');
 		await expect(menu.getByRole('menuitem')).toHaveCount(4);
-		// «Marcar para borrar» is disabled: the focus starts on «Mostrar en Finder».
+		// «Marcar para borrar» is disabled, with the reason in its name and under its label
+		// (add-deletion-cart): the focus starts on «Mostrar en Finder».
+		await expect(
+			menu.getByRole('menuitem', { name: 'Marcar para borrar. Protegida: no se puede borrar' })
+		).toBeDisabled();
+		await expect(menu.getByText('Protegida: no se puede borrar')).toBeVisible();
 		await expect(menu.getByRole('menuitem', { name: 'Mostrar en Finder' })).toBeFocused();
 		await page.keyboard.press('ArrowUp');
 		await expect(menu.getByRole('menuitem', { name: /¿Qué es esto\?/ })).toBeFocused();
@@ -653,6 +693,112 @@ test.describe('FolderRow · ContextMenu (add-folder-panel)', () => {
 
 	test('looks like the design', async ({ page }) => {
 		await expect(page.getByTestId('panel-parts')).toHaveScreenshot('panel-parts.png', {
+			animations: 'disabled'
+		});
+	});
+});
+
+test.describe('CartBar (add-deletion-cart)', () => {
+	test('one row with the total, a chip per item and the disabled button', async ({ page }) => {
+		const bar = page.getByTestId('cart-two');
+		await expect(bar).toHaveAttribute('aria-label', 'Para borrar');
+		await expect(bar.getByTestId('cart-total')).toHaveText('117 GB');
+		const list = bar.getByRole('list', { name: 'Marcadas para borrar' });
+		await expect(list.getByRole('listitem')).toHaveCount(2);
+		await expect(bar.getByRole('button', { name: 'Revisar y borrar…' })).toBeDisabled();
+		await expect(bar.getByRole('button', { name: /^Ver las/ })).toHaveCount(0);
+		// One row: the title, the chips and the button share a line.
+		const [head, chip, button] = await Promise.all([
+			bar.getByRole('heading', { name: 'Para borrar' }).boundingBox(),
+			list.getByRole('listitem').first().boundingBox(),
+			bar.getByRole('button', { name: 'Revisar y borrar…' }).boundingBox()
+		]);
+		expect(Math.abs(head!.y + head!.height / 2 - (chip!.y + chip!.height / 2))).toBeLessThan(4);
+		expect(Math.abs(button!.y + button!.height / 2 - (chip!.y + chip!.height / 2))).toBeLessThan(4);
+	});
+
+	test('empty: the help instead of the chips, at the same height', async ({ page }) => {
+		const empty = page.getByTestId('cart-none');
+		await expect(empty.getByTestId('cart-empty')).toContainText(
+			'Marca carpetas o ficheros grandes'
+		);
+		await expect(empty.locator('[data-chip]')).toHaveCount(0);
+		await expect(empty.getByRole('button', { name: 'Revisar y borrar…' })).toBeDisabled();
+		const [a, b] = await Promise.all([
+			empty.boundingBox(),
+			page.getByTestId('cart-two').boundingBox()
+		]);
+		expect(Math.round(a!.height)).toBe(Math.round(b!.height));
+	});
+
+	test('removing a chip reports its id and moves the focus to the next one', async ({ page }) => {
+		const bar = page.getByTestId('cart-two');
+		await bar.getByRole('button', { name: 'Quitar Developer' }).click();
+		await expect(lastAction(page)).toHaveText('remove dev');
+		await expect(bar.getByRole('button', { name: 'Quitar Containers' })).toBeFocused();
+	});
+
+	test('chips that do not fit go behind «+N», which unfolds and folds the bar', async ({
+		page
+	}) => {
+		const bar = page.getByTestId('cart-many');
+		const list = bar.getByRole('list', { name: 'Marcadas para borrar' });
+		const more = bar.getByRole('button', { name: /^Ver las \d+ restantes$/ });
+		await expect(more).toHaveAttribute('aria-expanded', 'false');
+		// The bar measures its chips after the fonts load: wait until the chips and «+N» agree.
+		await expect
+			.poll(
+				async () =>
+					(await list.locator('[data-chip]').count()) + Number((await more.innerText()).slice(1))
+			)
+			.toBe(17);
+		const chips = await list.locator('[data-chip]').count();
+		expect(chips).toBeGreaterThan(0);
+		expect(chips).toBeLessThan(17);
+		// Nothing is cut: every visible chip ends inside the list.
+		const box = await list.boundingBox();
+		for (const chip of await list.locator('[data-chip]').all()) {
+			const b = await chip.boundingBox();
+			expect(b!.x + b!.width).toBeLessThanOrEqual(box!.x + box!.width + 1);
+		}
+		await more.click();
+		await expect(list.locator('[data-chip]')).toHaveCount(17);
+		const less = bar.getByRole('button', { name: 'Ver menos' });
+		await expect(less).toHaveAttribute('aria-expanded', 'true');
+		const open = await list.boundingBox();
+		expect(open!.height).toBeLessThanOrEqual(148 + 1);
+		await expect(page.getByTestId('cart-bars')).toHaveScreenshot('cart-bars-open.png', {
+			animations: 'disabled'
+		});
+		await less.click();
+		await expect(list.locator('[data-chip]')).toHaveCount(chips);
+	});
+
+	test('a narrower bar fits fewer chips', async ({ page }) => {
+		const bar = page.getByTestId('cart-many');
+		const count = () => bar.locator('ul:not([aria-hidden]) [data-chip]').count();
+		const wide = await count();
+		await bar.evaluate((el) => (el.style.width = '640px'));
+		await expect.poll(count).toBeLessThan(wide);
+		const narrow = await count();
+		await expect(bar.getByRole('button', { name: /^Ver las/ })).toHaveText(`+${17 - narrow}`);
+	});
+
+	test('a long name is cut with an ellipsis and keeps its remove button', async ({ page }) => {
+		const bar = page.getByTestId('cart-many');
+		await bar.getByRole('button', { name: /^Ver las/ }).click();
+		const long = bar.locator('[data-chip]', { hasText: 'Carpeta con un nombre' }).first();
+		await expect(long.locator('.text')).toHaveCSS('text-overflow', 'ellipsis');
+		const [chip, remove] = await Promise.all([
+			long.boundingBox(),
+			long.getByRole('button', { name: /^Quitar Carpeta/ }).boundingBox()
+		]);
+		expect(chip!.width).toBeLessThanOrEqual(280 + 1);
+		expect(remove!.x + remove!.width).toBeLessThanOrEqual(chip!.x + chip!.width + 1);
+	});
+
+	test('looks like the design', async ({ page }) => {
+		await expect(page.getByTestId('cart-bars')).toHaveScreenshot('cart-bars.png', {
 			animations: 'disabled'
 		});
 	});

@@ -4,8 +4,14 @@
   breadcrumbs, icicle, legend and, on the right, the selection card and (add-folder-panel, D7)
   the panel with the children of the focus. The icicle and the list share the selection and the
   context menu («Mostrar en Finder / el Explorador», «Copiar ruta»), whose results are told in a
-  toast. States: docs/design-hifi/03.9–03.27. Everything comes from the tree the backend keeps
+  toast. States: docs/design-hifi/03.9–03.41. Everything comes from the tree the backend keeps
   for `scanId`.
+
+  The deletion cart (add-deletion-cart): a checkbox on each row, «Marcar para borrar» in the
+  menu and Espacio in the icicle and the list mark folders and large files; marked blocks are
+  striped, marked rows struck through, the drive bar gains «Marcado» and «libre tras borrar», and
+  the «Para borrar» bar is always at the foot (with how to mark while it is empty, so that the
+  list never changes size). Nothing is deleted here.
 -->
 <script lang="ts" module>
 	/** `kind.cache` → `var(--bz-kind-cache)`. */
@@ -37,11 +43,13 @@
 	import Copy from '@lucide/svelte/icons/copy';
 	import Folder from '@lucide/svelte/icons/folder';
 	import Lock from '@lucide/svelte/icons/lock';
+	import SquareCheck from '@lucide/svelte/icons/square-check';
 	import X from '@lucide/svelte/icons/x';
 	import {
 		Badge,
 		Breadcrumbs,
 		Button,
+		CartBar,
 		ContextMenu,
 		FolderRow,
 		Icon,
@@ -53,6 +61,13 @@
 	} from '#lib/components/index.ts';
 	import { tokens } from '#lib/design/tokens.ts';
 	import { driveName } from '#lib/drives/labels.ts';
+	import {
+		blockMarkTarget,
+		chainOfChild,
+		markReason,
+		markedBlocks,
+		type MarkTarget
+	} from '#lib/explore/cart.ts';
 	import { listKey } from '#lib/explore/list-keys.ts';
 	import {
 		blockTarget,
@@ -74,6 +89,7 @@
 		selectionCard
 	} from '#lib/explore/texts.ts';
 	import { isWindowsPath } from '#lib/format/path.ts';
+	import { formatCount } from '#lib/format/number.ts';
 	import { formatBytes } from '#lib/format/size.ts';
 	import { i18n } from '#lib/i18n/index.svelte.ts';
 	import { getBackend, type NodeId } from '#lib/ipc/index.ts';
@@ -108,11 +124,18 @@
 	const focusName = $derived(view ? blockName(t, view.nodes[0], rootName, isRoot) : '');
 	const panel = $derived(
 		view && explorer?.children
-			? panelOf(t, language, explorer.children, {
-					name: focusName,
-					bytes: view.nodes[0].bytes,
-					kind: view.nodes[0].kind
-				})
+			? panelOf(
+					t,
+					language,
+					explorer.children,
+					{
+						name: focusName,
+						bytes: view.nodes[0].bytes,
+						kind: view.nodes[0].kind
+					},
+					explorer.cart,
+					chainOfChild(view)
+				)
 			: undefined
 	);
 	/** The folder above the focus, for the panel's «Subir a …» button; none at the root. */
@@ -144,11 +167,12 @@
 	});
 	/** «Mostrar en Finder» or «Mostrar en el Explorador», after the scanned drive. */
 	const os = $derived(summary && isWindowsPath(summary.rootPath) ? 'windows' : 'macos');
-	const menuItems: MenuItem[] = $derived([
-		{ id: 'show', label: t.os.showInFileManager[os], icon: Folder },
-		{ id: 'copy', label: t.explore.menu.copyPath, icon: Copy }
-	]);
 	const space = $derived(drive?.space);
+	/** Blocks of the view that are marked or inside a marked folder (striped). */
+	const marked = $derived(view && explorer ? markedBlocks(explorer.cart, view) : new Set<number>());
+	const markedBytes = $derived(explorer?.markedBytes ?? 0);
+	/** What the screen reader hears when something is marked or unmarked. */
+	let cartAnnouncement = $state('');
 
 	let backend: Backend | undefined;
 	/** The screen, for the menu's coordinates and bounds. */
@@ -157,8 +181,38 @@
 	let screenHeight = $state(0);
 	/** The open context menu: where, on what, and who gets the focus back. */
 	let menu = $state<
-		{ x: number; y: number; target: MenuTarget; origin: HTMLElement } | undefined
+		| {
+				x: number;
+				y: number;
+				target: MenuTarget;
+				origin: HTMLElement;
+				/** What «Marcar para borrar» marks; its id is `undefined` for the loose files. */
+				mark: MarkTarget;
+		  }
+		| undefined
 	>();
+	const menuItems: MenuItem[] = $derived.by(() => {
+		const items: MenuItem[] = [];
+		if (menu && explorer) {
+			const own = menu.mark.id !== undefined && explorer.isMarked(menu.mark.id);
+			const reason = own ? undefined : markReason(explorer.cart, menu.mark);
+			items.push({
+				id: 'mark',
+				label: own ? t.explore.menu.unmark : t.explore.menu.mark,
+				icon: SquareCheck,
+				shortcut: t.explore.menu.spaceKey,
+				disabled: reason !== undefined,
+				detail: reason && t.explore.cart.reasons[reason]
+			});
+		}
+		items.push(
+			{ id: 'show', label: t.os.showInFileManager[os], icon: Folder },
+			{ id: 'copy', label: t.explore.menu.copyPath, icon: Copy }
+		);
+		return items;
+	});
+	/** Height of the «Para borrar» bar, so that a toast goes above it. */
+	let cartHeight = $state(0);
 	let notice = $state<{ variant: 'success' | 'error'; title: string; detail?: string }>();
 	let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -194,10 +248,68 @@
 		explorer?.focus(id);
 	}
 
-	function openMenu(target: MenuTarget, clientX: number, clientY: number, origin: HTMLElement) {
+	function openMenu(
+		target: MenuTarget,
+		mark: MarkTarget,
+		clientX: number,
+		clientY: number,
+		origin: HTMLElement
+	) {
 		const rect = screen?.getBoundingClientRect();
 		if (!rect) return;
-		menu = { x: clientX - rect.left, y: clientY - rect.top, target, origin };
+		menu = { x: clientX - rect.left, y: clientY - rect.top, target, origin, mark };
+	}
+
+	/**
+	 * Marks or unmarks `target` (a checkbox, «Marcar para borrar» or Espacio) and tells the
+	 * screen reader; if it cannot be marked, it says why (add-deletion-cart, D5). Never deletes.
+	 */
+	function toggleMark(target: MarkTarget | undefined) {
+		if (!explorer || !target) return;
+		const own = target.id !== undefined && explorer.isMarked(target.id);
+		const reason = own ? undefined : markReason(explorer.cart, target);
+		if (reason) {
+			cartAnnouncement = t.explore.cart.reasons[reason];
+			return;
+		}
+		explorer.toggleMark(target);
+		const total = formatBytes(explorer.markedBytes, language);
+		cartAnnouncement = own
+			? t.explore.cart.announceUnmarked(target.name, total)
+			: t.explore.cart.announceMarked(target.name, total);
+	}
+
+	/** The chip's remove button: takes a mark out of the cart. */
+	function unmark(id: NodeId) {
+		if (!explorer) return;
+		const name = explorer.cart.marks.find((m) => m.id === id)?.name ?? '';
+		explorer.unmark(id);
+		cartAnnouncement = t.explore.cart.announceUnmarked(
+			name,
+			formatBytes(explorer.markedBytes, language)
+		);
+		// The last chip is gone: the focus goes back to the list (or the icicle).
+		if (explorer.cart.marks.length === 0) {
+			void tick().then(() =>
+				(
+					screen?.querySelector<HTMLElement>('[role="option"][tabindex="0"]') ??
+					screen?.querySelector<HTMLElement>('.block[tabindex="0"]')
+				)?.focus()
+			);
+		}
+	}
+
+	/** «Otros ficheros» of the list has no mark target: its menu says why it cannot be marked. */
+	function looseTarget(row: PanelRow): MarkTarget {
+		return {
+			id: undefined,
+			name: row.name,
+			bytes: row.bytes,
+			kind: row.kind,
+			isFile: false,
+			protected: false,
+			chain: view ? chainOfChild(view) : []
+		};
 	}
 
 	function closeMenu() {
@@ -217,7 +329,12 @@
 
 	async function act(id: string) {
 		const target = menu?.target;
+		const mark = menu?.mark;
 		closeMenu();
+		if (id === 'mark') {
+			toggleMark(mark);
+			return;
+		}
 		if (!target || !backend) return;
 		try {
 			if (id === 'show') {
@@ -255,7 +372,13 @@
 			explorer?.selectNode(row.selection);
 			const origin = event.currentTarget as HTMLElement;
 			const rect = origin.getBoundingClientRect();
-			openMenu(rowTarget(view, row, summary.rootPath, focusName), rect.left, rect.bottom, origin);
+			openMenu(
+				rowTarget(view, row, summary.rootPath, focusName),
+				row.target ?? looseTarget(row),
+				rect.left,
+				rect.bottom,
+				origin
+			);
 			return;
 		}
 		const action = listKey(event.key, index, panel.rows.length, row.enter !== undefined);
@@ -273,6 +396,8 @@
 		} else if (action.type === 'up') {
 			menu = undefined;
 			explorer?.up();
+		} else if (action.type === 'mark') {
+			toggleMark(row.target ?? looseTarget(row));
 		}
 	}
 </script>
@@ -324,21 +449,38 @@
 				<div class="free">
 					<span class="free-size bz-mono">{formatBytes(space.availableBytes, language)}</span>
 					<span class="secondary">{t.explore.freeOf(formatBytes(space.totalBytes, language))}</span>
+					{#if markedBytes > 0}
+						<span class="free-after" data-testid="free-after">
+							{t.explore.cart.freeAfter(formatBytes(space.availableBytes + markedBytes, language))}
+						</span>
+					{/if}
 				</div>
 				<UsageBar
 					mode="stacked"
 					total={space.totalBytes}
-					used={space.usedBytes}
-					label={t.explore.usageSummary(
-						formatBytes(space.usedBytes, language),
-						formatBytes(space.availableBytes, language),
-						formatBytes(space.totalBytes, language)
-					)}
+					used={Math.max(space.usedBytes - markedBytes, 0)}
+					marked={markedBytes}
+					label={markedBytes > 0
+						? t.explore.cart.usageSummary(
+								formatBytes(Math.max(space.usedBytes - markedBytes, 0), language),
+								formatBytes(markedBytes, language),
+								formatBytes(space.availableBytes, language),
+								formatBytes(space.totalBytes, language)
+							)
+						: t.explore.usageSummary(
+								formatBytes(space.usedBytes, language),
+								formatBytes(space.availableBytes, language),
+								formatBytes(space.totalBytes, language)
+							)}
 				/>
 				<div class="space-legend">
 					<span class="key">
 						<span class="swatch used" aria-hidden="true"></span>{t.explore.used}
-						<span>{formatBytes(space.usedBytes, language)}</span>
+						<span>{formatBytes(Math.max(space.usedBytes - markedBytes, 0), language)}</span>
+					</span>
+					<span class="key">
+						<span class="swatch marked-swatch" aria-hidden="true"></span>{t.explore.cart.marked}
+						<span>{formatBytes(markedBytes, language)}</span>
 					</span>
 					<span class="key">
 						<span class="swatch free-swatch" aria-hidden="true"></span>{t.explore.free}
@@ -366,7 +508,13 @@
 						other: t.explore.otherFiles,
 						size: (bytes) => formatBytes(bytes, language)
 					}}
-					blockLabel={(i) => blockLabel(t, language, view.nodes[i], rootName, isRoot)}
+					blockLabel={(i) =>
+						blockLabel(t, language, view.nodes[i], rootName, isRoot, marked.has(i))}
+					{marked}
+					onmark={(i) => {
+						explorer?.select(i);
+						toggleMark(blockMarkTarget(view, i));
+					}}
 					tooltip={(i) => ({
 						name: blockName(t, view.nodes[i], rootName, isRoot),
 						size: formatBytes(view.nodes[i].bytes, language),
@@ -387,6 +535,7 @@
 								path: summary.rootPath,
 								isRoot
 							}),
+							blockMarkTarget(view, i),
 							x,
 							y,
 							origin
@@ -468,6 +617,15 @@
 										selected={index === selectedRow}
 										tabindex={index === Math.max(selectedRow, 0) ? 0 : -1}
 										lockLabel={row.locked ? t.explore.protected.label : undefined}
+										marked={row.marked}
+										mark={row.target
+											? {
+													checked: row.marked,
+													disabled: row.reason !== undefined,
+													label: t.explore.cart.checkbox(row.name),
+													ontoggle: () => toggleMark(row.target)
+												}
+											: undefined}
 										onselect={() => explorer?.selectNode(row.selection)}
 										onopen={() => row.enter !== undefined && enter(row.enter)}
 										oncontextmenu={(event) => {
@@ -475,6 +633,7 @@
 											explorer?.selectNode(row.selection);
 											openMenu(
 												rowTarget(view, row, summary.rootPath, focusName),
+												row.target ?? looseTarget(row),
 												event.clientX,
 												event.clientY,
 												event.currentTarget as HTMLElement
@@ -494,6 +653,30 @@
 					</section>
 				{/if}
 			</aside>
+		</div>
+
+		<!-- Always there, so that the list never changes size when the first item is marked. -->
+		<div class="cart" bind:clientHeight={cartHeight} data-testid="cart-bar">
+			<CartBar
+				title={t.explore.cart.title}
+				total={formatBytes(markedBytes, language)}
+				items={explorer.cart.marks.map((m) => ({
+					id: m.id,
+					label: m.name,
+					detail: formatBytes(m.bytes, language),
+					removeLabel: t.explore.cart.remove(m.name)
+				}))}
+				listLabel={t.explore.cart.list}
+				more={(hidden) => ({
+					label: t.explore.cart.more(formatCount(hidden, language)),
+					ariaLabel: t.explore.cart.moreLabel(hidden, formatCount(hidden, language))
+				})}
+				lessLabel={t.explore.cart.less}
+				empty={t.explore.cart.empty}
+				actionLabel={t.explore.cart.review}
+				actionDisabled
+				onremove={(id) => unmark(Number(id))}
+			/>
 		</div>
 
 		{#if menu}
@@ -540,7 +723,16 @@
 		</div>
 	{/if}
 
-	<div class="notice" data-testid="explore-notice" aria-live="polite">
+	<p class="visually-hidden" aria-live="polite" data-testid="cart-announcer">{cartAnnouncement}</p>
+
+	<div
+		class="notice"
+		data-testid="explore-notice"
+		aria-live="polite"
+		style:bottom={cartHeight
+			? `calc(${cartHeight}px + var(--bz-space-40) + var(--bz-space-12))`
+			: undefined}
+	>
 		{#if notice}
 			<Toast variant={notice.variant} title={notice.title}>
 				{#if notice.detail}<span class:bz-mono={notice.variant === 'success'}>
@@ -677,6 +869,31 @@
 		box-sizing: border-box;
 		background: var(--bz-usage-free);
 		border: var(--bz-stroke-1) solid var(--bz-border-hover);
+	}
+
+	.swatch.marked-swatch {
+		background: var(--bz-usage-marked);
+	}
+
+	.free-after {
+		margin-inline-start: auto;
+		font-size: var(--bz-type-size-14);
+		font-weight: var(--bz-type-weight-medium);
+		color: var(--bz-accent);
+	}
+
+	.cart {
+		flex: none;
+	}
+
+	.visually-hidden {
+		position: absolute;
+		width: var(--bz-stroke-1);
+		height: var(--bz-stroke-1);
+		margin: 0;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
 	}
 
 	.swatch.big {

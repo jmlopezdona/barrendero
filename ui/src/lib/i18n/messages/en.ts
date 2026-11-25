@@ -134,7 +134,7 @@ export const en: Messages = {
 		files: (n, count) => (n === 1 ? '1 file' : `${count} files`),
 		rescan: 'Rescan',
 		map: 'Folder map',
-		hint: 'Click: open · right-click: actions · Backspace: go up',
+		hint: 'Click: open · right-click: actions · Space: mark',
 		share: (percent, kind) => `${percent} of disk · ${kind}`,
 		selection: 'Selection',
 		block: {
@@ -144,7 +144,9 @@ export const en: Messages = {
 			unreadable: (name, size) => `${name}, ${size}, without read permission`,
 			up: (name, size) => `${name}, ${size}. Go up one level`,
 			protectedFolder: (label) => `${label}, protected`,
-			protectedFile: (label) => `${label}, protected`
+			protectedFile: (label) => `${label}, protected`,
+			markedFolder: (label) => `${label}, marked`,
+			markedFile: (label) => `${label}, marked`
 		},
 		protected: {
 			label: 'Protected',
@@ -161,7 +163,33 @@ export const en: Messages = {
 		},
 		menu: {
 			label: (name) => `Actions for ${name}`,
-			copyPath: 'Copy path'
+			copyPath: 'Copy path',
+			mark: 'Mark for deletion',
+			unmark: 'Remove from “To delete”',
+			spaceKey: 'Space'
+		},
+		cart: {
+			title: 'To delete',
+			checkbox: (name) => `Mark ${name} for deletion`,
+			reasons: {
+				protected: 'Protected: can’t be deleted',
+				loose: 'Loose files: can’t be marked as a block',
+				inside: 'Already inside a marked folder'
+			},
+			empty:
+				'Mark folders or large files (checkbox, right-click or Space) to see how much space you’d get back before deleting anything.',
+			review: 'Review and delete…',
+			remove: (name) => `Remove ${name}`,
+			list: 'Marked for deletion',
+			more: (count) => `+${count}`,
+			moreLabel: (n, count) => (n === 1 ? 'Show the other one' : `Show the other ${count}`),
+			less: 'Show less',
+			marked: 'Marked',
+			freeAfter: (free) => `→ up to ${free} free after deleting what’s marked`,
+			usageSummary: (used, marked, free, total) =>
+				`Used ${used}, marked ${marked}, free ${free} of ${total}`,
+			announceMarked: (name, total) => `${name} marked for deletion. Total: ${total}`,
+			announceUnmarked: (name, total) => `${name} removed from “To delete”. Total: ${total}`
 		},
 		copied: 'Path copied',
 		closeNotice: 'Close notice',

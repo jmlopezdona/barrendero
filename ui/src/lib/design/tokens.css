@@ -145,6 +145,8 @@
 	--bz-icon-24: 24px;
 	--bz-control-check: 18px;
 	--bz-control-chip-remove: 28px;
+	--bz-control-chip-max: 280px;
+	--bz-cart-open-max: 148px;
 	--bz-dialog-sm: 520px;
 	--bz-dialog-md: 560px;
 	--bz-dialog-list-max: 300px;
@@ -161,6 +163,7 @@
 	--bz-icicle-gap: 3px;
 	--bz-icicle-label-min: 64px;
 	--bz-icicle-pad-min: 40px;
+	--bz-icicle-stripe: 7px;
 	--bz-tooltip-max: 360px;
 	--bz-crumb-max: 320px;
 	--bz-menu-width: 290px;

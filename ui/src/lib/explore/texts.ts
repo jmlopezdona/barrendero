@@ -23,28 +23,39 @@ export function blockName(t: Messages, node: ViewNode, rootName: string, isRoot:
 	return node.parent === null && isRoot ? rootName : node.name;
 }
 
-/** What the screen reader says for a block (RNF-7). */
+/**
+ * What the screen reader says for a block (RNF-7); `marked` when it is marked or inside a marked
+ * folder (add-deletion-cart).
+ */
 export function blockLabel(
 	t: Messages,
 	language: Language,
 	node: ViewNode,
 	rootName: string,
-	isRoot: boolean
+	isRoot: boolean,
+	marked = false
 ): string {
 	const size = formatBytes(node.bytes, language);
 	const name = blockName(t, node, rootName, isRoot);
 	if (node.other) return t.explore.block.other(size);
 	if (node.parent === null && !isRoot) return t.explore.block.up(name, size);
-	return itemLabel(t, { ...node, name }, size);
+	return itemLabel(t, { ...node, name, marked }, size);
 }
 
 /**
  * What the screen reader says for a folder or a large file, in the icicle or in the list: its
- * name and size, whether it is a file or unreadable and, last, whether it is protected.
+ * name and size, whether it is a file or unreadable, whether it is protected and, last, whether
+ * it is marked for deletion.
  */
 export function itemLabel(
 	t: Messages,
-	item: { name: string; isFile: boolean; unreadable: boolean; protected: boolean },
+	item: {
+		name: string;
+		isFile: boolean;
+		unreadable: boolean;
+		protected: boolean;
+		marked?: boolean;
+	},
 	size: string
 ): string {
 	const { block } = t.explore;
@@ -53,8 +64,13 @@ export function itemLabel(
 		: item.unreadable
 			? block.unreadable(item.name, size)
 			: block.folder(item.name, size);
-	if (!item.protected) return label;
-	return item.isFile ? block.protectedFile(label) : block.protectedFolder(label);
+	const locked = !item.protected
+		? label
+		: item.isFile
+			? block.protectedFile(label)
+			: block.protectedFolder(label);
+	if (!item.marked) return locked;
+	return item.isFile ? block.markedFile(locked) : block.markedFolder(locked);
 }
 
 /** Breadcrumbs from the root to the focus; the root named as the drive. */

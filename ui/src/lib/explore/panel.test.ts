@@ -4,6 +4,7 @@ import { es } from '#lib/i18n/messages/es.ts';
 import { createMockBackend } from '#lib/ipc/mock.ts';
 import { MIN_FRACTION, MockTree, TREE_FIXTURES } from '#lib/ipc/mock-tree.ts';
 import type { View } from '#lib/ipc/types.ts';
+import { EMPTY_CART, chainOfChild, toggle, type Cart } from './cart.ts';
 import { listKey } from './list-keys.ts';
 import { blockTarget, panel, rowCard, rowTarget } from './panel.ts';
 import { Explorer, LIST_LIMIT, blockOf, selectionOfBlock } from './state.svelte.ts';
@@ -37,6 +38,62 @@ describe('padlocks in the panel (add-protected-paths)', () => {
 		const appdata = q.rows.find((row) => row.name === 'AppData')!;
 		expect(appdata.label).toMatch(/, protected$/);
 		expect(rowCard(en, 'en', view(win, home), appdata, 'C:\\', undefined).protected).toBe(true);
+	});
+});
+
+describe('marks in the panel (add-deletion-cart)', () => {
+	const lib = idIn(mac, 'Caches') >= 0 ? mac.nodes[idIn(mac, 'Caches')].parent! : -1;
+	const libView = view(mac, lib);
+	const chain = chainOfChild(libView);
+	const libPanel = (cart: Cart, t = es, language: 'es' | 'en' = 'es') =>
+		panel(t, language, mac.children(lib, LIST_LIMIT), focusOf(mac, lib, 'Library'), cart, chain);
+	const row = (p: ReturnType<typeof libPanel>, name: string) =>
+		p.rows.find((r) => r.name === name)!;
+
+	it('rows are markable, except the loose files, and say when they are marked', () => {
+		const before = libPanel(EMPTY_CART);
+		const caches = row(before, 'Caches');
+		expect(caches).toMatchObject({ marked: false, inherited: false, reason: undefined });
+		const other = before.rows.find((r) => r.dim)!;
+		expect(other).toMatchObject({ target: undefined, reason: 'loose', marked: false });
+		const after = libPanel(toggle(EMPTY_CART, caches.target!));
+		expect(row(after, 'Caches')).toMatchObject({
+			marked: true,
+			inherited: false,
+			reason: undefined
+		});
+		expect(row(after, 'Caches').label).toMatch(/, marcada$/);
+		const english = libPanel(toggle(EMPTY_CART, caches.target!), en, 'en');
+		expect(row(english, 'Caches').label).toMatch(/, marked$/);
+	});
+
+	it('inside a marked folder, rows are checked, disabled and struck through', () => {
+		const developer = row(libPanel(EMPTY_CART), 'Developer').target!;
+		const cart = toggle(EMPTY_CART, developer);
+		const dev = developer.id!;
+		const inside = panel(
+			es,
+			'es',
+			mac.children(dev, LIST_LIMIT),
+			focusOf(mac, dev, 'Developer'),
+			cart,
+			chainOfChild(view(mac, dev))
+		);
+		for (const r of inside.rows) expect(r).toMatchObject({ marked: true, inherited: true });
+		expect(inside.rows.filter((r) => !r.dim).every((r) => r.reason === 'inside')).toBe(true);
+	});
+
+	it('protected rows cannot be marked', () => {
+		const p = panel(
+			es,
+			'es',
+			mac.children(0, LIST_LIMIT),
+			focusOf(mac, 0, 'Macintosh HD'),
+			EMPTY_CART,
+			[0]
+		);
+		expect(row(p, 'System').reason).toBe('protected');
+		expect(row(p, 'Users').reason).toBe('protected');
 	});
 });
 
@@ -182,6 +239,8 @@ describe('panel (add-folder-panel, D5)', () => {
 describe('keyboard of the list', () => {
 	it('arrows, Home and End move inside the list; Intro enters only a folder; Backspace goes up', () => {
 		expect(listKey('ArrowDown', 0, 5, true)).toEqual({ type: 'select', index: 1 });
+		// Espacio marks the row (add-deletion-cart).
+		expect(listKey(' ', 2, 5, false)).toEqual({ type: 'mark', index: 2 });
 		expect(listKey('ArrowDown', 4, 5, true)).toEqual({ type: 'select', index: 4 });
 		expect(listKey('ArrowUp', 0, 5, true)).toEqual({ type: 'select', index: 0 });
 		expect(listKey('Home', 3, 5, true)).toEqual({ type: 'select', index: 0 });
@@ -189,7 +248,7 @@ describe('keyboard of the list', () => {
 		expect(listKey('Enter', 2, 5, true)).toEqual({ type: 'enter', index: 2 });
 		expect(listKey('Enter', 2, 5, false)).toBeUndefined();
 		expect(listKey('Backspace', 2, 5, false)).toEqual({ type: 'up' });
-		expect(listKey(' ', 2, 5, true)).toBeUndefined();
+		expect(listKey('a', 2, 5, true)).toBeUndefined();
 		expect(listKey('ArrowDown', 0, 0, true)).toBeUndefined();
 	});
 });

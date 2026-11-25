@@ -273,7 +273,11 @@ export const tokens = {
 	},
 	"control": {
 		"check": 18,
-		"chip-remove": 28
+		"chip-remove": 28,
+		"chip-max": 280
+	},
+	"cart": {
+		"open-max": 148
 	},
 	"dialog": {
 		"sm": 520,
@@ -299,7 +303,8 @@ export const tokens = {
 		"row-4": 52,
 		"gap": 3,
 		"label-min": 64,
-		"pad-min": 40
+		"pad-min": 40,
+		"stripe": 7
 	},
 	"tooltip": {
 		"max": 360
@@ -344,7 +349,7 @@ export const descriptions: Readonly<Record<string, string>> = {
 	"text.inverse-muted": "Texto secundario sobre bg.inverse (toast claro)",
 	"accent.default": "Acción, marcado, marca",
 	"accent.hover": "Acento y enlaces con el puntero encima",
-	"accent.surface": "Panel «Para borrar», avisos",
+	"accent.surface": "Barra «Para borrar», avisos",
 	"accent.border": "Borde de superficies de acento",
 	"accent.border-strong": "Botón con borde sobre acento",
 	"accent.chip": "Chip eliminable",
@@ -425,6 +430,8 @@ export const descriptions: Readonly<Record<string, string>> = {
 	"icon.24": "Logo de la cabecera",
 	"control.check": "Lado de casillas y radios",
 	"control.chip-remove": "Botón de quitar de un chip",
+	"control.chip-max": "Ancho máximo de un chip; el nombre se recorta con «…» (barra «Para borrar»)",
+	"cart.open-max": "Alto máximo de los chips de la barra «Para borrar» desplegada (con scroll)",
 	"dialog.sm": "Diálogo de vaciar Papelera",
 	"dialog.md": "Diálogo de confirmar borrado",
 	"dialog.list-max": "Alto máximo de una lista con scroll dentro de un diálogo (carpetas sin permiso)",
@@ -441,6 +448,7 @@ export const descriptions: Readonly<Record<string, string>> = {
 	"icicle.gap": "Separación entre bloques y entre filas",
 	"icicle.label-min": "Ancho mínimo de un bloque para dibujar su nombre y tamaño",
 	"icicle.pad-min": "Ancho mínimo de un bloque para darle relleno interior",
+	"icicle.stripe": "Ancho de cada franja del rayado de un bloque marcado (color del tipo y accent, a 135°)",
 	"tooltip.max": "Ancho máximo del tooltip del icicle",
 	"crumb.max": "Ancho máximo de un nivel de la ruta de navegación (se recorta con «…»)",
 	"menu.width": "Ancho del menú contextual",

@@ -46,6 +46,10 @@
 		 * viewport coordinates; `origin` is the block's button, to give the focus back.
 		 */
 		oncontextmenu?: (index: number, x: number, y: number, origin: HTMLElement) => void;
+		/** Indices of the blocks marked for deletion or inside a marked folder (striped). */
+		marked?: ReadonlySet<number>;
+		/** Espacio on a block (add-deletion-cart): mark or unmark it. */
+		onmark?: (index: number) => void;
 		/** Time spent drawing each frame, in ms (RNF-2 measurement). */
 		onframe?: (ms: number) => void;
 	};
@@ -64,6 +68,8 @@
 		onenter,
 		onup,
 		oncontextmenu,
+		marked,
+		onmark,
 		onframe
 	}: Props = $props();
 
@@ -112,6 +118,8 @@
 	const blocks = $derived(toPx(geosOf(view), width, ROWS, LABEL_MIN, PAD_MIN));
 	const hits = $derived(hitIndex(blocks));
 	const active = $derived(Math.min(Math.max(selected ?? 0, 0), view.nodes.length - 1));
+	/** Keys of the marked blocks: they stay right while the view animates towards the next one. */
+	const markedKeys = $derived(new Set([...(marked ?? [])].map((i) => keys[i])));
 
 	// What is on screen: the target view's blocks, or a frame of the animation towards it.
 	let shown: View | undefined;
@@ -144,7 +152,8 @@
 			{
 				selected: selected === undefined ? undefined : keys[active],
 				hovered: hovered && keys[hovered.index],
-				canGoUp
+				canGoUp,
+				marked: markedKeys
 			},
 			measurer
 		);
@@ -188,7 +197,7 @@
 
 	// Anything else that changes the picture: redraw unless the animation is already doing it.
 	$effect(() => {
-		void [width, height, selected, hovered, canGoUp, texts, fontsReady, canvas];
+		void [width, height, selected, hovered, canGoUp, texts, fontsReady, canvas, markedKeys];
 		untrack(() => {
 			if (!animating) {
 				if (shown) frame = geosOf(shown);
@@ -236,6 +245,8 @@
 			tick().then(() => focusButton(action.index));
 		} else if (action.type === 'enter') {
 			onenter(action.id);
+		} else if (action.type === 'mark') {
+			onmark?.(action.index);
 		} else {
 			onup();
 		}

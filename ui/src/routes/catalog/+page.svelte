@@ -53,7 +53,8 @@
 	/**
 	 * Component sizes (add-base-components, D2): icons, controls, dialogs and bars; the icicle and
 	 * its tooltip and breadcrumbs (add-icicle-explorer, D2); the menu and the rows of the panel's list
-	 * (add-folder-panel). `opacity` is a plain number, not px.
+	 * (add-folder-panel); the «Para borrar» bar (add-deletion-cart). `opacity` is a plain number, not
+	 * px.
 	 */
 	const SIZE_GROUPS = [
 		'icon',
@@ -66,7 +67,8 @@
 		'tooltip',
 		'crumb',
 		'menu',
-		'row'
+		'row',
+		'cart'
 	] as const;
 	const sizes = [
 		...SIZE_GROUPS.flatMap((g) =>

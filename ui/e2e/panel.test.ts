@@ -80,7 +80,7 @@ test('the panel of the root: title, count and rows by size (03.19)', async ({ pa
 	// No row has a button: a click on the row enters (update-panel-navigation).
 	await expect(list(page).getByRole('button')).toHaveCount(0);
 	await expect(
-		page.getByText('Clic: entrar · clic derecho: acciones · Retroceso: subir')
+		page.getByText('Clic: entrar · clic derecho: acciones · Espacio: marcar')
 	).toBeVisible();
 	await page.mouse.move(0, 0);
 	await screenshot(page, 'panel-normal.png');
@@ -179,7 +179,11 @@ test('menu of a block: right click, its header and the actions; Esc closes it (0
 		'title',
 		'/Users/jomalopez/Library/Developer/DerivedData'
 	);
-	await expect(menu(page).getByRole('menuitem')).toHaveText(['Mostrar en Finder', 'Copiar ruta']);
+	await expect(menu(page).getByRole('menuitem')).toHaveText([
+		/^\s*Marcar para borrar\s*Espacio\s*$/,
+		/^\s*Mostrar en Finder\s*$/,
+		/^\s*Copiar ruta\s*$/
+	]);
 	await expect(card(page)).toContainText('DerivedData');
 	await screenshot(page, 'panel-menu-block.png');
 	await page.keyboard.press('Escape');
@@ -204,9 +208,11 @@ test('Windows: menu of a row with the keyboard, focus back on Esc (03.21)', asyn
 	await select(page, 'AppData');
 	await page.mouse.move(0, 0);
 	await page.keyboard.press('Shift+F10');
+	// «Marcar para borrar» is disabled: AppData is protected (add-deletion-cart).
 	await expect(menu(page).getByRole('menuitem')).toHaveText([
-		'Mostrar en el Explorador',
-		'Copiar ruta'
+		/^\s*Marcar para borrar\s*Espacio\s*$/,
+		/^\s*Mostrar en el Explorador\s*$/,
+		/^\s*Copiar ruta\s*$/
 	]);
 	await expect(
 		menu(page).getByRole('menuitem', { name: 'Mostrar en el Explorador' })

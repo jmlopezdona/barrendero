@@ -22,6 +22,11 @@ export type DrawState = {
 	hovered?: string;
 	/** The focus is not the root: its name starts with «↑ » (a click goes up). */
 	canGoUp: boolean;
+	/**
+	 * Keys of the blocks marked for deletion or inside a marked folder (add-deletion-cart, D7):
+	 * striped with `accent`.
+	 */
+	marked?: ReadonlySet<string>;
 };
 
 /** The canvas calls the drawing uses: a real context or a recording one in the tests. */
@@ -38,6 +43,8 @@ export type Ctx = Pick<
 	| 'fillText'
 	| 'measureText'
 	| 'clearRect'
+	| 'moveTo'
+	| 'lineTo'
 	| 'translate'
 	| 'scale'
 	| 'setTransform'
@@ -65,6 +72,7 @@ const NAME_LINE = tokens.type.size['13'] * tokens.type['line-height'].tight;
 const RADIUS = tokens.radius['6'];
 const RING = tokens.stroke['3'];
 const EDGE = tokens.stroke['2'];
+const STRIPE = tokens.icicle.stripe;
 
 /** Lucide `file` (24 × 24), the same icon as the legend's. */
 const FILE_PATHS = [
@@ -156,6 +164,7 @@ function drawBlock(ctx: Ctx, b: PxBlock, texts: DrawTexts, state: DrawState, m: 
 	ctx.beginPath();
 	ctx.roundRect(b.px, b.py, b.pw, b.ph, radius);
 	ctx.fill();
+	if (state.marked?.has(b.key)) drawStripes(ctx, b, radius);
 	if ('filter' in ctx) ctx.filter = 'none';
 
 	if (state.selected === b.key || b.node.isFile) {
@@ -174,6 +183,29 @@ function drawBlock(ctx: Ctx, b: PxBlock, texts: DrawTexts, state: DrawState, m: 
 	}
 
 	if (b.showLabel) drawLabel(ctx, b, texts, state, m);
+	ctx.restore();
+}
+
+/**
+ * Marked: stripes of `accent` at 135° over the kind's colour, each `icicle.stripe` wide with a gap
+ * as wide (as `repeating-linear-gradient(135deg, kind 0 7px, accent 7px 14px)` in the canvas). It
+ * does not depend on the colour alone (RNF-7).
+ */
+function drawStripes(ctx: Ctx, b: PxBlock, radius: number) {
+	ctx.save();
+	ctx.beginPath();
+	ctx.roundRect(b.px, b.py, b.pw, b.ph, radius);
+	ctx.clip();
+	ctx.strokeStyle = tokens.accent.default;
+	ctx.lineWidth = STRIPE;
+	// Lines going up to the right, `2 × stripe` apart across them: √2 times that along x.
+	const step = STRIPE * 2 * Math.SQRT2;
+	ctx.beginPath();
+	for (let x = b.px - b.ph; x < b.px + b.pw + step; x += step) {
+		ctx.moveTo(x, b.py + b.ph);
+		ctx.lineTo(x + b.ph, b.py);
+	}
+	ctx.stroke();
 	ctx.restore();
 }
 

@@ -22,6 +22,10 @@ test('shows the token names and values', async ({ page }) => {
 		'icicle.row-1': '76 px',
 		'icicle.label-min': '64 px',
 		'tooltip.max': '360 px',
+		// Deletion cart (add-deletion-cart).
+		'icicle.stripe': '7 px',
+		'control.chip-max': '280 px',
+		'cart.open-max': '148 px',
 		'opacity.other': '0.55'
 	};
 	for (const [name, value] of Object.entries(expected)) {

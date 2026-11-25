@@ -6,6 +6,14 @@ import type { FolderChildren, Kind, Language, NodeId, View } from '#lib/ipc/type
 import { formatCount } from '#lib/format/number.ts';
 import { isWindowsPath } from '#lib/format/path.ts';
 import { formatBytes, formatShare } from '#lib/format/size.ts';
+import {
+	EMPTY_CART,
+	coveringMark,
+	markReason,
+	type Cart,
+	type MarkReason,
+	type MarkTarget
+} from './cart.ts';
 import type { Selection } from './state.svelte.ts';
 import { blockName, itemLabel, kindName, nodePath, type SelectionCard } from './texts.ts';
 
@@ -32,6 +40,14 @@ export type PanelRow = {
 	label: string;
 	/** The folder a click or Intro enters; `undefined` if there is nothing inside. */
 	enter?: NodeId;
+	/** What its checkbox, the menu and Espacio mark; `undefined` for the loose files (add-deletion-cart). */
+	target?: MarkTarget;
+	/** Marked, by itself or because it is inside a marked folder: checked and struck through. */
+	marked: boolean;
+	/** Marked because a folder above is: checked but disabled. */
+	inherited: boolean;
+	/** Why it cannot be marked or unmarked by itself; `undefined` if it can. */
+	reason?: MarkReason;
 };
 
 export type Panel = {
@@ -53,12 +69,19 @@ export function panel(
 	t: Messages,
 	language: Language,
 	children: FolderChildren,
-	focus: { name: string; bytes: number; kind: Kind }
+	focus: { name: string; bytes: number; kind: Kind },
+	cart: Cart = EMPTY_CART,
+	/** Ids from the root to the focus (add-deletion-cart). */
+	chain: readonly NodeId[] = []
 ): Panel {
 	const share = (bytes: number) => (focus.bytes > 0 ? bytes / focus.bytes : 0);
+	const focusMarked = coveringMark(cart, chain, undefined) !== undefined;
 	const rows: PanelRow[] = children.items.map((item) => {
 		const size = formatBytes(item.bytes, language);
-		const label = itemLabel(t, item, size);
+		const target: MarkTarget = { ...item, chain };
+		const covering = coveringMark(cart, chain, item.id);
+		const own = covering?.id === item.id;
+		const label = itemLabel(t, { ...item, marked: covering !== undefined }, size);
 		return {
 			key: String(item.id),
 			selection: { node: item.id },
@@ -73,7 +96,11 @@ export function panel(
 			icon: item.isFile ? 'file' : 'folder',
 			locked: item.protected,
 			label,
-			enter: item.hasChildren ? item.id : undefined
+			enter: item.hasChildren ? item.id : undefined,
+			target,
+			marked: covering !== undefined,
+			inherited: covering !== undefined && !own,
+			reason: own ? undefined : markReason(cart, target)
 		};
 	});
 	if (children.looseBytes > 0) {
@@ -92,7 +119,11 @@ export function panel(
 			icon: undefined,
 			locked: false,
 			label: t.explore.block.other(size),
-			enter: undefined
+			enter: undefined,
+			target: undefined,
+			marked: focusMarked,
+			inherited: focusMarked,
+			reason: 'loose'
 		};
 		const at = rows.findIndex((row) => row.bytes < children.looseBytes);
 		rows.splice(at === -1 ? rows.length : at, 0, other);

@@ -31,3 +31,6 @@ export { placeTooltip } from './tooltip.ts';
 export { default as FolderRow } from './FolderRow.svelte';
 export { default as ContextMenu } from './ContextMenu.svelte';
 export { placeMenu, nextEnabled, type MenuItem } from './menu.ts';
+// Deletion cart (add-deletion-cart).
+export { default as CartBar } from './CartBar.svelte';
+export { fitCount } from './cart-bar.ts';

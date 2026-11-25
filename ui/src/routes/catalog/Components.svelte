@@ -26,6 +26,7 @@
 		Dialog,
 		DriveCard,
 		FolderRow,
+		CartBar,
 		IconButton,
 		Legend,
 		Notice,
@@ -74,13 +75,23 @@
 	// FolderRow and ContextMenu (add-folder-panel): the rows of «Dentro de Macintosh HD» and the
 	// menu in its two looks (all entries, and only what 1.5 has).
 	let selectedRow = $state('Applications');
+	// Checkboxes of the rows (add-deletion-cart): Caches starts marked, DerivedData is inside a
+	// marked folder.
+	let markedRows = $state(['Caches']);
+	const toggleRow = (name: string) => {
+		markedRows = markedRows.includes(name)
+			? markedRows.filter((n) => n !== name)
+			: [...markedRows, name];
+		record(`mark ${name}`);
+	};
 	const fullMenu = [
 		{
 			id: 'mark',
 			label: 'Marcar para borrar',
 			icon: SquareCheck,
 			shortcut: 'Espacio',
-			disabled: true
+			disabled: true,
+			detail: 'Protegida: no se puede borrar'
 		},
 		{ id: 'show', label: 'Mostrar en Finder', icon: Folder },
 		{ id: 'copy', label: 'Copiar ruta', icon: Copy, shortcut: '⌥⌘C' },
@@ -101,6 +112,42 @@
 	let menuOpen = $state(false);
 	let tipBoxWidth = $state(0);
 	let tipBoxHeight = $state(0);
+	// CartBar (add-deletion-cart): two marks, and seventeen with long names.
+	let cartTwo = $state([
+		{ id: 'dev', label: 'Developer', detail: '78,7 GB', removeLabel: 'Quitar Developer' },
+		{ id: 'containers', label: 'Containers', detail: '38,1 GB', removeLabel: 'Quitar Containers' }
+	]);
+	const manyNames = [
+		'Logs',
+		'Pods',
+		'Docker',
+		'Google',
+		'Slack',
+		'monorepo-api',
+		'mobile-app',
+		'datasets',
+		'ml-experiments',
+		'web-portfolio',
+		'archivo-2022',
+		'utils',
+		'Grabaciones',
+		'Instaladores',
+		'Comprimidos',
+		'Carpeta con un nombre larguísimo para comprobar que nada se desborda en la interfaz',
+		'Photos Library'
+	];
+	let cartMany = $state(
+		manyNames.map((name, i) => ({
+			id: name,
+			label: name,
+			detail: `${(30 - i * 1.5).toFixed(1).replace('.', ',')} GB`,
+			removeLabel: `Quitar ${name}`
+		}))
+	);
+	const cartMore = (hidden: number) => ({
+		label: `+${hidden}`,
+		ariaLabel: hidden === 1 ? 'Ver la restante' : `Ver las ${hidden} restantes`
+	});
 	let chips = $state([
 		{ label: 'Caches', detail: '29,4 GB' },
 		{ label: 'DerivedData', detail: '41,2 GB' }
@@ -406,23 +453,34 @@
 			<h3>FolderRow · ContextMenu</h3>
 			<span class="note">
 				FolderRow · carpeta, seleccionada, de fichero, atenuada, protegida, fichero protegido,
-				carpeta vacía y nombre largo protegido; clic: entra en las carpetas con algo dentro
+				carpeta vacía, nombre largo protegido, marcada y dentro de una marcada; clic: entra en las
+				carpetas con algo dentro; la casilla marca sin entrar
 			</span>
 			<ul class="rows" role="listbox" aria-label="Contenido de Macintosh HD" data-testid="rows">
-				{#each [{ name: 'Users', size: '530 GB', fraction: 0.68, color: 'kind.docs', open: true }, { name: 'Applications', size: '98,1 GB', fraction: 0.13, color: 'kind.apps', open: true }, { name: 'entrevista-completa.mov', size: '12,1 GB', fraction: 0.04, color: 'kind.media', file: true }, { name: 'Otros ficheros', size: '9,3 GB', fraction: 0.03, color: 'kind.cache', dim: true }, { name: 'System', size: '63,8 GB', fraction: 0.08, color: 'kind.sys', open: true, locked: true }, { name: 'Vacía', size: '0 GB', fraction: 0, color: 'kind.docs' }, { name: 'pagefile.sys', size: '16,0 GB', fraction: 0.02, color: 'kind.sys', file: true, locked: true }, { name: 'Carpeta con un nombre larguísimo para comprobar que nada se desborda en la interfaz', size: '30,0 GB', fraction: 0.46, color: 'kind.docs', open: true, locked: true }] as row (row.name)}
+				{#each [{ name: 'Users', size: '530 GB', fraction: 0.68, color: 'kind.docs', open: true }, { name: 'Applications', size: '98,1 GB', fraction: 0.13, color: 'kind.apps', open: true }, { name: 'entrevista-completa.mov', size: '12,1 GB', fraction: 0.04, color: 'kind.media', file: true }, { name: 'Otros ficheros', size: '9,3 GB', fraction: 0.03, color: 'kind.cache', dim: true }, { name: 'System', size: '63,8 GB', fraction: 0.08, color: 'kind.sys', open: true, locked: true }, { name: 'Vacía', size: '0 GB', fraction: 0, color: 'kind.docs' }, { name: 'pagefile.sys', size: '16,0 GB', fraction: 0.02, color: 'kind.sys', file: true, locked: true }, { name: 'Carpeta con un nombre larguísimo para comprobar que nada se desborda en la interfaz', size: '30,0 GB', fraction: 0.46, color: 'kind.docs', open: true, locked: true }, { name: 'Caches', size: '29,4 GB', fraction: 0.15, color: 'kind.cache', open: true }, { name: 'DerivedData', size: '41,2 GB', fraction: 0.2, color: 'kind.dev', open: true, inherited: true }] as row (row.name)}
+					{@const marked = row.inherited || markedRows.includes(row.name)}
 					<FolderRow
 						data-testid={`row-${row.name.split(' ')[0]}`}
 						color={row.color}
 						name={row.name}
 						size={row.size}
 						fraction={row.fraction}
-						label={`${row.file ? 'Fichero ' : ''}${row.name}, ${row.size}${row.locked ? (row.file ? ', protegido' : ', protegida') : ''}`}
+						label={`${row.file ? 'Fichero ' : ''}${row.name}, ${row.size}${row.locked ? (row.file ? ', protegido' : ', protegida') : ''}${marked ? ', marcada' : ''}`}
 						icon={row.file ? 'file' : row.dim ? undefined : 'folder'}
 						openable={row.open}
 						dim={row.dim}
 						selected={selectedRow === row.name}
 						tabindex={selectedRow === row.name ? 0 : -1}
 						lockLabel={row.locked ? 'Protegida' : undefined}
+						{marked}
+						mark={row.dim
+							? undefined
+							: {
+									checked: marked,
+									disabled: row.locked || row.inherited,
+									label: `Marcar ${row.name} para borrar`,
+									ontoggle: () => toggleRow(row.name)
+								}}
 						onselect={() => {
 							selectedRow = row.name;
 							record(`select ${row.name}`);
@@ -488,6 +546,58 @@
 					/>
 				{/if}
 			</div>
+		</article>
+		<article class="card wide" data-testid="cart-bars">
+			<h3>CartBar</h3>
+			<span class="note">
+				CartBar · vacía (ayuda, mismo alto); dos marcadas; diecisiete con nombres largos: una línea
+				y «+N», que la despliega; «Revisar y borrar…» deshabilitado (2.2)
+			</span>
+			<CartBar
+				data-testid="cart-none"
+				title="Para borrar"
+				total="0 B"
+				items={[]}
+				listLabel="Marcadas para borrar"
+				more={cartMore}
+				lessLabel="Ver menos"
+				empty="Marca carpetas o ficheros grandes (casilla, clic derecho o Espacio) para ver cuánto espacio recuperarías antes de borrar nada."
+				actionLabel="Revisar y borrar…"
+				actionDisabled
+				onremove={() => {}}
+			/>
+			<CartBar
+				data-testid="cart-two"
+				title="Para borrar"
+				total={cartTwo.length ? '117 GB' : '0 GB'}
+				items={cartTwo}
+				listLabel="Marcadas para borrar"
+				more={cartMore}
+				lessLabel="Ver menos"
+				empty="Marca carpetas o ficheros grandes (casilla, clic derecho o Espacio) para ver cuánto espacio recuperarías antes de borrar nada."
+				actionLabel="Revisar y borrar…"
+				actionDisabled
+				onremove={(id) => {
+					cartTwo = cartTwo.filter((item) => item.id !== id);
+					record(`remove ${id}`);
+				}}
+			/>
+			<CartBar
+				data-testid="cart-many"
+				title="Para borrar"
+				total="333 GB"
+				items={cartMany}
+				listLabel="Marcadas para borrar"
+				more={cartMore}
+				lessLabel="Ver menos"
+				empty="Marca carpetas o ficheros grandes (casilla, clic derecho o Espacio) para ver cuánto espacio recuperarías antes de borrar nada."
+				actionLabel="Revisar y borrar…"
+				onremove={(id) => {
+					cartMany = cartMany.filter((item) => item.id !== id);
+					record(`remove ${id}`);
+				}}
+				onaction={() => record('review')}
+			/>
 		</article>
 		<article class="card wide" data-testid="drive-cards">
 			<h3>DriveCard · Skeleton</h3>

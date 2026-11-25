@@ -17,6 +17,8 @@ export type MenuItem =
 			/** Already formatted («⌥⌘C»). */
 			shortcut?: string;
 			disabled?: boolean;
+			/** Why it is disabled, in a line under its label and in its accessible name. */
+			detail?: string;
 			/** Small badge after the label («IA»). */
 			badge?: string;
 	  }

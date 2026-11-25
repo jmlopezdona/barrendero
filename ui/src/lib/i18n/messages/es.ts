@@ -139,7 +139,7 @@ export const es = {
 		files: (n: number, count: string) => (n === 1 ? '1 fichero' : `${count} ficheros`),
 		rescan: 'Reanalizar',
 		map: 'Mapa de carpetas',
-		hint: 'Clic: entrar · clic derecho: acciones · Retroceso: subir',
+		hint: 'Clic: entrar · clic derecho: acciones · Espacio: marcar',
 		/** «78,0 % del disco · Sistema». */
 		share: (percent: string, kind: string) => `${percent} del disco · ${kind}`,
 		selection: 'Selección',
@@ -152,7 +152,10 @@ export const es = {
 			/** Said after the rest of a protected folder's label (add-protected-paths). */
 			protectedFolder: (label: string) => `${label}, protegida`,
 			/** A large file is «un fichero»: masculine in Spanish. */
-			protectedFile: (label: string) => `${label}, protegido`
+			protectedFile: (label: string) => `${label}, protegido`,
+			/** Said last for what is marked, or inside a marked folder (add-deletion-cart). */
+			markedFolder: (label: string) => `${label}, marcada`,
+			markedFile: (label: string) => `${label}, marcado`
 		},
 		/** Paths Barrendero never deletes (add-protected-paths). */
 		protected: {
@@ -176,7 +179,45 @@ export const es = {
 		/** Context menu of a block or a row (add-folder-panel). */
 		menu: {
 			label: (name: string) => `Acciones de ${name}`,
-			copyPath: 'Copiar ruta'
+			copyPath: 'Copiar ruta',
+			mark: 'Marcar para borrar',
+			unmark: 'Quitar de «Para borrar»',
+			/** Shortcut shown after «Marcar para borrar». */
+			spaceKey: 'Espacio'
+		},
+		/** The deletion cart (add-deletion-cart). */
+		cart: {
+			title: 'Para borrar',
+			/** Accessible name of a row's checkbox. */
+			checkbox: (name: string) => `Marcar ${name} para borrar`,
+			/** Why an item cannot be marked, under «Marcar para borrar» and announced on Espacio. */
+			reasons: {
+				protected: 'Protegida: no se puede borrar',
+				loose: 'Ficheros sueltos: no se pueden marcar en bloque',
+				inside: 'Ya incluida en una carpeta marcada'
+			},
+			/** In the bar while nothing is marked. */
+			empty:
+				'Marca carpetas o ficheros grandes (casilla, clic derecho o Espacio) para ver cuánto espacio recuperarías antes de borrar nada.',
+			review: 'Revisar y borrar…',
+			remove: (name: string) => `Quitar ${name}`,
+			list: 'Marcadas para borrar',
+			/** The chip that unfolds the bar: «+12», announced «Ver las 12 restantes». */
+			more: (count: string) => `+${count}`,
+			moreLabel: (n: number, count: string) =>
+				n === 1 ? 'Ver la restante' : `Ver las ${count} restantes`,
+			less: 'Ver menos',
+			/** Segment and legend of the drive bar. */
+			marked: 'Marcado',
+			/** «→ hasta 320 GB libres al borrar lo marcado». */
+			freeAfter: (free: string) => `→ hasta ${free} libres al borrar lo marcado`,
+			usageSummary: (used: string, marked: string, free: string, total: string) =>
+				`En uso ${used}, marcado ${marked}, libre ${free} de ${total}`,
+			/** Live region. */
+			announceMarked: (name: string, total: string) =>
+				`${name} marcada para borrar. Total: ${total}`,
+			announceUnmarked: (name: string, total: string) =>
+				`${name} quitada de «Para borrar». Total: ${total}`
 		},
 		copied: 'Ruta copiada',
 		closeNotice: 'Cerrar aviso',

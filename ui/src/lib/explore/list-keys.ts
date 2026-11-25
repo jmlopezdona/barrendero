@@ -1,8 +1,12 @@
 // Keyboard of the panel's list (add-folder-panel, D7; RF-EXP-7). Pure, tested in panel.test.ts.
-// The list is one tab stop (roving tabindex); Espacio (mark) arrives with 2.2.
+// The list is one tab stop (roving tabindex); Espacio marks the row (add-deletion-cart, D5).
 
 export type ListAction =
-	{ type: 'select'; index: number } | { type: 'enter'; index: number } | { type: 'up' } | undefined;
+	| { type: 'select'; index: number }
+	| { type: 'enter'; index: number }
+	| { type: 'up' }
+	| { type: 'mark'; index: number }
+	| undefined;
 
 /**
  * What `key` does on row `index` of a list of `count` rows; `canEnter` says whether that row is
@@ -23,6 +27,8 @@ export function listKey(key: string, index: number, count: number, canEnter: boo
 			return canEnter ? { type: 'enter', index } : undefined;
 		case 'Backspace':
 			return { type: 'up' };
+		case ' ':
+			return { type: 'mark', index };
 		default:
 			return undefined;
 	}
