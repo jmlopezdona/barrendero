@@ -10,6 +10,7 @@
     "tauri": "tauri",
     "build:ui": "pnpm --filter ui build",
     "bindings": "cargo test -p barrendero --lib -- --ignored --exact tests::write_bindings",
+    "tokens": "pnpm --filter ui tokens",
     "lint": "pnpm lint:rust && pnpm lint:ui",
     "lint:rust": "pnpm build:ui && cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings",
     "lint:ui": "pnpm --filter ui lint && pnpm --filter ui check",

@@ -1,0 +1,32 @@
+/*
+ * Global styles of the app (design D6). Every value comes from tokens.css.
+ * The dark theme is always on until add-light-theme: prefers-color-scheme is ignored on purpose.
+ */
+
+html {
+	color-scheme: dark;
+	background: var(--bz-bg-canvas);
+	color: var(--bz-text-primary);
+	font-family: var(--bz-type-family-sans);
+	font-size: var(--bz-type-size-14);
+	font-weight: var(--bz-type-weight-regular);
+	line-height: var(--bz-type-line-height-normal);
+	-webkit-font-smoothing: antialiased;
+	text-rendering: optimizeLegibility;
+}
+
+body {
+	margin: 0;
+	min-height: 100vh;
+}
+
+:focus-visible {
+	outline: var(--bz-stroke-2) solid var(--bz-focus-ring);
+	outline-offset: var(--bz-stroke-2);
+}
+
+/* Monospace text (sizes, paths, counters) with tabular figures so numbers keep their width. */
+.bz-mono {
+	font-family: var(--bz-type-family-mono);
+	font-variant-numeric: tabular-nums;
+}

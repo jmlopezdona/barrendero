@@ -1,7 +1,7 @@
 <!--
   PROVISIONAL screen (setup-project-skeleton, design D10). It only proves the
-  core → command → generated types → UI path. It does not follow the design tokens and is
-  replaced by the Drives screen in change 1.1 (add-drive-listing).
+  core → command → generated types → UI path, styled with the design tokens
+  (add-design-tokens). It is replaced by the Drives screen in change 1.1 (add-drive-listing).
 -->
 <script lang="ts">
 	import { getBackend, type AppInfo } from '#lib/ipc/index.ts';
@@ -18,24 +18,38 @@
 </script>
 
 <main>
-	<h1>Barrendero</h1>
+	<h1 class="bz-type-title-1">Barrendero</h1>
 	{#if info}
-		<p data-testid="app-info">v{info.version} · {info.os}/{info.arch}</p>
+		<p class="bz-type-mono-sm secondary" data-testid="app-info">
+			v{info.version} · {info.os}/{info.arch}
+		</p>
 	{:else if error}
-		<p role="alert">No se pudo obtener la información de la app: {error}</p>
+		<p class="bz-type-body danger" role="alert">
+			No se pudo obtener la información de la app: {error}
+		</p>
 	{:else}
-		<p>Cargando…</p>
+		<p class="bz-type-body secondary">Cargando…</p>
 	{/if}
 </main>
 
 <style>
-	/* Matches the dark window background (#111317) so the default text colour is readable. */
-	:global(html) {
-		color-scheme: dark;
+	main {
+		display: flex;
+		flex-direction: column;
+		gap: var(--bz-space-8);
+		padding: var(--bz-space-32);
 	}
 
-	main {
-		font-family: system-ui, sans-serif;
-		padding: 2rem;
+	h1,
+	p {
+		margin: 0;
+	}
+
+	.secondary {
+		color: var(--bz-text-secondary);
+	}
+
+	.danger {
+		color: var(--bz-danger);
 	}
 </style>

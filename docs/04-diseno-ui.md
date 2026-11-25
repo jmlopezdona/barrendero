@@ -15,80 +15,119 @@
 
 ### 2.1 Organización de los tokens
 
-Una única fuente, `ui/src/lib/design/tokens.json` (formato W3C Design Tokens), desde la que un script genera:
+Una única fuente, `ui/src/lib/design/tokens.json` (formato W3C Design Tokens: `$value`, `$type`, `$description` y alias `{grupo.token}`). `pnpm tokens` ejecuta `ui/scripts/build-tokens.js`, que genera:
 
-- `tokens.css` → variables CSS (`--bz-*`) para los componentes.
-- `tokens.ts` → constantes para el Canvas del icicle, que no puede leer variables CSS de forma eficiente.
+- `tokens.css` → variables CSS `--bz-*` para los componentes (p. ej. `--bz-bg-canvas`, `--bz-kind-dev`, `--bz-space-16`; el segmento `default` se omite: `accent.default` → `--bz-accent`), el bloque de «reducir movimiento» y las clases tipográficas `.bz-type-*`.
+- `tokens.ts` → objeto `tokens` con los valores resueltos para el Canvas del icicle, que no puede leer variables CSS de forma eficiente (px y ms como números), `descriptions` y `resizeDuration()`.
 
-Tres capas:
+Los dos ficheros generados se versionan y no se editan a mano: `tokens.test.ts` los regenera en memoria y falla si no coinciden. `ui/src/lib/design/global.css` aplica fondo, texto, tipografía por defecto, foco visible y `.bz-mono`. Todo token aparece en el catálogo `/catalog` (solo en `pnpm dev`).
 
-| Capa | Ejemplo | Uso |
-|---|---|---|
-| **Primitivos** | `gray.900 = #111317`, `amber.400 = #F5B544` | Solo se usan dentro de los tokens |
-| **Semánticos** | `bg.canvas`, `bg.surface`, `text.secondary`, `accent`, `danger` | Componentes y pantallas |
-| **De dominio** | `kind.cache`, `kind.dev`, `usage.used`, `usage.marked`, `usage.free` | Visualizaciones |
+Flujo para un valor nuevo: añadirlo a `tokens.json` → `pnpm tokens` → aparece en `/catalog` → usarlo en el componente.
 
-### 2.2 Color (tema oscuro, valores del concepto)
+Grupos de `tokens.json`:
+
+| Grupo | Capa | Ejemplo | Uso |
+|---|---|---|---|
+| `primitive` | **Primitivos** | `gray.900 = #111317`, `amber.400 = #F5B544` | Solo se usan dentro de los tokens; no se exportan |
+| `theme.dark` | **Semánticos** | `bg.canvas`, `bg.surface`, `text.secondary`, `accent`, `danger` | Componentes y pantallas. Un tema futuro define las mismas claves |
+| `domain` | **De dominio** | `kind.cache`, `kind.dev`, `usage.used`, `usage.marked`, `usage.free` | Visualizaciones; no dependen del tema |
+| `size` | Escalas | `space.16`, `radius.10`, `type.style.body`, `motion.resize` | Tamaños, tipografía y movimiento |
+
+Pruebas que protegen los tokens: sincronía de los generados, cobertura del diseño validado (todo color y sombra de `docs/design-hifi/sources/` tiene token), contraste AA de los pares texto/fondo, «reducir movimiento» y `backgroundColor` de `tauri.conf.json` = `bg.canvas`.
+
+### 2.2 Color (tema oscuro)
 
 | Token semántico | Valor | Uso |
 |---|---|---|
 | `bg.canvas` | `#111317` | Fondo de ventana |
 | `bg.sunken` | `#0C0E11` | Fondo del icicle, rutas |
 | `bg.surface` | `#1A1D23` | Tarjetas y paneles |
-| `bg.raised` | `#23272F` | Elemento activo, hover |
-| `border.default` | `#2A2E36` | Bordes de tarjeta |
+| `bg.raised` | `#23272F` | Elemento activo, menú contextual |
+| `bg.row-hover` / `bg.menu-hover` | `#20242B` / `#2E333C` | Fila y elemento de menú con el puntero encima |
+| `bg.code` | `#14161A` | Caja de ruta |
+| `bg.inverse` | `#E8EAED` | Toast claro |
+| `border.default` | `#2A2E36` | Bordes de tarjeta (`--bz-border`) |
 | `border.strong` | `#3A3F49` | Botones secundarios |
+| `border.hover` | `#4A4F59` | Borde con el puntero encima |
+| `border.inverse` | `#B5BAC1` | Botón secundario del toast claro |
 | `text.primary` | `#E8EAED` | Texto principal |
-| `text.secondary` | `#9AA0A6` | Texto secundario (≥ 4,5:1 sobre `bg.canvas` y `bg.surface`) |
+| `text.secondary` | `#9AA0A6` | Texto secundario (≥ 4,5:1 sobre todos los `bg.*` oscuros) |
+| `text.body` | `#C3C8CF` | Texto de listas y descripciones |
+| `text.disabled` | `#6B717A` | Elementos deshabilitados (exentos de AA) |
+| `text.on-kind` | `#0B0D10` | Texto sobre los colores `kind.*` |
+| `text.inverse` | `#111317` | Texto sobre `accent`, `danger` y `bg.inverse` |
 | `accent` | `#F5B544` | Acción principal, lo marcado, la marca |
+| `accent.hover` | `#FFD27A` | Acento y enlaces con el puntero encima |
 | `accent.surface` / `accent.border` | `#1E1A12` / `#4A3B1C` | Panel «Para borrar», avisos |
-| `danger` | `#F07167` | Eliminar definitivamente |
-| `success` | `#1F7A55` | Confirmaciones en el toast |
+| `accent.border-strong` | `#6B5528` | Botón con borde sobre superficies de acento |
+| `accent.chip` | `#2E2615` | Chip eliminable |
+| `accent.text` / `accent.text-muted` / `accent.text-subtle` | `#F7E3B8` / `#C9BFA8` / `#A89E86` | Textos sobre superficies de acento |
+| `accent.disabled-surface` / `accent.disabled-text` | `#3A3326` / `#9C8F74` | Botón principal deshabilitado |
+| `danger` | `#F07167` | Eliminar definitivamente, vaciar Papelera |
+| `danger.surface` / `danger.border` | `#3A1D1B` / `#6B2F2A` | Toast de error y su botón |
+| `danger.text` / `danger.text-muted` | `#FBD5D1` / `#E3A9A2` | Textos del toast de error |
+| `danger.icon-surface` | `#2E1A18` | Icono del diálogo de borrado definitivo |
+| `success` | `#1F7A55` | Confirmaciones en el toast (icono) |
+| `badge.safe.surface` / `.text` | `#16302A` / `#7EE0B5` | Badge «Seguro» |
+| `badge.review.surface` / `.text` | `#33261A` / `#F6B06A` | Badge «Revisar» |
+| `badge.neutral.surface` / `.text` | `#2A2E36` / `#C3C8CF` | Badges «Protegida», «Fichero» e «IA» |
+| `focus.ring` | `#FFFFFF` | Anillo de foco y bloque seleccionado del icicle |
+| `overlay.scrim` | `rgba(5,6,8,.72)` | Velo del diálogo |
+| `overlay.block-edge` | `rgba(11,13,16,.32)` | Borde interior de los bloques de fichero |
+| `overlay.shine` / `overlay.shine-clear` | `rgba(255,255,255,.28)` / `rgba(255,255,255,0)` | Brillo de la barra de progreso |
 
-**Colores por tipo de contenido** (`kind.*`), elegidos para diferenciarse también en luminosidad y con texto oscuro `#0B0D10` encima:
+**Colores por tipo de contenido** (`kind.*`), elegidos para diferenciarse también en luminosidad y con texto oscuro `text.on-kind` (`#0B0D10`) encima:
 
-| Tipo | Color |
-|---|---|
-| Sistema | `#8A919C` |
-| Documentos | `#E879A6` |
-| Cachés | `#F08A3C` |
-| Desarrollo | `#5B9BF8` |
-| Multimedia | `#A78BFA` |
-| Aplicaciones | `#34C3B0` |
+| Tipo | Token | Color |
+|---|---|---|
+| Sistema | `kind.sys` | `#8A919C` |
+| Documentos | `kind.docs` | `#E879A6` |
+| Cachés | `kind.cache` | `#F08A3C` |
+| Desarrollo | `kind.dev` | `#5B9BF8` |
+| Multimedia | `kind.media` | `#A78BFA` |
+| Aplicaciones | `kind.apps` | `#34C3B0` |
 
-**Barra de la unidad** (`usage.*`): `usage.used = #5B9BF8`, `usage.trash = #6B717A` con rayado fino (ocupa espacio pero ya está en la Papelera), `usage.marked = accent` rayado, `usage.free = #262A31`. El orden es siempre usado → en Papelera → marcado → libre.
+**Barra de la unidad** (`usage.*`): `usage.used = #5B9BF8`, `usage.trash = #6B717A` con rayado fino de `usage.trash-stripe = #4A4F59` (ocupa espacio pero ya está en la Papelera), `usage.marked = accent` rayado con `usage.marked-stripe = #8A6420`, `usage.free = #262A31`. El texto del espacio libre usa `usage.warning = #F6A66A` por encima del 85 %. El orden es siempre usado → en Papelera → marcado → libre.
 
 **Marcado para borrar**: rayado diagonal del color del tipo con `accent` (`repeating-linear-gradient(135deg, …)`). No depende solo del color, así que también lo distinguen las personas con daltonismo.
 
-**Tema claro**: se define en el change `add-design-tokens` con los mismos semánticos; la app sigue la preferencia del sistema. El oscuro es el de referencia.
+**Tema claro**: aplazado al change `add-light-theme` (3.6), cuando esté diseñado en el canvas. Hasta entonces la app usa siempre el tema oscuro, sea cual sea la apariencia del sistema (`color-scheme: dark`). Los semánticos están bajo `theme.dark` para que el tema claro solo añada `theme.light` con las mismas claves.
 
 ### 2.3 Tipografía
 
-- **Inter** (interfaz) y **JetBrains Mono** (tamaños, rutas, contadores), **incluidas en la app** (la app funciona sin conexión; nada de Google Fonts).
-- Números siempre en monoespaciada con cifras tabulares para que no «bailen» al recalcular.
+- **Inter** (interfaz) y **JetBrains Mono** (tamaños, rutas, contadores), **incluidas en la app** con `@fontsource-variable/inter` y `@fontsource-variable/jetbrains-mono` (OFL-1.1). La app funciona sin conexión; nada de Google Fonts.
+- Números siempre en monoespaciada con cifras tabulares (`.bz-mono`, `font-variant-numeric: tabular-nums`) para que no «bailen» al recalcular.
 
-| Estilo | Tamaño / peso | Uso |
+| Estilo (`.bz-type-*`) | Tamaño / peso | Uso |
 |---|---|---|
-| `display` | 40 / 700 mono | Porcentaje de análisis, total seleccionado |
-| `title-1` | 28 / 700 | Título de pantalla |
+| `display` | 40 / 700 mono, −0,03 em | Porcentaje de análisis, total seleccionado |
+| `title-1` | 28 / 700, −0,02 em | Título de pantalla |
 | `title-2` | 20 / 600 | Título de diálogo, nombre de la selección |
 | `body` | 14 / 400 | Texto general |
 | `label` | 13 / 500 | Etiquetas, leyendas |
 | `overline` | 13 / 600, mayúsculas, +0,08 em | Encabezados de sección |
-| `mono-sm` | 12–13 / 400 mono | Rutas y tamaños |
+| `mono-sm` | 12 / 500 mono | Rutas y tamaños |
+
+Tamaños sueltos que usa el diseño (`type.size.*`): 11, 12, 13, 14, 15, 16, 17, 18, 20, 22, 24, 26, 28 y 40 px. Interlineados: 1,2 · 1,45 · 1,5. Tracking: −0,03 · −0,02 · −0,01 · 0 · +0,08 em.
 
 Formato numérico según el idioma: `41,2 GB` en español, `41.2 GB` en inglés; GB decimales (como Finder y el Explorador de Windows 11).
 
 ### 2.4 Espaciado, radios, elevación y movimiento
 
-- **Espaciado**: escala de 4 px → `4, 8, 12, 16, 20, 24, 32, 40, 48`.
-- **Radios**: `6` (bloques del icicle), `8` (controles pequeños), `10` (botones), `12–14` (tarjetas), `16` (diálogos), `999` (chips).
-- **Elevación**: solo para lo que flota (toast, diálogo): `0 12px 32px rgba(0,0,0,.45)`.
+- **Espaciado** (`space.*`): escala de 4 px → `4, 8, 12, 16, 20, 24, 32, 40, 48, 56`, más `2, 3, 6, 10, 14, 18, 22` para los huecos de componentes densos (chips, filas, badges, botones), tal como los usa el diseño validado.
+- **Radios** (`radius.*`): `2, 3, 4` (barras, leyendas, separadores), `6` (bloques del icicle), `8` (controles pequeños), `10` (botones), `12–14` (tarjetas, menús), `16` (diálogos), `full = 999` (chips y badges).
+- **Grosores** (`stroke.*`): `1` (bordes), `2` (anillo de foco), `3` (bloque seleccionado, separación entre bloques).
+- **Elevación**: solo para lo que flota.
+  - `shadow.float = 0 12px 32px rgba(0,0,0,.45)` → toast.
+  - `shadow.menu = 0 16px 40px rgba(0,0,0,.55)` → menú contextual.
+  - `shadow.dialog = 0 24px 64px rgba(0,0,0,.5)` → diálogo.
+  - `shadow.block-edge` y `shadow.block-selected` → bordes interiores de los bloques del icicle.
 - **Movimiento**:
   - `motion.resize = 450ms cubic-bezier(.2,.8,.2,1)` → cambios de tamaño (icicle, barras).
   - `motion.fast = 150ms` → hover y foco.
-  - Con «reducir movimiento» activo, las transiciones de tamaño pasan a 0 ms.
-- **Áreas de clic** ≥ 44 px (≥ 36 px en controles secundarios dentro de listas densas).
+  - `motion.shimmer = 1600ms` → brillo de la barra de progreso.
+  - Con «reducir movimiento» activo, las transiciones de tamaño pasan a 0 ms: `--bz-motion-resize-duration` en CSS y `resizeDuration()` en el Canvas.
+- **Áreas de clic**: `target.min` ≥ 44 px (`target.dense` ≥ 36 px en controles secundarios dentro de listas densas).
 
 ### 2.5 Iconos
 
