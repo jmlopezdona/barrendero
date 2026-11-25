@@ -18,6 +18,7 @@ Listas de unidades para la pantalla Unidades (`add-drive-listing`), con los dato
 | `single`       | Solo Macintosh HD                                                                     |
 | `unresponsive` | Como `macos`, con Backups sin espacio («No responde»)                                 |
 | `long-names`   | Nombres muy largos, con tildes y eñes, una unidad de 512 MB y una sin etiqueta (`G:`) |
+| `edge-cases`   | Solo «Casos extremos» (SSD externo de 500 GB), la unidad del árbol `edge-cases`       |
 | `empty`        | Ninguna unidad (la pantalla muestra el error)                                         |
 | `loading`      | La lista no llega nunca (esqueleto de carga)                                          |
 | `error`        | La primera consulta falla y las siguientes devuelven `macos` («Reintentar»)           |
@@ -50,14 +51,17 @@ Desde la consola o Playwright: `window.__barrenderoMock.scan.advanceTo(62)`, `.f
 
 Se elige con `?tree=<nombre>` en la URL; sin él, `windows` para una unidad `C:\…` y `macos` para las demás:
 
-| Árbol        | Contenido                                                                                                                                                                          |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `macos`      | Macintosh HD: el árbol `seedMac` del canvas (`docs/design-hifi/sources/Explorer.dc.html`), con los totales del análisis `normal` (776,4 GB) y carpeta personal `/Users/jomalopez`  |
-| `windows`    | Windows (C:): el árbol `seedWin` del canvas, con los totales del análisis `windows` (428,9 GB)                                                                                     |
-| `edge-cases` | Unidad externa con un nombre de 200 caracteres, tildes, eñes y emoji, una carpeta con una sola hija, otra con 2.000 hijas pequeñas, un foco a 12 niveles y una carpeta sin permiso |
+| Árbol        | Contenido                                                                                                                                                                                                         |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `macos`      | Macintosh HD: el árbol `seedMac` del canvas (`docs/design-hifi/sources/Explorer.dc.html`), con los totales del análisis `normal` (776,4 GB) y carpeta personal `/Users/jomalopez`                                 |
+| `windows`    | Windows (C:): el árbol `seedWin` del canvas, con los totales del análisis `windows` (428,9 GB)                                                                                                                    |
+| `huge`       | 2 M de carpetas generadas en código con semilla fija (`src/lib/ipc/mock-huge.ts`, en arrays tipados), para medir el icicle (RNF-2, `e2e/perf.test.ts`). Tarda en torno a un segundo en construirse la primera vez |
+| `edge-cases` | Unidad externa con un nombre de 200 caracteres, tildes, eñes y emoji, una carpeta con una sola hija, otra con 2.000 hijas pequeñas, un foco a 12 niveles y una carpeta sin permiso                                |
 
 Formato de cada entrada: `name`, `kind` (opcional, se hereda de la carpeta; obligatorio en la raíz), `file` (fichero grande), `unreadable`, `children` y, en las hojas, `bytes`, `files` y `dirs`. Una entrada `loose` (sin nombre) son los ficheros sueltos de su carpeta («Otros ficheros»). Una carpeta sin `children` representa una cuyo contenido no se detalla: sus bytes están en subcarpetas que no aparecen, así que tiene hijos (`hasChildren`) pero ninguno visible.
 
 - La raíz se llama como la ruta analizada (`/`, `C:\`), igual que en el núcleo; la UI la sustituye por el nombre de la unidad.
-- Los tipos son los de las reglas del núcleo (`crates/barrendero-core/src/kind/`), no los que el canvas pone a mano: `~/Library/Developer` es Desarrollo (en el canvas hereda Cachés), `Application Support/Docker` es Cachés (en el canvas, Desarrollo) y el `.iso` de Windows es Aplicaciones. 1.4b alinea el canvas del Explorador.
+- Los tipos son los de las reglas del núcleo (`crates/barrendero-core/src/kind/`): `~/Library/Developer` es Desarrollo, `Application Support/Docker` es Cachés y el `.iso` de Windows es Aplicaciones. El canvas del Explorador usa los mismos desde 1.4b (versión 15), y sus mesas de casos extremos (3.10–3.13) usan `edge-cases`.
 - En un análisis parado, el resumen da los totales recorridos (`complete: false`) y las vistas siguen mostrando el árbol entero. Las carpetas sin permiso del resumen son las que informó el análisis (37 en `warnings`), o las del árbol si tiene más.
+
+Para ver el Explorador de casos extremos con su unidad, `?drives=edge-cases` lista «Casos extremos» (`/Volumes/Casos extremos`, 500 GB): `/scan/%2FVolumes%2FCasos%20extremos?scan=instant&drives=edge-cases&tree=edge-cases`. Sin esa unidad en la lista, el Explorador la nombra por su ruta y no muestra la barra de espacio. `&load=<ms>` retrasa el resumen del árbol para ver el estado de carga del Explorador.

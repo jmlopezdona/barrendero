@@ -23,3 +23,7 @@ export { default as Skeleton } from './Skeleton.svelte';
 export { default as PathBox } from './PathBox.svelte';
 export { default as SizeRow } from './SizeRow.svelte';
 export { default as Notice } from './Notice.svelte';
+// Explorer components (add-icicle-explorer).
+export { default as Legend } from './Legend.svelte';
+export { default as Tooltip } from './Tooltip.svelte';
+export { placeTooltip } from './tooltip.ts';

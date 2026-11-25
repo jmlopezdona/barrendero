@@ -467,3 +467,42 @@ test('drive cards and skeletons match the visual reference', async ({ page }) =>
 		animations: 'disabled'
 	});
 });
+
+test.describe('Legend and Tooltip (add-icicle-explorer)', () => {
+	test('the legend is a named list with decorative swatches and an optional file item', async ({
+		page
+	}) => {
+		const legend = page.getByRole('list', { name: 'Leyenda', exact: true });
+		await expect(legend.getByRole('listitem')).toHaveCount(7);
+		await expect(legend.getByRole('listitem').last()).toHaveText('Fichero ≥ 1 GB');
+		const swatch = legend.locator('.swatch').first();
+		await expect(swatch).toHaveAttribute('aria-hidden', 'true');
+		await expect(swatch).toHaveCSS('background-color', 'rgb(138, 145, 156)');
+		await expect(
+			page.getByRole('list', { name: 'Leyenda sin ficheros' }).getByRole('listitem')
+		).toHaveCount(3);
+	});
+
+	test('the tooltip is mirrored next to the edge and stays inside its box', async ({ page }) => {
+		const box = await page.getByTestId('tip-box').boundingBox();
+		const open = page.getByTestId('tip-open');
+		const edge = page.getByTestId('tip-edge');
+		await expect(open).toHaveAttribute('role', 'tooltip');
+		await expect(open).toHaveAttribute('data-side-x', 'right');
+		await expect(edge).toHaveAttribute('data-side-x', 'left');
+		const tip = await edge.boundingBox();
+		expect(tip!.x + tip!.width).toBeLessThanOrEqual(box!.x + box!.width + 1);
+		await expect(edge.locator('.path')).toContainText('…');
+		await expect(edge.locator('.path')).toHaveAttribute(
+			'title',
+			'/Users/jomalopez/Downloads/Entrevistas/2024/Proyecto con un nombre largo/entrevista-completa.mov'
+		);
+	});
+
+	test('match the visual reference', async ({ page }) => {
+		await page.evaluate(() => document.fonts.ready);
+		await expect(page.getByTestId('explorer-parts')).toHaveScreenshot('explorer-parts.png', {
+			animations: 'disabled'
+		});
+	});
+});

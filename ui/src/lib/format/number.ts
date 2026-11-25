@@ -37,3 +37,14 @@ export function formatElapsed(ms: number): string {
 	const two = (n: number) => String(n).padStart(2, '0');
 	return hours > 0 ? `${hours}:${two(minutes)}:${two(seconds)}` : `${two(minutes)}:${two(seconds)}`;
 }
+
+/**
+ * A count in a short header (add-icicle-explorer): grouped below a million («284.311»), in
+ * millions with one decimal from there («1,9 M» / «1.9M»).
+ */
+export function formatCompactCount(count: number, language: Language): string {
+	const value = Number.isFinite(count) && count > 0 ? Math.round(count) : 0;
+	if (value < 999_950) return formatCount(value, language);
+	const millions = (value / 1_000_000).toFixed(1);
+	return language === 'es' ? `${millions.replace('.', ',')}${NBSP}M` : `${millions}M`;
+}

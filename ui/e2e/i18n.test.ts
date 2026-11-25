@@ -23,7 +23,12 @@ const SPANISH_SENTINELS = [
 	'Lo más grande',
 	'Calculando',
 	'Quedan',
-	'sin permiso'
+	'sin permiso',
+	'Reanalizar',
+	'Otros ficheros',
+	'del disco',
+	'Análisis parcial',
+	'Mostrando'
 ];
 
 async function expectEnglish(page: Page) {
@@ -200,18 +205,51 @@ test.describe('Scanning in English', () => {
 		await expectEnglish(page);
 	});
 
-	test('partial results', async ({ page }) => {
+	test('Explorer: partial scan', async ({ page }) => {
+		await page.setViewportSize({ width: 1440, height: 1060 });
 		await page.goto(`${MAC}?at=62&lang=en`);
 		await expect(page.getByTestId('scan-percent')).toHaveText('62%');
 		await page.getByRole('button', { name: 'Explore partial results' }).click();
 		await expect(page).toHaveURL(/\/explore\/1$/);
-		await expect(page.getByText('Partial results')).toBeVisible();
-		const summary = page.getByTestId('results-summary');
-		await expect(summary).toContainText(/Total size\s*485\sGB/);
-		await expect(summary).toContainText(/Files\s*1,294,069/);
+		await expect(page.getByText('Partial scan')).toBeVisible();
+		await expect(page.getByTestId('explore-meta')).toHaveText(/1\.3M files$/);
+		await expect(page.getByTestId('explore-space')).toContainText(/212\sGB\s*free of 995\sGB/);
+		await expect(page.getByTestId('selection-card')).toContainText(/78\.1% of disk · System/);
+		await expect(page.getByRole('list', { name: 'Content types' })).toContainText('Development');
 		await expectEnglish(page);
 		await expectNoOverflow(page);
-		await screenshot(page, 'en-results-partial.png');
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await page.mouse.move(0, 0);
+		await screenshot(page, 'en-explore-partial.png');
+	});
+
+	test('Explorer: loose files, a large file and the tooltip', async ({ page }) => {
+		await page.setViewportSize({ width: 1440, height: 1060 });
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await page.goto(`${MAC}?scan=instant&lang=en`);
+		const map = page.getByRole('group', { name: 'Folder map' });
+		for (const name of ['Users', 'jomalopez', 'Downloads']) {
+			await map.getByRole('button', { name: new RegExp(`^${name},`) }).click();
+		}
+		await expect(
+			map.getByRole('button', { name: /^Downloads, 48\.3\sGB\. Go up one level$/ })
+		).toBeVisible();
+		await expect(map.getByRole('button', { name: /^Other files, 300\sMB$/ })).toHaveCount(1);
+		const film = map.getByRole('button', { name: /^File entrevista-completa\.mov,/ });
+		await film.click();
+		await expect(page.getByTestId('selection-card')).toContainText('File');
+		const box = (await film.boundingBox())!;
+		await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+		await expect(page.getByTestId('icicle-tooltip')).toContainText('entrevista-completa.mov');
+		await expectEnglish(page);
+	});
+
+	test('Explorer: no scan open', async ({ page }) => {
+		await page.goto('/explore/7?lang=en');
+		await expect(page.getByRole('heading', { name: 'No scan is open' })).toBeVisible();
+		await expect(page.getByText('Go back to Drives and scan a drive.')).toBeVisible();
+		await expectEnglish(page);
+		await screenshot(page, 'en-explore-none.png');
 	});
 });
 

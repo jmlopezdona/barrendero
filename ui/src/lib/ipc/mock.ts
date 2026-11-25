@@ -1,3 +1,4 @@
+import edgeCases from '../../../fixtures/drives/edge-cases.json' with { type: 'json' };
 import longNames from '../../../fixtures/drives/long-names.json' with { type: 'json' };
 import macos from '../../../fixtures/drives/macos.json' with { type: 'json' };
 import single from '../../../fixtures/drives/single.json' with { type: 'json' };
@@ -42,6 +43,7 @@ export const DRIVE_FIXTURES = {
 	single,
 	unresponsive,
 	'long-names': longNames,
+	'edge-cases': edgeCases,
 	empty: []
 } as Record<string, Drive[]>;
 
@@ -72,6 +74,8 @@ export interface MockScanSettings {
 	stopDelayMs?: number | null;
 	/** A fixture of `ui/fixtures/trees/` for the finished scan (`?tree=`); by default `windows` for `C:\…` and `macos` otherwise. */
 	tree?: string | null;
+	/** How long the tree summary takes to arrive, in ms (`&load=`, to capture the Explorer loading). */
+	treeDelayMs?: number | null;
 	clock?: Clock;
 }
 
@@ -94,7 +98,8 @@ function scanSettingsFromUrl(): MockScanSettings {
 		scenario: params.get('scan'),
 		at: number('at'),
 		stopDelayMs: number('stop'),
-		tree: params.get('tree')
+		tree: params.get('tree'),
+		treeDelayMs: number('load')
 	};
 }
 
@@ -248,6 +253,8 @@ export function createMockBackend(
 			if (open?.scanId === scanId) open = null;
 		},
 		async getTreeSummary(scanId) {
+			const delay = scanSettings.treeDelayMs;
+			if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
 			return summaryOf(openTree(scanId));
 		},
 		async getView(scanId, focus, depth, minFraction) {

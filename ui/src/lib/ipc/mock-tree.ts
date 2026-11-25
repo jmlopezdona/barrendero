@@ -7,6 +7,7 @@
 import edgeCases from '../../../fixtures/trees/edge-cases.json' with { type: 'json' };
 import macos from '../../../fixtures/trees/macos.json' with { type: 'json' };
 import windows from '../../../fixtures/trees/windows.json' with { type: 'json' };
+import { hugeStore } from './mock-huge.ts';
 import type { Kind, NodeDetail, NodeId, TreeError, TreeSummary, View, ViewNode } from './types.ts';
 
 /**
@@ -47,11 +48,11 @@ export const MAX_DEPTH = 5;
 export const MIN_FRACTION = 0.003;
 export const MAX_BLOCKS = 1400;
 
-interface ArenaNode {
+export interface ArenaNode {
 	name: string;
 	parent: number | null;
 	/** Largest first, ties by name. */
-	children: number[];
+	children: ArrayLike<number> & Iterable<number>;
 	totalBytes: number;
 	/** Loose files («Otros ficheros»). */
 	ownBytes: number;
@@ -64,18 +65,38 @@ interface ArenaNode {
 	undetailed: boolean;
 }
 
+/**
+ * Where a simulated tree keeps its nodes (add-icicle-explorer, D6): the fixtures as objects, the
+ * generated 2-million-folder tree in typed arrays (`mock-huge.ts`). Ids grow from parent to child.
+ */
+export interface NodeStore {
+	readonly count: number;
+	readonly rootPath: string;
+	/** Unreadable folders in the whole tree. */
+	readonly unreadable: number;
+	node(id: number): ArenaNode;
+}
+
 /** A tree fixture as an arena: ids in preorder, so a parent always has a smaller id. */
-export class MockTree {
+class FixtureStore implements NodeStore {
 	readonly nodes: ArenaNode[] = [];
 	readonly rootPath: string;
-	readonly generation = 0;
-	private readonly separator: string;
 
 	constructor(fixture: TreeFixture) {
 		const root = fixture.root;
 		this.rootPath = root.name ?? '';
-		this.separator = /^[A-Za-z]:\\/.test(this.rootPath) ? '\\' : '/';
 		this.add(root, null, root.kind ?? 'docs');
+		this.unreadable = this.nodes.filter((node) => node.unreadable).length;
+	}
+
+	readonly unreadable: number;
+
+	get count(): number {
+		return this.nodes.length;
+	}
+
+	node(id: number): ArenaNode {
+		return this.nodes[id];
 	}
 
 	private add(entry: FixtureNode, parent: number | null, inherited: Kind): number {
@@ -115,12 +136,35 @@ export class MockTree {
 		for (const child of children) {
 			const childId = this.add(child, id, kind);
 			const added = this.nodes[childId];
-			node.children.push(childId);
+			(node.children as number[]).push(childId);
 			node.totalBytes += added.totalBytes;
 			node.files += added.files;
 			node.dirs += added.dirs + (added.isFile ? 0 : 1);
 		}
 		return id;
+	}
+}
+
+/** A simulated scanned tree with the same contract as the core's views and details. */
+export class MockTree {
+	readonly rootPath: string;
+	readonly generation = 0;
+	private readonly separator: string;
+	private readonly store: NodeStore;
+
+	constructor(source: TreeFixture | NodeStore) {
+		this.store = 'node' in source ? source : new FixtureStore(source);
+		this.rootPath = this.store.rootPath;
+		this.separator = /^[A-Za-z]:\\/.test(this.rootPath) ? '\\' : '/';
+	}
+
+	/** Every node, in id order (only for the small fixture trees: tests). */
+	get nodes(): ArenaNode[] {
+		return Array.from({ length: this.store.count }, (_, id) => this.store.node(id));
+	}
+
+	get count(): number {
+		return this.store.count;
 	}
 
 	get root(): NodeId {
@@ -128,14 +172,14 @@ export class MockTree {
 	}
 
 	contains(id: NodeId): boolean {
-		return Number.isInteger(id) && id >= 0 && id < this.nodes.length;
+		return Number.isInteger(id) && id >= 0 && id < this.store.count;
 	}
 
 	path(id: NodeId): string {
 		const names: string[] = [];
 		for (let current: number | null = id; current !== null && current !== 0;) {
-			names.push(this.nodes[current].name);
-			current = this.nodes[current].parent;
+			names.push(this.store.node(current).name);
+			current = this.store.node(current).parent;
 		}
 		const tail = names.reverse().join(this.separator);
 		if (!tail) return this.rootPath;
@@ -146,11 +190,11 @@ export class MockTree {
 
 	/** Unreadable folders in the tree. */
 	get unreadable(): number {
-		return this.nodes.filter((node) => node.unreadable).length;
+		return this.store.unreadable;
 	}
 
 	summary(complete: boolean): TreeSummary {
-		const root = this.nodes[0];
+		const root = this.store.node(0);
 		return {
 			root: 0,
 			rootPath: this.rootPath,
@@ -166,7 +210,7 @@ export class MockTree {
 	/** Details of one node. Throws `noSuchNode`. */
 	detail(id: NodeId): NodeDetail {
 		if (!this.contains(id)) throw treeError('noSuchNode');
-		const node = this.nodes[id];
+		const node = this.store.node(id);
 		return {
 			id,
 			name: node.name,
@@ -188,13 +232,13 @@ export class MockTree {
 		// Written so that NaN is refused too.
 		if (!(minFraction >= MIN_FRACTION && minFraction <= 1)) throw treeError('invalidFraction');
 		if (!this.contains(focus)) throw treeError('noSuchNode');
-		const focusNode = this.nodes[focus];
+		const focusNode = this.store.node(focus);
 		if (focusNode.isFile) throw treeError('notAFolder');
 
 		const chain: number[] = [];
 		for (let current: number | null = focus; current !== null;) {
 			chain.push(current);
-			current = this.nodes[current].parent;
+			current = this.store.node(current).parent;
 		}
 		chain.reverse();
 
@@ -212,7 +256,7 @@ export class MockTree {
 		return {
 			generation: this.generation,
 			focus,
-			ancestors: chain.map((id) => ({ id, name: this.nodes[id].name })),
+			ancestors: chain.map((id) => ({ id, name: this.store.node(id).name })),
 			nodes: blocks
 		};
 	}
@@ -226,7 +270,7 @@ export class MockTree {
 	): void {
 		const parent = blocks[parentIndex];
 		if (parent.id === null || parent.isFile || parent.unreadable) return;
-		const node = this.nodes[parent.id];
+		const node = this.store.node(parent.id);
 		let offset = parent.offset;
 		const ownWidth = node.ownBytes * scale;
 		let own: ViewNode | null =
@@ -251,7 +295,7 @@ export class MockTree {
 			offset += block.width;
 		};
 		for (const child of node.children) {
-			const bytes = this.nodes[child].totalBytes;
+			const bytes = this.store.node(child).totalBytes;
 			const width = bytes * scale;
 			// Children are sorted largest first: all the rest are narrower.
 			if (width < minFraction) break;
@@ -272,7 +316,7 @@ export class MockTree {
 		offset: number,
 		width: number
 	): ViewNode {
-		const node = this.nodes[id];
+		const node = this.store.node(id);
 		return {
 			id,
 			parent,
@@ -314,6 +358,7 @@ export function treeError(code: TreeError['code']): TreeError {
 
 /** The tree for a finished simulated scan: `name` (from `?tree=`) or the one of its system. */
 export function treeFor(name: string | null | undefined, root: string): MockTree {
+	if (name === 'huge') return new MockTree(hugeStore());
 	const fallback = /^[A-Za-z]:\\/.test(root) ? 'windows' : 'macos';
 	return new MockTree(TREE_FIXTURES[name ?? ''] ?? TREE_FIXTURES[fallback]);
 }

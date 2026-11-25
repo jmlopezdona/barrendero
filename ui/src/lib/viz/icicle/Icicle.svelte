@@ -1,0 +1,308 @@
+<!--
+  Icicle (add-icicle-explorer, D4; 02-arquitectura §6): the view drawn on a Canvas 2D, animated
+  between views, with an accessible layer of buttons on top (one per block, a single Tab stop and
+  the arrow keys of keys.ts) and a tooltip under the block the pointer is on. No IPC and no texts
+  of its own: the screen gives the view, the selection, the texts and the callbacks.
+-->
+<script lang="ts">
+	import { tick, untrack } from 'svelte';
+	import Tooltip from '#lib/components/Tooltip.svelte';
+	import { resizeDuration, tokens } from '#lib/design/tokens.ts';
+	import type { NodeId, View } from '#lib/ipc/types.ts';
+	import { drawIcicle, Measurer, type DrawTexts } from './draw.ts';
+	import { blockAt, hitIndex } from './hit.ts';
+	import { canEnter, keyAction } from './keys.ts';
+	import { geosOf, icicleHeight, keysOf, toPx, type Geo, type Rows } from './layout.ts';
+	import { cubicBezier, frameAt, transition } from './tween.ts';
+
+	type Tip = { name: string; size: string; path: string };
+
+	type Props = {
+		view: View;
+		/** Index of the selected block in `view.nodes`. */
+		selected: number;
+		/** Rows shown: the depth the view was asked with (2–5). */
+		depth: number;
+		/** The focus is not the root: a click on the top row goes up. */
+		canGoUp: boolean;
+		texts: DrawTexts;
+		/** Accessible name of the whole icicle. */
+		label: string;
+		/** Accessible name of a block. */
+		blockLabel: (index: number) => string;
+		tooltip: (index: number) => Tip;
+		/** Said by the screen reader when it changes («Mostrando Users»). */
+		announcement: string;
+		onselect: (index: number) => void;
+		onenter: (id: NodeId) => void;
+		onup: () => void;
+		/** Time spent drawing each frame, in ms (RNF-2 measurement). */
+		onframe?: (ms: number) => void;
+	};
+
+	let {
+		view,
+		selected,
+		depth,
+		canGoUp,
+		texts,
+		label,
+		blockLabel,
+		tooltip,
+		announcement,
+		onselect,
+		onenter,
+		onup,
+		onframe
+	}: Props = $props();
+
+	const ROWS: Rows = {
+		heights: [
+			tokens.icicle['row-0'],
+			tokens.icicle['row-1'],
+			tokens.icicle['row-2'],
+			tokens.icicle['row-3'],
+			tokens.icicle['row-4']
+		],
+		gap: tokens.icicle.gap
+	};
+	const LABEL_MIN = tokens.icicle['label-min'];
+	const PAD_MIN = tokens.icicle['pad-min'];
+	const ease = cubicBezier(...tokens.motion.resize.easing);
+
+	let width = $state(0);
+	const height = $derived(icicleHeight(depth, ROWS));
+	let canvas = $state<HTMLCanvasElement>();
+	let stage = $state<HTMLDivElement>();
+	let hovered = $state<{ index: number; x: number } | undefined>();
+	let fontsReady = $state(false);
+
+	/** Where the blocks end up: buttons, hit testing and the tooltip use it, never the tween. */
+	const keys = $derived(keysOf(view));
+	const blocks = $derived(toPx(geosOf(view), width, ROWS, LABEL_MIN, PAD_MIN));
+	const hits = $derived(hitIndex(blocks));
+	const active = $derived(Math.min(Math.max(selected, 0), view.nodes.length - 1));
+
+	// What is on screen: the target view's blocks, or a frame of the animation towards it.
+	let shown: View | undefined;
+	let frame: Geo[] = [];
+	let raf = 0;
+	let animating = false;
+	let ctx: CanvasRenderingContext2D | null = null;
+	let measurer: Measurer | undefined;
+
+	function draw() {
+		if (!canvas || width <= 0) return;
+		const dpr = window.devicePixelRatio || 1;
+		const w = Math.round(width * dpr);
+		const h = Math.round(height * dpr);
+		if (canvas.width !== w || canvas.height !== h) {
+			canvas.width = w;
+			canvas.height = h;
+		}
+		ctx ??= canvas.getContext('2d');
+		if (!ctx) return;
+		measurer ??= new Measurer(ctx);
+		ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+		const started = performance.now();
+		drawIcicle(
+			ctx,
+			toPx(frame, width, ROWS, LABEL_MIN, PAD_MIN),
+			width,
+			height,
+			texts,
+			{ selected: keys[active], hovered: hovered && keys[hovered.index], canGoUp },
+			measurer
+		);
+		onframe?.(performance.now() - started);
+	}
+
+	function show(next: View) {
+		cancelAnimationFrame(raf);
+		const prev = shown;
+		shown = next;
+		const duration = resizeDuration();
+		if (!prev || prev === next || duration <= 0) {
+			animating = false;
+			frame = geosOf(next);
+			draw();
+			return;
+		}
+		const tr = transition(prev, next);
+		const start = performance.now();
+		animating = true;
+		const step = (now: number) => {
+			const t = Math.min((now - start) / duration, 1);
+			frame = t < 1 ? frameAt(tr, ease(t)) : geosOf(next);
+			draw();
+			if (t < 1) raf = requestAnimationFrame(step);
+			else animating = false;
+		};
+		raf = requestAnimationFrame(step);
+	}
+
+	// A new view: animate towards it; keep the keyboard focus inside the icicle if it was there.
+	$effect(() => {
+		const next = view;
+		untrack(() => {
+			const hadFocus = !!stage && stage.contains(document.activeElement);
+			hovered = undefined;
+			show(next);
+			if (hadFocus) tick().then(() => focusButton(active));
+		});
+	});
+
+	// Anything else that changes the picture: redraw unless the animation is already doing it.
+	$effect(() => {
+		void [width, height, selected, hovered, canGoUp, texts, fontsReady, canvas];
+		untrack(() => {
+			if (!animating) {
+				if (shown) frame = geosOf(shown);
+				draw();
+			}
+		});
+	});
+
+	$effect(() => {
+		document.fonts?.ready.then(() => {
+			measurer = undefined;
+			fontsReady = true;
+		});
+		return () => cancelAnimationFrame(raf);
+	});
+
+	function focusButton(index: number) {
+		stage?.querySelector<HTMLButtonElement>(`[data-index="${index}"]`)?.focus();
+	}
+
+	function activate(index: number) {
+		hovered = undefined;
+		const node = view.nodes[index];
+		if (node.parent === null) {
+			if (canGoUp) onup();
+			else onselect(0);
+		} else if (canEnter(view, index) && node.id !== null) {
+			onenter(node.id);
+		} else {
+			onselect(index);
+		}
+	}
+
+	function onkeydown(event: KeyboardEvent, index: number) {
+		const action = keyAction(view, index, event.key);
+		if (!action) return;
+		event.preventDefault();
+		hovered = undefined;
+		if (action.type === 'select') {
+			onselect(action.index);
+			tick().then(() => focusButton(action.index));
+		} else if (action.type === 'enter') {
+			onenter(action.id);
+		} else {
+			onup();
+		}
+	}
+
+	function onpointermove(event: PointerEvent) {
+		if (!stage) return;
+		const rect = stage.getBoundingClientRect();
+		const x = event.clientX - rect.left;
+		const hit = blockAt(hits, x, event.clientY - rect.top);
+		hovered = hit ? { index: hit.index, x } : undefined;
+	}
+
+	const tip = $derived(hovered && blocks[hovered.index] ? tooltip(hovered.index) : undefined);
+</script>
+
+<svelte:window onkeydown={(event) => event.key === 'Escape' && (hovered = undefined)} />
+
+<div
+	class="icicle"
+	role="group"
+	aria-label={label}
+	{onpointermove}
+	onpointerleave={() => (hovered = undefined)}
+>
+	<div class="stage" bind:this={stage} bind:clientWidth={width} style:height={`${height}px`}>
+		<canvas bind:this={canvas} aria-hidden="true" style:height={`${height}px`}></canvas>
+		<div class="layer">
+			{#each blocks as block (keys[block.index])}
+				<button
+					type="button"
+					class="block"
+					data-index={block.index}
+					data-key={keys[block.index]}
+					tabindex={block.index === active ? 0 : -1}
+					aria-current={block.index === active ? 'true' : undefined}
+					aria-label={blockLabel(block.index)}
+					style:left={`${block.px}px`}
+					style:top={`${block.py}px`}
+					style:width={`${block.pw}px`}
+					style:height={`${block.ph}px`}
+					onclick={() => activate(block.index)}
+					onkeydown={(event) => onkeydown(event, block.index)}
+				></button>
+			{/each}
+		</div>
+		{#if tip && hovered}
+			{@const b = blocks[hovered.index]}
+			<Tooltip
+				data-testid="icicle-tooltip"
+				name={tip.name}
+				size={tip.size}
+				path={tip.path}
+				anchor={{ left: b.px, top: b.py, right: b.px + b.pw, bottom: b.py + b.ph }}
+				pointerX={hovered.x}
+				bounds={{ width, height }}
+			/>
+		{/if}
+	</div>
+	<p class="visually-hidden" aria-live="polite" data-testid="icicle-announcer">{announcement}</p>
+</div>
+
+<style>
+	.icicle {
+		padding: var(--bz-icicle-gap);
+		border-radius: var(--bz-radius-12);
+		background: var(--bz-bg-sunken);
+	}
+
+	.stage {
+		position: relative;
+	}
+
+	canvas {
+		display: block;
+		width: 100%;
+	}
+
+	.layer {
+		position: absolute;
+		inset: 0;
+	}
+
+	.block {
+		position: absolute;
+		margin: 0;
+		padding: 0;
+		border: none;
+		border-radius: var(--bz-radius-6);
+		background: transparent;
+		cursor: pointer;
+	}
+
+	.block:focus-visible {
+		outline: var(--bz-stroke-2) solid var(--bz-focus-ring);
+		outline-offset: calc(var(--bz-stroke-2) * -1);
+	}
+
+	.visually-hidden {
+		position: absolute;
+		width: var(--bz-stroke-1);
+		height: var(--bz-stroke-1);
+		margin: 0;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+</style>

@@ -1,0 +1,117 @@
+import { describe, expect, it } from 'vitest';
+import { tokens } from '#lib/design/tokens.ts';
+import { MIN_FRACTION, MockTree, TREE_FIXTURES } from '#lib/ipc/mock-tree.ts';
+import { blockName, drawIcicle, Measurer, type Ctx } from './draw.ts';
+import { geosOf, toPx, type Rows } from './layout.ts';
+
+const ROWS: Rows = { heights: [48, 76, 66, 58], gap: 3 };
+
+/** A context that records the calls; every character is 7 px wide. */
+function recorder() {
+	const calls: { op: string; args: unknown[]; fill?: unknown; alpha?: number; font?: string }[] =
+		[];
+	const ctx = {
+		fillStyle: '',
+		strokeStyle: '',
+		lineWidth: 1,
+		globalAlpha: 1,
+		font: '',
+		textBaseline: 'alphabetic',
+		measureText: (text: string) => ({ width: [...text].length * 7 }) as TextMetrics
+	} as unknown as Ctx & Record<string, unknown>;
+	for (const op of [
+		'save',
+		'restore',
+		'beginPath',
+		'roundRect',
+		'rect',
+		'clip',
+		'fill',
+		'stroke',
+		'fillText',
+		'clearRect',
+		'translate',
+		'scale',
+		'setTransform'
+	]) {
+		(ctx as Record<string, unknown>)[op] = (...args: unknown[]) =>
+			calls.push({ op, args, fill: ctx.fillStyle, alpha: ctx.globalAlpha, font: ctx.font });
+	}
+	return { ctx, calls };
+}
+
+const tree = new MockTree(TREE_FIXTURES.macos);
+const view = tree.view(tree.root, 4, MIN_FRACTION);
+const texts = {
+	other: 'Otros ficheros',
+	root: 'Macintosh HD',
+	size: (b: number) => `${Math.round(b / 1e9)} GB`
+};
+
+describe('drawIcicle', () => {
+	it('fills one rounded rectangle per visible block, in the colour of its kind', () => {
+		const { ctx, calls } = recorder();
+		const blocks = toPx(geosOf(view), 1000, ROWS, 64, 40);
+		drawIcicle(ctx, blocks, 1000, 300, texts, { canGoUp: false }, new Measurer(ctx));
+		const fills = calls.filter((c) => c.op === 'fill');
+		expect(fills).toHaveLength(blocks.filter((b) => b.pw > 0).length);
+		expect(fills[0].fill).toBe(tokens.kind.sys);
+		const usersIndex = view.nodes.findIndex((n) => n.name === 'Users');
+		expect(fills[usersIndex].fill).toBe(tokens.kind.docs);
+	});
+
+	it('names the root as the drive and labels only wide blocks', () => {
+		const { ctx, calls } = recorder();
+		const blocks = toPx(geosOf(view), 1000, ROWS, 64, 40);
+		drawIcicle(ctx, blocks, 1000, 300, texts, { canGoUp: false }, new Measurer(ctx));
+		const names = calls.filter((c) => c.op === 'fillText').map((c) => c.args[0]);
+		expect(names[0]).toBe('Macintosh HD');
+		expect(names).toContain('Users');
+		const labelled = blocks.filter((b) => b.showLabel).length;
+		expect(names.length).toBeLessThanOrEqual(labelled * 2);
+	});
+
+	it('rings the selected block and dims loose files', () => {
+		const dl = tree.view(
+			tree.view(tree.root, 3, MIN_FRACTION).nodes.find((n) => n.name === 'jomalopez')!.id!,
+			2,
+			MIN_FRACTION
+		);
+		const downloads = dl.nodes.find((n) => n.name === 'Downloads')!.id!;
+		const v = tree.view(downloads, 2, MIN_FRACTION);
+		const blocks = toPx(geosOf(v), 1000, ROWS, 64, 40);
+		const { ctx, calls } = recorder();
+		drawIcicle(
+			ctx,
+			blocks,
+			1000,
+			300,
+			texts,
+			{ canGoUp: true, selected: blocks[1].key },
+			new Measurer(ctx)
+		);
+		const strokes = calls.filter((c) => c.op === 'stroke' && c.args.length === 0);
+		expect(strokes.length).toBeGreaterThanOrEqual(2);
+		const loose = blocks.findIndex((b) => b.node.other);
+		const fills = calls.filter((c) => c.op === 'fill');
+		expect(fills[loose].alpha).toBe(tokens.opacity.other);
+		const names = calls.filter((c) => c.op === 'fillText').map((c) => c.args[0]);
+		expect(names[0]).toBe('↑ Downloads');
+	});
+
+	it('cuts long names with an ellipsis to fit', () => {
+		const { ctx } = recorder();
+		const m = new Measurer(ctx);
+		expect(m.fit('x', 'abcdefghij', 70)).toBe('abcdefghij');
+		expect(m.fit('x', 'abcdefghij', 35)).toBe('abcd…');
+		expect(m.fit('x', 'abcdefghij', 5)).toBe('');
+	});
+
+	it('names loose files in the active language', () => {
+		const blocks = toPx(geosOf(view), 1000, ROWS, 64, 40);
+		const other = { ...blocks[1], node: { ...blocks[1].node, other: true, name: '' } };
+		expect(blockName(other, { ...texts, other: 'Other files' }, { canGoUp: false })).toBe(
+			'Other files'
+		);
+	});
+});

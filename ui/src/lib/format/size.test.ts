@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatBytes, formatPercent } from './size.ts';
+import { formatBytes, formatPercent, formatShare } from './size.ts';
 
 const GB = 1e9;
 const nb = (s: string) => s.replace(/ /g, '\u00a0');
@@ -46,5 +46,15 @@ describe('formatPercent', () => {
 		expect(formatPercent(0.79, 'en')).toBe('79%');
 		expect(formatPercent(1.4, 'es')).toBe(nb('100 %'));
 		expect(formatPercent(-1, 'es')).toBe(nb('0 %'));
+	});
+});
+
+describe('formatShare', () => {
+	it('shows one decimal in each language', () => {
+		expect(formatShare(776 / 994.7, 'es')).toBe(nb('78,0 %'));
+		expect(formatShare(776 / 994.7, 'en')).toBe('78.0%');
+		expect(formatShare(12.1 / 994.7, 'es')).toBe(nb('1,2 %'));
+		expect(formatShare(-1, 'es')).toBe(nb('0,0 %'));
+		expect(formatShare(2, 'en')).toBe('100.0%');
 	});
 });

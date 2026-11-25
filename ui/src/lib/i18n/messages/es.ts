@@ -109,17 +109,59 @@ export const es = {
 			failed: 'El análisis no se ha podido completar'
 		}
 	},
-	results: {
-		complete: 'Análisis completo',
-		partial: 'Resultados parciales',
-		completeText: 'El explorador de carpetas llegará en una próxima versión.',
-		partialText:
-			'El análisis se detuvo antes de terminar: los tamaños cuentan solo lo recorrido. El explorador de carpetas llegará en una próxima versión.',
-		summary: 'Resumen del análisis',
-		totalSize: 'Tamaño total',
-		unreadable: 'Sin permiso de lectura',
+	explore: {
+		kinds: {
+			sys: 'Sistema',
+			docs: 'Documentos',
+			cache: 'Cachés',
+			dev: 'Desarrollo',
+			media: 'Multimedia',
+			apps: 'Aplicaciones'
+		},
+		legend: 'Tipos de contenido',
+		fileLegend: 'Fichero ≥ 1 GB',
+		otherFiles: 'Otros ficheros',
+		file: 'Fichero',
+		/** Big figure and the text after it: «212 GB» «libres de 995 GB». */
+		freeOf: (total: string) => `libres de ${total}`,
+		used: 'En uso',
+		free: 'Libre',
+		usageSummary: (used: string, free: string, total: string) =>
+			`En uso ${used}, libre ${free} de ${total}`,
+		space: 'Espacio de la unidad',
+		partial: 'Análisis parcial',
+		scannedAgo: {
+			now: 'Analizado hace un momento',
+			minutes: (n: number) => `Analizado hace ${n} min`,
+			hours: (n: number) => `Analizado hace ${n} h`,
+			days: (n: number) => (n === 1 ? 'Analizado hace 1 día' : `Analizado hace ${n} días`)
+		},
+		files: (n: number, count: string) => (n === 1 ? '1 fichero' : `${count} ficheros`),
+		rescan: 'Reanalizar',
+		map: 'Mapa de carpetas',
+		hint: 'Clic: entrar · flechas: moverse · Retroceso: subir',
+		/** «78,0 % del disco · Sistema». */
+		share: (percent: string, kind: string) => `${percent} del disco · ${kind}`,
+		selection: 'Selección',
+		block: {
+			folder: (name: string, size: string) => `${name}, ${size}`,
+			file: (name: string, size: string) => `Fichero ${name}, ${size}`,
+			other: (size: string) => `Otros ficheros, ${size}`,
+			unreadable: (name: string, size: string) => `${name}, ${size}, sin permiso de lectura`,
+			up: (name: string, size: string) => `${name}, ${size}. Subir un nivel`
+		},
+		showing: (name: string) => `Mostrando ${name}`,
+		loading: 'Cargando el análisis',
 		noneTitle: 'No hay ningún análisis abierto',
-		noneText: 'Vuelve a Unidades y analiza una unidad.'
+		noneText: 'Vuelve a Unidades y analiza una unidad.',
+		errorTitle: 'No se pudo abrir el análisis',
+		treeErrors: {
+			scanNotOpen: 'El análisis ya no está abierto.',
+			noSuchNode: 'Esa carpeta no está en el análisis.',
+			invalidDepth: 'La profundidad pedida no es válida.',
+			invalidFraction: 'El tamaño mínimo de bloque pedido no es válido.',
+			notAFolder: 'Solo se puede entrar en carpetas.'
+		}
 	}
 };
 

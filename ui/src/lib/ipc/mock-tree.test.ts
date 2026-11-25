@@ -135,10 +135,10 @@ describe('tree fixtures', () => {
 
 	it('ids are in preorder: a parent always has a smaller id', () => {
 		for (const fixture of Object.values(TREE_FIXTURES)) {
-			const tree = new MockTree(fixture);
-			tree.nodes.forEach((node, id) => {
+			const nodes = new MockTree(fixture).nodes;
+			nodes.forEach((node, id) => {
 				if (node.parent !== null) expect(node.parent).toBeLessThan(id);
-				const sizes = node.children.map((c) => tree.nodes[c].totalBytes);
+				const sizes = Array.from(node.children, (c) => nodes[c].totalBytes);
 				expect(sizes.every((s, i) => i === 0 || sizes[i - 1] >= s)).toBe(true);
 			});
 		}

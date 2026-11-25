@@ -1,0 +1,213 @@
+// Drawing of the icicle on a Canvas 2D (add-icicle-explorer, D4). Everything visual comes from
+// the tokens (`tokens.ts`); this module only turns blocks in px into canvas calls, so it is
+// tested with a recording context.
+
+import type { Kind } from '#lib/ipc/types.ts';
+import { tokens } from '#lib/design/tokens.ts';
+import type { PxBlock } from './layout.ts';
+
+export type DrawTexts = {
+	/** Name of the loose files block («Otros ficheros»). */
+	other: string;
+	/** Name of the scanned root, shown instead of its path («Macintosh HD»). */
+	root: string;
+	/** Already formatted size of a block. */
+	size: (bytes: number) => string;
+};
+
+export type DrawState = {
+	/** Key of the selected block (white ring). */
+	selected?: string;
+	/** Key of the block under the pointer (slightly brighter). */
+	hovered?: string;
+	/** The focus is not the root: its name starts with «↑ » (a click goes up). */
+	canGoUp: boolean;
+};
+
+/** The canvas calls the drawing uses: a real context or a recording one in the tests. */
+export type Ctx = Pick<
+	CanvasRenderingContext2D,
+	| 'save'
+	| 'restore'
+	| 'beginPath'
+	| 'roundRect'
+	| 'rect'
+	| 'clip'
+	| 'fill'
+	| 'stroke'
+	| 'fillText'
+	| 'measureText'
+	| 'clearRect'
+	| 'translate'
+	| 'scale'
+	| 'setTransform'
+> & {
+	fillStyle: string | CanvasGradient | CanvasPattern;
+	strokeStyle: string | CanvasGradient | CanvasPattern;
+	lineWidth: number;
+	globalAlpha: number;
+	font: string;
+	textBaseline: CanvasTextBaseline;
+	filter?: string;
+	stroke(path?: Path2D): void;
+};
+
+const UP = '↑ ';
+const ELLIPSIS = '…';
+const NAME_FONT = `${tokens.type.weight.semibold} ${tokens.type.size['13']}px ${tokens.type.family.sans}`;
+const SIZE_FONT = tokens.type.style['mono-sm'].font;
+const PAD_X = tokens.space['10'];
+const PAD_Y = tokens.space['8'];
+const LINE_GAP = tokens.space['2'];
+const ICON = tokens.icon['12'];
+const ICON_GAP = tokens.space['4'];
+const NAME_LINE = tokens.type.size['13'] * tokens.type['line-height'].tight;
+const RADIUS = tokens.radius['6'];
+const RING = tokens.stroke['3'];
+const EDGE = tokens.stroke['2'];
+
+/** Lucide `file` (24 × 24), the same icon as the legend's. */
+const FILE_PATHS = [
+	'M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z',
+	'M14 2v4a2 2 0 0 0 2 2h4'
+];
+let filePaths: Path2D[] | undefined;
+function fileIcon(): Path2D[] | undefined {
+	if (typeof Path2D === 'undefined') return undefined;
+	filePaths ??= FILE_PATHS.map((d) => new Path2D(d));
+	return filePaths;
+}
+
+/** Text widths by font and text: labels repeat on every frame of an animation. */
+export class Measurer {
+	private cache = new Map<string, number>();
+	constructor(private ctx: Ctx) {}
+
+	width(font: string, text: string): number {
+		const key = `${font}\u0000${text}`;
+		let w = this.cache.get(key);
+		if (w === undefined) {
+			this.ctx.font = font;
+			w = this.ctx.measureText(text).width;
+			if (this.cache.size > 5000) this.cache.clear();
+			this.cache.set(key, w);
+		}
+		return w;
+	}
+
+	/** The text, cut with «…» to fit `max` px (empty if not even the ellipsis fits). */
+	fit(font: string, text: string, max: number): string {
+		if (this.width(font, text) <= max) return text;
+		const chars = [...text];
+		let lo = 0;
+		let hi = chars.length;
+		while (lo < hi) {
+			const mid = (lo + hi + 1) >> 1;
+			if (this.width(font, chars.slice(0, mid).join('') + ELLIPSIS) <= max) lo = mid;
+			else hi = mid - 1;
+		}
+		return lo === 0 && this.width(font, ELLIPSIS) > max
+			? ''
+			: chars.slice(0, lo).join('') + ELLIPSIS;
+	}
+}
+
+/** Name shown on a block. */
+export function blockName(b: PxBlock, texts: DrawTexts, state: DrawState): string {
+	if (b.node.other) return texts.other;
+	if (b.node.parent !== null) return b.node.name;
+	// The focus: the root is named as the drive; any other focus goes up on click.
+	return state.canGoUp ? UP + b.node.name : texts.root;
+}
+
+/**
+ * Draws the blocks on a context already scaled to CSS px. `width` × `height` is the area to
+ * clear and clip (blocks moving in or out of it during an animation are cut at its edges).
+ */
+export function drawIcicle(
+	ctx: Ctx,
+	blocks: readonly PxBlock[],
+	width: number,
+	height: number,
+	texts: DrawTexts,
+	state: DrawState,
+	measurer: Measurer
+): void {
+	ctx.clearRect(0, 0, width, height);
+	ctx.save();
+	ctx.beginPath();
+	ctx.rect(0, 0, width, height);
+	ctx.clip();
+	ctx.textBaseline = 'top';
+	for (const b of blocks) {
+		if (b.pw <= 0 || b.alpha <= 0) continue;
+		if (b.px + b.pw < 0 || b.px > width || b.py + b.ph < 0 || b.py > height) continue;
+		drawBlock(ctx, b, texts, state, measurer);
+	}
+	ctx.restore();
+}
+
+function drawBlock(ctx: Ctx, b: PxBlock, texts: DrawTexts, state: DrawState, m: Measurer) {
+	const radius = Math.min(RADIUS, b.pw / 2, b.ph / 2);
+	ctx.save();
+	ctx.globalAlpha = b.alpha * (b.node.other ? tokens.opacity.other : 1);
+	if (state.hovered === b.key && 'filter' in ctx) ctx.filter = 'brightness(1.12)';
+	ctx.fillStyle = tokens.kind[b.node.kind as Kind];
+	ctx.beginPath();
+	ctx.roundRect(b.px, b.py, b.pw, b.ph, radius);
+	ctx.fill();
+	if ('filter' in ctx) ctx.filter = 'none';
+
+	if (state.selected === b.key || b.node.isFile) {
+		const width = state.selected === b.key ? RING : EDGE;
+		ctx.strokeStyle = state.selected === b.key ? tokens.focus.ring : tokens.overlay['block-edge'];
+		ctx.lineWidth = width;
+		ctx.beginPath();
+		ctx.roundRect(
+			b.px + width / 2,
+			b.py + width / 2,
+			Math.max(b.pw - width, 0),
+			Math.max(b.ph - width, 0),
+			Math.max(radius - width / 2, 0)
+		);
+		ctx.stroke();
+	}
+
+	if (b.showLabel) drawLabel(ctx, b, texts, state, m);
+	ctx.restore();
+}
+
+function drawLabel(ctx: Ctx, b: PxBlock, texts: DrawTexts, state: DrawState, m: Measurer) {
+	const pad = b.padded ? PAD_X : 0;
+	const room = b.pw - pad * 2;
+	if (room <= 0) return;
+	ctx.beginPath();
+	ctx.rect(b.px, b.py, b.pw, b.ph);
+	ctx.clip();
+	ctx.fillStyle = tokens.text['on-kind'];
+	let x = b.px + pad;
+	const y = b.py + (b.padded ? PAD_Y : 0);
+	let nameRoom = room;
+	const icon = b.node.isFile ? fileIcon() : undefined;
+	if (icon) {
+		ctx.save();
+		ctx.translate(x, y + (NAME_LINE - ICON) / 2);
+		ctx.scale(ICON / 24, ICON / 24);
+		ctx.strokeStyle = tokens.text['on-kind'];
+		ctx.lineWidth = tokens.stroke['2'];
+		for (const p of icon) ctx.stroke(p);
+		ctx.restore();
+		x += ICON + ICON_GAP;
+		nameRoom -= ICON + ICON_GAP;
+	}
+	const name = m.fit(NAME_FONT, blockName(b, texts, state), nameRoom);
+	if (name) {
+		ctx.font = NAME_FONT;
+		ctx.fillText(name, x, y);
+	}
+	const size = m.fit(SIZE_FONT, texts.size(b.node.bytes), room);
+	if (size && b.ph >= PAD_Y + NAME_LINE + LINE_GAP + tokens.type.size['12']) {
+		ctx.font = SIZE_FONT;
+		ctx.fillText(size, b.px + pad, y + NAME_LINE + LINE_GAP);
+	}
+}

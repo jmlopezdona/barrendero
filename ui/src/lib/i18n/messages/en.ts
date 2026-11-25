@@ -106,16 +106,55 @@ export const en: Messages = {
 			failed: 'The scan couldn’t be completed'
 		}
 	},
-	results: {
-		complete: 'Scan complete',
-		partial: 'Partial results',
-		completeText: 'The folder explorer is coming in a future version.',
-		partialText:
-			'The scan stopped before it finished: sizes only count what was scanned. The folder explorer is coming in a future version.',
-		summary: 'Scan summary',
-		totalSize: 'Total size',
-		unreadable: 'Without read permission',
+	explore: {
+		kinds: {
+			sys: 'System',
+			docs: 'Documents',
+			cache: 'Caches',
+			dev: 'Development',
+			media: 'Media',
+			apps: 'Apps'
+		},
+		legend: 'Content types',
+		fileLegend: 'File ≥ 1 GB',
+		otherFiles: 'Other files',
+		file: 'File',
+		freeOf: (total) => `free of ${total}`,
+		used: 'Used',
+		free: 'Free',
+		usageSummary: (used, free, total) => `Used ${used}, free ${free} of ${total}`,
+		space: 'Drive space',
+		partial: 'Partial scan',
+		scannedAgo: {
+			now: 'Scanned just now',
+			minutes: (n) => `Scanned ${n} min ago`,
+			hours: (n) => `Scanned ${n} h ago`,
+			days: (n) => (n === 1 ? 'Scanned 1 day ago' : `Scanned ${n} days ago`)
+		},
+		files: (n, count) => (n === 1 ? '1 file' : `${count} files`),
+		rescan: 'Rescan',
+		map: 'Folder map',
+		hint: 'Click: open · arrows: move · Backspace: go up',
+		share: (percent, kind) => `${percent} of disk · ${kind}`,
+		selection: 'Selection',
+		block: {
+			folder: (name, size) => `${name}, ${size}`,
+			file: (name, size) => `File ${name}, ${size}`,
+			other: (size) => `Other files, ${size}`,
+			unreadable: (name, size) => `${name}, ${size}, without read permission`,
+			up: (name, size) => `${name}, ${size}. Go up one level`
+		},
+		showing: (name) => `Showing ${name}`,
+		loading: 'Loading the scan',
 		noneTitle: 'No scan is open',
-		noneText: 'Go back to Drives and scan a drive.'
+		noneText: 'Go back to Drives and scan a drive.',
+		errorTitle: 'The scan could not be opened',
+		treeErrors: {
+			scanNotOpen: 'The scan is no longer open.',
+			noSuchNode: 'That folder is not in the scan.',
+			invalidDepth: 'The requested depth is not valid.',
+			invalidFraction: 'The requested minimum block size is not valid.',
+			notAFolder: 'Only folders can be opened.'
+		}
 	}
 };

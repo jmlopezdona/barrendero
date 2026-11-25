@@ -40,3 +40,13 @@ export function formatPercent(ratio: number, language: Language): string {
 	const pct = Math.round(Math.min(Math.max(Number.isFinite(ratio) ? ratio : 0, 0), 1) * 100);
 	return language === 'es' ? `${pct}${NBSP}%` : `${pct}%`;
 }
+
+/**
+ * Share of a whole with one decimal (add-icicle-explorer): «78,0 %» in Spanish, «78.0%» in
+ * English, clamped to 0–100.
+ */
+export function formatShare(ratio: number, language: Language): string {
+	const pct = Math.min(Math.max(Number.isFinite(ratio) ? ratio : 0, 0), 1) * 100;
+	const text = number(pct, 1, language);
+	return language === 'es' ? `${text}${NBSP}%` : `${text}%`;
+}

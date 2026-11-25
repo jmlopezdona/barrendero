@@ -50,15 +50,34 @@
 	const usage = flatten(tokens.usage, 'usage');
 	const shadows = flatten(tokens.shadow, 'shadow');
 	const space = Object.keys(tokens.space).map((k) => `space.${k}`);
-	/** Component sizes (add-base-components, D2): icons, controls, dialogs and bars. */
-	const SIZE_GROUPS = ['icon', 'control', 'dialog', 'bar', 'tile', 'card'] as const;
-	const sizes = SIZE_GROUPS.flatMap((g) =>
-		Object.entries(tokens[g]).map(([k, v]) => ({
-			path: `${g}.${k}`,
-			value: v,
-			description: descriptions[`${g}.${k}`]
+	/**
+	 * Component sizes (add-base-components, D2): icons, controls, dialogs and bars; the icicle and
+	 * its tooltip (add-icicle-explorer, D2). `opacity` is a plain number, not px.
+	 */
+	const SIZE_GROUPS = [
+		'icon',
+		'control',
+		'dialog',
+		'bar',
+		'tile',
+		'card',
+		'icicle',
+		'tooltip'
+	] as const;
+	const sizes = [
+		...SIZE_GROUPS.flatMap((g) =>
+			Object.entries(tokens[g]).map(([k, v]) => ({
+				path: `${g}.${k}`,
+				value: `${v} px`,
+				description: descriptions[`${g}.${k}`]
+			}))
+		),
+		...Object.entries(tokens.opacity).map(([k, v]) => ({
+			path: `opacity.${k}`,
+			value: String(v),
+			description: descriptions[`opacity.${k}`]
 		}))
-	);
+	];
 	const radii = Object.entries(tokens.radius).map(([k, v]) => ({
 		path: `radius.${k}`,
 		value: v,
@@ -216,9 +235,7 @@
 					<div class="size-row" data-token={s.path}>
 						<dt class="bz-type-mono-sm">{s.path}</dt>
 						<dd class="bz-type-label secondary">
-							<span data-testid="value">{s.value} px</span>{s.description
-								? ` · ${s.description}`
-								: ''}
+							<span data-testid="value">{s.value}</span>{s.description ? ` · ${s.description}` : ''}
 						</dd>
 					</div>
 				{/each}

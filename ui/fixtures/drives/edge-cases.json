@@ -1,0 +1,16 @@
+[
+	{
+		"id": "/Volumes/Casos extremos",
+		"label": "Casos extremos",
+		"mountPoint": "/Volumes/Casos extremos",
+		"kind": "external",
+		"media": "ssd",
+		"fileSystem": "APFS",
+		"isBoot": false,
+		"space": {
+			"totalBytes": 500000000000,
+			"usedBytes": 64900000000,
+			"availableBytes": 435100000000
+		}
+	}
+]

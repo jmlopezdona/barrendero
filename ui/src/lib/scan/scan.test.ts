@@ -3,7 +3,7 @@ import { en } from '#lib/i18n/messages/en.ts';
 import { es } from '#lib/i18n/messages/es.ts';
 import type { ScanEvent, ScanProgress } from '#lib/ipc/types.ts';
 import * as announcements from './announce.ts';
-import { displayPath, truncateMiddle } from './paths.ts';
+import { displayPath } from './paths.ts';
 import {
 	MAX_UNREADABLE_PATHS,
 	initialView,
@@ -184,28 +184,6 @@ describe('paths', () => {
 		expect(displayPath('C:\\Users\\jomalopez\\AppData\\Local', 'C:\\Users\\jomalopez')).toBe(
 			'C:\\Users\\jomalopez\\AppData\\Local'
 		);
-	});
-
-	it('cuts long paths in the middle, keeping the start and the last folder', () => {
-		const path =
-			'/Users/jomalopez/Library/Developer/CoreSimulator/Devices/4F1C2B7E-93A0-4D5C-8E61-0B2F7A9C1D34/data/Containers';
-		const short = truncateMiddle(path, 80);
-		expect([...short].length).toBeLessThanOrEqual(80);
-		expect(short.startsWith('/Users/jomalopez/Library/Developer')).toBe(true);
-		expect(short.endsWith('…/data/Containers')).toBe(true);
-		expect(truncateMiddle('/a/b', 80)).toBe('/a/b');
-
-		const win = truncateMiddle(
-			'C:\\Users\\jomalopez\\AppData\\Local\\Packages\\Microsoft.WindowsTerminal_8wekyb3d8bbwe\\LocalCache',
-			60
-		);
-		expect(win.startsWith('C:\\Users')).toBe(true);
-		expect(win.endsWith('…\\LocalCache')).toBe(true);
-		expect([...win].length).toBeLessThanOrEqual(60);
-
-		const longLast = truncateMiddle(`/a/${'x'.repeat(100)}`, 20);
-		expect([...longLast].length).toBe(20);
-		expect(longLast.startsWith('…')).toBe(true);
 	});
 });
 

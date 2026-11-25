@@ -152,6 +152,17 @@
 	--bz-bar-md: 14px;
 	--bz-tile-md: 44px;
 	--bz-card-drive-min: 340px;
+	--bz-icicle-row-0: 48px;
+	--bz-icicle-row-1: 76px;
+	--bz-icicle-row-2: 66px;
+	--bz-icicle-row-3: 58px;
+	--bz-icicle-row-4: 52px;
+	--bz-icicle-gap: 3px;
+	--bz-icicle-label-min: 64px;
+	--bz-icicle-pad-min: 40px;
+	--bz-tooltip-max: 360px;
+	--bz-crumb-max: 320px;
+	--bz-opacity-other: 0.55;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -28,6 +28,7 @@
 					type="button"
 					class="crumb"
 					aria-current={current ? 'page' : undefined}
+					title={item.label}
 					onclick={() => !current && onselect?.(item.id)}
 				>
 					{item.label}
@@ -60,7 +61,11 @@
 	}
 
 	.crumb {
+		max-width: var(--bz-crumb-max);
 		min-height: var(--bz-target-dense);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 		padding: 0 var(--bz-space-10);
 		border: none;
 		border-radius: var(--bz-radius-8);

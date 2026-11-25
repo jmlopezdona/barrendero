@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatCount, formatElapsed, formatRate } from './number.ts';
+import { formatCompactCount, formatCount, formatElapsed, formatRate } from './number.ts';
 import { formatBytes } from './size.ts';
 
 const NBSP = ' ';
@@ -47,5 +47,15 @@ describe('figures in the active language (spec localization)', () => {
 		expect(formatBytes(41.2e9, 'en')).toBe(nb('41.2 GB'));
 		expect(formatCount(1_284_311, 'es')).toBe('1.284.311');
 		expect(formatCount(1_284_311, 'en')).toBe('1,284,311');
+	});
+});
+
+describe('formatCompactCount', () => {
+	it('groups below a million and shows millions with one decimal', () => {
+		expect(formatCompactCount(2014, 'es')).toBe('2.014');
+		expect(formatCompactCount(284_311, 'en')).toBe('284,311');
+		expect(formatCompactCount(1_912_345, 'es')).toBe(`1,9${NBSP}M`);
+		expect(formatCompactCount(1_912_345, 'en')).toBe('1.9M');
+		expect(formatCompactCount(999_999, 'es')).toBe(`1,0${NBSP}M`);
 	});
 });

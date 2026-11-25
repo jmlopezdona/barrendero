@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// Analizando screen and provisional results (add-scan-progress, D7, D9, D10) against the
+// Analizando screen (add-scan-progress, D7, D9, D10; the results open in the Explorer since
+// add-icicle-explorer) against the
 // production build with the simulated backend. `?scan=` picks the fixture, `&at=` freezes the
 // scan at a percentage and `&stop=` sets how long «Cancelar» takes; `window.__barrenderoMock.scan`
 // drives it.
@@ -109,38 +110,32 @@ test('«Unidades» in the breadcrumbs behaves like «Cancelar»', async ({ page 
 	await expect(page).toHaveURL(/\/$/);
 });
 
-test('«Explorar resultados parciales» opens partial results', async ({ page }) => {
+test('«Explorar resultados parciales» opens the Explorer with the partial tree', async ({
+	page
+}) => {
 	await page.goto(`${MAC}?at=62`);
 	await expect(percent(page)).toHaveText('62 %');
 	await page.getByRole('button', { name: 'Explorar resultados parciales' }).click();
 	await expect(page).toHaveURL(/\/explore\/1$/);
-	await expect(page.getByText('Resultados parciales')).toBeVisible();
-	const summary = page.getByTestId('results-summary');
-	await expect(summary).toContainText(/Tamaño total\s*485\sGB/);
-	await expect(summary).toContainText(/Ficheros\s*1\.294\.069/);
+	await expect(page.getByText('Análisis parcial')).toBeVisible();
+	await expect(page.getByTestId('explore-meta')).toHaveText(/1,3\sM ficheros$/);
 });
 
-test('a complete scan opens the results; «Volver a Unidades» and a reload', async ({ page }) => {
+test('a complete scan opens the Explorer', async ({ page }) => {
 	await page.goto(`${MAC}?scan=instant`);
 	await expect(page).toHaveURL(/\/explore\/1$/);
-	await expect(page.getByRole('heading', { name: 'Macintosh HD' })).toBeVisible();
-	await expect(page.getByText('Análisis completo')).toBeVisible();
-	await expect(page.getByTestId('results-summary')).toContainText(/Tamaño total\s*776\sGB/);
-	await screenshot(page, 'results-complete.png');
-
-	await page.reload();
-	await expect(page.getByRole('heading', { name: 'No hay ningún análisis abierto' })).toBeVisible();
-	await page.getByRole('button', { name: 'Volver a Unidades' }).click();
-	await expect(page).toHaveURL(/\/$/);
+	await expect(page.getByRole('heading', { name: 'Macintosh HD', level: 1 })).toBeVisible();
+	await expect(page.getByText('Análisis parcial')).toHaveCount(0);
+	await expect(page.getByTestId('selection-card')).toContainText('776');
 });
 
-test('the scan reaches 100 % and opens the results by itself', async ({ page }) => {
+test('the scan reaches 100 % and opens the Explorer by itself', async ({ page }) => {
 	await page.goto(`${MAC}?at=50`);
 	await mock(page);
 	await expect(percent(page)).toHaveText('50 %');
 	await page.evaluate(() => window.__barrenderoMock!.scan.finish());
 	await expect(page).toHaveURL(/\/explore\/1$/);
-	await expect(page.getByText('Análisis completo')).toBeVisible();
+	await expect(page.getByTestId('selection-card')).toBeVisible();
 });
 
 test('an unmounted drive shows the error and goes back to Unidades (02.5)', async ({ page }) => {

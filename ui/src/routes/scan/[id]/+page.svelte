@@ -27,7 +27,8 @@
 	import { i18n } from '#lib/i18n/index.svelte.ts';
 	import { getBackend, type Backend, type Drive, type ScanEvent } from '#lib/ipc/index.ts';
 	import { percentAnnouncement, phaseAnnouncement } from '#lib/scan/announce.ts';
-	import { displayPath, isWindowsPath, truncateMiddle } from '#lib/scan/paths.ts';
+	import { isWindowsPath, truncateMiddle } from '#lib/format/path.ts';
+	import { displayPath } from '#lib/scan/paths.ts';
 	import {
 		asStartScanError,
 		initialView,
@@ -39,7 +40,7 @@
 		type ScanView
 	} from '#lib/scan/progress.ts';
 	import { filesPerSecond, remainingText } from '#lib/scan/rate.ts';
-	import { rememberResult } from '#lib/scan/session.ts';
+	import { rememberScanTime } from '#lib/explore/scan-time.ts';
 	import { problemTexts, skippedNotice, unreadableText, unreadableTitle } from '#lib/scan/texts.ts';
 
 	/** How long «100 %» stays before opening the results (0 with reduced motion). */
@@ -114,15 +115,7 @@
 			leave('drives');
 			return;
 		}
-		rememberResult({
-			scanId: view.scanId,
-			drive: name,
-			complete: view.complete,
-			bytes: view.bytes,
-			files: view.files,
-			dirs: view.dirs,
-			unreadable: view.unreadable
-		});
+		rememberScanTime(view.scanId);
 		if (intent === 'explore' || reducedMotion()) leave('results');
 		else setTimeout(() => !leaving && leave('results'), DONE_PAUSE_MS);
 	}

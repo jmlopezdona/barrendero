@@ -1,0 +1,235 @@
+import { describe, expect, it } from 'vitest';
+import { en } from '#lib/i18n/messages/en.ts';
+import { es } from '#lib/i18n/messages/es.ts';
+import { createMockBackend } from '#lib/ipc/mock.ts';
+import { MIN_FRACTION, MockTree, TREE_FIXTURES } from '#lib/ipc/mock-tree.ts';
+import type { ScanEvent, View } from '#lib/ipc/types.ts';
+import { Explorer } from './state.svelte.ts';
+import {
+	blockLabel,
+	crumbs,
+	headerMeta,
+	legendItems,
+	nodePath,
+	scannedAgo,
+	selectionCard
+} from './texts.ts';
+
+const NBSP = '\u00a0';
+const mac = new MockTree(TREE_FIXTURES.macos);
+const win = new MockTree(TREE_FIXTURES.windows);
+const viewOf = (tree: MockTree, focus = tree.root, depth = 4) =>
+	tree.view(focus, depth, MIN_FRACTION);
+const idOf = (view: View, name: string) => view.nodes.find((n) => n.name === name)!.id!;
+const indexOf = (view: View, name: string) => view.nodes.findIndex((n) => n.name === name);
+
+/** Focus on `names` one after the other, from the root. */
+function walk(tree: MockTree, ...names: string[]): View {
+	let view = viewOf(tree);
+	for (const name of names) view = viewOf(tree, idOf(view, name));
+	return view;
+}
+
+describe('paths', () => {
+	it('builds macOS paths from the ancestors and the view', () => {
+		const view = walk(mac, 'Users', 'jomalopez');
+		expect(nodePath(view, 0, '/')).toBe('/Users/jomalopez');
+		const film = view.nodes.findIndex((n) => n.name === 'entrevista-completa.mov');
+		expect(nodePath(view, film, '/')).toBe('/Users/jomalopez/Downloads/entrevista-completa.mov');
+		expect(nodePath(viewOf(mac), 0, '/')).toBe('/');
+	});
+
+	it('builds Windows paths with backslashes', () => {
+		const view = walk(win, 'Users', 'jomalopez');
+		expect(nodePath(view, indexOf(view, 'AppData'), 'C:\\')).toBe('C:\\Users\\jomalopez\\AppData');
+		expect(nodePath(viewOf(win), 0, 'C:\\')).toBe('C:\\');
+	});
+
+	it('gives loose files the path of their folder', () => {
+		const view = walk(mac, 'Users', 'jomalopez', 'Downloads');
+		const loose = view.nodes.findIndex((n) => n.other);
+		expect(nodePath(view, loose, '/')).toBe('/Users/jomalopez/Downloads');
+	});
+
+	it('names the root of the breadcrumbs as the drive', () => {
+		const view = walk(mac, 'Users', 'jomalopez');
+		expect(crumbs(view, 'Macintosh HD').map((c) => c.label)).toEqual([
+			'Macintosh HD',
+			'Users',
+			'jomalopez'
+		]);
+	});
+});
+
+describe('selection card', () => {
+	const disk = 994.7e9;
+
+	it('shows the root as the drive with its share of the disk and kind', () => {
+		const view = viewOf(mac);
+		const card = selectionCard(
+			es,
+			'es',
+			view,
+			0,
+			{ name: 'Macintosh HD', path: '/', isRoot: true },
+			disk
+		);
+		expect(card).toMatchObject({
+			name: 'Macintosh HD',
+			path: '/',
+			color: 'kind.sys',
+			isFile: false
+		});
+		expect(card.detail).toBe(`78,1${NBSP}% del disco · Sistema`);
+	});
+
+	it('shows a large file in English', () => {
+		const view = walk(mac, 'Users', 'jomalopez', 'Downloads');
+		const i = indexOf(view, 'entrevista-completa.mov');
+		const card = selectionCard(
+			en,
+			'en',
+			view,
+			i,
+			{ name: 'Macintosh HD', path: '/', isRoot: false },
+			disk
+		);
+		expect(card).toMatchObject({
+			path: '/Users/jomalopez/Downloads/entrevista-completa.mov',
+			size: `12.1${NBSP}GB`,
+			detail: '1.2% of disk · Media',
+			isFile: true
+		});
+	});
+
+	it('names loose files and gives only the kind without the disk size', () => {
+		const view = walk(mac, 'Users', 'jomalopez', 'Downloads');
+		const loose = view.nodes.findIndex((n) => n.other);
+		const card = selectionCard(
+			es,
+			'es',
+			view,
+			loose,
+			{ name: 'Macintosh HD', path: '/', isRoot: false },
+			undefined
+		);
+		expect(card.name).toBe('Otros ficheros');
+		expect(card.detail).toBe('Documentos');
+	});
+});
+
+describe('texts', () => {
+	it('legend has the six kinds in each language', () => {
+		expect(legendItems(es).map((i) => i.label)).toEqual([
+			'Sistema',
+			'Documentos',
+			'Cachés',
+			'Desarrollo',
+			'Multimedia',
+			'Aplicaciones'
+		]);
+		expect(legendItems(en).map((i) => i.color)).toEqual([
+			'kind.sys',
+			'kind.docs',
+			'kind.cache',
+			'kind.dev',
+			'kind.media',
+			'kind.apps'
+		]);
+	});
+
+	it('labels blocks for screen readers', () => {
+		const view = walk(mac, 'Users', 'jomalopez', 'Downloads');
+		const film = view.nodes[indexOf(view, 'entrevista-completa.mov')];
+		expect(blockLabel(es, 'es', film, 'Macintosh HD', false)).toBe(
+			`Fichero entrevista-completa.mov, 12,1${NBSP}GB`
+		);
+		expect(blockLabel(en, 'en', view.nodes[0], 'Macintosh HD', false)).toBe(
+			`Downloads, 48.3${NBSP}GB. Go up one level`
+		);
+		const loose = view.nodes.find((n) => n.other)!;
+		expect(blockLabel(es, 'es', loose, 'Macintosh HD', false)).toMatch(/^Otros ficheros, /);
+	});
+
+	it('says how long ago the scan was', () => {
+		expect(scannedAgo(es, 20_000)).toBe('Analizado hace un momento');
+		expect(scannedAgo(es, 2 * 60_000)).toBe('Analizado hace 2 min');
+		expect(scannedAgo(en, 3 * 3_600_000)).toBe('Scanned 3 h ago');
+		expect(scannedAgo(es, 50 * 3_600_000)).toBe('Analizado hace 2 días');
+		expect(headerMeta(es, 'es', 1_912_345, 120_000)).toBe(
+			`Analizado hace 2 min · 1,9${NBSP}M ficheros`
+		);
+		expect(headerMeta(en, 'en', 1, undefined)).toBe('1 file');
+	});
+});
+
+describe('Explorer state', () => {
+	async function opened(tree: string | null = null) {
+		const queue: (() => void)[] = [];
+		const backend = createMockBackend('macos', {
+			scenario: 'instant',
+			tree,
+			clock: {
+				every: () => () => {},
+				after: (_ms, run) => {
+					queue.push(run);
+					return () => {};
+				}
+			}
+		});
+		const events: ScanEvent[] = [];
+		const id = await backend.startScan('/', (e) => events.push(e));
+		while (queue.length) queue.shift()?.();
+		const explorer = new Explorer(backend, id);
+		await explorer.load();
+		return { backend, explorer };
+	}
+
+	it('loads the summary, the drive and the root view, with the root selected', async () => {
+		const { explorer } = await opened();
+		expect(explorer.status).toBe('ready');
+		expect(explorer.drive?.mountPoint).toBe('/');
+		expect(explorer.view?.nodes[0].id).toBe(explorer.summary?.root);
+		expect(explorer.selected).toBe(0);
+		expect(explorer.isRoot).toBe(true);
+	});
+
+	it('enters, selects and goes up', async () => {
+		const { explorer } = await opened();
+		const users = idOf(explorer.view!, 'Users');
+		await explorer.focus(users);
+		expect(explorer.view?.focus).toBe(users);
+		expect(explorer.isRoot).toBe(false);
+		explorer.select(2);
+		expect(explorer.selected).toBe(2);
+		await explorer.up();
+		expect(explorer.view?.focus).toBe(explorer.summary?.root);
+		expect(explorer.selected).toBe(0);
+	});
+
+	it('drops a view that arrives after a newer navigation', async () => {
+		const { explorer } = await opened();
+		const users = idOf(explorer.view!, 'Users');
+		const apps = idOf(explorer.view!, 'Applications');
+		const first = explorer.focus(users);
+		const second = explorer.focus(apps);
+		await Promise.all([first, second]);
+		expect(explorer.view?.focus).toBe(apps);
+	});
+
+	it('fails with scanNotOpen once the scan is closed', async () => {
+		const { backend, explorer } = await opened();
+		await explorer.close();
+		await expect(backend.getTreeSummary(explorer.scanId)).rejects.toEqual({ code: 'scanNotOpen' });
+		const again = new Explorer(backend, explorer.scanId);
+		await again.load();
+		expect(again.status).toBe('error');
+		expect(again.error).toBe('scanNotOpen');
+	});
+
+	it('works without the drive in the list (unplugged)', async () => {
+		const { explorer } = await opened('edge-cases');
+		expect(explorer.status).toBe('ready');
+		expect(explorer.drive).toBeUndefined();
+	});
+});

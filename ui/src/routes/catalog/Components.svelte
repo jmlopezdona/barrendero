@@ -20,6 +20,7 @@
 		Dialog,
 		DriveCard,
 		IconButton,
+		Legend,
 		Notice,
 		PathBox,
 		ProgressBar,
@@ -28,6 +29,7 @@
 		Skeleton,
 		StatTile,
 		Toast,
+		Tooltip,
 		UsageBar
 	} from '#lib/components/index.ts';
 
@@ -52,6 +54,18 @@
 		{ path: '~/Library/Caches', size: '29,4 GB' },
 		{ path: '~/Movies/entrevista-completa.mov', size: '12,1 GB' }
 	];
+	// Legend and Tooltip (add-icicle-explorer): the kinds of the explorer and two tooltips, one in
+	// the open and one mirrored next to the right edge of its box.
+	const kinds = [
+		{ color: 'kind.sys', label: 'Sistema' },
+		{ color: 'kind.docs', label: 'Documentos' },
+		{ color: 'kind.cache', label: 'Cachés' },
+		{ color: 'kind.dev', label: 'Desarrollo' },
+		{ color: 'kind.media', label: 'Multimedia' },
+		{ color: 'kind.apps', label: 'Aplicaciones' }
+	];
+	let tipBoxWidth = $state(0);
+	let tipBoxHeight = $state(0);
 	let chips = $state([
 		{ label: 'Caches', detail: '29,4 GB' },
 		{ label: 'DerivedData', detail: '41,2 GB' }
@@ -289,6 +303,45 @@
 				</Notice>
 			</div>
 		</article>
+		<article class="card wide" data-testid="explorer-parts">
+			<h3>Legend · Tooltip</h3>
+			<div class="stack">
+				<span class="note">Legend · con y sin el elemento de fichero</span>
+				<Legend
+					data-testid="legend-file"
+					label="Leyenda"
+					items={kinds}
+					fileLabel="Fichero ≥ 1 GB"
+				/>
+				<Legend data-testid="legend-plain" label="Leyenda sin ficheros" items={kinds.slice(0, 3)} />
+			</div>
+			<div
+				class="tip-box"
+				data-testid="tip-box"
+				bind:clientWidth={tipBoxWidth}
+				bind:clientHeight={tipBoxHeight}
+			>
+				<span class="note">Tooltip · a la derecha del puntero y reflejado junto al borde</span>
+				<Tooltip
+					data-testid="tip-open"
+					name="private"
+					size="31,7 GB"
+					path="/private"
+					anchor={{ left: 0, top: 24, right: 120, bottom: 40 }}
+					pointerX={40}
+					bounds={{ width: tipBoxWidth, height: tipBoxHeight }}
+				/>
+				<Tooltip
+					data-testid="tip-edge"
+					name="entrevista-completa.mov"
+					size="12,1 GB"
+					path="/Users/jomalopez/Downloads/Entrevistas/2024/Proyecto con un nombre largo/entrevista-completa.mov"
+					anchor={{ left: tipBoxWidth - 60, top: 24, right: tipBoxWidth, bottom: 100 }}
+					pointerX={tipBoxWidth - 20}
+					bounds={{ width: tipBoxWidth, height: tipBoxHeight }}
+				/>
+			</div>
+		</article>
 		<article class="card wide" data-testid="drive-cards">
 			<h3>DriveCard · Skeleton</h3>
 			<div class="drive-grid">
@@ -467,6 +520,16 @@
 </section>
 
 <style>
+	.tip-box {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		min-height: calc(var(--bz-space-56) * 3);
+		padding: var(--bz-space-8);
+		border-radius: var(--bz-radius-12);
+		background: var(--bz-bg-sunken);
+	}
+
 	.components {
 		display: flex;
 		flex-direction: column;

@@ -17,7 +17,12 @@ test('shows the token names and values', async ({ page }) => {
 		'icon.14': '14 px',
 		'control.check': '18 px',
 		'dialog.md': '560 px',
-		'bar.md': '14 px'
+		'bar.md': '14 px',
+		// Icicle (add-icicle-explorer, D2).
+		'icicle.row-1': '76 px',
+		'icicle.label-min': '64 px',
+		'tooltip.max': '360 px',
+		'opacity.other': '0.55'
 	};
 	for (const [name, value] of Object.entries(expected)) {
 		const token = page.locator(`[data-token="${name}"]`);

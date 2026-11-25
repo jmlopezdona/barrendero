@@ -289,6 +289,25 @@ export const tokens = {
 	},
 	"card": {
 		"drive-min": 340
+	},
+	"icicle": {
+		"row-0": 48,
+		"row-1": 76,
+		"row-2": 66,
+		"row-3": 58,
+		"row-4": 52,
+		"gap": 3,
+		"label-min": 64,
+		"pad-min": 40
+	},
+	"tooltip": {
+		"max": 360
+	},
+	"crumb": {
+		"max": 320
+	},
+	"opacity": {
+		"other": 0.55
 	}
 } as const;
 
@@ -404,7 +423,18 @@ export const descriptions: Readonly<Record<string, string>> = {
 	"bar.sm": "Barra simple de la unidad",
 	"bar.md": "Barra apilada y de progreso",
 	"tile.md": "Recuadro del icono de la tarjeta de unidad y del logo",
-	"card.drive-min": "Ancho mínimo de la tarjeta de unidad en la rejilla"
+	"card.drive-min": "Ancho mínimo de la tarjeta de unidad en la rejilla",
+	"icicle.row-0": "Fila del foco",
+	"icicle.row-1": "Segunda fila (hijos del foco)",
+	"icicle.row-2": "Tercera fila",
+	"icicle.row-3": "Cuarta fila",
+	"icicle.row-4": "Quinta fila (solo con profundidad 5)",
+	"icicle.gap": "Separación entre bloques y entre filas",
+	"icicle.label-min": "Ancho mínimo de un bloque para dibujar su nombre y tamaño",
+	"icicle.pad-min": "Ancho mínimo de un bloque para darle relleno interior",
+	"tooltip.max": "Ancho máximo del tooltip del icicle",
+	"crumb.max": "Ancho máximo de un nivel de la ruta de navegación (se recorta con «…»)",
+	"opacity.other": "Bloque «Otros ficheros» del icicle (atenuado)"
 };
 
 /** Duration of size transitions in ms: 0 when the system asks to reduce motion. */
