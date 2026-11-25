@@ -97,7 +97,7 @@ Bajo cada carpeta de la vista, los ficheros sueltos que no llegan al umbral de f
 - **THEN** la vista no incluye bloque «Otros ficheros» bajo ella
 
 ### Requirement: Datos de cada bloque
-Cada bloque de la vista SHALL incluir su identificador de nodo (salvo «Otros ficheros»), su nivel, el bloque padre, su nombre, su tamaño en disco, su tipo y si es un fichero grande, si tiene hijos y si no se pudo leer (RF-EXP-10).
+Cada bloque de la vista SHALL incluir su identificador de nodo (salvo «Otros ficheros»), su nivel, el bloque padre, su nombre, su tamaño en disco, su tipo y si es un fichero grande, si tiene hijos, si no se pudo leer (RF-EXP-10) y si está protegido (RF-PRT-1). «Otros ficheros» MUST indicar que no está protegido: no es una ruta, y no se puede marcar en bloque.
 
 #### Scenario: Fichero grande en la vista
 - **WHEN** la vista incluye `entrevista-completa.mov` (12,1 GB)
@@ -106,6 +106,10 @@ Cada bloque de la vista SHALL incluir su identificador de nodo (salvo «Otros fi
 #### Scenario: Carpeta sin permiso
 - **WHEN** la vista incluye una carpeta que no se pudo leer durante el análisis
 - **THEN** su bloque lo indica y no tiene hijos
+
+#### Scenario: Carpeta protegida en la vista
+- **WHEN** la vista de la raíz de `Macintosh HD` incluye `System`, `Users` y `Applications`
+- **THEN** `System` y `Users` indican que están protegidas, y `Applications` también por ser carpeta protegida en sí
 
 ### Requirement: Ruta del foco en la vista
 Cada vista SHALL incluir la cadena de carpetas desde la raíz analizada hasta el foco, con el identificador y el nombre de cada una, para que la interfaz pueda mostrar la ruta de navegación (RF-EXP-2) sin más peticiones.
@@ -126,15 +130,15 @@ Para un análisis abierto, el sistema SHALL devolver el identificador de la raí
 - **THEN** indica que es parcial y sus totales son los de lo recorrido
 
 ### Requirement: Detalle de un nodo
-Para un nodo de un análisis abierto, el sistema SHALL devolver su nombre, su ruta completa, su tamaño en disco, sus ficheros y carpetas, su tipo y si es un fichero grande o una carpeta sin permiso.
+Para un nodo de un análisis abierto, el sistema SHALL devolver su nombre, su ruta completa, su tamaño en disco, sus ficheros y carpetas, su tipo, si es un fichero grande o una carpeta sin permiso y si está protegido (RF-PRT-1).
 
 #### Scenario: Carpeta en macOS
 - **WHEN** se pide el detalle de `Developer` dentro de `/Users/ana/Library`
-- **THEN** la ruta es `/Users/ana/Library/Developer` y el tipo es Desarrollo
+- **THEN** la ruta es `/Users/ana/Library/Developer`, el tipo es Desarrollo y no está protegida
 
 #### Scenario: Carpeta en Windows 11
 - **WHEN** se pide el detalle de `Local` dentro de `C:\Users\ana\AppData`
-- **THEN** la ruta es `C:\Users\ana\AppData\Local` y el tipo es Cachés
+- **THEN** la ruta es `C:\Users\ana\AppData\Local`, el tipo es Cachés y está protegida
 
 ### Requirement: Versión del árbol en cada vista
 Cada vista SHALL indicar la versión del árbol con la que se calculó, la misma que da el resumen, para que la interfaz pueda descartar vistas calculadas antes de un cambio del árbol.
@@ -252,15 +256,15 @@ Los bloques de fichero grande SHALL distinguirse de las carpetas con un icono de
 - **THEN** se ve un bloque atenuado «Otros ficheros» de 307 MB tras sus hermanos mayores
 
 ### Requirement: Tarjeta de selección
-El Explorador SHALL mostrar, en la columna junto al icicle y encima del panel con la lista de hijos, una tarjeta con el elemento seleccionado (en el icicle o en la lista): color de su tipo, nombre, ruta completa (recortada si no cabe, completa para el lector de pantalla), tamaño, porcentaje que supone del disco, nombre del tipo y, si es un fichero grande, la badge «Fichero» (RF-EXP-4 en su parte de selección). Para «Otros ficheros», MUST mostrar el nombre, el tamaño, el porcentaje y el tipo, y como ruta la de su carpeta.
+El Explorador SHALL mostrar, en la columna junto al icicle y encima del panel con la lista de hijos, una tarjeta con el elemento seleccionado (en el icicle o en la lista): color de su tipo, nombre, ruta completa (recortada si no cabe, completa para el lector de pantalla), tamaño, porcentaje que supone del disco, nombre del tipo, si es un fichero grande, la badge «Fichero» (RF-EXP-4 en su parte de selección) y, si está protegido, un candado con «Protegida: no se puede borrar desde Barrendero» (RF-DEL-8). Para «Otros ficheros», MUST mostrar el nombre, el tamaño, el porcentaje y el tipo, y como ruta la de su carpeta.
 
 #### Scenario: Raíz seleccionada en macOS
 - **WHEN** la selección es `Macintosh HD` (776 GB de un disco de 995 GB)
-- **THEN** la tarjeta muestra «Macintosh HD», «/», «776 GB» y «78,0 % del disco · Sistema»
+- **THEN** la tarjeta muestra «Macintosh HD», «/», «776 GB», «78,0 % del disco · Sistema» y la línea de protegida
 
 #### Scenario: Fichero seleccionado
 - **WHEN** la selección es `entrevista-completa.mov`
-- **THEN** la tarjeta muestra la badge «Fichero», la ruta `/Users/jomalopez/Downloads/entrevista-completa.mov` y «1,2 % del disco · Multimedia»
+- **THEN** la tarjeta muestra la badge «Fichero», la ruta `/Users/jomalopez/Downloads/entrevista-completa.mov` y «1,2 % del disco · Multimedia», sin la línea de protegida
 
 #### Scenario: Ruta en Windows 11
 - **WHEN** la selección es `AppData` de `C:\Users\ana`
@@ -268,7 +272,11 @@ El Explorador SHALL mostrar, en la columna junto al icicle y encima del panel co
 
 #### Scenario: Selección desde la lista
 - **WHEN** el usuario selecciona la fila `private` en el panel
-- **THEN** la tarjeta muestra `private`, `/private` y su tamaño
+- **THEN** la tarjeta muestra `private`, `/private`, su tamaño y la línea de protegida
+
+#### Scenario: Protegida en inglés
+- **WHEN** la app está en inglés y la selección es `System`
+- **THEN** la línea dice «Protected: Barrendero can’t delete this»
 
 ### Requirement: Tooltip de bloque
 Al dejar el puntero sobre un bloque, el Explorador SHALL mostrar un tooltip con su nombre, su tamaño y su ruta completa, y MUST ocultarlo al salir del icicle, al hacer clic o al pulsar Esc. El tooltip no tapa el bloque bajo el puntero ni se sale de la ventana.
@@ -319,7 +327,7 @@ El icicle SHALL ser un único punto de tabulación que lleva al bloque activo (a
 - **THEN** el icicle recibe el foco una sola vez, tenga los bloques que tenga
 
 ### Requirement: Alternativa accesible al Canvas
-Cada bloque visible SHALL tener un elemento accesible equivalente que el lector de pantalla anuncia con su nombre, su tamaño y si es un fichero, «Otros ficheros» o una carpeta sin permiso (RNF-7). Los cambios de foco MUST anunciarse con el nombre de la nueva carpeta.
+Cada bloque visible SHALL tener un elemento accesible equivalente que el lector de pantalla anuncia con su nombre, su tamaño y si es un fichero, «Otros ficheros», una carpeta sin permiso o un elemento protegido (RNF-7). Los cambios de foco MUST anunciarse con el nombre de la nueva carpeta.
 
 #### Scenario: Lector de pantalla sobre un fichero
 - **WHEN** el foco de teclado llega a `entrevista-completa.mov`
@@ -328,6 +336,10 @@ Cada bloque visible SHALL tener un elemento accesible equivalente que el lector 
 #### Scenario: Cambio de foco anunciado
 - **WHEN** el foco pasa a `Users`
 - **THEN** el lector de pantalla anuncia que se muestra `Users`
+
+#### Scenario: Bloque protegido
+- **WHEN** el foco de teclado llega al bloque `System` (63,8 GB)
+- **THEN** se anuncia «System, 63,8 GB, protegida»
 
 ### Requirement: Animación entre focos
 Al cambiar de foco, el icicle SHALL animar posiciones y anchos de los bloques desde la vista anterior a la nueva con la duración y curva de `motion.resize`; con «reducir movimiento» activo, MUST cambiar sin animación.
@@ -363,7 +375,7 @@ Con un árbol de 2 M de carpetas cargado, cambiar de foco y animar el icicle SHA
 - **THEN** la animación no se entrecorta y cada vista nueva aparece en menos de 100 ms
 
 ### Requirement: Hijos de una carpeta por tamaño
-Para una carpeta de un análisis abierto, el sistema SHALL devolver sus hijos directos (carpetas y ficheros grandes) ordenados de mayor a menor tamaño y, a igual tamaño, por nombre, como mucho tantos como pida la interfaz (entre 1 y 1.000), cada uno con su identificador, nombre, tamaño, tipo, si es un fichero grande, si tiene algo dentro y si es una carpeta sin permiso (RF-EXP-4). Un límite fuera de ese rango MUST rechazarse con un código.
+Para una carpeta de un análisis abierto, el sistema SHALL devolver sus hijos directos (carpetas y ficheros grandes) ordenados de mayor a menor tamaño y, a igual tamaño, por nombre, como mucho tantos como pida la interfaz (entre 1 y 1.000), cada uno con su identificador, nombre, tamaño, tipo, si es un fichero grande, si tiene algo dentro, si es una carpeta sin permiso y si está protegido (RF-EXP-4, RF-PRT-1). Un límite fuera de ese rango MUST rechazarse con un código.
 
 #### Scenario: Carpeta con pocos hijos
 - **WHEN** se piden como mucho 200 hijos de `/Users/ana/Library`, que tiene `Developer` (78,7 GB), `Application Support` (45,0 GB), `Containers` (38,1 GB) y `Caches` (29,4 GB)
@@ -376,6 +388,14 @@ Para una carpeta de un análisis abierto, el sistema SHALL devolver sus hijos di
 #### Scenario: Carpeta con un millón de hijos
 - **WHEN** se piden como mucho 200 hijos de una carpeta con 1 M de hijos
 - **THEN** la respuesta llega en menos de 100 ms en el MacBook y en el PC de referencia
+
+#### Scenario: Hijos protegidos en Windows 11
+- **WHEN** se piden los hijos de `C:\`
+- **THEN** `Windows`, `Program Files`, `ProgramData`, `Users` y `pagefile.sys` indican que están protegidos
+
+#### Scenario: Hijos de la carpeta personal en Windows 11
+- **WHEN** se piden los hijos de `C:\Users\ana`
+- **THEN** `AppData`, `Documents`, `Downloads` y `Videos` indican que están protegidos y `source` no
 
 ### Requirement: Resto y ficheros sueltos de una carpeta
 Junto a los hijos de una carpeta, el sistema SHALL indicar cuántos hijos tiene en total, cuántos y cuántos bytes han quedado fuera por el límite, y el tamaño de sus ficheros sueltos. Pedir los hijos de un fichero grande MUST rechazarse con el motivo «no es una carpeta».
@@ -452,7 +472,7 @@ El Explorador SHALL ocupar el alto de la ventana: la columna derecha no pasa de 
 - **THEN** el panel se titula «Inside Library» y la fila de ficheros sueltos es «Other files»
 
 ### Requirement: Filas del panel
-Cada fila del panel SHALL mostrar el color de su tipo, el nombre (recortado con puntos suspensivos si no cabe, completo para el lector de pantalla), el icono de fichero si es un fichero grande, el tamaño y una barra con su proporción respecto al foco. Las carpetas con algo dentro MUST tener un botón para entrar; los ficheros, las carpetas vacías y «Otros ficheros», no.
+Cada fila del panel SHALL mostrar el color de su tipo, el nombre (recortado con puntos suspensivos si no cabe, completo para el lector de pantalla), el icono de fichero si es un fichero grande, un candado tras el nombre si está protegido (con el nombre accesible «Protegida»), el tamaño y una barra con su proporción respecto al foco. Las carpetas con algo dentro MUST tener un botón para entrar; los ficheros, las carpetas vacías y «Otros ficheros», no.
 
 #### Scenario: Proporción respecto al foco
 - **WHEN** el foco es `Macintosh HD` (776 GB) y la fila es `Users` (530 GB)
@@ -461,6 +481,14 @@ Cada fila del panel SHALL mostrar el color de su tipo, el nombre (recortado con 
 #### Scenario: Fichero grande en la lista
 - **WHEN** el foco es `Downloads` y contiene `entrevista-completa.mov`
 - **THEN** su fila lleva el icono de fichero y no tiene botón para entrar
+
+#### Scenario: Candado en las protegidas
+- **WHEN** el foco es `Macintosh HD`
+- **THEN** las filas `Users`, `Applications`, `System`, `Library` y `private` llevan el candado tras el nombre, y el nombre recortado nunca lo tapa
+
+#### Scenario: Fichero protegido en Windows 11
+- **WHEN** el foco es `C:` y la lista incluye `pagefile.sys`
+- **THEN** su fila lleva el icono de fichero y el candado
 
 ### Requirement: Lista recortada a 200 filas
 Si el foco tiene más de 200 hijos, el panel SHALL mostrar los 200 mayores y una última fila no interactiva con cuántos quedan y cuánto suman; el número de elementos del título MUST contarlos todos.

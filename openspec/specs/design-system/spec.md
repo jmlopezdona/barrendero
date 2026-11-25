@@ -416,11 +416,15 @@ El componente de fila de carpeta SHALL mostrar una muestra de color tomada de un
 - **THEN** se recorta con puntos suspensivos y el tamaño sigue entero a la derecha
 
 ### Requirement: Variantes de la fila de carpeta
-La fila de carpeta SHALL admitir las variantes de fichero (icono de fichero), atenuada («Otros ficheros»), seleccionada y con foco visible, y MUST reservar el sitio de la casilla y del candado sin mostrarlos mientras no se le pasen.
+La fila de carpeta SHALL admitir las variantes de fichero (icono de fichero), atenuada («Otros ficheros»), seleccionada, con foco visible y protegida (candado de `icon.12` en `text.secondary` tras el nombre, con el nombre accesible recibido), y MUST reservar el sitio de la casilla sin mostrarla mientras no se le pase. El candado no se recorta con el nombre.
 
 #### Scenario: En el catálogo
 - **WHEN** se abre `/catalog` en desarrollo
-- **THEN** la sección «Componentes» muestra la fila normal, seleccionada, con foco, de fichero, atenuada, sin botón de abrir y con nombre largo
+- **THEN** la sección «Componentes» muestra la fila normal, seleccionada, con foco, de fichero, atenuada, protegida, de fichero protegido, sin botón de abrir y con nombre largo protegido
+
+#### Scenario: Nombre largo con candado
+- **WHEN** una fila protegida tiene un nombre que no cabe
+- **THEN** el nombre se recorta con puntos suspensivos y el candado sigue visible entero tras él
 
 ### Requirement: Menú contextual
 El componente de menú contextual SHALL mostrar, sobre `bg.raised` con `border.strong` y `shadow.menu`, una cabecera opcional (nombre, tamaño en monoespaciada y ruta recortada por el centro) y una lista de elementos con icono, texto y atajo opcional, separadores, elementos deshabilitados y elementos opcionales con una badge. MUST tener `role="menu"` con elementos `menuitem` y avisar con callbacks al elegir un elemento y al cerrarse.
