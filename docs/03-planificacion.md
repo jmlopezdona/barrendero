@@ -98,7 +98,7 @@ Los identificadores de change siguen la convención `verbo-objeto` en kebab-case
 
 | # | Change | Capacidad | Cubre | Tamaño |
 |---|---|---|---|---|
-| 1.1 | `add-drive-listing` | `drive-listing` | RF-DRV-1..4 · pantalla Unidades, componentes `DriveCard` y `Skeleton` | S |
+| 1.1 | `add-drive-listing` | `drive-listing` | RF-DRV-1..4 · mesas de estados de Unidades en el canvas, unidades por API nativa (`list_drives`, `drives://changed`, `barrendero-cli drives`), pantalla Unidades, componentes `DriveCard` y `Skeleton`, ruta provisional de análisis | M |
 | 1.2 | `add-scan-engine` | `disk-scan` | RF-SCN-1, 5, 6, 7, 9 · árbol en arena con ficheros grandes, `barrendero-cli scan` y bench | L |
 | 1.3 | `add-scan-progress` | `disk-scan` | RF-SCN-2..4 · pantalla Analizando, cancelar, parciales | M |
 | 1.4 | `add-icicle-explorer` | `folder-explorer` | RF-EXP-1..3, 5, 10 · `get_view`, icicle Canvas, foco, breadcrumbs, leyenda (`Legend`), `Tooltip`, bloques de fichero | L |

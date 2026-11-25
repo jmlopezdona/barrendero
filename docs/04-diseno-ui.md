@@ -127,13 +127,16 @@ Formato numérico según el idioma: `41,2 GB` en español, `41.2 GB` en inglés;
   - `motion.resize = 450ms cubic-bezier(.2,.8,.2,1)` → cambios de tamaño (icicle, barras).
   - `motion.fast = 150ms` → hover y foco.
   - `motion.shimmer = 1600ms` → brillo de la barra de progreso.
+  - `motion.toast = 5000ms` → tiempo visible del aviso de unidad conectada o desconectada.
   - Con «reducir movimiento» activo, las transiciones de tamaño pasan a 0 ms: `--bz-motion-resize-duration` en CSS y `resizeDuration()` en el Canvas.
 - **Áreas de clic**: `target.min` ≥ 44 px (`target.dense` ≥ 36 px en controles secundarios dentro de listas densas).
 - **Tamaños de componentes** (se exportan sin el prefijo `size`: `--bz-icon-14`, `--bz-control-check`…):
-  - `icon.11 · 12 · 14 · 18 · 22`: candado de la badge, quitar de un chip, botón de icono y ruta, toast, aviso.
+  - `icon.11 · 12 · 14 · 18 · 22 · 24`: candado de la badge, quitar de un chip, botón de icono y ruta, toast, aviso, logo de la cabecera.
   - `control.check = 18` (casillas y radios) y `control.chip-remove = 28` (botón de quitar de un chip).
   - `dialog.sm = 520` y `dialog.md = 560`: anchura máxima de los diálogos de vaciar Papelera y de confirmar borrado.
   - `bar.sm = 10` y `bar.md = 14`: alto de la barra simple y de la apilada / de progreso.
+  - `tile.md = 44` (alias de `target.min`): recuadro del icono de la tarjeta de unidad y del logo.
+  - `card.drive-min = 340`: ancho mínimo de la tarjeta de unidad en la rejilla de Unidades.
 - **Indicador de carga**: `motion.spin = 1000ms` (giro del botón en estado cargando; sin giro con «reducir movimiento»).
 
 ### 2.5 Iconos
@@ -157,11 +160,11 @@ Los componentes base viven en `ui/src/lib/components/` (se importan desde `#lib/
 | `Banner` | aviso (permisos), info · acción opcional | Unidades, Analizando | ✅ 0.3 |
 | `StatTile` | etiqueta + valor mono | Analizando | ✅ 0.3 |
 | `Breadcrumbs` | con elemento actual (`aria-current="page"`) | Analizando, Explorador | ✅ 0.3 |
-| `Toast` | éxito con acciones (Deshacer + Vaciar Papelera), éxito simple, error con acción · `role="status"` / `role="alert"`. Cola, posición y tiempo los gestiona la pantalla | Explorador | ✅ 0.3 |
+| `Toast` | éxito con acciones (Deshacer + Vaciar Papelera), éxito simple, error con acción, `info` con icono propio en `text.inverse-muted` (unidad conectada o desconectada, 1.1) · `role="status"` / `role="alert"`. Cola, posición y tiempo los gestiona la pantalla | Explorador, Unidades | ✅ 0.3 · `info` en 1.1 |
 | `Dialog` | modal nativo (`showModal`) · tamaños sm / md · icono de peligro opcional · confirmación de borrado y de vaciar Papelera (contenido en 2.3) | Explorador, Sugerencias | ✅ 0.3 |
 | `Icon` | Lucide con tamaño `icon.*`, decorativo por defecto | Todas | ✅ 0.3 |
-| `DriveCard` | analizada / sin analizar / poco espacio | Unidades | 1.1 `add-drive-listing` |
-| `Skeleton` | filas, tarjetas | Carga inicial | 1.1 `add-drive-listing` |
+| `DriveCard` | sin analizar · analizada (segunda acción) · poco espacio (> 85 %: `usage.warning-fill` y `usage.warning`) · sin respuesta («No responde», sin barra) · nombre largo recortado con puntos suspensivos (completo para el lector de pantalla) · `article` con el nombre como etiqueta, acciones en el snippet `actions` | Unidades | ✅ 1.1 |
+| `Skeleton` | `card` (forma de `DriveCard`) · `row` · brillo `motion.shimmer` entre `bg.raised` y `bg.menu-hover`, sin animación con «reducir movimiento» · `aria-hidden` (la región que lo contiene lleva `aria-busy`) | Unidades (carga inicial) | ✅ 1.1 |
 | `Tooltip` | nombre + tamaño + ruta | Icicle | 1.4 `add-icicle-explorer` |
 | `Legend` | colores por tipo | Explorador | 1.4 `add-icicle-explorer` |
 | `Icicle` (viz) | niveles 2–5 · seleccionado · marcado · «Otros ficheros» (atenuado) · fichero grande (icono de fichero, sin hijos) | Explorador | 1.4 `add-icicle-explorer` |
@@ -198,7 +201,7 @@ Cada pantalla debe diseñarse y probarse en **todos** sus estados, no solo en el
 
 | Pantalla | Estados obligatorios |
 |---|---|
-| Unidades | normal · sin permisos · unidad casi llena · unidad desconectada · solo una unidad · unidad de red lenta |
+| Unidades | normal · cargando · error al listar · sin permisos (3.2) · unidad casi llena · unidad desconectada · solo una unidad · unidad de red que no responde |
 | Analizando | inicio (0 %) · en curso · con avisos de permisos · cancelando · error fatal (unidad desmontada) |
 | Explorador | normal · foco profundo (ruta larga) · nombres muy largos · carpeta con 1 hijo · carpeta con 2.000 hijos pequeños · con ficheros grandes · menú contextual abierto · con marcadas · diálogo abierto (Papelera / definitivo) · borrando · borrado parcial · toast con Deshacer y Vaciar Papelera · diálogo de vaciar Papelera · barra con segmento «En Papelera» · análisis desfasado |
 | Sugerencias | normal · sin sugerencias · todas desmarcadas · herramienta externa no disponible (Docker apagado) |
@@ -217,7 +220,7 @@ Canvas con las 4 pantallas y el Explorador interactivo. Valida el flujo, la jera
 
 ### Nivel 2 · Alta fidelidad en el canvas (en curso)
 
-> **Estado 2026-11-24**: validados el flujo principal, los 8 estados del Explorador (incluida la variante Windows) y la página «Sistema de diseño». Instantánea en [design-hifi/](design-hifi/README.md). Pendiente: estados del resto de pantallas, primer arranque, Ajustes y tema claro.
+> **Estado 2026-11-25**: validados el flujo principal, los 8 estados del Explorador (incluida la variante Windows), la página «Sistema de diseño» y los estados de Unidades (cargando, error al listar, solo una unidad, unidad desconectada y unidad de red que no responde; `add-drive-listing`). Instantánea en [design-hifi/](design-hifi/README.md). Pendiente: estados de Analizando y Sugerencias, primer arranque, Ajustes y tema claro.
 
 En el mismo canvas, una **página por pantalla** con:
 
