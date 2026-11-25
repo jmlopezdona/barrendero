@@ -2,17 +2,44 @@ import { defineConfig, devices } from '@playwright/test';
 
 // E2E tests run in the browser against the simulated backend (design D5): the Tauri WebDriver
 // does not work on macOS, so the real app is checked manually.
+//
+// Two servers: `vite preview` serves the production build (what Tauri ships) and `vite dev`
+// serves the development-only pages such as /catalog (add-design-tokens, D7). The dev server
+// uses port 5174 so it does not clash with a `pnpm dev` already running on 5173.
+const PREVIEW = 'http://localhost:4173';
+const DEV = 'http://localhost:5174';
+
 export default defineConfig({
 	testDir: 'e2e',
 	forbidOnly: !!process.env.CI,
 	retries: process.env.CI ? 1 : 0,
 	reporter: process.env.CI ? 'github' : 'list',
-	use: { baseURL: 'http://localhost:4173' },
-	projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
-	webServer: {
-		command: 'pnpm build && pnpm preview',
-		port: 4173,
-		env: { VITE_BACKEND: 'mock' },
-		reuseExistingServer: !process.env.CI
-	}
+	// Visual references are stored per platform (`-darwin`, `-win32`): fonts render differently.
+	expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.01 } },
+	projects: [
+		{
+			name: 'preview',
+			testMatch: /^(?!.*\.dev\.test\.ts$).*\.test\.ts$/,
+			use: { ...devices['Desktop Chrome'], baseURL: PREVIEW }
+		},
+		{
+			name: 'dev',
+			testMatch: /\.dev\.test\.ts$/,
+			use: { ...devices['Desktop Chrome'], baseURL: DEV }
+		}
+	],
+	webServer: [
+		{
+			command: 'pnpm build && pnpm preview',
+			url: PREVIEW,
+			env: { VITE_BACKEND: 'mock' },
+			reuseExistingServer: !process.env.CI
+		},
+		{
+			command: 'pnpm dev --port 5174',
+			url: DEV,
+			env: { VITE_BACKEND: 'mock' },
+			reuseExistingServer: !process.env.CI
+		}
+	]
 });

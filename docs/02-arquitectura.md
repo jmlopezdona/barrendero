@@ -71,12 +71,18 @@ barrendero/
 │   ├── tauri.conf.json        # ventana, CSP, comandos de build
 │   └── capabilities/          # permisos de Tauri (solo core:default)
 ├── ui/                        # SvelteKit (SPA) + Vite; configuración de Kit en vite.config.ts
-│   ├── src/lib/design/        # tokens + componentes del sistema de diseño
+│   ├── scripts/
+│   │   └── build-tokens.js    # generador de tokens (`pnpm tokens`)
+│   ├── src/lib/design/        # sistema de diseño (ver 04-diseno-ui §2.1)
+│   │   ├── tokens.json        # fuente única de tokens (W3C Design Tokens)
+│   │   ├── tokens.css         # GENERADO: variables --bz-* y clases .bz-type-*
+│   │   ├── tokens.ts          # GENERADO: constantes para el Canvas y resizeDuration()
+│   │   └── global.css         # estilos globales (tema oscuro, foco, .bz-mono)
 │   ├── src/lib/viz/           # icicle (y treemap)
 │   ├── src/lib/ipc/           # interfaz Backend, tauri.ts, mock.ts
 │   │   └── bindings.ts        # GENERADO por tauri-specta (se versiona; no editar a mano)
-│   ├── src/routes/            # pantallas
-│   ├── e2e/                   # pruebas de Playwright (contra el mock)
+│   ├── src/routes/            # pantallas; catalog/ = catálogo del sistema de diseño (solo dev)
+│   ├── e2e/                   # pruebas de Playwright (contra el mock; *.dev.test.ts contra vite dev)
 │   └── fixtures/              # árboles de ejemplo para desarrollar sin backend
 ├── rules/                     # reglas de sugerencias (*.toml)
 ├── docs/

@@ -30,6 +30,8 @@ Instantánea del [canvas «Barrendero — UI/UX»](https://claude.ai/artifact/X3
 
 Tokens (color, tipografía, espaciado, radios, movimiento) y catálogo de componentes con sus variantes: [05-sistema-de-diseno.png](05-sistema-de-diseno.png). Es la referencia visual de los changes `add-design-tokens` y `add-base-components` ([03-planificacion.md](../03-planificacion.md)).
 
+Los tokens de `ui/src/lib/design/tokens.json` cubren **todos** los colores y sombras de `sources/`, también los que no aparecen en la página «Sistema de diseño» (texto de cuerpo, hovers, toast de error, badges…). La prueba `design-coverage.test.ts` falla y nombra el color si una versión nueva del canvas introduce uno sin token. El radio del chip es `999px` (`radius.full`), como en las fuentes.
+
 ## Pendiente para cerrar el nivel 2
 
 Según [04-diseno-ui.md §3](../04-diseno-ui.md), faltan:

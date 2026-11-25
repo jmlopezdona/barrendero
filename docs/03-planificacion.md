@@ -89,8 +89,8 @@ Los identificadores de change siguen la convención `verbo-objeto` en kebab-case
 | # | Change | Capacidad | Cubre | Tamaño |
 |---|---|---|---|---|
 | 0.1 ✅ | `setup-project-skeleton` | — (`--skip-specs`) | Workspace Cargo, `barrendero-core`, `src-tauri`, `ui/` Svelte, lint y tests en macOS + Windows (CI definida pero desactivada), backend simulado vacío | M |
-| 0.2 | `add-design-tokens` | `design-system` | Tokens (color, tipo, espacio, radio, movimiento) y temas; fuentes incluidas | S |
-| 0.3 | `add-base-components` | `design-system` | Botones, checkbox, radio, barras, badge, chip, tarjeta, banner, toast, diálogo, breadcrumbs, catálogo `/catalog` | M |
+| 0.2 | `add-design-tokens` | `design-system` | RF-EXP-3, RF-DEL-9, RNF-6..8 · tokens del tema oscuro (color, tipo, espacio, radio, elevación, movimiento) generados desde `tokens.json`, fuentes incluidas, catálogo `/catalog` de tokens. El tema claro pasa a 3.6 | M |
+| 0.3 | `add-base-components` | `design-system` | Botones, checkbox, radio, barras, badge, chip, tarjeta, banner, toast, diálogo, breadcrumbs y su página en `/catalog` | M |
 
 **Resultado**: app vacía que arranca en ambos SO, con catálogo de componentes revisable.
 
@@ -127,6 +127,7 @@ Los identificadores de change siguen la convención `verbo-objeto` en kebab-case
 | 3.3 | `add-scan-cache` | `scan-cache` | RF-CCH-1, 2, RF-DRV-5 · «Ver último análisis» | M |
 | 3.4 | `add-fs-sync` | `fs-sync` | RF-SYN-1, 2 · vigilancia de cambios externos | M |
 | 3.5 | `add-i18n-english` | — | RNF-9 | S |
+| 3.6 | `add-light-theme` | `design-system` | Tema claro con las mismas claves que el oscuro y seguir la preferencia de apariencia del sistema. Depende de 0.3 y del diseño del tema claro en el canvas | S |
 
 ### Hito 4 · Valor añadido
 
@@ -158,6 +159,7 @@ flowchart LR
   G --> Q[4.2 treemap]
   E --> R[4.3 MFT]
   H --> S[4.4 IA]
+  C --> U[3.6 tema claro]
 ```
 
 **Trabajo en paralelo posible**: 0.2–0.3 (diseño) con 1.2 (motor en Rust); 3.3 con el hito 2; 4.3 en cualquier momento tras 1.2.
