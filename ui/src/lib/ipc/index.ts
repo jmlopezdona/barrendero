@@ -2,7 +2,15 @@ import { createMockBackend } from './mock.ts';
 import { isInsideTauri, selectBackendKind } from './select.ts';
 import type { Backend, BackendKind } from './types.ts';
 
-export type { AppInfo, Backend, BackendKind } from './types.ts';
+export type {
+	AppInfo,
+	Backend,
+	BackendKind,
+	Drive,
+	DriveKind,
+	DriveMedia,
+	DriveSpace
+} from './types.ts';
 
 let backend: Promise<Backend> | undefined;
 

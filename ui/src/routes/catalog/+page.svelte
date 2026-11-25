@@ -51,7 +51,7 @@
 	const shadows = flatten(tokens.shadow, 'shadow');
 	const space = Object.keys(tokens.space).map((k) => `space.${k}`);
 	/** Component sizes (add-base-components, D2): icons, controls, dialogs and bars. */
-	const SIZE_GROUPS = ['icon', 'control', 'dialog', 'bar'] as const;
+	const SIZE_GROUPS = ['icon', 'control', 'dialog', 'bar', 'tile', 'card'] as const;
 	const sizes = SIZE_GROUPS.flatMap((g) =>
 		Object.entries(tokens[g]).map(([k, v]) => ({
 			path: `${g}.${k}`,
@@ -237,6 +237,10 @@
 				<dt class="bz-type-mono-sm">motion.shimmer</dt>
 				<dd class="bz-type-label secondary">
 					{tokens.motion.shimmer.duration} ms · brillo de la barra de progreso
+				</dd>
+				<dt class="bz-type-mono-sm">motion.toast</dt>
+				<dd class="bz-type-label secondary">
+					{tokens.motion.toast.duration} ms · aviso de unidad conectada o desconectada
 				</dd>
 				<dt class="bz-type-mono-sm">reduced-motion</dt>
 				<dd class="bz-type-label secondary">Transiciones de tamaño a 0 ms</dd>

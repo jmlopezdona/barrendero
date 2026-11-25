@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { MOCK_APP_INFO, createMockBackend } from './mock.ts';
+import { describe, expect, it, vi } from 'vitest';
+import { DRIVE_FIXTURES, MOCK_APP_INFO, MOCK_DRIVES_ERROR, createMockBackend } from './mock.ts';
+import type { Drive, DriveKind, DriveMedia } from './types.ts';
 
 describe('mock backend', () => {
 	it('appInfo returns the fixed mock data', async () => {
@@ -11,5 +12,93 @@ describe('mock backend', () => {
 		const info = await createMockBackend().appInfo();
 		info.version = 'changed';
 		expect(MOCK_APP_INFO.version).toBe('0.0.0-mock');
+	});
+});
+
+const KINDS: DriveKind[] = ['internal', 'external', 'removable', 'network'];
+const MEDIA: DriveMedia[] = ['ssd', 'hdd', 'unknown'];
+
+/** JSON fixtures are cast to `Drive[]`; this checks they really match the generated type. */
+function assertDrive(drive: Drive) {
+	const keys = ['id', 'label', 'mountPoint', 'kind', 'media', 'fileSystem', 'isBoot', 'space'];
+	expect(Object.keys(drive).sort()).toEqual(keys.sort());
+	expect(typeof drive.id).toBe('string');
+	expect(drive.id).toBe(drive.mountPoint);
+	expect(drive.label === null || typeof drive.label === 'string').toBe(true);
+	expect(KINDS).toContain(drive.kind);
+	expect(MEDIA).toContain(drive.media);
+	expect(typeof drive.isBoot).toBe('boolean');
+	if (drive.space) {
+		const { totalBytes, usedBytes, availableBytes } = drive.space;
+		expect(usedBytes + availableBytes).toBe(totalBytes);
+	}
+}
+
+describe('drive fixtures', () => {
+	it.each(Object.entries(DRIVE_FIXTURES))('%s matches the Drive type', (_, drives) => {
+		drives.forEach(assertDrive);
+		expect(drives.filter((d) => d.isBoot).length).toBeLessThanOrEqual(1);
+	});
+
+	it('macos and windows reproduce the design data', () => {
+		expect(DRIVE_FIXTURES.macos.map((d) => d.label)).toEqual([
+			'Macintosh HD',
+			'Samsung T7',
+			'Backups'
+		]);
+		expect(DRIVE_FIXTURES.windows.map((d) => d.mountPoint)).toEqual(['C:\\', 'D:\\', 'E:\\']);
+	});
+
+	it('unresponsive has a drive without space', () => {
+		expect(DRIVE_FIXTURES.unresponsive.some((d) => d.space === null)).toBe(true);
+	});
+});
+
+describe('mock drive scenarios', () => {
+	it('defaults to the macOS drives', async () => {
+		const drives = await createMockBackend().listDrives();
+		expect(drives).toEqual(DRIVE_FIXTURES.macos);
+	});
+
+	it.each(['windows', 'single', 'unresponsive', 'long-names', 'empty'])(
+		'%s returns its fixture',
+		async (name) => {
+			expect(await createMockBackend(name).listDrives()).toEqual(DRIVE_FIXTURES[name]);
+		}
+	);
+
+	it('error fails once and then answers', async () => {
+		const backend = createMockBackend('error');
+		await expect(backend.listDrives()).rejects.toThrow(MOCK_DRIVES_ERROR);
+		expect(await backend.listDrives()).toEqual(DRIVE_FIXTURES.macos);
+	});
+
+	it('loading never answers', async () => {
+		const settled = vi.fn();
+		createMockBackend('loading').listDrives().then(settled, settled);
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		expect(settled).not.toHaveBeenCalled();
+	});
+
+	it('returns copies that callers cannot use to mutate the fixtures', async () => {
+		const drives = await createMockBackend().listDrives();
+		drives[0].label = 'changed';
+		expect(DRIVE_FIXTURES.macos[0].label).toBe('Macintosh HD');
+	});
+
+	it('setDrives notifies the listeners until they unsubscribe', async () => {
+		vi.stubGlobal('window', {});
+		const backend = createMockBackend('macos');
+		const listener = vi.fn();
+		const unlisten = await backend.onDrivesChanged(listener);
+
+		window.__barrenderoMock!.setDrives('single');
+		expect(listener).toHaveBeenLastCalledWith(DRIVE_FIXTURES.single);
+		expect(await backend.listDrives()).toEqual(DRIVE_FIXTURES.single);
+
+		unlisten();
+		window.__barrenderoMock!.setDrives([]);
+		expect(listener).toHaveBeenCalledTimes(1);
+		vi.unstubAllGlobals();
 	});
 });
