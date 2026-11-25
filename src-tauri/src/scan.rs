@@ -11,6 +11,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use barrendero_core::children::{self, ChildrenError, ChildrenRequest, FolderChildren};
 use barrendero_core::drives::Drive;
 use barrendero_core::kind::{Classifier, Kind};
+use barrendero_core::protected::{ProtectedNodes, Protector};
 use barrendero_core::scanner::{self, Progress, ScanError, ScanOptions};
 use barrendero_core::tree::{Flags, NodeId, Tree};
 use barrendero_core::view::{self, View, ViewError, ViewRequest};
@@ -228,6 +229,8 @@ pub struct NodeDetail {
     pub kind: Kind,
     pub is_file: bool,
     pub unreadable: bool,
+    /// Barrendero never deletes it (RF-PRT-1).
+    pub protected: bool,
 }
 
 /// The scan that is running.
@@ -247,6 +250,8 @@ pub struct Begun {
     pub id: u32,
     /// Rules for the content type of its folders, kept with its tree.
     classifier: Classifier,
+    /// Rules for the protected paths, resolved against its tree when it ends.
+    protector: Arc<Protector>,
     cancel: Arc<AtomicBool>,
     unmounted: Arc<AtomicBool>,
     discard: Arc<AtomicBool>,
@@ -258,6 +263,7 @@ struct Open {
     id: u32,
     tree: Tree,
     classifier: Classifier,
+    protected: ProtectedNodes,
 }
 
 /// The scan sessions of the app: at most one running, and the tree of the last one.
@@ -270,7 +276,8 @@ pub struct ScanState {
 
 impl ScanState {
     /// Starts a scan of `drive_id`, releasing the tree of the previous one. `classifier` gives
-    /// the content type of its folders (`Classifier::for_scan` of the drive).
+    /// the content type of its folders (`Classifier::for_scan` of the drive) and `protector`
+    /// the paths Barrendero never deletes.
     ///
     /// # Errors
     ///
@@ -279,6 +286,7 @@ impl ScanState {
         &mut self,
         drive_id: &str,
         classifier: Classifier,
+        protector: Arc<Protector>,
     ) -> Result<Begun, StartScanError> {
         if self.running.is_some() {
             return Err(StartScanError::AlreadyRunning);
@@ -288,6 +296,7 @@ impl ScanState {
         let begun = Begun {
             id: self.next_id,
             classifier,
+            protector,
             cancel: Arc::new(AtomicBool::new(false)),
             unmounted: Arc::new(AtomicBool::new(false)),
             discard: Arc::new(AtomicBool::new(false)),
@@ -332,13 +341,15 @@ impl ScanState {
         }
     }
 
-    /// Records the end of scan `begun`, keeping `tree` if there is one.
+    /// Records the end of scan `begun`, keeping `tree` if there is one with its protected nodes
+    /// (design D5 of `add-protected-paths`).
     fn finish(&mut self, begun: &Begun, tree: Option<Tree>) {
         if self.running.as_ref().is_some_and(|r| r.id == begun.id) {
             self.running = None;
         }
         self.last = tree.map(|tree| Open {
             id: begun.id,
+            protected: ProtectedNodes::resolve(&begun.protector, &tree),
             tree,
             classifier: begun.classifier.clone(),
         });
@@ -400,7 +411,12 @@ pub fn view(
         depth,
         min_fraction,
     };
-    Ok(view::view(&open.tree, &open.classifier, &request)?)
+    Ok(view::view(
+        &open.tree,
+        &open.classifier,
+        &open.protected,
+        &request,
+    )?)
 }
 
 /// The details of `node` in the tree of scan `scan_id`.
@@ -423,6 +439,7 @@ pub fn node_detail(state: &ScanState, scan_id: u32, node: NodeId) -> Result<Node
         kind,
         is_file: info.flags.contains(Flags::FILE),
         unreadable: info.flags.contains(Flags::UNREADABLE),
+        protected: open.protected.is_protected(tree, node),
     })
 }
 
@@ -443,6 +460,7 @@ pub fn children(
     Ok(children::children_by_size(
         &open.tree,
         &open.classifier,
+        &open.protected,
         request,
     )?)
 }
@@ -628,11 +646,19 @@ mod tests {
     use barrendero_core::kind::Os;
     use barrendero_core::tree::TreeBuilder;
 
+    use barrendero_core::protected::ProtectedInputs;
+
     use super::*;
 
     /// The rules of this system for a drive that is not the boot one: the root is Documents.
     fn classifier() -> Classifier {
         Classifier::new(Os::current(), None, false)
+    }
+
+    /// The rules of this system with nothing of this machine: only drive roots and system
+    /// folders.
+    fn protector() -> Arc<Protector> {
+        Arc::new(Protector::new(Os::current(), &ProtectedInputs::default()))
     }
 
     fn drive(id: &str) -> Drive {
@@ -651,20 +677,26 @@ mod tests {
     #[test]
     fn a_second_scan_is_refused_while_one_runs() {
         let mut state = ScanState::default();
-        let first = state.begin("/", classifier()).unwrap();
+        let first = state.begin("/", classifier(), protector()).unwrap();
         assert_eq!(
-            state.begin("/Volumes/T7", classifier()).unwrap_err(),
+            state
+                .begin("/Volumes/T7", classifier(), protector())
+                .unwrap_err(),
             StartScanError::AlreadyRunning
         );
         assert!(state.is_running());
         state.finish(&first, None);
-        assert!(state.begin("/Volumes/T7", classifier()).is_ok());
+        assert!(
+            state
+                .begin("/Volumes/T7", classifier(), protector())
+                .is_ok()
+        );
     }
 
     #[test]
     fn cancelling_a_finished_scan_does_nothing() {
         let mut state = ScanState::default();
-        let begun = state.begin("/", classifier()).unwrap();
+        let begun = state.begin("/", classifier(), protector()).unwrap();
         state.finish(&begun, None);
         state.cancel(begun.id);
         assert!(!begun.cancel.load(Ordering::SeqCst));
@@ -681,7 +713,7 @@ mod tests {
         )
         .unwrap();
         let mut state = ScanState::default();
-        let begun = state.begin("/", classifier()).unwrap();
+        let begun = state.begin("/", classifier(), protector()).unwrap();
         state.finish(&begun, Some(tree));
         assert!(state.tree(begun.id).is_some());
         state.close(999);
@@ -701,9 +733,9 @@ mod tests {
         )
         .unwrap();
         let mut state = ScanState::default();
-        let first = state.begin("/", classifier()).unwrap();
+        let first = state.begin("/", classifier(), protector()).unwrap();
         state.finish(&first, Some(tree));
-        let second = state.begin("/", classifier()).unwrap();
+        let second = state.begin("/", classifier(), protector()).unwrap();
         assert!(state.tree(first.id).is_none());
         assert_ne!(first.id, second.id);
     }
@@ -779,7 +811,7 @@ mod tests {
     fn a_scan_sends_started_progress_and_one_finished_message() {
         let dir = sample_dir();
         let state = Mutex::new(ScanState::default());
-        let begun = lock(&state).begin("/", classifier()).unwrap();
+        let begun = lock(&state).begin("/", classifier(), protector()).unwrap();
         let events = run_and_record(&state, &begun, dir.path());
 
         let ScanEvent::Started(started) = &events[0] else {
@@ -830,7 +862,7 @@ mod tests {
     fn a_cancelled_scan_ends_quickly_and_keeps_its_partial_tree() {
         let dir = sample_dir();
         let state = Mutex::new(ScanState::default());
-        let begun = lock(&state).begin("/", classifier()).unwrap();
+        let begun = lock(&state).begin("/", classifier(), protector()).unwrap();
         lock(&state).cancel(begun.id);
         let start = Instant::now();
         let events = run_and_record(&state, &begun, dir.path());
@@ -847,7 +879,9 @@ mod tests {
     fn an_unmounted_drive_fails_and_keeps_no_tree() {
         let dir = sample_dir();
         let state = Mutex::new(ScanState::default());
-        let begun = lock(&state).begin("/Volumes/T7", classifier()).unwrap();
+        let begun = lock(&state)
+            .begin("/Volumes/T7", classifier(), protector())
+            .unwrap();
         lock(&state).check_mounted(&[drive("/")]);
         let events = run_and_record(&state, &begun, dir.path());
         let ScanEvent::Failed(failed) = events.last().unwrap() else {
@@ -863,7 +897,9 @@ mod tests {
     fn a_drive_gone_when_the_walk_ends_fails_as_unmounted() {
         let dir = sample_dir();
         let state = Mutex::new(ScanState::default());
-        let begun = lock(&state).begin("/Volumes/T7", classifier()).unwrap();
+        let begun = lock(&state)
+            .begin("/Volumes/T7", classifier(), protector())
+            .unwrap();
         let events = Mutex::new(Vec::new());
         run_with(&state, &begun, dir.path(), &|| false, &|event| {
             events.lock().unwrap().push(event);
@@ -879,7 +915,9 @@ mod tests {
     #[test]
     fn a_mounted_drive_is_not_stopped() {
         let mut state = ScanState::default();
-        let begun = state.begin("/Volumes/T7", classifier()).unwrap();
+        let begun = state
+            .begin("/Volumes/T7", classifier(), protector())
+            .unwrap();
         state.check_mounted(&[drive("/"), drive("/Volumes/T7")]);
         assert!(!begun.cancel.load(Ordering::SeqCst));
     }
@@ -889,7 +927,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let missing = dir.path().join("gone");
         let state = Mutex::new(ScanState::default());
-        let begun = lock(&state).begin("/", classifier()).unwrap();
+        let begun = lock(&state).begin("/", classifier(), protector()).unwrap();
         let events = run_and_record(&state, &begun, &missing);
         assert_eq!(events.len(), 2);
         let ScanEvent::Failed(failed) = &events[1] else {
@@ -903,7 +941,7 @@ mod tests {
     fn a_scan_closed_while_running_keeps_no_tree() {
         let dir = sample_dir();
         let state = Mutex::new(ScanState::default());
-        let begun = lock(&state).begin("/", classifier()).unwrap();
+        let begun = lock(&state).begin("/", classifier(), protector()).unwrap();
         lock(&state).close(begun.id);
         let events = run_and_record(&state, &begun, dir.path());
         assert!(matches!(events.last(), Some(ScanEvent::Finished(_))));
@@ -926,7 +964,7 @@ mod tests {
     /// Scans `dir` to the end and returns the state, the scan and its messages.
     fn scanned(dir: &Path) -> (Mutex<ScanState>, Begun, Vec<ScanEvent>) {
         let state = Mutex::new(ScanState::default());
-        let begun = lock(&state).begin("/", classifier()).unwrap();
+        let begun = lock(&state).begin("/", classifier(), protector()).unwrap();
         let events = run_and_record(&state, &begun, dir);
         (state, begun, events)
     }
@@ -1010,7 +1048,7 @@ mod tests {
         }
 
         let (state, first, _) = scanned(dir.path());
-        let second = lock(&state).begin("/", classifier()).unwrap();
+        let second = lock(&state).begin("/", classifier(), protector()).unwrap();
         let state = lock(&state);
         // Replaced by a new scan, which is still running.
         assert_eq!(tree_summary(&state, first.id), Err(TreeError::ScanNotOpen));
@@ -1025,7 +1063,9 @@ mod tests {
         builder.add_loose(root, 1_000, 1);
         let film = builder.add_file(root, std::ffi::OsStr::new("film.mov"), 5_000_000_000);
         let mut state = ScanState::default();
-        let begun = state.begin("/Volumes/T7", classifier()).unwrap();
+        let begun = state
+            .begin("/Volumes/T7", classifier(), protector())
+            .unwrap();
         state.finish(&begun, Some(builder.finish(true)));
 
         let missing = NodeId::from_index(10);
@@ -1068,6 +1108,38 @@ mod tests {
     }
 
     #[test]
+    fn protected_nodes_in_the_detail_the_view_and_the_children() {
+        // A Windows tree read with the Windows rules, on any machine.
+        let mut builder = TreeBuilder::new(Path::new(r"C:\"));
+        let root = builder.root();
+        let windows = builder.add_dir(root, std::ffi::OsStr::new("Windows"));
+        let winsxs = builder.add_dir(windows, std::ffi::OsStr::new("WinSxS"));
+        builder.add_loose(winsxs, 9_000_000_000, 10);
+        let games = builder.add_dir(root, std::ffi::OsStr::new("Games"));
+        builder.add_loose(games, 5_000_000_000, 10);
+        let protector = Arc::new(Protector::new(
+            Os::Windows,
+            &ProtectedInputs {
+                system_drive: "C:".to_owned(),
+                ..ProtectedInputs::default()
+            },
+        ));
+        let mut state = ScanState::default();
+        let begun = state.begin(r"C:\", classifier(), protector).unwrap();
+        state.finish(&begun, Some(builder.finish(true)));
+
+        let detail = |node| node_detail(&state, begun.id, node).unwrap().protected;
+        assert!(detail(root) && detail(windows) && detail(winsxs));
+        assert!(!detail(games));
+        let blocks = view(&state, begun.id, root, 3, 0.003).unwrap().nodes;
+        let block = |name: &str| blocks.iter().find(|b| b.name == name).unwrap().protected;
+        assert!(block("WinSxS") && !block("Games"));
+        let list = children(&state, begun.id, root, 200).unwrap().items;
+        let row = |name: &str| list.iter().find(|c| c.name == name).unwrap().protected;
+        assert!(row("Windows") && !row("Games"));
+    }
+
+    #[test]
     fn the_children_of_a_folder_and_their_errors() {
         let dir = sample_dir();
         let (state, begun, _) = scanned(dir.path());
@@ -1099,7 +1171,9 @@ mod tests {
         let developer = builder.add_dir(root, std::ffi::OsStr::new("Developer"));
         let derived = builder.add_dir(developer, std::ffi::OsStr::new("DerivedData"));
         let mut state = ScanState::default();
-        let begun = state.begin("/Users/ana/Library", classifier()).unwrap();
+        let begun = state
+            .begin("/Users/ana/Library", classifier(), protector())
+            .unwrap();
         state.finish(&begun, Some(builder.finish(true)));
         assert_eq!(
             node_path(&state, begun.id, derived).unwrap(),
@@ -1131,7 +1205,7 @@ mod tests {
         let ana = builder.add_dir(users, std::ffi::OsStr::new("ana"));
         let app_data = builder.add_dir(ana, std::ffi::OsStr::new("AppData"));
         let mut state = ScanState::default();
-        let begun = state.begin("C:\\", classifier()).unwrap();
+        let begun = state.begin("C:\\", classifier(), protector()).unwrap();
         state.finish(&begun, Some(builder.finish(true)));
         assert_eq!(
             text(&node_path(&state, begun.id, app_data).unwrap()),

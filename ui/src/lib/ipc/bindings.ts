@@ -124,6 +124,8 @@ export type ChildEntry = {
 	/**  The child has something inside to enter. */
 	hasChildren: boolean,
 	unreadable: boolean,
+	/**  Barrendero never deletes it (RF-PRT-1). */
+	protected: boolean,
 };
 
 export type Crumb = {
@@ -252,6 +254,8 @@ export type NodeDetail = {
 	kind: Kind,
 	isFile: boolean,
 	unreadable: boolean,
+	/**  Barrendero never deletes it (RF-PRT-1). */
+	protected: boolean,
 };
 
 /**  Index of a node in its [`Tree`]. Travels to the UI as a plain number. */
@@ -392,6 +396,8 @@ export type ViewNode_Deserialize = {
 	/**  The node has children in the tree, even if none is visible. */
 	hasChildren: boolean,
 	unreadable: boolean,
+	/**  Barrendero never deletes it (RF-PRT-1). Always `false` for loose files. */
+	protected: boolean,
 	/**  The loose files of the folder above. */
 	other: boolean,
 };
@@ -414,6 +420,8 @@ export type ViewNode_Serialize = {
 	/**  The node has children in the tree, even if none is visible. */
 	hasChildren: boolean,
 	unreadable: boolean,
+	/**  Barrendero never deletes it (RF-PRT-1). Always `false` for loose files. */
+	protected: boolean,
 	/**  The loose files of the folder above. */
 	other: boolean,
 };

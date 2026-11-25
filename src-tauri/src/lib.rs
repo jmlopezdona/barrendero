@@ -2,15 +2,16 @@
 
 pub mod scan;
 
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
 use barrendero_core::AppInfo;
 use barrendero_core::children::FolderChildren;
 use barrendero_core::drives::{self, Drive};
-use barrendero_core::kind::Classifier;
+use barrendero_core::kind::{Classifier, Os};
 use barrendero_core::language::{Language, pick_language};
+use barrendero_core::protected::{ProtectedInputs, Protector, app_dir_of};
 use barrendero_core::tree::NodeId;
 use barrendero_core::view::View;
 use scan::{
@@ -72,6 +73,34 @@ async fn list_drives() -> Result<Vec<Drive>, String> {
         .map_err(|error| error.to_string())
 }
 
+/// The protected paths of this machine (design D2 of `add-protected-paths`): the standard
+/// folders come from Tauri, which on Windows reads the Known Folders, so a Desktop moved to
+/// `OneDrive` is protected where it really is.
+fn protector(app: &tauri::AppHandle) -> Protector {
+    let paths = app.path();
+    let standard_dirs = [
+        paths.desktop_dir(),
+        paths.document_dir(),
+        paths.download_dir(),
+        paths.picture_dir(),
+        paths.audio_dir(),
+        paths.video_dir(),
+        paths.public_dir(),
+    ]
+    .into_iter()
+    .filter_map(Result::ok)
+    .collect();
+    let inputs = ProtectedInputs {
+        home: paths.home_dir().ok(),
+        standard_dirs,
+        app_dir: std::env::current_exe()
+            .ok()
+            .map(|exe| app_dir_of(Os::current(), &exe)),
+        ..ProtectedInputs::from_env()
+    };
+    Protector::new(Os::current(), &inputs)
+}
+
 /// Starts scanning a drive (RF-SCN-2..4). Returns the scan id at once; the scan runs on a thread
 /// of its own and sends its events through `on_event`: `started`, `progress`…, then one
 /// `finished` or `failed`. Rejects with a [`StartScanError`] code if the drive is gone, does not
@@ -90,7 +119,9 @@ async fn start_scan(
         .map_err(|error| unavailable(error.to_string()))?;
     let target = scan::target(&drives, &drive_id)?;
     let classifier = Classifier::for_scan(&target.root, target.is_boot);
-    let begun = scan::lock(&app.state::<Mutex<ScanState>>()).begin(&drive_id, classifier)?;
+    let protector = Arc::new(protector(&app));
+    let begun =
+        scan::lock(&app.state::<Mutex<ScanState>>()).begin(&drive_id, classifier, protector)?;
     let id = begun.id;
     thread::spawn(move || {
         let state = app.state::<Mutex<ScanState>>();
