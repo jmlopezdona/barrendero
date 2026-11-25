@@ -9,7 +9,7 @@ Tras 1.3 la app ya analiza una unidad y guarda su árbol en memoria, pero nadie 
 - **1.4a `add-folder-views`** (este): clasificación por tipo, vistas recortadas, detalle de nodo, comandos IPC, backend simulado con árboles y colores por tipo en «Lo más grande» de Analizando.
 - **1.4b `add-icicle-explorer`**: estados del Explorador en el canvas, icicle en Canvas 2D, foco, migas, `Legend`, `Tooltip`, tarjeta de selección y pantalla Explorador en lugar de la provisional.
 
-Depende de 1.3 `add-scan-progress` (archivado). Desbloquea 1.4b `add-icicle-explorer`.
+Depende de 1.3 `add-scan-progress` y 1.3b `add-i18n-foundation` (archivados): los errores de los comandos nuevos son códigos tipados que la UI traduce, nunca textos en un idioma. Desbloquea 1.4b `add-icicle-explorer`.
 
 Requisitos que cubre (`docs/01-funcional.md` §4.3), en su parte de datos:
 
@@ -45,6 +45,7 @@ Requisitos que cubre (`docs/01-funcional.md` §4.3), en su parte de datos:
 
 ## Fuera de alcance
 
+- **Textos de la UI del Explorador**: los nombres de los tipos («Sistema» / «System»…), el nombre del bloque «Otros ficheros» / «Other files» y los textos de los rechazos entran en los diccionarios (`ui/src/lib/i18n/messages/`) con 1.4b, que es donde se muestran. Aquí el núcleo solo da códigos (`Kind`, `TreeError`) y la marca `other`.
 - **Todo lo visual del Explorador**: icicle en Canvas, animaciones, foco con clic, migas, `Legend`, `Tooltip`, tarjeta de selección, capa accesible, sustituir `/explore/[scanId]` y los estados del Explorador en el canvas: 1.4b `add-icicle-explorer`.
 - **Lista de hijos del foco** (`get_children`), panel lateral, menú contextual, Mostrar en Finder / Explorador, Copiar ruta y navegación con flechas: 1.5 `add-folder-panel`.
 - **Rutas protegidas** en el detalle (candado): 2.1 `add-protected-paths`.
@@ -60,7 +61,7 @@ Requisitos que cubre (`docs/01-funcional.md` §4.3), en su parte de datos:
 ## Impact
 
 - **Código**: `crates/barrendero-core/src/` (módulos nuevos `kind` y `view`), `crates/barrendero-cli/src/` (tipo en `scan`, `bench view`), `src-tauri/src/` (comandos nuevos en `lib.rs`, `scan.rs`), `ui/src/lib/ipc/` (`types.ts`, `tauri.ts`, `mock.ts` y un `mock-tree.ts` nuevo), `ui/src/routes/scan/[id]/` (color de las barras), `ui/fixtures/trees/` y `ui/fixtures/scan/`.
-- **IPC**: comandos nuevos `get_tree_summary`, `get_view`, `get_node`; tipos `TreeSummary`, `View`, `ViewNode`, `NodeDetail`, `Kind`; `ScanFolder.kind`.
+- **IPC**: comandos nuevos `get_tree_summary`, `get_view`, `get_node`; tipos `TreeSummary`, `View`, `ViewNode`, `NodeDetail`, `Kind` y `TreeError` (motivo de rechazo como código); `ScanFolder.kind`.
 - **Dependencias**: ninguna nueva prevista.
 - **Pruebas**: `cargo test` (clasificación por SO, vista: invariantes de posición y ancho, recorte, «Otros ficheros», ficheros grandes, profundidad 2–5; comandos con análisis cerrado o nodo inexistente), `proptest` sobre vistas de árboles aleatorios, `bench view`, vitest (mock: vistas que cumplen el mismo contrato, fixtures que encajan con los tipos), Playwright (captura de Analizando con colores por tipo).
 - **Docs**: `01-funcional` (RF-EXP-1, RF-EXP-3, RF-SCN-3), `02-arquitectura` §4.2/§5.1/§6/§7, `03-planificacion` (división de 1.4 en 1.4a y 1.4b), `04-diseno-ui` §2.6, `design-hifi/` (mesa 2 de Analizando), `README.md` (ver «Impacto en docs/» del design).

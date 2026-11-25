@@ -64,18 +64,18 @@ Dado un análisis abierto, una carpeta como foco y una profundidad de 2 a 5 nive
 
 #### Scenario: Profundidad fuera de rango
 - **WHEN** se pide una vista con profundidad 1 o 6
-- **THEN** la petición se rechaza con un mensaje y no se devuelve ninguna vista
+- **THEN** la petición se rechaza con el motivo «profundidad no válida» y no se devuelve ninguna vista
 
 #### Scenario: Foco en un fichero
 - **WHEN** se pide una vista cuyo foco es un fichero grande
-- **THEN** la petición se rechaza con el mensaje «No es una carpeta»
+- **THEN** la petición se rechaza con el motivo «no es una carpeta»
 
 ### Requirement: Recorte de bloques pequeños
 Los bloques más estrechos que la fracción mínima pedida SHALL omitirse junto con sus descendientes. La fracción no puede ser menor que el 0,3 % del foco, de modo que una vista con 5 niveles nunca supera los 1.400 bloques, tenga el árbol los nodos que tenga.
 
 #### Scenario: Fracción demasiado pequeña
 - **WHEN** se pide una vista con una fracción mínima del 0,1 %
-- **THEN** la petición se rechaza con un mensaje y no se devuelve ninguna vista
+- **THEN** la petición se rechaza con el motivo «fracción no válida» y no se devuelve ninguna vista
 
 #### Scenario: Carpeta con 2.000 hijos pequeños
 - **WHEN** el foco tiene 2.000 subcarpetas de igual tamaño
@@ -86,7 +86,7 @@ Los bloques más estrechos que la fracción mínima pedida SHALL omitirse junto 
 - **THEN** la vista tiene como mucho 1.400 bloques
 
 ### Requirement: Bloque «Otros ficheros»
-Bajo cada carpeta de la vista, los ficheros sueltos que no llegan al umbral de fichero grande SHALL aparecer como un bloque «Otros ficheros», ordenado por tamaño con sus hermanos y sujeto al mismo recorte. Este bloque no es un nodo: no tiene identificador, hijos ni detalle, no puede ser foco y su tipo es el de su carpeta.
+Bajo cada carpeta de la vista, los ficheros sueltos que no llegan al umbral de fichero grande SHALL aparecer como un bloque «Otros ficheros», ordenado por tamaño con sus hermanos y sujeto al mismo recorte. Este bloque no es un nodo: no tiene identificador, hijos ni detalle, no puede ser foco y su tipo es el de su carpeta. El sistema lo marca como tal sin darle nombre, y la interfaz lo nombra en el idioma activo («Otros ficheros» / «Other files»).
 
 #### Scenario: Descargas con ficheros sueltos
 - **WHEN** `~/Downloads` (48,3 GB) tiene 307 MB en ficheros sueltos y es el foco
@@ -144,19 +144,19 @@ Cada vista SHALL indicar la versión del árbol con la que se calculó, la misma
 - **THEN** las dos indican la misma versión
 
 ### Requirement: Análisis cerrado o nodo inexistente
-Las peticiones de resumen, vista o detalle SHALL rechazarse con un mensaje para el usuario si el análisis ya no está abierto (cerrado, sustituido por otro o todavía en curso) o si el nodo no existe en su árbol.
+Las peticiones de resumen, vista o detalle SHALL rechazarse si el análisis ya no está abierto (cerrado, sustituido por otro o todavía en curso) o si el nodo no existe en su árbol. El motivo MUST comunicarse como un código, no como un texto en un idioma concreto, para que la interfaz lo explique en el idioma activo.
 
 #### Scenario: Análisis cerrado
 - **WHEN** se pide una vista de un análisis después de cerrarlo
-- **THEN** la petición se rechaza con «El análisis ya no está abierto»
+- **THEN** la petición se rechaza con el motivo «análisis no abierto»
 
 #### Scenario: Análisis en curso
 - **WHEN** se pide el resumen de un análisis que todavía no ha terminado
-- **THEN** la petición se rechaza con «El análisis ya no está abierto»
+- **THEN** la petición se rechaza con el motivo «análisis no abierto»
 
 #### Scenario: Nodo inexistente
 - **WHEN** se pide el detalle de un identificador mayor que el número de nodos del árbol
-- **THEN** la petición se rechaza con «La carpeta no existe en este análisis»
+- **THEN** la petición se rechaza con el motivo «nodo inexistente»
 
 ### Requirement: Vista rápida con árboles enormes
 Calcular una vista SHALL tardar menos de 16 ms (un fotograma) en un árbol de 5 millones de nodos, en el MacBook y en el PC con Windows 11 de referencia, para que la navegación del icicle pueda ir a 60 fps (RNF-2).

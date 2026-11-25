@@ -4,7 +4,7 @@
 
 - **Árbol** (1.2, `crates/barrendero-core/src/tree.rs`): arena de `Node` de 40 bytes con índices `u32`, hijos en lista enlazada **ya ordenados de mayor a menor**, un hijo siempre con índice mayor que su padre. `Tree::node(id)` deriva «Otros ficheros» (`own_bytes`, `own_files`) como total − Σ hijos, recorriendo todos los hijos. Banderas `FILE`, `UNREADABLE`, `LOSSY_NAME`. `generation()` existe pero no cambia hasta el hito 2. No hay tipo de contenido en `Node`, y no debe haberlo (RNF-3, 40 bytes).
 - **Sesión** (1.3, `src-tauri/src/scan.rs`): `ScanState` guarda el árbol del último análisis terminado (completo o parcial) hasta `close_scan` o el siguiente; `ScanState::tree(id)` ya existe «para 1.4» y devuelve `None` si el análisis sigue en curso, se cerró o fue sustituido. `ScanEvent::Progress.largest` es `Vec<ScanFolder { path, bytes }>`. `start_scan` conoce la `Drive` (con `isBoot`).
-- **Errores de comando**: un `Result<T, String>` se rechaza en la UI con el mensaje, que ya va en español (p. ej. «Ya hay un análisis en curso»).
+- **Errores de comando** (1.3b `add-i18n-foundation`): los motivos que la UI explica al usuario viajan como códigos tipados (`StartScanError`, `#[serde(tag = "code")]`) y la UI los traduce con su diccionario; el backend no envía textos en ningún idioma. `String` solo para detalles técnicos del SO.
 - **UI**: `Backend` (`ui/src/lib/ipc/types.ts`) con `tauri.ts` y `mock.ts`; el mock de análisis (`mock-scan.ts`) lee `ui/fixtures/scan/*.json`, cuyo `largest` no lleva tipo. `SizeRow` recibe el color como nombre de token (`usage.used` hoy). `/explore/[scanId]` es la pantalla provisional de 1.3 y sigue igual en este change.
 - **Diseño**: el canvas (`docs/design-hifi/sources/Explorer.dc.html`) asigna tipos a mano (`k:'cache'` en `~/Library`, `k:'dev'` en `Development`, `.nuget`, `source`, `npm-cache`…), los hereda a los hijos y recorta los bloques de ancho ≤ 0,3 %. Es la referencia de las reglas y del fixture del mock.
 
@@ -68,9 +68,10 @@ pub fn view(tree: &Tree, classifier: &Classifier, req: &ViewRequest) -> Result<V
 
 - **Recorrido**: primero el tipo del foco, subiendo a la raíz y aplicando `Classifier::child` de arriba abajo (O(profundidad)); de paso salen los `ancestors`. Después, **por niveles** (cola), cada carpeta coloca a sus hijos a partir de su `offset`, de mayor a menor; como los hijos ya están ordenados, en cuanto uno queda por debajo de `min_fraction` se deja de colocar (todos los siguientes son menores) y se calcula «Otros ficheros» con `own_bytes`, que se inserta en su posición por tamaño. Los bloques omitidos dejan su hueco (la carpeta no se reparte entre los visibles), como en el canvas.
 - **Orden de `nodes`**: por nivel y, dentro del nivel, por `offset`. Es el que necesita el icicle para buscar el bloque bajo el puntero con una búsqueda binaria por fila (02-arquitectura §6, paso 4).
-- **Cota**: con `min_fraction ≥ 0,003`, cada nivel tiene como mucho 333 bloques: con 5 niveles, 1 + 4 × 333 = 1.333 < 1.400. `ViewError::{Depth, Fraction, NotAFolder, NoSuchNode}` con sus mensajes.
-- **Foco en fichero**: `NotAFolder` («No es una carpeta»). En 1.4b un clic en un fichero lo selecciona sin cambiar el foco.
+- **Cota**: con `min_fraction ≥ 0,003`, cada nivel tiene como mucho 333 bloques: con 5 niveles, 1 + 4 × 333 = 1.333 < 1.400. `ViewError::{Depth, Fraction, NotAFolder, NoSuchNode}`, sin mensajes: D3 los convierte en códigos.
+- **Foco en fichero**: `NotAFolder`. En 1.4b un clic en un fichero lo selecciona sin cambiar el foco.
 - **`has_children`**: el nodo tiene algún hijo en el árbol, aunque ninguno sea visible; «Otros ficheros», los ficheros y las carpetas sin permiso, `false`. El icicle lo usa para decidir si un clic entra.
+- **«Otros ficheros»**: `name` vacío y `other: true`. El núcleo no pone nombres para el usuario; la UI lo nombra en el idioma activo («Otros ficheros» / «Other files», en 1.4b).
 - **Nombre de la raíz**: el del árbol (la ruta analizada, `/` o `C:\`); la UI lo sustituye por el nombre de la unidad, como hacen las migas del diseño.
 - **Alternativas descartadas**: devolver la vista anidada (la UI tendría que aplanarla para dibujar y buscar); calcular posiciones en la UI con los tamaños (02-arquitectura §6 decide que llegan calculadas, y el treemap usará otra disposición con los mismos nodos: se añadirá entonces un campo o una petición, no se rompe esta); repartir el hueco de lo omitido entre los visibles (falsea proporciones).
 
@@ -82,7 +83,12 @@ pub fn view(tree: &Tree, classifier: &Classifier, req: &ViewRequest) -> Result<V
 | `get_view` | `scan_id`, `focus`, `depth`, `min_fraction` | `View` (D2) |
 | `get_node` | `scan_id`, `node` | `NodeDetail { id, name, path, bytes, files, dirs, kind, isFile, unreadable }` |
 
-- Todos toman el cerrojo de `ScanState`, buscan `tree(scan_id)` y rechazan con **«El análisis ya no está abierto»** si no hay árbol (cerrado, sustituido o en curso) y con **«La carpeta no existe en este análisis»** si el id no existe. Los errores de petición (`Depth`, `Fraction`, `NotAFolder`) se rechazan con su mensaje. Las funciones son puras sobre `&ScanState` y se prueban sin Tauri.
+- Todos toman el cerrojo de `ScanState`, buscan `tree(scan_id)` y rechazan con un **`TreeError`**, un código como `StartScanError` (`#[serde(tag = "code", rename_all = "camelCase")]`):
+  - `scanNotOpen`: no hay árbol (cerrado, sustituido o en curso);
+  - `noSuchNode`: el id no existe en el árbol;
+  - `invalidDepth`, `invalidFraction` y `notAFolder`: los `ViewError` de la petición.
+
+  La UI escribe el texto con su diccionario (1.4b). Las funciones son puras sobre `&ScanState` y se prueban sin Tauri.
 - **Clasificador**: `ScanState` guarda junto al árbol el `Classifier` creado en `begin` con `for_scan(root, drive.is_boot)`; así la raíz de `Macintosh HD` o `C:\` es Sistema y la de un disco externo, Documentos.
 - **Tipo en el avance**: `progress_event` añade `kind` a cada `ScanFolder` con `Classifier::of_path` (6 rutas cada 100 ms, despreciable). El recorrido no cambia.
 - **Serialización**: `u64` con `#[specta(type = specta_typescript::Number)]` como en 1.3; los `f64` (`offset`, `width`, `min_fraction`) también se anotan como `Number`, porque specta los exportaría como `number | null`. `NodeId` viaja como `number`.
@@ -99,7 +105,7 @@ pub fn view(tree: &Tree, classifier: &Classifier, req: &ViewRequest) -> Result<V
 - `ui/src/lib/ipc/mock-tree.ts` convierte el fixture en una arena (ids por recorrido en preorden, para que el padre tenga id menor, como en Rust) y calcula la vista con el **mismo algoritmo y la misma cota** que D2. El tipo viene del fixture: el mock no duplica las reglas de D1.
 - **Asociación**: cuando un análisis simulado termina (o se para), su árbol es `macos` para los escenarios de macOS y `windows` para `windows`; `?tree=<nombre>` lo cambia. El mock recorta el árbol a lo recorrido en un análisis parcial solo en el resumen (`complete: false`), no en las vistas: basta para las pantallas. `mock.test.ts` comprueba que los totales del `finished` de cada escenario coinciden con la raíz de su árbol.
 - Las carpetas de `largest` en `ui/fixtures/scan/*.json` ganan su `kind`.
-- **Pruebas del contrato** (vitest), las mismas propiedades que en Rust: el foco en el nivel 0 con ancho 1; hijos contiguos, de mayor a menor, dentro de su padre; ningún bloque por debajo de la fracción; ≤ 1.400 bloques; «Otros ficheros» sin id; los rechazos de D3 con los mismos mensajes.
+- **Pruebas del contrato** (vitest), las mismas propiedades que en Rust: el foco en el nivel 0 con ancho 1; hijos contiguos, de mayor a menor, dentro de su padre; ningún bloque por debajo de la fracción; ≤ 1.400 bloques; «Otros ficheros» sin id ni nombre; los rechazos de D3 con los mismos códigos (`{ code: 'scanNotOpen' }`…).
 
 ### D5 · Rendimiento (RNF-2) y `bench view`
 
@@ -111,7 +117,7 @@ pub fn view(tree: &Tree, classifier: &Classifier, req: &ViewRequest) -> Result<V
 ### D6 · «Lo más grande» de Analizando con colores por tipo
 
 - La pantalla pasa `color={\`kind.${folder.kind}\`}` a `SizeRow` en lugar de `usage.used`. Sin componentes nuevos ni tokens nuevos (`kind.*` existen desde 0.2).
-- **Canvas**: en `Scan.dc.html` (página «Flujo principal», mesa 2) las barras vuelven a `kind.*` con los tipos de D1 (`~/Library/Developer` Desarrollo, `~/Movies/Final Cut Library` Multimedia, `/System/Library` Sistema, `~/Library/Application Support` Cachés, `~/Development/…` Desarrollo, `~/Library/Caches` Cachés); también en las mesas 2.2, 2.4 y 2.6, que muestran la lista. Se reexportan `02-analizando.png`, `02.2-avisos.png`, `02.4-cancelando.png` y `02.6-windows.png` con el método de `docs/design-hifi/README.md` y se actualizan las capturas de Playwright de `scan.test.ts`.
+- **Canvas**: en `Scan.dc.html` (página «Flujo principal», mesa 2) las barras vuelven a `kind.*` con los tipos de D1 (`~/Library/Developer` Desarrollo, `~/Movies/Final Cut Library` Multimedia, `/System/Library` Sistema, `~/Library/Application Support` Cachés, `~/Development/…` Desarrollo, `~/Library/Caches` Cachés); también en las mesas 2.2, 2.4 y 2.6, que muestran la lista. Se reexportan `02-analizando.png`, `02.2-avisos.png`, `02.4-cancelando.png` y `02.6-windows.png` con el método de `docs/design-hifi/README.md` y se actualizan las capturas de Playwright de `scan.test.ts` y la captura en inglés `en-scan-running` de `i18n.test.ts`.
 
 ## Risks / Trade-offs
 
