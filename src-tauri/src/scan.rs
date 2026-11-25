@@ -11,12 +11,20 @@ use barrendero_core::scanner::{self, Progress, ScanError, ScanOptions};
 use barrendero_core::tree::Tree;
 use serde::{Deserialize, Serialize};
 
-/// Message sent when a scan is refused because another one is running.
-pub const ALREADY_RUNNING: &str = "Ya hay un análisis en curso";
-/// Message sent when the drive to scan is no longer mounted.
-pub const DRIVE_GONE: &str = "La unidad ya no está conectada";
-/// Message sent when the drive did not report its space in time.
-pub const DRIVE_UNRESPONSIVE: &str = "La unidad no responde";
+/// Why `start_scan` refused to start a scan. A code, not a text: the UI says it in the active
+/// language (add-i18n-foundation, D6).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(tag = "code", rename_all = "camelCase")]
+pub enum StartScanError {
+    /// Another scan is running.
+    AlreadyRunning,
+    /// The drive to scan is no longer mounted.
+    DriveGone,
+    /// The drive did not report its space in time.
+    DriveUnresponsive,
+    /// The drives could not be listed. `detail` is the OS's technical message, untranslated.
+    DrivesUnavailable { detail: String },
+}
 
 /// Everything a scan sends through its channel, in order: one `started`, any number of
 /// `progress`, and one `finished` or `failed`, then nothing else.
@@ -137,10 +145,10 @@ impl ScanState {
     ///
     /// # Errors
     ///
-    /// [`ALREADY_RUNNING`] while another scan is running.
-    pub fn begin(&mut self, drive_id: &str) -> Result<Begun, String> {
+    /// [`StartScanError::AlreadyRunning`] while another scan is running.
+    pub fn begin(&mut self, drive_id: &str) -> Result<Begun, StartScanError> {
         if self.running.is_some() {
-            return Err(ALREADY_RUNNING.to_owned());
+            return Err(StartScanError::AlreadyRunning);
         }
         self.last = None;
         self.next_id += 1;
@@ -221,16 +229,17 @@ pub fn drive_still_mounted(drives: &[Drive], id: &str) -> bool {
 ///
 /// # Errors
 ///
-/// [`DRIVE_GONE`] if `drive_id` is not listed; [`DRIVE_UNRESPONSIVE`] if it has no space.
-pub fn target(drives: &[Drive], drive_id: &str) -> Result<(PathBuf, u64), String> {
+/// [`StartScanError::DriveGone`] if `drive_id` is not listed;
+/// [`StartScanError::DriveUnresponsive`] if it has no space.
+pub fn target(drives: &[Drive], drive_id: &str) -> Result<(PathBuf, u64), StartScanError> {
     let drive = drives
         .iter()
         .find(|d| d.id == drive_id)
-        .ok_or_else(|| DRIVE_GONE.to_owned())?;
+        .ok_or(StartScanError::DriveGone)?;
     let space = drive
         .space
         .as_ref()
-        .ok_or_else(|| DRIVE_UNRESPONSIVE.to_owned())?;
+        .ok_or(StartScanError::DriveUnresponsive)?;
     Ok((PathBuf::from(&drive.mount_point), space.used_bytes))
 }
 
@@ -364,7 +373,10 @@ mod tests {
     fn a_second_scan_is_refused_while_one_runs() {
         let mut state = ScanState::default();
         let first = state.begin("/").unwrap();
-        assert_eq!(state.begin("/Volumes/T7").unwrap_err(), ALREADY_RUNNING);
+        assert_eq!(
+            state.begin("/Volumes/T7").unwrap_err(),
+            StartScanError::AlreadyRunning
+        );
         assert!(state.is_running());
         state.finish(first.id, None);
         assert!(state.begin("/Volumes/T7").is_ok());
@@ -428,9 +440,12 @@ mod tests {
         );
         assert_eq!(
             target(&drives, "/Volumes/NAS").unwrap_err(),
-            DRIVE_UNRESPONSIVE
+            StartScanError::DriveUnresponsive
         );
-        assert_eq!(target(&drives, "E:\\").unwrap_err(), DRIVE_GONE);
+        assert_eq!(
+            target(&drives, "E:\\").unwrap_err(),
+            StartScanError::DriveGone
+        );
     }
 
     #[test]

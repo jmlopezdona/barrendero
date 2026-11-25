@@ -9,7 +9,8 @@ use std::time::Duration;
 
 use barrendero_core::AppInfo;
 use barrendero_core::drives::{self, Drive};
-use scan::{ScanEvent, ScanState};
+use barrendero_core::language::{Language, pick_language};
+use scan::{ScanEvent, ScanState, StartScanError};
 use serde::{Deserialize, Serialize};
 use tauri::Manager;
 use tauri::ipc::Channel;
@@ -26,6 +27,34 @@ fn app_info() -> AppInfo {
     barrendero_core::app_info()
 }
 
+/// Environment variable that forces the interface language in debug builds (`es` or `en`).
+/// Release builds ignore it.
+#[cfg(debug_assertions)]
+pub const LANGUAGE_OVERRIDE_VAR: &str = "BARRENDERO_LANG";
+
+/// The language forced by [`LANGUAGE_OVERRIDE_VAR`], if its value is a supported one.
+#[cfg(debug_assertions)]
+fn language_override(value: Option<&str>) -> Option<Language> {
+    match value?.trim() {
+        "es" => Some(Language::Es),
+        "en" => Some(Language::En),
+        _ => None,
+    }
+}
+
+/// The interface language (RNF-9): the first of the OS's preferred languages that is Spanish or
+/// English, or English. Debug builds honour `BARRENDERO_LANG` (add-i18n-foundation, D5).
+#[tauri::command]
+#[specta::specta]
+fn get_language() -> Language {
+    #[cfg(debug_assertions)]
+    if let Some(forced) = language_override(std::env::var(LANGUAGE_OVERRIDE_VAR).ok().as_deref()) {
+        return forced;
+    }
+    let preferred: Vec<String> = sys_locale::get_locales().collect();
+    pick_language(preferred.iter().map(String::as_str))
+}
+
 /// Mounted drives with the space the OS reports (RF-DRV-1, 2). Runs off the main thread: a
 /// network drive may take up to the probe timeout (2 s) to answer.
 #[tauri::command]
@@ -39,19 +68,20 @@ async fn list_drives() -> Result<Vec<Drive>, String> {
 
 /// Starts scanning a drive (RF-SCN-2..4). Returns the scan id at once; the scan runs on a thread
 /// of its own and sends its events through `on_event`: `started`, `progress`…, then one
-/// `finished` or `failed`. Rejects if the drive is gone, does not respond, or another scan is
-/// running.
+/// `finished` or `failed`. Rejects with a [`StartScanError`] code if the drive is gone, does not
+/// respond, or another scan is running.
 #[tauri::command]
 #[specta::specta]
 async fn start_scan(
     app: tauri::AppHandle,
     drive_id: String,
     on_event: Channel<ScanEvent>,
-) -> Result<u32, String> {
+) -> Result<u32, StartScanError> {
+    let unavailable = |detail: String| StartScanError::DrivesUnavailable { detail };
     let drives = tauri::async_runtime::spawn_blocking(drives::list_drives)
         .await
-        .map_err(|error| error.to_string())?
-        .map_err(|error| error.to_string())?;
+        .map_err(|error| unavailable(error.to_string()))?
+        .map_err(|error| unavailable(error.to_string()))?;
     let (root, used): (PathBuf, u64) = scan::target(&drives, &drive_id)?;
     let begun = scan::lock(&app.state::<Mutex<ScanState>>()).begin(&drive_id)?;
     let id = begun.id;
@@ -131,6 +161,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
     Builder::<tauri::Wry>::new()
         .commands(collect_commands![
             app_info,
+            get_language,
             list_drives,
             start_scan,
             cancel_scan,
@@ -205,6 +236,32 @@ mod tests {
             is_boot: id == "/",
             space: Some(drives::model::space(100, available)),
         }
+    }
+
+    #[test]
+    #[cfg(debug_assertions)]
+    fn the_override_accepts_only_supported_languages() {
+        assert_eq!(language_override(Some("es")), Some(Language::Es));
+        assert_eq!(language_override(Some("en")), Some(Language::En));
+        assert_eq!(language_override(Some(" en ")), Some(Language::En));
+        assert_eq!(language_override(Some("de")), None);
+        assert_eq!(language_override(Some("")), None);
+        assert_eq!(language_override(None), None);
+    }
+
+    #[test]
+    fn start_scan_errors_are_codes() {
+        let json = |error: &StartScanError| serde_json::to_value(error).unwrap();
+        assert_eq!(
+            json(&StartScanError::AlreadyRunning),
+            serde_json::json!({ "code": "alreadyRunning" })
+        );
+        assert_eq!(
+            json(&StartScanError::DrivesUnavailable {
+                detail: "denied".to_owned()
+            }),
+            serde_json::json!({ "code": "drivesUnavailable", "detail": "denied" })
+        );
     }
 
     #[test]

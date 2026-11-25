@@ -9,6 +9,11 @@ export const commands = {
 	/**  Diagnostic command: application name, version and platform. */
 	appInfo: (options?: InvokeOptions) => __TAURI_INVOKE<AppInfo_Serialize>("app_info", undefined, options),
 	/**
+	 *  The interface language (RNF-9): the first of the OS's preferred languages that is Spanish or
+	 *  English, or English. Debug builds honour `BARRENDERO_LANG` (add-i18n-foundation, D5).
+	 */
+	getLanguage: (options?: InvokeOptions) => __TAURI_INVOKE<Language>("get_language", undefined, options),
+	/**
 	 *  Mounted drives with the space the OS reports (RF-DRV-1, 2). Runs off the main thread: a
 	 *  network drive may take up to the probe timeout (2 s) to answer.
 	 */
@@ -16,8 +21,8 @@ export const commands = {
 	/**
 	 *  Starts scanning a drive (RF-SCN-2..4). Returns the scan id at once; the scan runs on a thread
 	 *  of its own and sends its events through `on_event`: `started`, `progress`…, then one
-	 *  `finished` or `failed`. Rejects if the drive is gone, does not respond, or another scan is
-	 *  running.
+	 *  `finished` or `failed`. Rejects with a [`StartScanError`] code if the drive is gone, does not
+	 *  respond, or another scan is running.
 	 */
 	startScan: (driveId: string, onEvent: Channel<ScanEvent>, options?: InvokeOptions) => __TAURI_INVOKE<number>("start_scan", { driveId, onEvent }, options),
 	/**
@@ -147,6 +152,9 @@ export type DrivesChanged_Deserialize = Drive_Deserialize[];
  */
 export type DrivesChanged_Serialize = Drive_Serialize[];
 
+/**  A language the interface is available in. */
+export type Language = "es" | "en";
+
 /**
  *  Everything a scan sends through its channel, in order: one `started`, any number of
  *  `progress`, and one `finished` or `failed`, then nothing else.
@@ -210,6 +218,20 @@ export type ScanStarted = {
 	/**  Used space the OS reported when the scan started, base of the percentage. */
 	usedBytes: number,
 };
+
+/**
+ *  Why `start_scan` refused to start a scan. A code, not a text: the UI says it in the active
+ *  language (add-i18n-foundation, D6).
+ */
+export type StartScanError = 
+/**  Another scan is running. */
+{ code: "alreadyRunning" } | 
+/**  The drive to scan is no longer mounted. */
+{ code: "driveGone" } | 
+/**  The drive did not report its space in time. */
+{ code: "driveUnresponsive" } | 
+/**  The drives could not be listed. `detail` is the OS's technical message, untranslated. */
+{ code: "drivesUnavailable"; detail: string };
 
 /* Tauri Specta runtime */
 type EventEmit<T> = [T] extends [null] ? () => Promise<void> : (payload: T) => Promise<void>;

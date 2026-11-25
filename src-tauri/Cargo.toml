@@ -22,6 +22,8 @@ specta = { workspace = true }
 specta-typescript = { workspace = true }
 tauri = { workspace = true }
 tauri-specta = { workspace = true }
+# The OS's preferred interface languages, most preferred first (add-i18n-foundation, D5).
+sys-locale = "0.3"
 
 [lints]
 workspace = true
