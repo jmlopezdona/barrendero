@@ -14,6 +14,14 @@ path = "src/main.rs"
 [dependencies]
 barrendero-core = { workspace = true }
 clap = { workspace = true }
+# Ctrl+C cancels a scan and prints what was counted.
+ctrlc = "3"
+# `bench scan` creates its synthetic tree in parallel, inside a temporary folder.
+rayon = "1"
+tempfile = "3"
+
+[dev-dependencies]
+tempfile = "3"
 
 [lints]
 workspace = true

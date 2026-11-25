@@ -1,0 +1,149 @@
+//! `barrendero-cli scan`: scans a folder (read-only) and prints a summary.
+
+use std::io::Write;
+use std::path::Path;
+use std::process::ExitCode;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Instant;
+
+use barrendero_core::drives;
+use barrendero_core::scanner::{self, Progress, ScanOptions};
+use barrendero_core::tree::{Flags, NodeId, Tree};
+
+use crate::gb;
+
+/// Set by Ctrl+C; a second Ctrl+C quits at once.
+static CANCEL: AtomicBool = AtomicBool::new(false);
+
+/// How many large files and unreadable folders to print.
+const LIST_LIMIT: usize = 20;
+
+pub fn run(path: &Path, threshold: u64, top: usize, depth: usize) -> ExitCode {
+    let _ = ctrlc::set_handler(|| {
+        if CANCEL.swap(true, Ordering::SeqCst) {
+            std::process::exit(130);
+        }
+    });
+
+    let start = Instant::now();
+    let progress = |p: &Progress| {
+        if !p.done {
+            let mut stderr = std::io::stderr().lock();
+            let _ = write!(
+                stderr,
+                "\r\x1b[2K{} · {} files · {} folders · {}",
+                gb(p.bytes),
+                p.files,
+                p.dirs,
+                p.current_path.display()
+            );
+            let _ = stderr.flush();
+        }
+    };
+    let options = ScanOptions {
+        large_file_threshold: threshold,
+    };
+    let result = scanner::scan(path, &options, &progress, &CANCEL);
+    eprint!("\r\x1b[2K");
+    let elapsed = start.elapsed().as_secs_f64();
+
+    match result {
+        Ok(tree) => {
+            print_summary(&tree, path, elapsed, threshold);
+            print_largest(&tree, tree.root(), top, depth, 1);
+            print_large_files(&tree, threshold);
+            print_unreadable(&tree);
+            ExitCode::SUCCESS
+        }
+        Err(error) => {
+            eprintln!("error: {error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+#[allow(clippy::cast_precision_loss)]
+fn print_summary(tree: &Tree, path: &Path, elapsed: f64, threshold: u64) {
+    let root = tree.node(tree.root());
+    println!("Scanned {}", path.display());
+    if !tree.is_complete() {
+        println!("INCOMPLETE: cancelled, partial results");
+    }
+    println!(
+        "Total {} in {} files and {} folders ({} nodes, large files from {})",
+        gb(root.total_bytes),
+        root.files,
+        root.dirs,
+        tree.len(),
+        gb(threshold)
+    );
+    println!(
+        "{elapsed:.2} s, {:.0} files/s, tree {:.1} MB in memory",
+        f64::from(root.files) / elapsed.max(1e-9),
+        tree.heap_bytes() as f64 / 1e6
+    );
+    if let Ok(list) = drives::list_drives()
+        && let Some(drive) = list.iter().find(|d| Path::new(&d.mount_point) == path)
+        && let Some(space) = drive.space
+    {
+        println!(
+            "The OS reports {} used on {}",
+            gb(space.used_bytes),
+            drive.label.as_deref().unwrap_or(&drive.mount_point)
+        );
+    }
+}
+
+/// The largest folders and large files, `top` per level, `depth` levels down.
+fn print_largest(tree: &Tree, id: NodeId, top: usize, depth: usize, level: usize) {
+    if level > depth {
+        return;
+    }
+    if level == 1 {
+        println!("\nLargest:");
+    }
+    for child in tree.children(id).take(top) {
+        let info = tree.node(child);
+        let marker = if info.flags.contains(Flags::FILE) {
+            " (file)"
+        } else if info.flags.contains(Flags::UNREADABLE) {
+            " (unreadable)"
+        } else {
+            ""
+        };
+        println!(
+            "{}{:>10}  {}{marker}",
+            "  ".repeat(level),
+            gb(info.total_bytes),
+            info.name
+        );
+        print_largest(tree, child, top, depth, level + 1);
+    }
+}
+
+fn print_large_files(tree: &Tree, threshold: u64) {
+    let mut files: Vec<NodeId> = (0..tree.len())
+        .map(NodeId::from_index)
+        .filter(|&id| tree.node(id).flags.contains(Flags::FILE))
+        .collect();
+    files.sort_by_key(|&id| std::cmp::Reverse(tree.node(id).total_bytes));
+    println!("\nLarge files (≥ {}): {}", gb(threshold), files.len());
+    for &id in files.iter().take(LIST_LIMIT) {
+        println!(
+            "  {:>10}  {}",
+            gb(tree.node(id).total_bytes),
+            tree.path(id).display()
+        );
+    }
+}
+
+fn print_unreadable(tree: &Tree) {
+    let unreadable = tree.unreadable();
+    println!("\nUnreadable folders: {}", unreadable.len());
+    for &id in unreadable.iter().take(LIST_LIMIT) {
+        println!("  {}", tree.path(id).display());
+    }
+    if unreadable.len() > LIST_LIMIT {
+        println!("  … and {} more", unreadable.len() - LIST_LIMIT);
+    }
+}

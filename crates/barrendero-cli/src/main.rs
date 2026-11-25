@@ -1,5 +1,9 @@
-//! Debugging CLI for Barrendero. More subcommands (`scan`, `dump`, `bench`) arrive with later changes.
+//! Debugging CLI for Barrendero. More subcommands (`dump`) arrive with later changes.
 
+mod bench;
+mod scan;
+
+use std::path::PathBuf;
 use std::process::ExitCode;
 
 use barrendero_core::drives::{self, Drive, Probe};
@@ -22,6 +26,24 @@ enum Command {
         #[arg(long)]
         raw: bool,
     },
+    /// Scan a folder (read-only) and print its size on disk, its largest folders and files,
+    /// and the folders that could not be read. Ctrl+C cancels and prints what was counted.
+    Scan {
+        /// Folder to scan, e.g. `/` or `C:\`.
+        path: PathBuf,
+        /// Files at least this big (bytes on disk) are listed as large files.
+        #[arg(long, default_value_t = barrendero_core::scanner::DEFAULT_LARGE_FILE_THRESHOLD)]
+        threshold: u64,
+        /// Largest folders to print per level.
+        #[arg(long, default_value_t = 10)]
+        top: usize,
+        /// Levels of folders to print below the root.
+        #[arg(long, default_value_t = 2)]
+        depth: usize,
+    },
+    /// Measure the scan (RNF-1) and the memory of the tree (RNF-3).
+    #[command(subcommand)]
+    Bench(bench::Bench),
 }
 
 fn main() -> ExitCode {
@@ -32,6 +54,13 @@ fn main() -> ExitCode {
             println!("{} {} ({}/{})", info.name, info.version, info.os, info.arch);
             ExitCode::SUCCESS
         }
+        Command::Scan {
+            path,
+            threshold,
+            top,
+            depth,
+        } => scan::run(&path, threshold, top, depth),
+        Command::Bench(bench) => bench::run(&bench),
         Command::Drives { raw } => {
             let result = if raw {
                 drives::list_volumes().map(|volumes| volumes.iter().for_each(print_volume))
@@ -51,7 +80,7 @@ fn main() -> ExitCode {
 
 /// Decimal gigabytes, as Finder and Explorer show them.
 #[allow(clippy::cast_precision_loss)]
-fn gb(bytes: u64) -> String {
+pub(crate) fn gb(bytes: u64) -> String {
     format!("{:.1} GB", bytes as f64 / 1e9)
 }
 
