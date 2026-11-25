@@ -98,7 +98,7 @@ a{color:#F5B544}a:hover{color:#FFD27A}
                   <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; flex: 0 0 auto;">{{t.size}}</span>
                 </div>
                 <div style="height: 6px; border-radius: 4px; background: #2A2E36;">
-                  <div style="height: 100%; width: {{t.pct}}%; border-radius: 4px; background: #5B9BF8;"></div>
+                  <div style="height: 100%; width: {{t.pct}}%; border-radius: 4px; background: {{t.color}};"></div>
                 </div>
               </li>
             </sc-for>
@@ -161,22 +161,24 @@ class Component extends DCLogic {
     const cancelling = scenario === 'cancelling';
     const failed = scenario === 'unmounted';
     const warnings = scenario === 'warnings' || scenario === 'list' || cancelling || (win && !start);
+    // Colours of the content types (tokens kind.*), the same as the Explorer's blocks.
+    const KC = { sys: '#8A919C', docs: '#E879A6', cache: '#F08A3C', dev: '#5B9BF8', media: '#A78BFA', apps: '#34C3B0' };
     const rawTop = win ? [
-      { path: 'C:\\Users\\jomalopez\\AppData\\Local', size: '48,2 GB', g: 48.2 },
-      { path: 'C:\\Program Files\\Steam\\steamapps\\common', size: '41,7 GB', g: 41.7 },
-      { path: 'C:\\Windows\\WinSxS', size: '12,4 GB', g: 12.4 },
-      { path: 'C:\\Users\\jomalopez\\Videos', size: '9,8 GB', g: 9.8 },
-      { path: 'C:\\Windows\\System32', size: '6,1 GB', g: 6.1 },
-      { path: 'C:\\ProgramData\\Package Cache', size: '3,2 GB', g: 3.2 }
+      { path: 'C:\\Users\\jomalopez\\AppData\\Local', size: '48,2 GB', g: 48.2, k: 'cache' },
+      { path: 'C:\\Program Files\\Steam\\steamapps\\common', size: '41,7 GB', g: 41.7, k: 'apps' },
+      { path: 'C:\\Windows\\WinSxS', size: '12,4 GB', g: 12.4, k: 'sys' },
+      { path: 'C:\\Users\\jomalopez\\Videos', size: '9,8 GB', g: 9.8, k: 'media' },
+      { path: 'C:\\Windows\\System32', size: '6,1 GB', g: 6.1, k: 'sys' },
+      { path: 'C:\\ProgramData\\Package Cache', size: '3,2 GB', g: 3.2, k: 'sys' }
     ] : [
-      { path: '~/Library/Developer', size: '78,7 GB', g: 78.7 },
-      { path: '~/Movies/Final Cut Library', size: '71,4 GB', g: 71.4 },
-      { path: '/System/Library', size: '63,8 GB', g: 63.8 },
-      { path: '~/Library/Application Support', size: '45,0 GB', g: 45.0 },
-      { path: '~/Development/personal/ml-experiments', size: '29,9 GB', g: 29.9 },
-      { path: '~/Library/Caches', size: '29,4 GB', g: 29.4 }
+      { path: '~/Library/Developer', size: '78,7 GB', g: 78.7, k: 'dev' },
+      { path: '~/Movies/Final Cut Library', size: '71,4 GB', g: 71.4, k: 'media' },
+      { path: '/System/Library', size: '63,8 GB', g: 63.8, k: 'sys' },
+      { path: '~/Library/Application Support', size: '45,0 GB', g: 45.0, k: 'cache' },
+      { path: '~/Development/personal/ml-experiments', size: '29,9 GB', g: 29.9, k: 'dev' },
+      { path: '~/Library/Caches', size: '29,4 GB', g: 29.4, k: 'cache' }
     ];
-    const top = rawTop.map((t) => ({ ...t, pct: ((t.g / rawTop[0].g) * 100).toFixed(1) }));
+    const top = rawTop.map((t) => ({ ...t, color: KC[t.k], pct: ((t.g / rawTop[0].g) * 100).toFixed(1) }));
     const path = win
       ? 'C:\\Users\\jomalopez\\AppData\\Local\\Packages\\Microsoft.WindowsTerminal_8wekyb3d8bbwe\\LocalCache'
       : '/Users/jomalopez/Library/Developer/CoreSimulator/Devices/4F1C2B7E-93A0-4D5C-8E61-0B2F7A9C1D34/data/Containers';

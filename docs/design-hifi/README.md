@@ -42,7 +42,9 @@ Añadidos en `add-scan-progress` (canvas versiones 12 y 13; en la 13, el «Cance
 | 2.5 | Error: unidad desmontada | RF-SCN-4 | ![](02.5-desmontada.png) |
 | 2.6 | Windows 11 | RNF-8 | ![](02.6-windows.png) |
 
-En la versión 12, la mesa 2 (`02-analizando.png`, reexportada) cambia en tres cosas: las barras de «Lo más grande encontrado hasta ahora» son de un solo color (`usage.used`) hasta que exista la clasificación por tipo, que las pintará con `kind.*` en 1.4 `add-icicle-explorer`; el aviso de carpetas sin permiso pasa a la mesa 2.2; y `/System` pasa a `/System/Library`, porque la lista muestra la subcarpeta en lugar de su carpeta cuando las dos están entre las más grandes (spec `disk-scan`).
+En la versión 12, la mesa 2 (`02-analizando.png`, reexportada) cambia en tres cosas: las barras de «Lo más grande encontrado hasta ahora» eran de un solo color (`usage.used`) hasta que existiera la clasificación por tipo; el aviso de carpetas sin permiso pasa a la mesa 2.2; y `/System` pasa a `/System/Library`, porque la lista muestra la subcarpeta en lugar de su carpeta cuando las dos están entre las más grandes (spec `disk-scan`).
+
+En la versión 14 (`add-folder-views`), las barras de «Lo más grande encontrado hasta ahora» usan el color del tipo de cada carpeta (`kind.*`, según las reglas de clasificación del núcleo: `~/Library/Developer` Desarrollo, `~/Movies/Final Cut Library` Multimedia, `/System/Library` Sistema, `~/Library/Application Support` y `~/Library/Caches` Cachés…; en Windows, `AppData\Local` Cachés, `steamapps\common` Aplicaciones, `WinSxS` Sistema, `Videos` Multimedia). Se reexportaron `02-analizando.png`, `02.2-avisos.png`, `02.4-cancelando.png` y `02.6-windows.png`.
 
 ## Explorador · estados
 
@@ -73,9 +75,9 @@ Según [04-diseno-ui.md §3](../04-diseno-ui.md), faltan:
 
 ## Ficheros fuente
 
-`sources/` contiene los `.dc.html` y el `canvas.json` exactos del canvas (versión 13: desde `add-scan-progress`, la página «Analizando · estados»; versión 11: desde `add-drive-listing`, la página «Unidades · estados»; versión 10: desde `add-base-components`, `DesignSystem`, `Explorer` y `Sugerencias` fijan `color-scheme: dark`, así que las casillas y los radios sin marcar se ven en su variante oscura, como en la app).
+`sources/` contiene los `.dc.html` y el `canvas.json` exactos del canvas (versión 14: desde `add-folder-views`, `Scan` con los colores por tipo; versión 13: desde `add-scan-progress`, la página «Analizando · estados»; versión 11: desde `add-drive-listing`, la página «Unidades · estados»; versión 10: desde `add-base-components`, `DesignSystem`, `Explorer` y `Sugerencias` fijan `color-scheme: dark`, así que las casillas y los radios sin marcar se ven en su variante oscura, como en la app).
 
-**Cómo se regeneran las capturas** sin el editor del canvas (así se hizo en `add-base-components` con `03-explorador.png`, `03.1`–`03.8`, `04-sugerencias-*.png` y `05-sistema-de-diseno.png`, en `add-drive-listing` con `01-unidades-*.png` y `01.1`–`01.5`, y en `add-scan-progress` con `02-analizando.png` y `02.1`–`02.6`; para `01-unidades-windows.png`, un envoltorio local `<dc-import name="Main" platform="Windows">`):
+**Cómo se regeneran las capturas** sin el editor del canvas (así se hizo en `add-base-components` con `03-explorador.png`, `03.1`–`03.8`, `04-sugerencias-*.png` y `05-sistema-de-diseno.png`, en `add-drive-listing` con `01-unidades-*.png` y `01.1`–`01.5`, en `add-scan-progress` con `02-analizando.png` y `02.1`–`02.6`, y en `add-folder-views` con `02-analizando.png`, `02.2`, `02.4` y `02.6`; para `01-unidades-windows.png`, un envoltorio local `<dc-import name="Main" platform="Windows">`):
 1. Servir en local los `.dc.html` de `sources/` junto con el runtime del canvas (`artifact-type/dc-runtime.js` del artefacto) guardado como `support.js`.
-2. Abrir cada artboard con Playwright (Chromium) al tamaño de su entrada en `canvas.json`, con `deviceScaleFactor: 2`.
+2. Abrir cada artboard con Playwright (Chromium) al tamaño de su entrada en `canvas.json`, con `deviceScaleFactor: 2`, y esperar a `document.fonts.ready`. Una mesa sin cambios (p. ej. `02.1-inicio.png`) sirve de control: debe salir idéntica píxel a píxel.
 3. Para las variantes por propiedades (p. ej. Sugerencias en Windows), crear en local un envoltorio `<dc-import name="Sugerencias" platform="Windows">`, como los `Explorer*.dc.html`. Los datos de ejemplo cuadran entre pantallas: en macOS, 776 GB en uso + 6,8 GB en la Papelera = 212 GB libres; en Windows, 44,5 GB libres. Sirven como base para los fixtures del backend simulado ([04-diseno-ui.md §4, nivel 3](../04-diseno-ui.md)).
