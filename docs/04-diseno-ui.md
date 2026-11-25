@@ -139,7 +139,8 @@ Formato numérico según el idioma: `41,2 GB` y `1.284.311` en español, `41.2 G
   - `card.drive-min = 340`: ancho mínimo de la tarjeta de unidad en la rejilla de Unidades.
   - `icicle.row-0` … `icicle.row-4 = 48, 76, 66, 58, 52`: alto de cada fila del icicle (la 4 solo con profundidad 5); `icicle.gap = 3` (alias de `stroke.3`): separación entre bloques y filas; `icicle.label-min = 64`: ancho mínimo para dibujar nombre y tamaño de un bloque; `icicle.pad-min = 40`: ancho mínimo para darle relleno (1.4b).
   - `tooltip.max = 360`: ancho máximo del tooltip; `crumb.max = 320`: ancho máximo de un nivel de la ruta de navegación, que se recorta con «…» (1.4b).
-  - `opacity.other = 0.55` (número, `--bz-opacity-other`): bloque «Otros ficheros» del icicle (1.4b).
+  - `opacity.other = 0.55` (número, `--bz-opacity-other`): bloque «Otros ficheros» del icicle (1.4b) y su fila en la lista (1.5).
+  - `menu.width = 290`: ancho del menú contextual; `row.bar = 4` (alias de `space.4`): barra de proporción de una fila; `row.swatch = 9`: muestra de color de una fila; `shadow.row-focus`: foco de teclado de una fila (anillo interior de 2 px en `focus.ring`) (1.5).
 - **Indicador de carga**: `motion.spin = 1000ms` (giro del botón en estado cargando; sin giro con «reducir movimiento»).
 
 ### 2.5 Iconos
@@ -174,12 +175,14 @@ Los componentes base viven en `ui/src/lib/components/` (se importan desde `#lib/
 | `Tooltip` | nombre + tamaño mono + ruta recortada por el centro (completa en el `title`) · `role="tooltip"`, sin puntero · debajo del bloque, alineado con el puntero y reflejado a la izquierda o arriba si no cabe (`placeTooltip`, pura) · `bg.raised`, `border.strong`, `shadow.menu`, `tooltip.max` | Icicle | ✅ 1.4b |
 | `Legend` | muestras de color de un token (`kind.*`), decorativas · elemento opcional con el icono de fichero («Fichero ≥ 1 GB») · lista con nombre accesible | Explorador | ✅ 1.4b |
 | `Icicle` (viz, `lib/viz/icicle/`) | niveles 2–5 (la UI usa 4) · seleccionado (anillo `focus.ring`) · puntero encima (`brightness(1.12)`) · «Otros ficheros» (`opacity.other`) · fichero grande (icono de fichero y borde `overlay.block-edge`, sin hijos) · foco que no es la raíz con «↑ » · animación entre vistas con `motion.resize` · capa accesible de botones con tabindex itinerante · marcado (hito 2) | Explorador | ✅ 1.4b (marcado en 2.2) |
-| `FolderRow` | color, nombre, tamaño, barra %, candado, checkbox, abrir | Explorador | 1.5 `add-folder-panel` |
-| `ContextMenu` | elementos con atajo, separador, elemento deshabilitado, elemento opcional (IA) | Icicle, lista | 1.5 `add-folder-panel` |
+| `FolderRow` | muestra de color de un token, nombre recortado (completo en el `title`), tamaño mono y barra con la proporción del foco · seleccionada (`bg.raised`, nombre en semibold) · foco visible (`shadow.row-focus`) · atenuada («Otros ficheros») · fichero (icono a la derecha) · botón de entrar opcional (`IconButton` fuera del orden de tabulación; Intro hace lo mismo) · `option` de un `listbox` con tabindex que da la pantalla · huecos `leading` (casilla, 2.2) y `trailing` (candado, 2.1) | Explorador | ✅ 1.5 (casilla en 2.2, candado en 2.1) |
+| `ContextMenu` | cabecera opcional (nombre, tamaño, ruta recortada por el centro) · elementos con icono, atajo opcional, badge opcional (IA) · separador · deshabilitado · `role="menu"`, foco en el primer elemento habilitado, ↑/↓ (saltando separadores y deshabilitados), Inicio, Fin, Intro o Espacio, Esc / Tab / clic fuera cierran · reflejado si no cabe (`placeMenu`, pura) | Icicle, lista | ✅ 1.5 |
 | `Treemap` (viz, hito 4) | mismos estados que `Icicle` | Explorador | 4.x |
 | `ViewToggle` (hito 4) | Icicle / Treemap | Explorador | 4.x |
 
 > **Explorador en 1.4b** (decisión del usuario): la columna derecha del Explorador tiene solo la tarjeta de selección; el panel con la lista de hijos (`FolderRow`) llega con 1.5. La profundidad del icicle es 4 hasta que exista una pantalla de Ajustes (el núcleo acepta de 2 a 5).
+>
+> **Explorador en 1.5**: bajo la tarjeta, el panel «Dentro de …» con la lista de hijos del foco (hasta 200 filas y un pie con el resto; la lista se desplaza dentro del panel y la pantalla ocupa el alto de la ventana, sin scroll de página) y, fuera de la raíz, el botón «Subir a …» en su cabecera, sin casillas ni candados (llegan con 2.2 y 2.1); el menú contextual tiene «Mostrar en Finder / el Explorador» y «Copiar ruta», sin «Marcar para borrar» (2.2) ni «¿Qué es esto?» (4.4) ni atajos; los resultados se cuentan en un `Toast` abajo a la izquierda. Mesas 3.19–3.27.
 
 Notas de implementación:
 
@@ -191,6 +194,8 @@ Notas de implementación:
 - Contraste AA en todos los textos, incluidos los grises de 11–13 px.
 - Foco visible: anillo blanco de 2 px (dentro del bloque en el icicle).
 - Icicle manejable con teclado (1.4b): un único punto de Tab que lleva al bloque seleccionado; ←/→ hermanos de la misma fila, ↓ primer hijo, ↑ bloque de arriba, Intro entra en una carpeta con algo dentro, Retroceso sube el foco. Espacio (marcar) llega con 2.2. Cada bloque se anuncia con su nombre, su tamaño y si es un fichero, «Otros ficheros» o una carpeta sin permiso; el cambio de foco se anuncia («Mostrando Users»).
+- Lista de hijos manejable con teclado (1.5): el botón «Subir a …» de la cabecera del panel es un punto de Tab propio; la lista es otro único punto de Tab (la fila seleccionada o la primera); ↑/↓ mueven la selección, Inicio y Fin van a la primera y a la última, Intro entra en una carpeta con algo dentro y Retroceso sube. Cada fila se anuncia como su bloque.
+- Menú contextual (1.5): clic derecho, Mayús+F10 o la tecla de menú en un bloque o en una fila; el foco va al primer elemento, ↑/↓ e Intro, y Esc lo cierra y devuelve el foco a donde estaba.
 - El icicle tiene un **equivalente en lista** (el panel lateral) y una capa de botones accesibles por encima del Canvas.
 - Los diálogos (`Dialog`, `<dialog>` nativo con `showModal()`) dejan inerte el resto de la página, ponen el foco en el elemento indicado (en las confirmaciones, «Cancelar») o en el primero, lo atrapan con Tab / Mayús+Tab, se cierran con Esc y devuelven el foco a quien los abrió. **Un clic en el velo no los cierra**, para que una confirmación de borrado no se pierda por accidente.
 
@@ -245,6 +250,13 @@ Glosario (un término nuevo se añade aquí antes de usarlo):
 | % del disco | % of disk | Tarjeta de selección («78,0 % del disco · Sistema») |
 | Analizado hace 2 min | Scanned 2 min ago | |
 | Mapa de carpetas | Folder map | Nombre accesible del icicle |
+| Dentro de Users · 5 elementos | Inside Users · 5 items | Panel con la lista de hijos del foco (1.5) |
+| y 1.800 más | and 1,800 more | Pie del panel cuando la lista se recorta a 200 filas |
+| No hay nada dentro | Nothing inside | Panel de una carpeta vacía |
+| Entrar en Users | Open Users | Botón de entrar de una fila (nombre accesible) |
+| Subir a Users | Up to Users | Botón de la cabecera del panel para subir un nivel |
+| Copiar ruta · Ruta copiada | Copy path · Path copied | Menú contextual y su aviso |
+| Ya no está en el disco | It’s no longer on the disk | Aviso de error: se movió o borró desde fuera tras el análisis |
 
 ## 3. Pantallas y estados
 
@@ -271,7 +283,7 @@ Canvas con las 4 pantallas y el Explorador interactivo. Valida el flujo, la jera
 
 ### Nivel 2 · Alta fidelidad en el canvas (en curso)
 
-> **Estado 2026-11-25**: validados el flujo principal, los 8 estados del Explorador (incluida la variante Windows), la página «Sistema de diseño» y los estados de Unidades (cargando, error al listar, solo una unidad, unidad desconectada y unidad de red que no responde; `add-drive-listing`) y los de Analizando (inicio, avisos de permisos y su lista, cancelando, unidad desmontada y variante Windows; `add-scan-progress`, canvas versión 12) y los del Explorador de 1.4b (normal, nombres largos, foco profundo, un hijo, 2.000 hijos, tooltip, cargando, parcial, sin análisis y Windows; mesas 3.9–3.18, `add-icicle-explorer`, canvas versión 17). Instantánea en [design-hifi/](design-hifi/README.md). Pendiente: estados de Sugerencias, primer arranque, Ajustes y tema claro.
+> **Estado 2026-11-25**: validados el flujo principal, los 8 estados del Explorador (incluida la variante Windows), la página «Sistema de diseño» y los estados de Unidades (cargando, error al listar, solo una unidad, unidad desconectada y unidad de red que no responde; `add-drive-listing`) y los de Analizando (inicio, avisos de permisos y su lista, cancelando, unidad desmontada y variante Windows; `add-scan-progress`, canvas versión 12) y los del Explorador de 1.4b (normal, nombres largos, foco profundo, un hijo, 2.000 hijos, tooltip, cargando, parcial, sin análisis y Windows; mesas 3.9–3.18, `add-icicle-explorer`, canvas versión 17) y de 1.5 (panel, menú de un bloque y de una fila, 2.000 hijos en la lista, nombres largos, ruta copiada, ya no está en el disco, carpeta vacía y Windows; mesas 3.19–3.27, `add-folder-panel`, canvas versiones 18 y 19). Instantánea en [design-hifi/](design-hifi/README.md). Pendiente: estados de Sugerencias, primer arranque, Ajustes y tema claro.
 
 En el mismo canvas, una **página por pantalla** con:
 
