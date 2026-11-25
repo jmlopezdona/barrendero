@@ -22,7 +22,7 @@ App de escritorio para **macOS** y **Windows 11** que muestra, de arriba abajo, 
 | Requisitos, arquitectura y planificación | ✅ [docs/](docs/README.md) |
 | Diseño de alta fidelidad del flujo principal y sistema de diseño | ✅ [docs/design-hifi/](docs/design-hifi/README.md) |
 | OpenSpec configurado | ✅ [openspec/](openspec/config.yaml) |
-| Hito 0 · Esqueleto del proyecto | ⏳ En curso (0.1 `setup-project-skeleton` ✅ · 0.2 `add-design-tokens` ✅ · 0.3 `add-base-components` en curso: componentes base en `/catalog`) |
+| Hito 0 · Esqueleto del proyecto | ✅ Hecho (0.1 `setup-project-skeleton` · 0.2 `add-design-tokens` · 0.3 `add-base-components`: componentes base en `/catalog`) |
 | Hito 1 · MVP de solo lectura | — |
 | Hito 2 · Borrado seguro (v0.1) | — |
 
