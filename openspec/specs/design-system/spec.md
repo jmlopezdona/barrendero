@@ -424,7 +424,7 @@ El componente de fila de carpeta SHALL mostrar una muestra de color de un token,
 - **THEN** se recorta con puntos suspensivos y el tamaño sigue entero a la derecha
 
 ### Requirement: Variantes de la fila de carpeta
-La fila de carpeta SHALL admitir las variantes de carpeta, de fichero, atenuada («Otros ficheros», sin icono pero con su hueco reservado), seleccionada, con foco visible, protegida (candado de `icon.12` en `text.secondary` tras el nombre, con el nombre accesible recibido, que no se recorta con el nombre) y marcada (nombre tachado), y MUST reservar el sitio de la casilla aunque no se le pase. La casilla que recibe en ese sitio queda fuera de la opción de la lista: activarla MUST NOT avisar de selección ni de apertura de la fila.
+La fila de carpeta SHALL admitir las variantes de carpeta, de fichero, atenuada («Otros ficheros», sin icono pero con su hueco reservado), seleccionada, con foco visible, protegida (candado de `icon.12` en `text.secondary` tras el nombre, con el nombre accesible recibido, que no se recorta con el nombre) y marcada (nombre tachado), y MUST reservar el sitio de la casilla aunque no se le pase.
 
 #### Scenario: En el catálogo
 - **WHEN** se abre `/catalog` en desarrollo
@@ -442,8 +442,15 @@ La fila de carpeta SHALL admitir las variantes de carpeta, de fichero, atenuada 
 - **WHEN** se hace clic en la casilla de una fila de carpeta que se puede abrir
 - **THEN** la casilla cambia de estado y la fila no avisa de apertura ni de selección
 
+### Requirement: Casilla de la fila de carpeta
+La casilla que recibe la fila de carpeta SHALL quedar fuera de la opción de la lista: activarla MUST avisar solo del cambio de la casilla, nunca de selección ni de apertura de la fila.
+
+#### Scenario: Casilla de una fila de fichero
+- **WHEN** se hace clic en la casilla de una fila de fichero
+- **THEN** la fila avisa de que la casilla cambia y no avisa de selección
+
 ### Requirement: Menú contextual
-El componente de menú contextual SHALL mostrar, sobre `bg.raised` con `border.strong` y `shadow.menu`, una cabecera opcional (nombre, tamaño en monoespaciada y ruta recortada por el centro) y una lista de elementos con icono, texto y atajo opcional, separadores, elementos deshabilitados con un motivo opcional en una línea bajo su texto (`text.secondary`) y elementos opcionales con una badge. MUST tener `role="menu"` con elementos `menuitem` y avisar con callbacks al elegir un elemento y al cerrarse; el motivo MUST formar parte del nombre accesible del elemento deshabilitado.
+El componente de menú contextual SHALL mostrar, sobre `bg.raised` con `border.strong` y `shadow.menu`, una cabecera opcional (nombre, tamaño en monoespaciada y ruta recortada por el centro) y una lista de elementos con icono, texto y atajo opcional, separadores, elementos deshabilitados con un motivo opcional en una línea bajo su texto (`text.secondary`) y elementos opcionales con una badge.
 
 #### Scenario: En el catálogo
 - **WHEN** se abre `/catalog` en desarrollo
@@ -452,6 +459,17 @@ El componente de menú contextual SHALL mostrar, sobre `bg.raised` con `border.s
 #### Scenario: Motivo de un elemento deshabilitado
 - **WHEN** el menú tiene «Marcar para borrar» deshabilitado con el motivo «Protegida: no se puede borrar»
 - **THEN** el motivo se lee bajo el texto del elemento y el lector de pantalla anuncia los dos
+
+### Requirement: Semántica del menú contextual
+El menú contextual SHALL tener `role="menu"` con elementos `menuitem` y avisar con callbacks al elegir un elemento y al cerrarse. El motivo de un elemento deshabilitado MUST formar parte de su nombre accesible.
+
+#### Scenario: Elegir un elemento
+- **WHEN** el usuario elige «Copiar ruta» con un clic
+- **THEN** el menú avisa con el id de ese elemento
+
+#### Scenario: Nombre accesible con el motivo
+- **WHEN** «Marcar para borrar» está deshabilitado con el motivo «Protegida: no se puede borrar»
+- **THEN** su nombre accesible es «Marcar para borrar. Protegida: no se puede borrar»
 
 ### Requirement: Teclado y colocación del menú contextual
 Al abrirse, el menú contextual SHALL poner el foco en el primer elemento habilitado, moverse con ↑/↓ (saltando separadores y deshabilitados), Inicio y Fin, activar con Intro o Espacio y cerrarse con Esc, Tab o un clic fuera. MUST colocarse en el punto dado, reflejándose en cada eje para quedar entero dentro de los límites indicados.

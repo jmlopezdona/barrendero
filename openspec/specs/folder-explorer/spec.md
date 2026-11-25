@@ -256,7 +256,7 @@ Los bloques de fichero grande SHALL distinguirse de las carpetas con un icono de
 - **THEN** se ve un bloque atenuado «Otros ficheros» de 307 MB tras sus hermanos mayores
 
 ### Requirement: Tarjeta de selección
-El Explorador SHALL mostrar, en la columna junto al icicle y encima del panel con la lista de hijos, una tarjeta con el elemento seleccionado (en el icicle o en la lista): color de su tipo, nombre, ruta completa (recortada si no cabe, completa para el lector de pantalla), tamaño, porcentaje que supone del disco, nombre del tipo, si es un fichero grande, la badge «Fichero» (RF-EXP-4 en su parte de selección) y, si está protegido, un candado con «Protegida: no se puede borrar desde Barrendero» (RF-DEL-8). Para «Otros ficheros», MUST mostrar el nombre, el tamaño, el porcentaje y el tipo, y como ruta la de su carpeta.
+El Explorador SHALL mostrar, en la columna junto al icicle y encima del panel con la lista de hijos, una tarjeta con el elemento seleccionado (en el icicle o en la lista): color de su tipo, nombre, ruta completa (recortada si no cabe, completa para el lector de pantalla), tamaño, porcentaje que supone del disco y nombre del tipo (RF-EXP-4 en su parte de selección).
 
 #### Scenario: Raíz seleccionada en macOS
 - **WHEN** la selección es `Macintosh HD` (776 GB de un disco de 995 GB)
@@ -277,6 +277,17 @@ El Explorador SHALL mostrar, en la columna junto al icicle y encima del panel co
 #### Scenario: Protegida en inglés
 - **WHEN** la app está en inglés y la selección es `System`
 - **THEN** la línea dice «Protected: Barrendero can’t delete this»
+
+### Requirement: Tarjeta de un fichero, de una protegida y de «Otros ficheros»
+La tarjeta de selección SHALL añadir la badge «Fichero» si la selección es un fichero grande y, si está protegida, un candado con «Protegida: no se puede borrar desde Barrendero» (RF-DEL-8). Para «Otros ficheros», MUST mostrar el nombre, el tamaño, el porcentaje y el tipo, y como ruta la de su carpeta.
+
+#### Scenario: Carpeta protegida
+- **WHEN** la selección es `System`
+- **THEN** la tarjeta muestra el candado y «Protegida: no se puede borrar desde Barrendero», sin la badge «Fichero»
+
+#### Scenario: Otros ficheros seleccionados
+- **WHEN** la selección es «Otros ficheros» de `Downloads`
+- **THEN** la tarjeta muestra «Otros ficheros», su tamaño, su porcentaje del disco y su tipo, y la ruta `/Users/jomalopez/Downloads`
 
 ### Requirement: Tooltip de bloque
 Al dejar el puntero sobre un bloque, el Explorador SHALL mostrar un tooltip con su nombre, su tamaño y su ruta completa, y MUST ocultarlo al salir del icicle, al hacer clic o al pulsar Esc. El tooltip no tapa el bloque bajo el puntero ni se sale de la ventana.
@@ -496,7 +507,7 @@ El Explorador SHALL ocupar el alto de la ventana: la columna derecha no pasa de 
 - **THEN** el panel se titula «Inside Library» y la fila de ficheros sueltos es «Other files»
 
 ### Requirement: Filas del panel
-Cada fila del panel SHALL mostrar, a la izquierda, la casilla de marcar (salvo «Otros ficheros»), el color de su tipo, el nombre (recortado con puntos suspensivos si no cabe, completo para el lector de pantalla, tachado si está marcada), un candado tras el nombre si está protegido (nombre accesible «Protegida»), el tamaño, una barra con su proporción respecto al foco y, a la derecha, un icono decorativo: de carpeta en toda carpeta y de fichero en un fichero grande. Las filas MUST NOT tener botones propios para entrar, y un clic en la casilla MUST NOT entrar en la carpeta.
+Cada fila del panel SHALL mostrar el color de su tipo, el nombre (recortado con puntos suspensivos si no cabe, completo para el lector de pantalla), un candado tras el nombre si está protegido (nombre accesible «Protegida»), el tamaño, una barra con su proporción respecto al foco y, a la derecha, un icono decorativo: de carpeta en toda carpeta y de fichero en un fichero grande. Las filas MUST NOT tener botones propios para entrar.
 
 #### Scenario: Proporción respecto al foco
 - **WHEN** el foco es `Macintosh HD` (776 GB) y la fila es `Users` (530 GB)
@@ -530,6 +541,17 @@ Cada fila del panel SHALL mostrar, a la izquierda, la casilla de marcar (salvo �
 - **WHEN** el foco es `Library` y el usuario hace clic en la casilla de la fila `Developer`, que tiene subcarpetas
 - **THEN** `Developer` queda marcada, el foco sigue en `Library` y su nombre aparece tachado
 
+### Requirement: Casilla y marcado en las filas del panel
+Cada fila del panel SHALL llevar a la izquierda la casilla de marcar para borrar, salvo «Otros ficheros», y su nombre MUST aparecer tachado mientras está marcada (también por estar dentro de una carpeta marcada). Un clic en la casilla MUST NOT entrar en la carpeta ni cambiar el foco.
+
+#### Scenario: Fila marcada
+- **WHEN** el foco es `Library` y `Caches` está marcada
+- **THEN** la fila `Caches` tiene la casilla marcada y el nombre tachado, y la fila `Containers` no
+
+#### Scenario: Sin casilla en «Otros ficheros»
+- **WHEN** el foco es `Library`
+- **THEN** todas las filas salvo «Otros ficheros» llevan casilla
+
 ### Requirement: Lista recortada a 200 filas
 Si el foco tiene más de 200 hijos, el panel SHALL mostrar los 200 mayores y una última fila no interactiva con cuántos quedan y cuánto suman; el número de elementos del título MUST contarlos todos.
 
@@ -561,7 +583,7 @@ El icicle y la lista SHALL compartir una única selección: la tarjeta muestra l
 - **THEN** la tarjeta muestra ese hijo con su ruta, el foco no cambia y ningún bloque lleva el anillo
 
 ### Requirement: Teclado en la lista de hijos
-La lista SHALL ser un único punto de tabulación que lleva a la fila seleccionada (o a la primera), con estas teclas (RF-EXP-7): ↑/↓ mueven la selección a la fila anterior o siguiente sin entrar en ella; Inicio y Fin, a la primera y a la última; Intro sobre una carpeta con algo dentro la convierte en el foco; Retroceso sube el foco un nivel; Espacio marca o desmarca la fila seleccionada si se puede marcar. La fila activa MUST tener foco visible y anunciarse con su nombre, su tamaño y si es un fichero, «Otros ficheros», protegida o marcada.
+La lista SHALL ser un único punto de tabulación que lleva a la fila seleccionada (o a la primera), con estas teclas (RF-EXP-7): ↑/↓ mueven la selección a la fila anterior o siguiente sin entrar en ella; Inicio y Fin, a la primera y a la última; Intro sobre una carpeta con algo dentro la convierte en el foco; Retroceso sube el foco un nivel; Espacio marca o desmarca la fila seleccionada si se puede marcar.
 
 #### Scenario: Recorrer la lista
 - **WHEN** el foco de teclado está en la fila `Users` y el usuario pulsa ↓
@@ -575,8 +597,19 @@ La lista SHALL ser un único punto de tabulación que lleva a la fila selecciona
 - **WHEN** el foco de teclado está en la fila `Containers` y el usuario pulsa Espacio
 - **THEN** `Containers` queda marcada, la selección y el foco de teclado siguen en su fila y la lista no se desplaza
 
+### Requirement: Foco y anuncio de la fila activa
+La fila activa de la lista SHALL tener foco visible y anunciarse al lector de pantalla con su nombre, su tamaño y si es un fichero, «Otros ficheros», protegida o marcada (RNF-7).
+
+#### Scenario: Fila protegida
+- **WHEN** el foco de teclado llega a la fila `System` (63,8 GB)
+- **THEN** la fila tiene foco visible y se anuncia «System, 63,8 GB, protegida»
+
+#### Scenario: Fila marcada
+- **WHEN** `Caches` (29,4 GB) está marcada y el foco de teclado llega a su fila
+- **THEN** se anuncia «Caches, 29,4 GB, marcada»
+
 ### Requirement: Menú contextual
-Un clic derecho en un bloque del icicle o en una fila de la lista, o `Shift+F10` o la tecla de menú con uno de ellos activo, SHALL seleccionarlo y abrir un menú con su nombre, su tamaño y su ruta, y las acciones «Marcar para borrar» (o «Quitar de «Para borrar»» si ya está marcado, con el atajo «Espacio»), «Mostrar en Finder» (macOS) o «Mostrar en el Explorador» (Windows 11) y «Copiar ruta» (RF-EXP-9). «Marcar para borrar» MUST aparecer deshabilitado, con el motivo en una línea bajo él, cuando el elemento no se puede marcar. En «Otros ficheros», las acciones de mostrar y copiar MUST aplicarse a su carpeta. El menú SHALL NOT borrar nada.
+Un clic derecho en un bloque del icicle o en una fila de la lista, o `Shift+F10` o la tecla de menú con uno de ellos activo, SHALL seleccionarlo y abrir un menú con su nombre, su tamaño y su ruta, y las acciones «Marcar para borrar» (o «Quitar de «Para borrar»» si ya está marcado, con el atajo «Espacio»), «Mostrar en Finder» (macOS) o «Mostrar en el Explorador» (Windows 11) y «Copiar ruta» (RF-EXP-9). El menú SHALL NOT borrar nada.
 
 #### Scenario: Menú en un bloque en macOS
 - **WHEN** el usuario hace clic derecho en el bloque `DerivedData`
@@ -593,6 +626,24 @@ Un clic derecho en un bloque del icicle o en una fila de la lista, o `Shift+F10`
 #### Scenario: Otros ficheros
 - **WHEN** el usuario abre el menú de «Otros ficheros» de `Library` y elige «Mostrar en Finder»
 - **THEN** «Marcar para borrar» estaba deshabilitado y Finder muestra la carpeta `Library`
+
+### Requirement: «Marcar para borrar» deshabilitado con su motivo
+Cuando el elemento del menú contextual no se puede marcar (protegido, «Otros ficheros» o dentro de una carpeta marcada), «Marcar para borrar» SHALL aparecer deshabilitado, con el motivo en una línea bajo él.
+
+#### Scenario: Carpeta protegida
+- **WHEN** el usuario hace clic derecho en el bloque `System`
+- **THEN** «Marcar para borrar» está deshabilitado y debajo se lee «Protegida: no se puede borrar»
+
+#### Scenario: Dentro de una carpeta marcada
+- **WHEN** `Developer` está marcada y el usuario abre el menú de `DerivedData`
+- **THEN** «Marcar para borrar» está deshabilitado y debajo se lee «Ya incluida en una carpeta marcada»
+
+### Requirement: Menú de «Otros ficheros»
+En el menú contextual de «Otros ficheros», «Mostrar en Finder» / «Mostrar en el Explorador» y «Copiar ruta» SHALL aplicarse a su carpeta.
+
+#### Scenario: Copiar la ruta de los ficheros sueltos
+- **WHEN** el usuario elige «Copiar ruta» en el menú de «Otros ficheros» de `Library`
+- **THEN** queda en el portapapeles la ruta `/Users/jomalopez/Library`
 
 ### Requirement: Manejo del menú contextual
 El menú contextual SHALL manejarse con ↑/↓ e Intro, cerrarse con Esc, con un clic fuera o al ejecutar una acción, devolver el foco al bloque o fila de origen y quedar entero dentro de la ventana.
