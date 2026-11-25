@@ -421,7 +421,7 @@ a{color:#F5B544}a:hover{color:#FFD27A}
   </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"platform":{"editor":"enum","options":["macOS","Windows"],"default":"macOS","section":"Vista"},"scenario":{"editor":"enum","options":["inicial","marcadas","menu","confirmar","papelera","vaciar","definitivo","ficheros","nombres","profundo","un-hijo","miles","tooltip","cargando","parcial","sin-analisis","menu-fila","miles-fila","copiada","ya-no-esta","vacia"],"default":"inicial","section":"Vista"},"alcance":{"editor":"enum","options":["completo","1.4b","1.5"],"default":"completo","section":"Vista"},"depth":{"editor":"range","min":2,"max":5,"step":1,"default":4,"section":"Icicle"},"ai":{"editor":"boolean","default":false,"section":"Vista"},"$preview":{"width":1440,"height":1060}}'>
+<script type="text/x-dc" data-dc-script data-props='{"platform":{"editor":"enum","options":["macOS","Windows"],"default":"macOS","section":"Vista"},"scenario":{"editor":"enum","options":["inicial","marcadas","menu","confirmar","papelera","vaciar","definitivo","ficheros","nombres","profundo","un-hijo","miles","tooltip","cargando","parcial","sin-analisis","menu-fila","miles-fila","copiada","ya-no-esta","vacia","protegida","personal"],"default":"inicial","section":"Vista"},"alcance":{"editor":"enum","options":["completo","1.4b","1.5","2.1"],"default":"completo","section":"Vista"},"depth":{"editor":"range","min":2,"max":5,"step":1,"default":4,"section":"Icicle"},"ai":{"editor":"boolean","default":false,"section":"Vista"},"$preview":{"width":1440,"height":1060}}'>
 class Component extends DCLogic {
   constructor(props) {
     super(props);
@@ -440,6 +440,8 @@ class Component extends DCLogic {
     if (sc === 'menu-fila') return { ...st, focus: win ? 'me' : 'lib', sel: win ? 'appdata' : 'containers', rowFocus: win ? 'appdata' : 'containers', menu: { id: win ? 'appdata' : 'containers', x: 1060, y: 520, kb: true } };
     if (sc === 'miles-fila') return { ...st, focus: 'miles', sel: 'm3' };
     if (sc === 'vacia') return { ...st, focus: 'vacia', sel: 'vacia' };
+    if (sc === 'protegida') return { ...st, sel: win ? 'windows' : 'system' };
+    if (sc === 'personal') return { ...st, focus: 'me', sel: 'me' };
     if (sc === 'copiada') return { ...st, focus, sel: win ? 'temp' : 'derived', toast: { kind: 'copied', amount: 0, path: win ? 'C:\\Users\\jomalopez\\AppData\\Local\\Temp' : '/Users/jomalopez/Library/Developer/DerivedData' } };
     if (sc === 'ya-no-esta') return { ...st, focus, sel: win ? 'msft' : 'containers', toast: { kind: 'gone', name: win ? 'Microsoft' : 'Containers' } };
     if (sc === 'inicial' || sc === 'parcial' || sc === 'cargando' || sc === 'sin-analisis') return st;
@@ -455,10 +457,10 @@ class Component extends DCLogic {
     return s;
   }
   seedMac() {
-    return {id:'root', n:'Macintosh HD', k:'sys', c:[
-      {id:'users', n:'Users', k:'docs', c:[
-        {id:'me', n:'jomalopez', c:[
-          {id:'lib', n:'Library', k:'cache', c:[
+    return {id:'root', n:'Macintosh HD', k:'sys', pe:true, c:[
+      {id:'users', n:'Users', k:'docs', pe:true, c:[
+        {id:'me', n:'jomalopez', pe:true, c:[
+          {id:'lib', n:'Library', k:'cache', pe:true, c:[
             {id:'dev', n:'Developer', k:'dev', c:[
               {id:'derived', n:'DerivedData', s:41.2},
               {id:'coresim', n:'CoreSimulator', s:33.4},
@@ -481,21 +483,21 @@ class Component extends DCLogic {
               {id:'web', n:'web-portfolio', s:12.6},
               {id:'old', n:'archivo-2022', s:11.3},
               {id:'utils', n:'utils', s:4.2}]}]},
-          {id:'movies', n:'Movies', k:'media', c:[
+          {id:'movies', n:'Movies', k:'media', pe:true, c:[
             {id:'fcp', n:'Final Cut Library', s:71.4},
             {id:'rec', n:'Grabaciones', s:16.4},
             {id:'export', n:'export-final-4k.mov', s:8.4, file:true}]},
-          {id:'downloads', n:'Downloads', k:'docs', c:[
+          {id:'downloads', n:'Downloads', k:'docs', pe:true, c:[
             {id:'inst', n:'Instaladores', s:19.7},
             {id:'zips', n:'Comprimidos', s:16.2},
             {id:'mov', n:'entrevista-completa.mov', s:12.1, file:true, k:'media'},
             {id:'dlo', n:'Otros ficheros', s:0.3, loose:true}]},
-          {id:'pics', n:'Pictures', k:'media', c:[
+          {id:'pics', n:'Pictures', k:'media', pe:true, c:[
             {id:'photos', n:'Photos Library', s:24.1},
             {id:'pico', n:'Otros ficheros', s:2.3, loose:true}]},
-          {id:'docs', n:'Documents', k:'docs', s:11.8}]},
-        {id:'shared', n:'Shared', s:3.9}]},
-      {id:'apps', n:'Applications', k:'apps', c:[
+          {id:'docs', n:'Documents', k:'docs', s:11.8, pe:true}]},
+        {id:'shared', n:'Shared', s:3.9, pe:true}]},
+      {id:'apps', n:'Applications', k:'apps', pe:true, c:[
         {id:'xcode', n:'Xcode.app', s:34.2},
         {id:'adobe', n:'Adobe', s:21.5},
         {id:'logic', n:'Logic Pro.app', s:12.8},
@@ -511,7 +513,7 @@ class Component extends DCLogic {
     for (let i = 11; i >= 1; i--) deep = {id:'n' + i, n:'nivel-' + i, c:[deep]};
     const miles = [];
     for (let i = 1; i <= 2000; i++) miles.push({id:'m' + i, n:'carpeta-' + String(i).padStart(4, '0'), s:0.005});
-    return {id:'root', n:'Casos extremos', k:'docs', c:[
+    return {id:'root', n:'Casos extremos', k:'docs', pe:true, c:[
       {id:'long', n:'Carpeta con un nombre larguísimo para comprobar que nada se desborda en la interfaz Carpeta con un nombre larguísimo para comprobar que nada se desborda en la interfaz Carpeta con un nombre larguísimo', s:30.0},
       {id:'boda', n:'Boda de Begoña e Íñigo', c:[
         {id:'nandu', n:'vídeo-ñandú-🎉.mov', s:4.0, file:true, k:'media'},
@@ -526,17 +528,17 @@ class Component extends DCLogic {
     ]};
   }
   seedWin() {
-    return {id:'root', n:'Windows (C:)', k:'sys', c:[
-      {id:'users', n:'Users', k:'docs', c:[
-        {id:'me', n:'jomalopez', c:[
-          {id:'appdata', n:'AppData', k:'cache', c:[
-            {id:'local', n:'Local', c:[
+    return {id:'root', n:'Windows (C:)', k:'sys', pe:true, c:[
+      {id:'users', n:'Users', k:'docs', pe:true, c:[
+        {id:'me', n:'jomalopez', pe:true, c:[
+          {id:'appdata', n:'AppData', k:'cache', pe:true, c:[
+            {id:'local', n:'Local', pe:true, c:[
               {id:'wdocker', n:'Docker', s:18.3, k:'dev'},
               {id:'temp', n:'Temp', s:9.8},
               {id:'msft', n:'Microsoft', s:8.7},
               {id:'wgoogle', n:'Google', s:6.1},
               {id:'localo', n:'Otros ficheros', s:2.2, loose:true}]},
-            {id:'roaming', n:'Roaming', c:[
+            {id:'roaming', n:'Roaming', pe:true, c:[
               {id:'npmc', n:'npm-cache', s:4.6, k:'dev'},
               {id:'code', n:'Code', s:3.1},
               {id:'roamo', n:'Otros ficheros', s:1.9, loose:true}]}]},
@@ -544,17 +546,17 @@ class Component extends DCLogic {
             {id:'wmono', n:'monorepo-api', s:24.3},
             {id:'wmob', n:'mobile-app', s:19.8},
             {id:'wdata', n:'datasets', s:15.6}]},
-          {id:'videos', n:'Videos', k:'media', c:[
+          {id:'videos', n:'Videos', k:'media', pe:true, c:[
             {id:'caps', n:'Capturas', s:22.4},
             {id:'boda', n:'boda-final.mp4', s:9.6, file:true}]},
-          {id:'wdown', n:'Downloads', k:'docs', c:[
+          {id:'wdown', n:'Downloads', k:'docs', pe:true, c:[
             {id:'winst', n:'Instaladores', s:12.9},
             {id:'wzips', n:'Comprimidos', s:8.6},
             {id:'iso', n:'ubuntu-24.04-desktop.iso', s:6.1, file:true, k:'apps'},
             {id:'wdlo', n:'Otros ficheros', s:0.4, loose:true}]},
           {id:'nuget', n:'.nuget', k:'dev', s:6.4},
-          {id:'wdocs', n:'Documents', s:9.8}]},
-        {id:'public', n:'Public', s:2.1}]},
+          {id:'wdocs', n:'Documents', s:9.8, pe:true}]},
+        {id:'public', n:'Public', s:2.1, pe:true}]},
       {id:'steam', n:'SteamLibrary', k:'media', c:[
         {id:'game1', n:'Cyberpunk 2077', s:71.2},
         {id:'game2', n:'Baldur’s Gate 3', s:22.2}]},
@@ -562,8 +564,8 @@ class Component extends DCLogic {
       {id:'pf86', n:'Program Files (x86)', k:'apps', s:14.2, p:true},
       {id:'windows', n:'Windows', s:42.4, p:true},
       {id:'pdata', n:'ProgramData', s:12.7, p:true},
-      {id:'pagefile', n:'pagefile.sys', s:16.0, p:true, file:true},
-      {id:'hiber', n:'hiberfil.sys', s:12.8, p:true, file:true}
+      {id:'pagefile', n:'pagefile.sys', s:16.0, pe:true, file:true},
+      {id:'hiber', n:'hiberfil.sys', s:12.8, pe:true, file:true}
     ]};
   }
   fmt(g) {
@@ -576,12 +578,12 @@ class Component extends DCLogic {
     const map = {}, parent = {};
     const walk = (n, par, kind, prot) => {
       n._k = n.k || kind;
-      n._p = !!(n.p || prot);
+      n._p = !!(n.p || n.pe || prot);
       map[n.id] = n;
       parent[n.id] = par;
       if (n.c) {
         let s = 0;
-        n.c.forEach((ch) => { walk(ch, n.id, n._k, n._p); s += ch._s; });
+        n.c.forEach((ch) => { walk(ch, n.id, n._k, !!(n.p || prot)); s += ch._s; });
         n.c.sort((a, b) => b._s - a._s);
         n._s = s;
       } else {
@@ -654,6 +656,8 @@ class Component extends DCLogic {
     const full = alcance === 'completo';
     // From 1.5 on the right column has the list of children; marking arrives with 2.2.
     const panel = alcance !== '1.4b';
+    // Padlocks arrive with 2.1 (add-protected-paths).
+    const lock = full || alcance === '2.1';
     const loading = sc === 'cargando', noScan = sc === 'sin-analisis', ready = !loading && !noScan;
     const KC = { sys: '#8A919C', docs: '#E879A6', cache: '#F08A3C', dev: '#5B9BF8', media: '#A78BFA', apps: '#34C3B0' };
     const KN = { sys: 'Sistema', docs: 'Documentos', cache: 'Cachés', dev: 'Desarrollo', media: 'Multimedia', apps: 'Aplicaciones' };
@@ -696,7 +700,7 @@ class Component extends DCLogic {
         filter: st.tip === n.id ? 'brightness(1.12)' : 'none',
         showLabel: w > 6.5,
         pad: w > 3 ? '8px 10px' : '0',
-        aria: (n.file ? 'Fichero ' : '') + n.n + ', ' + this.fmt(n._s) + (m ? ', marcado para borrar' : '') + (n._p ? ', protegido' : ''),
+        aria: (n.file ? 'Fichero ' : '') + n.n + ', ' + this.fmt(n._s) + (m ? ', marcado para borrar' : '') + (n._p ? (n.file ? ', protegido' : ', protegida') : ''),
         click: () => {
           if (d === 0) { const up = parent[n.id]; this.setState({ focus: up || n.id, sel: up || n.id, menu: null }); }
           else if (n.c && n.c.length) this.setState({ focus: n.id, sel: n.id, menu: null });
@@ -761,7 +765,7 @@ class Component extends DCLogic {
         color: KC[ch._k],
         checked: own || anc,
         disabled: !!(ch._p || ch.loose || anc),
-        locked: full && ch._p,
+        locked: lock && ch._p,
         isFile: !!ch.file,
         selected: st.sel === ch.id ? 'true' : 'false',
         bg: !full && st.sel === ch.id ? '#23272F' : 'transparent',
@@ -854,7 +858,7 @@ class Component extends DCLogic {
       focusName: focus.n,
       legend: Object.keys(KC).map((k) => ({ name: KN[k], color: KC[k] })),
       sel: {
-        name: sel.n, size: this.fmt(sel._s), color: KC[sel._k], kind: KN[sel._k], locked: sel._p, isFile: !!sel.file,
+        name: sel.n, size: this.fmt(sel._s), color: KC[sel._k], kind: KN[sel._k], locked: lock && sel._p, isFile: !!sel.file,
         path: sel.id === 'root' ? (this.edge ? '/Volumes/Casos extremos' : win ? 'C:\\' : '/') : this.pathOf(sel.id, map, parent, win),
         pct: ((sel._s / P.total) * 100).toFixed(1).replace('.', ',') + ' %'
       },

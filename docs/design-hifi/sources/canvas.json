@@ -459,6 +459,56 @@
       "expand": "fill",
       "is_interactive": true,
       "page": "estados"
+    },
+    "ExplorerProtegidas.dc.html": {
+      "x": 1520,
+      "y": 15340,
+      "w": 1440,
+      "h": 1060,
+      "title": "3.28 · Explorador en 2.1: candados en la lista",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "estados"
+    },
+    "ExplorerProtegida.dc.html": {
+      "x": 0,
+      "y": 16520,
+      "w": 1440,
+      "h": 1060,
+      "title": "3.29 · Carpeta protegida seleccionada",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "estados"
+    },
+    "ExplorerPersonal.dc.html": {
+      "x": 1520,
+      "y": 16520,
+      "w": 1440,
+      "h": 1060,
+      "title": "3.30 · Carpeta personal: carpetas estándar protegidas en sí",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "estados"
+    },
+    "ExplorerWindows21.dc.html": {
+      "x": 0,
+      "y": 17700,
+      "w": 1440,
+      "h": 1060,
+      "title": "3.31 · Windows 11 en 2.1",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "estados"
+    },
+    "ExplorerPersonalWindows.dc.html": {
+      "x": 1520,
+      "y": 17700,
+      "w": 1440,
+      "h": 1060,
+      "title": "3.32 · Windows 11: carpeta personal",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "estados"
     }
   },
   "order": [
@@ -504,7 +554,12 @@
     "ExplorerCopiada.dc.html",
     "ExplorerYaNoEsta.dc.html",
     "ExplorerVacia.dc.html",
-    "ExplorerWindows15.dc.html"
+    "ExplorerWindows15.dc.html",
+    "ExplorerProtegidas.dc.html",
+    "ExplorerProtegida.dc.html",
+    "ExplorerPersonal.dc.html",
+    "ExplorerWindows21.dc.html",
+    "ExplorerPersonalWindows.dc.html"
   ],
   "notes": {
     "flow": {
@@ -518,7 +573,7 @@
     "estados": {
       "x": 0,
       "y": -300,
-      "text": "Explorador — estados (3.1–3.8: borrado, hito 2 · 3.9–3.18: Explorador de 1.4b · 3.19–3.27: panel y menú de 1.5)",
+      "text": "Explorador — estados (3.1–3.8: borrado, hito 2 · 3.9–3.18: Explorador de 1.4b · 3.19–3.27: panel y menú de 1.5 · 3.28–3.32: rutas protegidas de 2.1)",
       "kind": "title1",
       "maxW": 2960,
       "page": "estados"

@@ -94,6 +94,18 @@ Añadidas en `add-folder-panel` (canvas versiones 18 y 19). El ajuste «alcance�
 | 3.26 | Carpeta vacía | RF-EXP-4 | ![](03.26-vacia.png) |
 | 3.27 | Windows 11 | RNF-8 | ![](03.27-windows.png) |
 
+### Explorador de 2.1
+
+Añadidas en `add-protected-paths` (canvas versión 20). El ajuste «alcance» de `Explorer.dc.html` gana el valor `2.1`: como `1.5`, con el candado tras el nombre de las filas protegidas y la línea «Protegida: no se puede borrar desde Barrendero» en la tarjeta, sin casillas. Las semillas distinguen la protección de la carpeta en sí (`pe`: raíz, `Users` y cada carpeta suya, la carpeta personal y sus carpetas estándar, `Applications`, `AppData` con `Local` y `Roaming`, `pagefile.sys`, `hiberfil.sys`) de la que incluye todo lo que contiene (`p`: `System`, `Library`, `private`, `Program Files*`, `Windows`, `ProgramData`), como las reglas del núcleo. Escenarios nuevos `protegida` (selección de `System` / `Windows`) y `personal` (foco en la carpeta personal). Como `Users`, `Applications`, la raíz y `~/Library` pasan a estar protegidas también en el alcance `completo`, la tarjeta muestra la línea de protegida y se reexportaron `03-explorador.png`, `03.1`, `03.3`–`03.6` y `03.8`; el resto salió idéntico píxel a píxel.
+
+| # | Estado | Requisitos | Captura |
+|---|---|---|---|
+| 3.28 | Candados en la lista de `Macintosh HD` y tarjeta de la raíz protegida | RF-PRT-1 · RF-DEL-8 | ![](03.28-protegidas.png) |
+| 3.29 | Carpeta protegida seleccionada (`System`) | RF-DEL-8 | ![](03.29-protegida.png) |
+| 3.30 | Carpeta personal: carpetas estándar protegidas en sí, `Development` no | RF-PRT-1 | ![](03.30-personal.png) |
+| 3.31 | Windows 11: `C:` con `Users`, `Program Files*`, `Windows`, `ProgramData`, `pagefile.sys` y `hiberfil.sys` protegidos | RF-PRT-1 · RNF-8 | ![](03.31-windows.png) |
+| 3.32 | Windows 11: carpeta personal con `AppData`, `Videos`, `Downloads` y `Documents` protegidos, `source` y `.nuget` no | RF-PRT-1 · RNF-8 | ![](03.32-personal-windows.png) |
+
 ## Sistema de diseño
 
 Tokens (color, tipografía, espaciado, radios, movimiento) y catálogo de componentes con sus variantes: [05-sistema-de-diseno.png](05-sistema-de-diseno.png). Es la referencia visual de los changes `add-design-tokens` y `add-base-components` ([03-planificacion.md](../03-planificacion.md)).
@@ -110,9 +122,9 @@ Según [04-diseno-ui.md §3](../04-diseno-ui.md), faltan:
 
 ## Ficheros fuente
 
-`sources/` contiene los `.dc.html` y el `canvas.json` exactos del canvas (versión 19: desde `add-folder-panel`, el alcance `1.5` de `Explorer`, las mesas 3.19–3.27 y el botón «Subir a …» del panel; versión 17: desde `add-icicle-explorer`, el ajuste «alcance» de `Explorer` y las mesas 3.9–3.18; versión 14: desde `add-folder-views`, `Scan` con los colores por tipo; versión 13: desde `add-scan-progress`, la página «Analizando · estados»; versión 11: desde `add-drive-listing`, la página «Unidades · estados»; versión 10: desde `add-base-components`, `DesignSystem`, `Explorer` y `Sugerencias` fijan `color-scheme: dark`, así que las casillas y los radios sin marcar se ven en su variante oscura, como en la app).
+`sources/` contiene los `.dc.html` y el `canvas.json` exactos del canvas (versión 20: desde `add-protected-paths`, el alcance `2.1`, la protección en sí (`pe`) frente a la heredada (`p`) en las semillas y las mesas 3.28–3.32; versión 19: desde `add-folder-panel`, el alcance `1.5` de `Explorer`, las mesas 3.19–3.27 y el botón «Subir a …» del panel; versión 17: desde `add-icicle-explorer`, el ajuste «alcance» de `Explorer` y las mesas 3.9–3.18; versión 14: desde `add-folder-views`, `Scan` con los colores por tipo; versión 13: desde `add-scan-progress`, la página «Analizando · estados»; versión 11: desde `add-drive-listing`, la página «Unidades · estados»; versión 10: desde `add-base-components`, `DesignSystem`, `Explorer` y `Sugerencias` fijan `color-scheme: dark`, así que las casillas y los radios sin marcar se ven en su variante oscura, como en la app).
 
-**Cómo se regeneran las capturas** sin el editor del canvas (así se hizo en `add-base-components` con `03-explorador.png`, `03.1`–`03.8`, `04-sugerencias-*.png` y `05-sistema-de-diseno.png`, en `add-drive-listing` con `01-unidades-*.png` y `01.1`–`01.5`, en `add-scan-progress` con `02-analizando.png` y `02.1`–`02.6`, en `add-folder-views` con `02-analizando.png`, `02.2`, `02.4` y `02.6`, en `add-icicle-explorer` con `03.1`–`03.6` y `03.9`–`03.18`, y en `add-folder-panel` con `03.19`–`03.27`; para `01-unidades-windows.png`, un envoltorio local `<dc-import name="Main" platform="Windows">`):
+**Cómo se regeneran las capturas** sin el editor del canvas (así se hizo en `add-base-components` con `03-explorador.png`, `03.1`–`03.8`, `04-sugerencias-*.png` y `05-sistema-de-diseno.png`, en `add-drive-listing` con `01-unidades-*.png` y `01.1`–`01.5`, en `add-scan-progress` con `02-analizando.png` y `02.1`–`02.6`, en `add-folder-views` con `02-analizando.png`, `02.2`, `02.4` y `02.6`, en `add-icicle-explorer` con `03.1`–`03.6` y `03.9`–`03.18`, en `add-folder-panel` con `03.19`–`03.27`, y en `add-protected-paths` con `03-explorador.png`, `03.1`, `03.3`–`03.6`, `03.8` y `03.28`–`03.32`; para `01-unidades-windows.png`, un envoltorio local `<dc-import name="Main" platform="Windows">`):
 1. Servir en local los `.dc.html` de `sources/` junto con el runtime del canvas (`artifact-type/dc-runtime.js` del artefacto) guardado como `support.js`.
 2. Abrir cada artboard con Playwright (Chromium) al tamaño de su entrada en `canvas.json`, con `deviceScaleFactor: 2`, y esperar a `document.fonts.ready`. Una mesa sin cambios (p. ej. `02.1-inicio.png`) sirve de control: debe salir idéntica píxel a píxel.
 3. Para las variantes por propiedades (p. ej. Sugerencias en Windows), crear en local un envoltorio `<dc-import name="Sugerencias" platform="Windows">`, como los `Explorer*.dc.html`. Los datos de ejemplo cuadran entre pantallas: en macOS, 776 GB en uso + 6,8 GB en la Papelera = 212 GB libres; en Windows, 44,5 GB libres. Sirven como base para los fixtures del backend simulado ([04-diseno-ui.md §4, nivel 3](../04-diseno-ui.md)).
