@@ -82,6 +82,7 @@
 	--bz-space-22: 22px;
 	--bz-space-24: 24px;
 	--bz-space-26: 26px;
+	--bz-space-28: 28px;
 	--bz-space-32: 32px;
 	--bz-space-40: 40px;
 	--bz-space-48: 48px;
@@ -145,6 +146,8 @@
 	--bz-control-chip-remove: 28px;
 	--bz-dialog-sm: 520px;
 	--bz-dialog-md: 560px;
+	--bz-dialog-list-max: 300px;
+	--bz-bar-xs: 6px;
 	--bz-bar-sm: 10px;
 	--bz-bar-md: 14px;
 	--bz-tile-md: 44px;

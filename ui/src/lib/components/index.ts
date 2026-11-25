@@ -19,3 +19,7 @@ export { default as Dialog } from './Dialog.svelte';
 // Screen components (add-drive-listing).
 export { default as DriveCard } from './DriveCard.svelte';
 export { default as Skeleton } from './Skeleton.svelte';
+// Analizando components (add-scan-progress).
+export { default as PathBox } from './PathBox.svelte';
+export { default as SizeRow } from './SizeRow.svelte';
+export { default as Notice } from './Notice.svelte';

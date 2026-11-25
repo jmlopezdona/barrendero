@@ -113,6 +113,7 @@ export const tokens = {
 		"22": 22,
 		"24": 24,
 		"26": 26,
+		"28": 28,
 		"32": 32,
 		"40": 40,
 		"48": 48,
@@ -275,9 +276,11 @@ export const tokens = {
 	},
 	"dialog": {
 		"sm": 520,
-		"md": 560
+		"md": 560,
+		"list-max": 300
 	},
 	"bar": {
+		"xs": 6,
 		"sm": 10,
 		"md": 14
 	},
@@ -358,6 +361,7 @@ export const descriptions: Readonly<Record<string, string>> = {
 	"usage.warning": "Texto del espacio libre con la unidad por encima del 85 %",
 	"usage.warning-fill": "Relleno de la barra simple por encima del 85 %",
 	"space.26": "Relleno del diálogo",
+	"space.28": "Hueco entre bloques y relleno de la tarjeta de progreso (Analizando)",
 	"radius.2": "Barras finas",
 	"radius.3": "Muestras de leyenda",
 	"radius.4": "Separadores",
@@ -395,6 +399,8 @@ export const descriptions: Readonly<Record<string, string>> = {
 	"control.chip-remove": "Botón de quitar de un chip",
 	"dialog.sm": "Diálogo de vaciar Papelera",
 	"dialog.md": "Diálogo de confirmar borrado",
+	"dialog.list-max": "Alto máximo de una lista con scroll dentro de un diálogo (carpetas sin permiso)",
+	"bar.xs": "Barra fina de la fila de tamaño (lista «Lo más grande» de Analizando)",
 	"bar.sm": "Barra simple de la unidad",
 	"bar.md": "Barra apilada y de progreso",
 	"tile.md": "Recuadro del icono de la tarjeta de unidad y del logo",

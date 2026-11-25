@@ -20,8 +20,11 @@
 		Dialog,
 		DriveCard,
 		IconButton,
+		Notice,
+		PathBox,
 		ProgressBar,
 		RadioGroup,
+		SizeRow,
 		Skeleton,
 		StatTile,
 		Toast,
@@ -151,6 +154,10 @@
 				<span class="note">ProgressBar · análisis</span>
 				<ProgressBar value={progress} label="Progreso del análisis" />
 			</div>
+			<div class="stack">
+				<span class="note">ProgressBar · detenida (cancelando)</span>
+				<ProgressBar value={62} label="Análisis detenido" paused />
+			</div>
 			<div class="row">
 				<Button size="dense" onclick={() => (deleted = !deleted)}>
 					{deleted ? 'Restaurar' : 'Mover marcadas a la Papelera'}
@@ -231,6 +238,54 @@
 			<div class="row">
 				<Button variant="primary" onclick={() => (confirmOpen = true)}>Confirmar borrado</Button>
 				<Button onclick={() => (emptyOpen = true)}>Vaciar Papelera…</Button>
+			</div>
+		</article>
+		<article class="card wide" data-testid="scan-parts">
+			<h3>PathBox · SizeRow · Notice</h3>
+			<div class="stack">
+				<span class="note">PathBox · corta y recortada por el centro</span>
+				<PathBox data-testid="path-short" path="/Users/jomalopez/Library" />
+				<PathBox
+					data-testid="path-cut"
+					label="Leyendo"
+					path="/Users/jomalopez/Library/Developer/CoreSimulator/Devices/4F1C2B7E-93A0-4D5C-8E61-0B2F7A9C1D34/data/Containers"
+					text="/Users/jomalopez/Library/Developer/CoreSimulator/Devices/4F1C…/data/Containers"
+				/>
+			</div>
+			<div class="stack size-rows">
+				<span class="note">SizeRow · llena, a media longitud y etiqueta larga</span>
+				<SizeRow
+					data-testid="size-full"
+					label="~/Library/Developer"
+					fullLabel="/Users/jomalopez/Library/Developer"
+					size="78,7 GB"
+					fraction={1}
+				/>
+				<SizeRow
+					data-testid="size-half"
+					label="~/Library/Application Support"
+					size="45,0 GB"
+					fraction={deleted ? 0.2 : 0.57}
+				/>
+				<SizeRow
+					data-testid="size-long"
+					label="~/Development/personal/ml-experiments/checkpoints/modelo-de-prueba-con-un-nombre-muy-largo"
+					size="29,9 GB"
+					fraction={0.38}
+				/>
+			</div>
+			<div class="row notices-list">
+				<Notice
+					data-testid="notice-warning"
+					title="37 carpetas sin permiso de lectura"
+					actionLabel="Ver lista"
+					onaction={() => record('Ver lista')}
+				>
+					Su tamaño no se cuenta. Suelen ser cachés del sistema protegidas por SIP.
+				</Notice>
+				<Notice data-testid="notice-info" variant="info" title="Se omiten otros volúmenes">
+					/Volumes y los firmlinks de APFS no se recorren dos veces.
+				</Notice>
 			</div>
 		</article>
 		<article class="card wide" data-testid="drive-cards">
@@ -477,6 +532,20 @@
 
 	.wide-row {
 		gap: var(--bz-space-24);
+	}
+
+	.size-rows {
+		gap: var(--bz-space-12);
+		max-width: calc(var(--bz-space-40) * 14);
+	}
+
+	.notices-list {
+		align-items: flex-start;
+		gap: var(--bz-space-24);
+	}
+
+	.notices-list > :global(*) {
+		flex: 1 1 calc(var(--bz-space-40) * 7);
 	}
 
 	.badges {

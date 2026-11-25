@@ -8,9 +8,11 @@
 		value: number;
 		/** Accessible name, e.g. «Progreso del análisis». */
 		label: string;
+		/** Stopped (e.g. while cancelling): grey fill and no shine (add-scan-progress). */
+		paused?: boolean;
 	};
 
-	let { value, label }: Props = $props();
+	let { value, label, paused = false }: Props = $props();
 
 	const clamped = $derived(Number.isFinite(value) ? Math.min(Math.max(value, 0), 100) : 0);
 </script>
@@ -23,7 +25,7 @@
 	aria-valuemin={0}
 	aria-valuemax={100}
 >
-	<div class="fill" style:width={`${clamped}%`}></div>
+	<div class="fill" class:paused style:width={`${clamped}%`}></div>
 </div>
 
 <style>
@@ -49,6 +51,12 @@
 		background-repeat: no-repeat;
 		animation: shimmer var(--bz-motion-shimmer-duration) linear infinite;
 		transition: width var(--bz-motion-resize-duration) var(--bz-motion-resize-easing);
+	}
+
+	.fill.paused {
+		background-color: var(--bz-text-disabled);
+		background-image: none;
+		animation: none;
 	}
 
 	@media (prefers-reduced-motion: reduce) {

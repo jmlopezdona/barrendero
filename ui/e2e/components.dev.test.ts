@@ -149,7 +149,7 @@ test.describe('bars', () => {
 	});
 
 	test('the progress bar exposes its value', async ({ page }) => {
-		const progress = page.getByRole('progressbar', { name: 'Progreso del análisis' });
+		const progress = page.getByRole('progressbar', { name: 'Progreso del análisis', exact: true });
 		await expect(progress).toHaveAttribute('aria-valuenow', '62');
 		await expect(progress).toHaveAttribute('aria-valuemin', '0');
 		await expect(progress).toHaveAttribute('aria-valuemax', '100');
@@ -158,7 +158,9 @@ test.describe('bars', () => {
 	});
 
 	test('no shine and no resize animation with reduced motion', async ({ page }) => {
-		const fill = page.getByRole('progressbar').locator('div');
+		const fill = page
+			.getByRole('progressbar', { name: 'Progreso del análisis', exact: true })
+			.locator('div');
 		await expect(fill).not.toHaveCSS('animation-name', 'none');
 		await page.emulateMedia({ reducedMotion: 'reduce' });
 		await expect(fill).toHaveCSS('animation-name', 'none');
@@ -263,6 +265,90 @@ test.describe('Dialog', () => {
 		await confirm.click();
 		await expect(dialog).toBeHidden();
 		await expect(lastAction(page)).toHaveText('Eliminar definitivamente');
+	});
+});
+
+test.describe('PathBox, SizeRow, Notice and paused ProgressBar (add-scan-progress)', () => {
+	test('the path box gives the full path to screen readers and as a tooltip', async ({ page }) => {
+		const full =
+			'/Users/jomalopez/Library/Developer/CoreSimulator/Devices/4F1C2B7E-93A0-4D5C-8E61-0B2F7A9C1D34/data/Containers';
+		const cut = page.getByTestId('path-cut');
+		await expect(cut).toHaveAttribute('title', full);
+		await expect(cut).toContainText(`Leyendo: ${full}`);
+		await expect(cut.locator('[aria-hidden="true"]').last()).toHaveText(
+			'/Users/jomalopez/Library/Developer/CoreSimulator/Devices/4F1C…/data/Containers'
+		);
+		const box = await cut.boundingBox();
+		const parent = await page.getByTestId('scan-parts').boundingBox();
+		expect(box!.x + box!.width).toBeLessThanOrEqual(parent!.x + parent!.width);
+	});
+
+	test('a long size row label is cut without pushing the size out', async ({ page }) => {
+		const row = page.getByTestId('size-long');
+		const label = row.locator('.label');
+		const size = row.locator('.size');
+		await expect(size).toHaveText('29,9 GB');
+		await expect(label).toHaveCSS('text-overflow', 'ellipsis');
+		const [rowBox, sizeBox] = [await row.boundingBox(), await size.boundingBox()];
+		expect(sizeBox!.x + sizeBox!.width).toBeLessThanOrEqual(rowBox!.x + rowBox!.width + 0.5);
+		// The full text stays in the DOM for screen readers.
+		await expect(label).toHaveText(/modelo-de-prueba-con-un-nombre-muy-largo$/);
+		await expect(page.getByTestId('size-full').locator('.label')).toHaveAttribute(
+			'title',
+			'/Users/jomalopez/Library/Developer'
+		);
+	});
+
+	test('size rows: the bar length is the fraction, and it is not animated with reduced motion', async ({
+		page
+	}) => {
+		const fill = page.getByTestId('size-half').locator('.fill');
+		await expect(fill).toHaveAttribute('style', /width: 57%/);
+		await expect(fill).toHaveCSS('background-color', 'rgb(91, 155, 248)');
+		await expect(fill).not.toHaveCSS('transition-duration', '0s');
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await expect(fill).toHaveCSS('transition-duration', '0s');
+		await page.getByRole('button', { name: 'Mover marcadas a la Papelera' }).click();
+		await expect(fill).toHaveAttribute('style', /width: 20%/);
+	});
+
+	test('«Ver lista» works with a click, Enter and Space', async ({ page }) => {
+		const action = page.getByRole('button', { name: 'Ver lista' });
+		await action.click();
+		await expect(lastAction(page)).toHaveText('Ver lista');
+		await page.getByRole('button', { name: 'Secundario' }).click();
+		await action.focus();
+		await page.keyboard.press('Enter');
+		await expect(lastAction(page)).toHaveText('Ver lista');
+		await page.getByRole('button', { name: 'Secundario' }).click();
+		await action.focus();
+		await page.keyboard.press('Space');
+		await expect(lastAction(page)).toHaveText('Ver lista');
+	});
+
+	test('warning and info notices use their icon colours, and info has no action', async ({
+		page
+	}) => {
+		await expect(page.getByTestId('notice-warning').locator('.icon')).toHaveCSS(
+			'color',
+			'rgb(245, 181, 68)'
+		);
+		const info = page.getByTestId('notice-info');
+		await expect(info.locator('.icon')).toHaveCSS('color', 'rgb(154, 160, 166)');
+		await expect(info.getByRole('button')).toHaveCount(0);
+	});
+
+	test('a paused progress bar is grey and has no shine', async ({ page }) => {
+		const fill = page.getByRole('progressbar', { name: 'Análisis detenido' }).locator('div');
+		await expect(fill).toHaveCSS('background-color', 'rgb(107, 113, 122)');
+		await expect(fill).toHaveCSS('animation-name', 'none');
+	});
+
+	test('match the visual reference', async ({ page }) => {
+		await page.evaluate(() => document.fonts.ready);
+		await expect(page.getByTestId('scan-parts')).toHaveScreenshot('scan-parts.png', {
+			animations: 'disabled'
+		});
 	});
 });
 
