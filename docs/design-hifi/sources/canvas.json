@@ -369,6 +369,96 @@
       "expand": "fill",
       "is_interactive": true,
       "page": "estados"
+    },
+    "ExplorerPanel.dc.html": {
+      "x": 0,
+      "y": 10620,
+      "w": 1440,
+      "h": 1060,
+      "title": "3.19 · Explorador en 1.5: panel con la lista de hijos",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "estados"
+    },
+    "ExplorerMenu15.dc.html": {
+      "x": 1520,
+      "y": 10620,
+      "w": 1440,
+      "h": 1060,
+      "title": "3.20 · Menú contextual de un bloque (1.5)",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "estados"
+    },
+    "ExplorerMenuFila.dc.html": {
+      "x": 0,
+      "y": 11800,
+      "w": 1440,
+      "h": 1060,
+      "title": "3.21 · Menú contextual de una fila, abierto con el teclado (Windows)",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "estados"
+    },
+    "ExplorerMilesPanel.dc.html": {
+      "x": 1520,
+      "y": 11800,
+      "w": 1440,
+      "h": 1060,
+      "title": "3.22 · 2.000 hijos: fila de resto y fila sin bloque seleccionada",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "estados"
+    },
+    "ExplorerNombresPanel.dc.html": {
+      "x": 0,
+      "y": 12980,
+      "w": 1440,
+      "h": 1060,
+      "title": "3.23 · Nombres muy largos en la lista",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "estados"
+    },
+    "ExplorerCopiada.dc.html": {
+      "x": 1520,
+      "y": 12980,
+      "w": 1440,
+      "h": 1060,
+      "title": "3.24 · Aviso «Ruta copiada»",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "estados"
+    },
+    "ExplorerYaNoEsta.dc.html": {
+      "x": 0,
+      "y": 14160,
+      "w": 1440,
+      "h": 1060,
+      "title": "3.25 · Aviso de error «Ya no está en el disco»",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "estados"
+    },
+    "ExplorerVacia.dc.html": {
+      "x": 1520,
+      "y": 14160,
+      "w": 1440,
+      "h": 1060,
+      "title": "3.26 · Carpeta vacía",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "estados"
+    },
+    "ExplorerWindows15.dc.html": {
+      "x": 0,
+      "y": 15340,
+      "w": 1440,
+      "h": 1060,
+      "title": "3.27 · Windows 11 en 1.5",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "estados"
     }
   },
   "order": [
@@ -405,7 +495,16 @@
     "ExplorerCargando.dc.html",
     "ExplorerParcial.dc.html",
     "ExplorerSinAnalisis.dc.html",
-    "ExplorerWindows14b.dc.html"
+    "ExplorerWindows14b.dc.html",
+    "ExplorerPanel.dc.html",
+    "ExplorerMenu15.dc.html",
+    "ExplorerMenuFila.dc.html",
+    "ExplorerMilesPanel.dc.html",
+    "ExplorerNombresPanel.dc.html",
+    "ExplorerCopiada.dc.html",
+    "ExplorerYaNoEsta.dc.html",
+    "ExplorerVacia.dc.html",
+    "ExplorerWindows15.dc.html"
   ],
   "notes": {
     "flow": {
@@ -419,7 +518,7 @@
     "estados": {
       "x": 0,
       "y": -300,
-      "text": "Explorador — estados (3.1–3.8: borrado, hito 2 · 3.9–3.18: Explorador de 1.4b)",
+      "text": "Explorador — estados (3.1–3.8: borrado, hito 2 · 3.9–3.18: Explorador de 1.4b · 3.19–3.27: panel y menú de 1.5)",
       "kind": "title1",
       "maxW": 2960,
       "page": "estados"
