@@ -32,6 +32,19 @@ export const commands = {
 	cancelScan: (scanId: number, options?: InvokeOptions) => __TAURI_INVOKE<void>("cancel_scan", { scanId }, options),
 	/**  Releases the tree of a scan (and stops it if it is still running). */
 	closeScan: (scanId: number, options?: InvokeOptions) => __TAURI_INVOKE<void>("close_scan", { scanId }, options),
+	/**
+	 *  Totals of the tree of a finished scan. Rejects with `scanNotOpen` if the scan is running,
+	 *  closed or replaced.
+	 */
+	getTreeSummary: (scanId: number, options?: InvokeOptions) => __TAURI_INVOKE<TreeSummary>("get_tree_summary", { scanId }, options),
+	/**
+	 *  The visible blocks from `focus` down, `depth` levels (2 to 5), leaving out the ones narrower
+	 *  than `min_fraction` of the focus (at least 0.003) (RF-EXP-1, 3, 10). Rejects with a
+	 *  [`TreeError`] code.
+	 */
+	getView: (scanId: number, focus: NodeId, depth: number, minFraction: Fraction, options?: InvokeOptions) => __TAURI_INVOKE<View_Serialize>("get_view", { scanId, focus, depth, minFraction }, options),
+	/**  Details of one folder or large file. Rejects with `scanNotOpen` or `noSuchNode`. */
+	getNode: (scanId: number, node: NodeId, options?: InvokeOptions) => __TAURI_INVOKE<NodeDetail>("get_node", { scanId, node }, options),
 };
 
 /** Events */
@@ -69,6 +82,11 @@ export type AppInfo_Serialize = {
 	arch: string,
 	/**  The user's home folder, to show paths under it as `~/…` on macOS. `None` if unknown. */
 	homeDir: string | null,
+};
+
+export type Crumb = {
+	id: NodeId,
+	name: string,
 };
 
 /**  A mounted drive the user can choose to analyse. */
@@ -152,8 +170,34 @@ export type DrivesChanged_Deserialize = Drive_Deserialize[];
  */
 export type DrivesChanged_Serialize = Drive_Serialize[];
 
+/**
+ *  The narrowest block of a view, as a fraction of its focus. A plain `number` in TypeScript
+ *  (a bare `f64` argument would be `number | null`).
+ */
+export type Fraction = number;
+
+/**  Content type. Serialized as the suffix of the `kind.*` design tokens. */
+export type Kind = "sys" | "docs" | "cache" | "dev" | "media" | "apps";
+
 /**  A language the interface is available in. */
 export type Language = "es" | "en";
+
+/**  One folder or large file (`get_node`). */
+export type NodeDetail = {
+	id: NodeId,
+	name: string,
+	/**  Full path on disk. */
+	path: string,
+	bytes: number,
+	files: number,
+	dirs: number,
+	kind: Kind,
+	isFile: boolean,
+	unreadable: boolean,
+};
+
+/**  Index of a node in its [`Tree`]. Travels to the UI as a plain number. */
+export type NodeId = number;
 
 /**
  *  Everything a scan sends through its channel, in order: one `started`, any number of
@@ -196,6 +240,8 @@ export type ScanFinished = {
 export type ScanFolder = {
 	path: string,
 	bytes: number,
+	/**  Content type, for the colour of its bar (RF-SCN-3, RF-EXP-3). */
+	kind: Kind,
 };
 
 export type ScanProgress = {
@@ -232,6 +278,105 @@ export type StartScanError =
 { code: "driveUnresponsive" } | 
 /**  The drives could not be listed. `detail` is the OS's technical message, untranslated. */
 { code: "drivesUnavailable"; detail: string };
+
+/**
+ *  Why the tree of a scan cannot be read. A code, not a text: the UI says it in the active
+ *  language.
+ */
+export type TreeError = 
+/**  The scan was closed, replaced by another one, or has not finished. */
+{ code: "scanNotOpen" } | 
+/**  The node is not in the scan's tree. */
+{ code: "noSuchNode" } | 
+/**  The view depth is not 2 to 5. */
+{ code: "invalidDepth" } | 
+/**  The view's narrowest block is not 0.003 to 1 of the focus. */
+{ code: "invalidFraction" } | 
+/**  A view was asked for with a large file as its focus. */
+{ code: "notAFolder" };
+
+/**  The scanned tree as a whole (`get_tree_summary`). */
+export type TreeSummary = {
+	root: NodeId,
+	/**  The folder scanned: the drive's mount point. */
+	rootPath: string,
+	/**  `false` when the scan was stopped. */
+	complete: boolean,
+	bytes: number,
+	files: number,
+	dirs: number,
+	unreadable: number,
+	/**  Version of the tree; views carry the one they were computed from. */
+	generation: number,
+};
+
+export type View = View_Serialize | View_Deserialize;
+
+export type ViewNode = ViewNode_Serialize | ViewNode_Deserialize;
+
+export type ViewNode_Deserialize = {
+	/**  `None` for the loose files of a folder («Otros ficheros»). */
+	id?: NodeId | null,
+	/**  Index in `nodes` of the block above; `None` for the focus. */
+	parent?: number | null,
+	/**  0 is the focus. */
+	level: number,
+	/**  Position and width relative to the focus, in `[0, 1]`. */
+	offset: number,
+	width: number,
+	/**  Empty for loose files: the UI names them in its language. */
+	name: string,
+	bytes: number,
+	kind: Kind,
+	isFile: boolean,
+	/**  The node has children in the tree, even if none is visible. */
+	hasChildren: boolean,
+	unreadable: boolean,
+	/**  The loose files of the folder above. */
+	other: boolean,
+};
+
+export type ViewNode_Serialize = {
+	/**  `None` for the loose files of a folder («Otros ficheros»). */
+	id: NodeId | null,
+	/**  Index in `nodes` of the block above; `None` for the focus. */
+	parent: number | null,
+	/**  0 is the focus. */
+	level: number,
+	/**  Position and width relative to the focus, in `[0, 1]`. */
+	offset: number,
+	width: number,
+	/**  Empty for loose files: the UI names them in its language. */
+	name: string,
+	bytes: number,
+	kind: Kind,
+	isFile: boolean,
+	/**  The node has children in the tree, even if none is visible. */
+	hasChildren: boolean,
+	unreadable: boolean,
+	/**  The loose files of the folder above. */
+	other: boolean,
+};
+
+export type View_Deserialize = {
+	/**  Version of the tree the view was computed from. */
+	generation: number,
+	focus: NodeId,
+	/**  Folders from the scanned root down to the focus, both included. */
+	ancestors: Crumb[],
+	/**  Visible blocks, by level and then by position. The first one is the focus. */
+	nodes: ViewNode_Deserialize[],
+};
+
+export type View_Serialize = {
+	/**  Version of the tree the view was computed from. */
+	generation: number,
+	focus: NodeId,
+	/**  Folders from the scanned root down to the focus, both included. */
+	ancestors: Crumb[],
+	/**  Visible blocks, by level and then by position. The first one is the focus. */
+	nodes: ViewNode_Serialize[],
+};
 
 /* Tauri Specta runtime */
 type EventEmit<T> = [T] extends [null] ? () => Promise<void> : (payload: T) => Promise<void>;

@@ -1,14 +1,17 @@
 //! Scan sessions (design D4 and D5 of `add-scan-progress`): one scan at a time, its events
-//! sent through a channel of its own, and the resulting tree kept in memory for the explorer.
-//! No scan logic lives here: the walk is `barrendero_core::scanner`.
+//! sent through a channel of its own, and the resulting tree kept in memory for the explorer,
+//! which reads it through summaries, views and node details (design D3 of `add-folder-views`).
+//! No scan or view logic lives here: that is `barrendero_core::{scanner, view, kind}`.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use barrendero_core::drives::Drive;
+use barrendero_core::kind::{Classifier, Kind};
 use barrendero_core::scanner::{self, Progress, ScanError, ScanOptions};
-use barrendero_core::tree::Tree;
+use barrendero_core::tree::{Flags, NodeId, Tree};
+use barrendero_core::view::{self, View, ViewError, ViewRequest};
 use serde::{Deserialize, Serialize};
 
 /// Why `start_scan` refused to start a scan. A code, not a text: the UI says it in the active
@@ -54,6 +57,8 @@ pub struct ScanFolder {
     pub path: String,
     #[specta(type = specta_typescript::Number)]
     pub bytes: u64,
+    /// Content type, for the colour of its bar (RF-SCN-3, RF-EXP-3).
+    pub kind: Kind,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
@@ -112,6 +117,81 @@ pub struct ScanFailed {
     pub message: String,
 }
 
+/// Why the tree of a scan cannot be read. A code, not a text: the UI says it in the active
+/// language.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(tag = "code", rename_all = "camelCase")]
+pub enum TreeError {
+    /// The scan was closed, replaced by another one, or has not finished.
+    ScanNotOpen,
+    /// The node is not in the scan's tree.
+    NoSuchNode,
+    /// The view depth is not 2 to 5.
+    InvalidDepth,
+    /// The view's narrowest block is not 0.003 to 1 of the focus.
+    InvalidFraction,
+    /// A view was asked for with a large file as its focus.
+    NotAFolder,
+}
+
+impl From<ViewError> for TreeError {
+    fn from(error: ViewError) -> Self {
+        match error {
+            ViewError::Depth => Self::InvalidDepth,
+            ViewError::Fraction => Self::InvalidFraction,
+            ViewError::NotAFolder => Self::NotAFolder,
+            ViewError::NoSuchNode => Self::NoSuchNode,
+        }
+    }
+}
+
+/// The narrowest block of a view, as a fraction of its focus. A plain `number` in TypeScript
+/// (a bare `f64` argument would be `number | null`).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, specta::Type)]
+#[serde(transparent)]
+pub struct Fraction(#[specta(type = specta_typescript::Number)] pub f64);
+
+/// The scanned tree as a whole (`get_tree_summary`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct TreeSummary {
+    pub root: NodeId,
+    /// The folder scanned: the drive's mount point.
+    pub root_path: String,
+    /// `false` when the scan was stopped.
+    pub complete: bool,
+    #[specta(type = specta_typescript::Number)]
+    pub bytes: u64,
+    #[specta(type = specta_typescript::Number)]
+    pub files: u64,
+    #[specta(type = specta_typescript::Number)]
+    pub dirs: u64,
+    #[specta(type = specta_typescript::Number)]
+    pub unreadable: u64,
+    /// Version of the tree; views carry the one they were computed from.
+    #[specta(type = specta_typescript::Number)]
+    pub generation: u64,
+}
+
+/// One folder or large file (`get_node`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct NodeDetail {
+    pub id: NodeId,
+    pub name: String,
+    /// Full path on disk.
+    pub path: String,
+    #[specta(type = specta_typescript::Number)]
+    pub bytes: u64,
+    #[specta(type = specta_typescript::Number)]
+    pub files: u64,
+    #[specta(type = specta_typescript::Number)]
+    pub dirs: u64,
+    pub kind: Kind,
+    pub is_file: bool,
+    pub unreadable: bool,
+}
+
 /// The scan that is running.
 #[derive(Debug)]
 struct Running {
@@ -127,9 +207,19 @@ struct Running {
 #[derive(Debug, Clone)]
 pub struct Begun {
     pub id: u32,
+    /// Rules for the content type of its folders, kept with its tree.
+    classifier: Classifier,
     cancel: Arc<AtomicBool>,
     unmounted: Arc<AtomicBool>,
     discard: Arc<AtomicBool>,
+}
+
+/// A finished scan whose tree can be read.
+#[derive(Debug)]
+struct Open {
+    id: u32,
+    tree: Tree,
+    classifier: Classifier,
 }
 
 /// The scan sessions of the app: at most one running, and the tree of the last one.
@@ -137,16 +227,21 @@ pub struct Begun {
 pub struct ScanState {
     next_id: u32,
     running: Option<Running>,
-    last: Option<(u32, Tree)>,
+    last: Option<Open>,
 }
 
 impl ScanState {
-    /// Starts a scan of `drive_id`, releasing the tree of the previous one.
+    /// Starts a scan of `drive_id`, releasing the tree of the previous one. `classifier` gives
+    /// the content type of its folders (`Classifier::for_scan` of the drive).
     ///
     /// # Errors
     ///
     /// [`StartScanError::AlreadyRunning`] while another scan is running.
-    pub fn begin(&mut self, drive_id: &str) -> Result<Begun, StartScanError> {
+    pub fn begin(
+        &mut self,
+        drive_id: &str,
+        classifier: Classifier,
+    ) -> Result<Begun, StartScanError> {
         if self.running.is_some() {
             return Err(StartScanError::AlreadyRunning);
         }
@@ -154,6 +249,7 @@ impl ScanState {
         self.next_id += 1;
         let begun = Begun {
             id: self.next_id,
+            classifier,
             cancel: Arc::new(AtomicBool::new(false)),
             unmounted: Arc::new(AtomicBool::new(false)),
             discard: Arc::new(AtomicBool::new(false)),
@@ -183,7 +279,7 @@ impl ScanState {
             running.discard.store(true, Ordering::SeqCst);
             running.cancel.store(true, Ordering::SeqCst);
         }
-        if self.last.as_ref().is_some_and(|(last, _)| *last == id) {
+        if self.last.as_ref().is_some_and(|open| open.id == id) {
             self.last = None;
         }
     }
@@ -198,12 +294,16 @@ impl ScanState {
         }
     }
 
-    /// Records the end of scan `id`, keeping `tree` if there is one.
-    fn finish(&mut self, id: u32, tree: Option<Tree>) {
-        if self.running.as_ref().is_some_and(|r| r.id == id) {
+    /// Records the end of scan `begun`, keeping `tree` if there is one.
+    fn finish(&mut self, begun: &Begun, tree: Option<Tree>) {
+        if self.running.as_ref().is_some_and(|r| r.id == begun.id) {
             self.running = None;
         }
-        self.last = tree.map(|tree| (id, tree));
+        self.last = tree.map(|tree| Open {
+            id: begun.id,
+            tree,
+            classifier: begun.classifier.clone(),
+        });
     }
 
     /// Whether a scan is running.
@@ -211,13 +311,81 @@ impl ScanState {
         self.running.is_some()
     }
 
-    /// The tree of scan `id`, once it has finished and until it is closed (for 1.4).
+    /// The tree of scan `id`, once it has finished and until it is closed.
     pub fn tree(&self, id: u32) -> Option<&Tree> {
+        self.open(id).ok().map(|open| &open.tree)
+    }
+
+    fn open(&self, id: u32) -> Result<&Open, TreeError> {
         self.last
             .as_ref()
-            .filter(|(last, _)| *last == id)
-            .map(|(_, tree)| tree)
+            .filter(|open| open.id == id)
+            .ok_or(TreeError::ScanNotOpen)
     }
+}
+
+/// The totals of the tree of scan `scan_id`.
+///
+/// # Errors
+///
+/// [`TreeError::ScanNotOpen`] if the scan is running, closed or replaced.
+pub fn tree_summary(state: &ScanState, scan_id: u32) -> Result<TreeSummary, TreeError> {
+    let tree = &state.open(scan_id)?.tree;
+    let root = tree.node(tree.root());
+    Ok(TreeSummary {
+        root: tree.root(),
+        root_path: text(tree.root_path()),
+        complete: tree.is_complete(),
+        bytes: root.total_bytes,
+        files: u64::from(root.files),
+        dirs: u64::from(root.dirs),
+        unreadable: tree.unreadable().len() as u64,
+        generation: tree.generation(),
+    })
+}
+
+/// The view of the tree of scan `scan_id` from `focus` (design D2 of `add-folder-views`).
+///
+/// # Errors
+///
+/// [`TreeError::ScanNotOpen`], or the reason the core refused the request.
+pub fn view(
+    state: &ScanState,
+    scan_id: u32,
+    focus: NodeId,
+    depth: u8,
+    min_fraction: f64,
+) -> Result<View, TreeError> {
+    let open = state.open(scan_id)?;
+    let request = ViewRequest {
+        focus,
+        depth,
+        min_fraction,
+    };
+    Ok(view::view(&open.tree, &open.classifier, &request)?)
+}
+
+/// The details of `node` in the tree of scan `scan_id`.
+///
+/// # Errors
+///
+/// [`TreeError::ScanNotOpen`], or [`TreeError::NoSuchNode`] if `node` is not in the tree.
+pub fn node_detail(state: &ScanState, scan_id: u32, node: NodeId) -> Result<NodeDetail, TreeError> {
+    let open = state.open(scan_id)?;
+    let tree = &open.tree;
+    let kind = view::node_kind(tree, &open.classifier, node).ok_or(TreeError::NoSuchNode)?;
+    let info = tree.node(node);
+    Ok(NodeDetail {
+        id: node,
+        name: info.name.to_owned(),
+        path: text(&tree.path(node)),
+        bytes: info.total_bytes,
+        files: u64::from(info.files),
+        dirs: u64::from(info.dirs),
+        kind,
+        is_file: info.flags.contains(Flags::FILE),
+        unreadable: info.flags.contains(Flags::UNREADABLE),
+    })
 }
 
 /// Whether the drive `id` is still in the list of mounted drives.
@@ -225,13 +393,22 @@ pub fn drive_still_mounted(drives: &[Drive], id: &str) -> bool {
     drives.iter().any(|drive| drive.id == id)
 }
 
-/// The drive to scan and the used space to measure against.
+/// The drive to scan: its folder, the used space to measure against, and whether it is the
+/// boot drive (for the content types).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Target {
+    pub root: PathBuf,
+    pub used_bytes: u64,
+    pub is_boot: bool,
+}
+
+/// The drive `drive_id` to scan.
 ///
 /// # Errors
 ///
 /// [`StartScanError::DriveGone`] if `drive_id` is not listed;
 /// [`StartScanError::DriveUnresponsive`] if it has no space.
-pub fn target(drives: &[Drive], drive_id: &str) -> Result<(PathBuf, u64), StartScanError> {
+pub fn target(drives: &[Drive], drive_id: &str) -> Result<Target, StartScanError> {
     let drive = drives
         .iter()
         .find(|d| d.id == drive_id)
@@ -240,7 +417,11 @@ pub fn target(drives: &[Drive], drive_id: &str) -> Result<(PathBuf, u64), StartS
         .space
         .as_ref()
         .ok_or(StartScanError::DriveUnresponsive)?;
-    Ok((PathBuf::from(&drive.mount_point), space.used_bytes))
+    Ok(Target {
+        root: PathBuf::from(&drive.mount_point),
+        used_bytes: space.used_bytes,
+        is_boot: drive.is_boot,
+    })
 }
 
 pub fn lock(state: &Mutex<ScanState>) -> MutexGuard<'_, ScanState> {
@@ -255,7 +436,7 @@ fn millis(progress: &Progress) -> u64 {
     u64::try_from(progress.elapsed.as_millis()).unwrap_or(u64::MAX)
 }
 
-fn progress_event(progress: &Progress) -> ScanProgress {
+fn progress_event(progress: &Progress, root: &Path, classifier: &Classifier) -> ScanProgress {
     ScanProgress {
         bytes: progress.bytes,
         files: progress.files,
@@ -268,6 +449,7 @@ fn progress_event(progress: &Progress) -> ScanProgress {
             .map(|f| ScanFolder {
                 path: text(&f.path),
                 bytes: f.bytes,
+                kind: classifier.of_path(root, &f.path),
             })
             .collect(),
         new_unreadable: progress.new_unreadable.iter().map(|p| text(p)).collect(),
@@ -294,7 +476,11 @@ pub fn run(
     }));
     let last = Mutex::new(None::<Progress>);
     let sink = |progress: &Progress| {
-        send(ScanEvent::Progress(progress_event(progress)));
+        send(ScanEvent::Progress(progress_event(
+            progress,
+            root,
+            &begun.classifier,
+        )));
         if progress.done {
             *last.lock().unwrap_or_else(PoisonError::into_inner) = Some(progress.clone());
         }
@@ -343,7 +529,7 @@ pub fn run(
         Err(error) => (failure(ScanFailure::Unreadable, error.to_string()), None),
     };
     // Record first, so the tree is there when the UI reacts to the last message.
-    lock(state).finish(begun.id, tree);
+    lock(state).finish(begun, tree);
     send(event);
 }
 
@@ -353,8 +539,15 @@ mod tests {
     use std::time::{Duration, Instant};
 
     use barrendero_core::drives::{self, DriveKind, DriveMedia};
+    use barrendero_core::kind::Os;
+    use barrendero_core::tree::TreeBuilder;
 
     use super::*;
+
+    /// The rules of this system for a drive that is not the boot one: the root is Documents.
+    fn classifier() -> Classifier {
+        Classifier::new(Os::current(), None, false)
+    }
 
     fn drive(id: &str) -> Drive {
         Drive {
@@ -372,21 +565,21 @@ mod tests {
     #[test]
     fn a_second_scan_is_refused_while_one_runs() {
         let mut state = ScanState::default();
-        let first = state.begin("/").unwrap();
+        let first = state.begin("/", classifier()).unwrap();
         assert_eq!(
-            state.begin("/Volumes/T7").unwrap_err(),
+            state.begin("/Volumes/T7", classifier()).unwrap_err(),
             StartScanError::AlreadyRunning
         );
         assert!(state.is_running());
-        state.finish(first.id, None);
-        assert!(state.begin("/Volumes/T7").is_ok());
+        state.finish(&first, None);
+        assert!(state.begin("/Volumes/T7", classifier()).is_ok());
     }
 
     #[test]
     fn cancelling_a_finished_scan_does_nothing() {
         let mut state = ScanState::default();
-        let begun = state.begin("/").unwrap();
-        state.finish(begun.id, None);
+        let begun = state.begin("/", classifier()).unwrap();
+        state.finish(&begun, None);
         state.cancel(begun.id);
         assert!(!begun.cancel.load(Ordering::SeqCst));
     }
@@ -402,8 +595,8 @@ mod tests {
         )
         .unwrap();
         let mut state = ScanState::default();
-        let begun = state.begin("/").unwrap();
-        state.finish(begun.id, Some(tree));
+        let begun = state.begin("/", classifier()).unwrap();
+        state.finish(&begun, Some(tree));
         assert!(state.tree(begun.id).is_some());
         state.close(999);
         assert!(state.tree(begun.id).is_some());
@@ -422,9 +615,9 @@ mod tests {
         )
         .unwrap();
         let mut state = ScanState::default();
-        let first = state.begin("/").unwrap();
-        state.finish(first.id, Some(tree));
-        let second = state.begin("/").unwrap();
+        let first = state.begin("/", classifier()).unwrap();
+        state.finish(&first, Some(tree));
+        let second = state.begin("/", classifier()).unwrap();
         assert!(state.tree(first.id).is_none());
         assert_ne!(first.id, second.id);
     }
@@ -436,7 +629,11 @@ mod tests {
         let drives = [drive("/Volumes/T7"), silent];
         assert_eq!(
             target(&drives, "/Volumes/T7").unwrap(),
-            (PathBuf::from("/Volumes/T7"), 600)
+            Target {
+                root: PathBuf::from("/Volumes/T7"),
+                used_bytes: 600,
+                is_boot: false,
+            }
         );
         assert_eq!(
             target(&drives, "/Volumes/NAS").unwrap_err(),
@@ -496,7 +693,7 @@ mod tests {
     fn a_scan_sends_started_progress_and_one_finished_message() {
         let dir = sample_dir();
         let state = Mutex::new(ScanState::default());
-        let begun = lock(&state).begin("/").unwrap();
+        let begun = lock(&state).begin("/", classifier()).unwrap();
         let events = run_and_record(&state, &begun, dir.path());
 
         let ScanEvent::Started(started) = &events[0] else {
@@ -547,7 +744,7 @@ mod tests {
     fn a_cancelled_scan_ends_quickly_and_keeps_its_partial_tree() {
         let dir = sample_dir();
         let state = Mutex::new(ScanState::default());
-        let begun = lock(&state).begin("/").unwrap();
+        let begun = lock(&state).begin("/", classifier()).unwrap();
         lock(&state).cancel(begun.id);
         let start = Instant::now();
         let events = run_and_record(&state, &begun, dir.path());
@@ -564,7 +761,7 @@ mod tests {
     fn an_unmounted_drive_fails_and_keeps_no_tree() {
         let dir = sample_dir();
         let state = Mutex::new(ScanState::default());
-        let begun = lock(&state).begin("/Volumes/T7").unwrap();
+        let begun = lock(&state).begin("/Volumes/T7", classifier()).unwrap();
         lock(&state).check_mounted(&[drive("/")]);
         let events = run_and_record(&state, &begun, dir.path());
         let ScanEvent::Failed(failed) = events.last().unwrap() else {
@@ -580,7 +777,7 @@ mod tests {
     fn a_drive_gone_when_the_walk_ends_fails_as_unmounted() {
         let dir = sample_dir();
         let state = Mutex::new(ScanState::default());
-        let begun = lock(&state).begin("/Volumes/T7").unwrap();
+        let begun = lock(&state).begin("/Volumes/T7", classifier()).unwrap();
         let events = Mutex::new(Vec::new());
         run_with(&state, &begun, dir.path(), &|| false, &|event| {
             events.lock().unwrap().push(event);
@@ -596,7 +793,7 @@ mod tests {
     #[test]
     fn a_mounted_drive_is_not_stopped() {
         let mut state = ScanState::default();
-        let begun = state.begin("/Volumes/T7").unwrap();
+        let begun = state.begin("/Volumes/T7", classifier()).unwrap();
         state.check_mounted(&[drive("/"), drive("/Volumes/T7")]);
         assert!(!begun.cancel.load(Ordering::SeqCst));
     }
@@ -606,7 +803,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let missing = dir.path().join("gone");
         let state = Mutex::new(ScanState::default());
-        let begun = lock(&state).begin("/").unwrap();
+        let begun = lock(&state).begin("/", classifier()).unwrap();
         let events = run_and_record(&state, &begun, &missing);
         assert_eq!(events.len(), 2);
         let ScanEvent::Failed(failed) = &events[1] else {
@@ -620,7 +817,7 @@ mod tests {
     fn a_scan_closed_while_running_keeps_no_tree() {
         let dir = sample_dir();
         let state = Mutex::new(ScanState::default());
-        let begun = lock(&state).begin("/").unwrap();
+        let begun = lock(&state).begin("/", classifier()).unwrap();
         lock(&state).close(begun.id);
         let events = run_and_record(&state, &begun, dir.path());
         assert!(matches!(events.last(), Some(ScanEvent::Finished(_))));
@@ -638,5 +835,188 @@ mod tests {
             serde_json::to_string(&event).unwrap(),
             r#"{"kind":"started","scanId":1,"root":"/","usedBytes":5}"#
         );
+    }
+
+    /// Scans `dir` to the end and returns the state, the scan and its messages.
+    fn scanned(dir: &Path) -> (Mutex<ScanState>, Begun, Vec<ScanEvent>) {
+        let state = Mutex::new(ScanState::default());
+        let begun = lock(&state).begin("/", classifier()).unwrap();
+        let events = run_and_record(&state, &begun, dir);
+        (state, begun, events)
+    }
+
+    fn finished(events: &[ScanEvent]) -> &ScanFinished {
+        match events.last() {
+            Some(ScanEvent::Finished(finished)) => finished,
+            other => panic!("last message is {other:?}"),
+        }
+    }
+
+    #[test]
+    fn the_summary_has_the_totals_of_the_finished_message() {
+        let dir = sample_dir();
+        let (state, begun, events) = scanned(dir.path());
+        let done = finished(&events);
+        let summary = tree_summary(&lock(&state), begun.id).unwrap();
+        assert_eq!(summary.root, NodeId::from_index(0));
+        assert_eq!(summary.root_path, text(dir.path()));
+        assert!(summary.complete);
+        assert_eq!(
+            (
+                summary.bytes,
+                summary.files,
+                summary.dirs,
+                summary.unreadable
+            ),
+            (done.bytes, done.files, done.dirs, done.unreadable)
+        );
+        assert_eq!(summary.generation, 0);
+    }
+
+    #[test]
+    fn the_view_of_the_root_and_the_detail_of_a_folder() {
+        let dir = sample_dir();
+        let (state, begun, _) = scanned(dir.path());
+        let state = lock(&state);
+        let summary = tree_summary(&state, begun.id).unwrap();
+        let root_view = view(&state, begun.id, summary.root, 4, 0.003).unwrap();
+        assert_eq!(root_view.nodes[0].id, Some(summary.root));
+        assert_eq!(root_view.nodes[0].bytes, summary.bytes);
+        assert_eq!(root_view.generation, summary.generation);
+        assert_eq!(root_view.ancestors.len(), 1);
+        let a = root_view
+            .nodes
+            .iter()
+            .find(|n| n.name == "a")
+            .expect("folder a is visible");
+        assert_eq!(a.level, 1);
+        let b = root_view
+            .nodes
+            .iter()
+            .find(|n| n.name == "b")
+            .expect("folder a/b is visible");
+
+        let detail = node_detail(&state, begun.id, b.id.unwrap()).unwrap();
+        assert_eq!(detail.name, "b");
+        assert_eq!(detail.path, text(&dir.path().join("a").join("b")));
+        assert_eq!((detail.files, detail.dirs), (1, 0));
+        assert!(!detail.is_file && !detail.unreadable);
+        assert_eq!(detail.kind, b.kind);
+    }
+
+    #[test]
+    fn a_closed_replaced_or_running_scan_is_not_open() {
+        let dir = sample_dir();
+        let (state, begun, _) = scanned(dir.path());
+        let root = NodeId::from_index(0);
+        {
+            let mut state = lock(&state);
+            state.close(begun.id);
+            assert_eq!(tree_summary(&state, begun.id), Err(TreeError::ScanNotOpen));
+            assert_eq!(
+                view(&state, begun.id, root, 4, 0.003),
+                Err(TreeError::ScanNotOpen)
+            );
+            assert_eq!(
+                node_detail(&state, begun.id, root),
+                Err(TreeError::ScanNotOpen)
+            );
+        }
+
+        let (state, first, _) = scanned(dir.path());
+        let second = lock(&state).begin("/", classifier()).unwrap();
+        let state = lock(&state);
+        // Replaced by a new scan, which is still running.
+        assert_eq!(tree_summary(&state, first.id), Err(TreeError::ScanNotOpen));
+        assert_eq!(tree_summary(&state, second.id), Err(TreeError::ScanNotOpen));
+        assert_eq!(tree_summary(&state, 999), Err(TreeError::ScanNotOpen));
+    }
+
+    #[test]
+    fn unknown_nodes_and_bad_views_are_refused_with_codes() {
+        let mut builder = TreeBuilder::new(Path::new("/Volumes/T7"));
+        let root = builder.root();
+        builder.add_loose(root, 1_000, 1);
+        let film = builder.add_file(root, std::ffi::OsStr::new("film.mov"), 5_000_000_000);
+        let mut state = ScanState::default();
+        let begun = state.begin("/Volumes/T7", classifier()).unwrap();
+        state.finish(&begun, Some(builder.finish(true)));
+
+        let missing = NodeId::from_index(10);
+        assert_eq!(
+            node_detail(&state, begun.id, missing),
+            Err(TreeError::NoSuchNode)
+        );
+        assert_eq!(
+            view(&state, begun.id, missing, 4, 0.003),
+            Err(TreeError::NoSuchNode)
+        );
+        assert_eq!(
+            view(&state, begun.id, root, 1, 0.003),
+            Err(TreeError::InvalidDepth)
+        );
+        assert_eq!(
+            view(&state, begun.id, root, 6, 0.003),
+            Err(TreeError::InvalidDepth)
+        );
+        assert_eq!(
+            view(&state, begun.id, root, 4, 0.001),
+            Err(TreeError::InvalidFraction)
+        );
+        assert_eq!(
+            view(&state, begun.id, film, 4, 0.003),
+            Err(TreeError::NotAFolder)
+        );
+
+        let detail = node_detail(&state, begun.id, film).unwrap();
+        assert!(detail.is_file);
+        assert_eq!(detail.kind, Kind::Media);
+        assert_eq!(
+            detail.path,
+            text(&Path::new("/Volumes/T7").join("film.mov"))
+        );
+        assert_eq!(
+            node_detail(&state, begun.id, root).unwrap().kind,
+            Kind::Docs
+        );
+    }
+
+    #[test]
+    fn tree_errors_serialize_as_codes() {
+        let json = |error: TreeError| serde_json::to_value(error).unwrap();
+        for (error, code) in [
+            (TreeError::ScanNotOpen, "scanNotOpen"),
+            (TreeError::NoSuchNode, "noSuchNode"),
+            (TreeError::InvalidDepth, "invalidDepth"),
+            (TreeError::InvalidFraction, "invalidFraction"),
+            (TreeError::NotAFolder, "notAFolder"),
+        ] {
+            assert_eq!(json(error), serde_json::json!({ "code": code }));
+        }
+    }
+
+    #[test]
+    fn the_largest_folders_carry_their_kind() {
+        let dir = sample_dir();
+        fs::create_dir_all(dir.path().join("web/node_modules")).unwrap();
+        fs::write(dir.path().join("web/node_modules/big"), vec![1u8; 400_000]).unwrap();
+        let (_, _, events) = scanned(dir.path());
+        let last = events
+            .iter()
+            .rev()
+            .find_map(|e| match e {
+                ScanEvent::Progress(p) => Some(p),
+                _ => None,
+            })
+            .unwrap();
+        assert_ne!(last.largest.len(), 0);
+        let modules = last
+            .largest
+            .iter()
+            .find(|f| f.path.ends_with("node_modules"))
+            .expect("node_modules is among the largest");
+        assert_eq!(modules.kind, Kind::Dev);
+        let json = serde_json::to_value(modules).unwrap();
+        assert_eq!(json["kind"], "dev");
     }
 }

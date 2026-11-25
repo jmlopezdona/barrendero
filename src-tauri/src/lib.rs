@@ -2,15 +2,17 @@
 
 pub mod scan;
 
-use std::path::PathBuf;
 use std::sync::Mutex;
 use std::thread;
 use std::time::Duration;
 
 use barrendero_core::AppInfo;
 use barrendero_core::drives::{self, Drive};
+use barrendero_core::kind::Classifier;
 use barrendero_core::language::{Language, pick_language};
-use scan::{ScanEvent, ScanState, StartScanError};
+use barrendero_core::tree::NodeId;
+use barrendero_core::view::View;
+use scan::{Fraction, NodeDetail, ScanEvent, ScanState, StartScanError, TreeError, TreeSummary};
 use serde::{Deserialize, Serialize};
 use tauri::Manager;
 use tauri::ipc::Channel;
@@ -82,16 +84,25 @@ async fn start_scan(
         .await
         .map_err(|error| unavailable(error.to_string()))?
         .map_err(|error| unavailable(error.to_string()))?;
-    let (root, used): (PathBuf, u64) = scan::target(&drives, &drive_id)?;
-    let begun = scan::lock(&app.state::<Mutex<ScanState>>()).begin(&drive_id)?;
+    let target = scan::target(&drives, &drive_id)?;
+    let classifier = Classifier::for_scan(&target.root, target.is_boot);
+    let begun = scan::lock(&app.state::<Mutex<ScanState>>()).begin(&drive_id, classifier)?;
     let id = begun.id;
     thread::spawn(move || {
         let state = app.state::<Mutex<ScanState>>();
+        let root = target.root;
         let still_mounted = || root.exists();
-        scan::run(&state, &begun, &root, used, &still_mounted, &|event| {
-            // The UI may have gone away; the scan still ends and records its result.
-            let _ = on_event.send(event);
-        });
+        scan::run(
+            &state,
+            &begun,
+            &root,
+            target.used_bytes,
+            &still_mounted,
+            &|event| {
+                // The UI may have gone away; the scan still ends and records its result.
+                let _ = on_event.send(event);
+            },
+        );
     });
     Ok(id)
 }
@@ -117,6 +128,55 @@ fn cancel_scan(state: tauri::State<'_, Mutex<ScanState>>, scan_id: u32) {
 )]
 fn close_scan(state: tauri::State<'_, Mutex<ScanState>>, scan_id: u32) {
     scan::lock(&state).close(scan_id);
+}
+
+/// Totals of the tree of a finished scan. Rejects with `scanNotOpen` if the scan is running,
+/// closed or replaced.
+#[tauri::command]
+#[specta::specta]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri injects State by value"
+)]
+fn get_tree_summary(
+    state: tauri::State<'_, Mutex<ScanState>>,
+    scan_id: u32,
+) -> Result<TreeSummary, TreeError> {
+    scan::tree_summary(&scan::lock(&state), scan_id)
+}
+
+/// The visible blocks from `focus` down, `depth` levels (2 to 5), leaving out the ones narrower
+/// than `min_fraction` of the focus (at least 0.003) (RF-EXP-1, 3, 10). Rejects with a
+/// [`TreeError`] code.
+#[tauri::command]
+#[specta::specta]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri injects State by value"
+)]
+fn get_view(
+    state: tauri::State<'_, Mutex<ScanState>>,
+    scan_id: u32,
+    focus: NodeId,
+    depth: u8,
+    min_fraction: Fraction,
+) -> Result<View, TreeError> {
+    scan::view(&scan::lock(&state), scan_id, focus, depth, min_fraction.0)
+}
+
+/// Details of one folder or large file. Rejects with `scanNotOpen` or `noSuchNode`.
+#[tauri::command]
+#[specta::specta]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri injects State by value"
+)]
+fn get_node(
+    state: tauri::State<'_, Mutex<ScanState>>,
+    scan_id: u32,
+    node: NodeId,
+) -> Result<NodeDetail, TreeError> {
+    scan::node_detail(&scan::lock(&state), scan_id, node)
 }
 
 /// The drive list changed: a drive was mounted or unmounted, or its space changed (RF-DRV-4).
@@ -165,7 +225,10 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             list_drives,
             start_scan,
             cancel_scan,
-            close_scan
+            close_scan,
+            get_tree_summary,
+            get_view,
+            get_node
         ])
         .events(collect_events![DrivesChanged])
 }
