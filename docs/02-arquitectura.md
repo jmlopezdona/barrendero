@@ -54,6 +54,8 @@ flowchart LR
 
 **Regla de dependencias**: `barrendero-core` no conoce Tauri ni la UI. Se puede probar con `cargo test` y reutilizar desde una CLI de depuración.
 
+**`unsafe`**: el workspace lo niega (`unsafe_code = "deny"`). Solo los enlaces con el SO de `crates/barrendero-core/src/drives/sys/` lo permiten (`#![allow(unsafe_code)]`), y cada bloque explica por qué es correcto con un comentario `// SAFETY:` (lo exige `clippy::undocumented_unsafe_blocks` con `-D warnings`).
+
 ## 3. Estructura del repositorio
 
 ```
@@ -65,8 +67,8 @@ barrendero/
 ├── pnpm-workspace.yaml        # paquete ui
 ├── .github/workflows/ci.yml   # CI macos-14 + windows-latest (desactivada: solo manual)
 ├── crates/
-│   ├── barrendero-core/       # lógica: drives, scanner, tree, delete, rules…
-│   └── barrendero-cli/        # CLI de depuración y benchmarks (scan, dump, bench)
+│   ├── barrendero-core/       # lógica: drives (drives/sys/ = único código unsafe), scanner, tree, delete, rules…
+│   └── barrendero-cli/        # CLI de depuración y benchmarks (drives; más adelante scan, dump, bench)
 ├── src-tauri/                 # app Tauri: comandos, eventos, permisos, empaquetado
 │   ├── tauri.conf.json        # ventana, CSP, comandos de build
 │   └── capabilities/          # permisos de Tauri (solo core:default)
@@ -82,11 +84,13 @@ barrendero/
 │   │   ├── index.ts           # punto de entrada: #lib/components/index.ts
 │   │   └── usage.ts           # lógica pura de la barra de uso (con usage.test.ts)
 │   ├── src/lib/viz/           # icicle (y treemap)
+│   ├── src/lib/format/        # tamaños y porcentajes («41,2 GB», «79 %») con size.test.ts
+│   ├── src/lib/drives/        # textos y modelo de la tarjeta de unidad, avisos de conexión (puros)
 │   ├── src/lib/ipc/           # interfaz Backend, tauri.ts, mock.ts
 │   │   └── bindings.ts        # GENERADO por tauri-specta (se versiona; no editar a mano)
-│   ├── src/routes/            # pantallas; catalog/ = catálogo del sistema de diseño (solo dev)
+│   ├── src/routes/            # pantallas (/ = Unidades, scan/[id] provisional); catalog/ = catálogo (solo dev)
 │   ├── e2e/                   # pruebas de Playwright (contra el mock; *.dev.test.ts contra vite dev)
-│   └── fixtures/              # árboles de ejemplo para desarrollar sin backend
+│   └── fixtures/              # datos de ejemplo del mock (drives/: unidades por escenario, ?drives=)
 ├── rules/                     # reglas de sugerencias (*.toml)
 ├── docs/
 └── openspec/                  # specs y changes
@@ -96,10 +100,18 @@ barrendero/
 
 ### 4.1 `drives`
 
-- Crate `sysinfo` para enumerar discos, con un ajuste por SO:
-  - **macOS**: `statfs` por volumen; se filtran los volúmenes internos de APFS (`/System/Volumes/VM`, `Preboot`, `Update`…) y se presenta `Macintosh HD` una sola vez.
-  - **Windows**: `GetLogicalDrives` + `GetDiskFreeSpaceExW` + `GetVolumeInformationW` (letra, etiqueta, NTFS/FAT32/exFAT, tipo de unidad).
-- Suscripción a montaje/desmontaje (`DiskArbitration` en macOS, `WM_DEVICECHANGE` en Windows) o sondeo cada 5 s como primera versión.
+Lista las unidades con el espacio que informa el SO, sin analizar nada (`list_drives()`). Tres capas:
+
+- **`drives/sys/`**: la única parte que habla con el SO y el único código `unsafe` del núcleo. Traduce la tabla de montaje y las propiedades de cada volumen a `MountEntry` / `VolumeDetails` sin decidir nada.
+  - **macOS**:
+    - Tabla de montaje con `getfsstat(MNT_NOWAIT)`, que no toca los volúmenes y da el tipo, `MNT_LOCAL` (red), `MNT_ROOTFS` (arranque) y `MNT_DONTBROWSE`. `MNT_DONTBROWSE` oculta los volúmenes de sistema de APFS (`Data`, `VM`, `Preboot`, `Update`…); `volumeIsBrowsable` no sirve porque considera navegable `Data`. `devfs` y `autofs` se descartan por tipo.
+    - Detalles con `NSURL.resourceValuesForKeys` (`objc2-foundation`): nombre, extraíble, interno, total y libre «para uso importante». Este libre es el que muestra Finder: incluye el espacio purgable, así que es mayor que el de `df`.
+    - SSD / disco duro con `sysinfo` (`IOKit`), en segundo plano y con caché de 60 s, porque `sysinfo` consulta todos los volúmenes, también los de red.
+  - **Windows**: letras y tipo con `GetLogicalDriveStringsW` + `GetDriveTypeW`; etiqueta y sistema de ficheros con `GetVolumeInformationW` (si falla, una unidad local no tiene medio y se oculta); total y libre para el usuario con `GetDiskFreeSpaceExW`; bus (USB, `FireWire`, SD → externa) y penalización de búsqueda (→ disco duro) con `IOCTL_STORAGE_QUERY_PROPERTY`, cuyos campos se leen por desplazamiento. `SetErrorMode(SEM_FAILCRITICALERRORS)` evita el diálogo «No hay ningún disco».
+- **`drives/probe.rs`**: consulta cada volumen en su propio hilo con un límite de **2 s** en total. Si una unidad no responde, se lista con `space: None` («No responde»). Su hilo no se mata, pero no se lanza otro para esa unidad hasta que termine: las llamadas que coinciden (el comando de la UI y el hilo de sondeo) esperan el resultado del mismo sondeo.
+- **`drives/model.rs`** (puro, probado con volúmenes sintéticos de ambos SO): filtrado, clasificación (red → extraíble → bus externo → interna), nombre del sistema de ficheros (`apfs` → `APFS`, `smbfs` → `SMB`…), `used = total − available` y orden (arranque, internas, externas, extraíbles, red; luego por nombre).
+- El nombre que se muestra en Windows («Windows (C:)», «Disco local (D:)») lo compone la UI con `label` y la letra, porque depende del idioma.
+- Cambios de montaje: `src-tauri` sondea cada 5 s y emite `drives://changed` (§5.1). La suscripción nativa (`DiskArbitration`, `WM_DEVICECHANGE`) queda para más adelante.
 
 ### 4.2 `tree` — modelo de datos
 
@@ -218,7 +230,7 @@ group = "Desarrollo"
 | Comando | Entrada | Salida |
 |---|---|---|
 | `app_info` | — | `AppInfo` (nombre, versión, SO, arquitectura). Diagnóstico |
-| `list_drives` | — | `Drive[]` |
+| `list_drives` | — | `Drive[]` (`id` = punto de montaje, `label`, `kind`, `media`, `fileSystem`, `isBoot`, `space` o `null` si no responde en 2 s). Si el SO no puede listar las unidades, la promesa se rechaza con el mensaje |
 | `start_scan` | `drive_id`, `Channel<ScanEvent>` | `scan_id` |
 | `cancel_scan` | `scan_id` | — |
 | `open_cached_scan` | `drive_id` | `TreeMeta \| null` |
@@ -237,6 +249,10 @@ group = "Desarrollo"
 
 Eventos: `tree://changed`, `drives://changed`, `scan://stale`.
 
+- `drives://changed` lleva la lista completa (`Drive[]`). Lo emite un hilo de `src-tauri` que sondea `list_drives()` cada 5 s, la primera vez siempre y después solo si la lista cambia (altas, bajas o espacio). Se declara con `tauri_specta::Event` (`#[tauri_specta(event_name = "drives://changed")]`), así que está en `bindings.ts` como `events.drivesChanged`.
+- **Tamaños en bytes**: viajan como `number` (exacto hasta 2⁵³ bytes, 9 PB). Los campos `u64` llevan `#[specta(type = specta_typescript::Number)]`, porque `u64` se exportaría como `bigint` y `f64` como `number | null`.
+- Un comando que devuelve `Result<T, String>` se genera como una promesa de `T` que se rechaza con el mensaje de error.
+
 Los tipos se generan para TypeScript con `specta` + `tauri-specta` (versiones RC fijadas con `=`), así el cliente de la UI está tipado y no se desincroniza:
 
 - Todos los comandos se registran en `specta_builder()` (`src-tauri/src/lib.rs`), que alimenta tanto el *invoke handler* como la exportación.
@@ -248,6 +264,7 @@ Los tipos se generan para TypeScript con `specta` + `tauri-specta` (versiones RC
 
 - **macOS**: detectar el Acceso total al disco intentando leer una ruta protegida por TCC (p. ej. `~/Library/Safari`) y abrir `x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles`.
 - **Windows**: comprobar el token de elevación; relanzar con `ShellExecuteW(..., "runas", ...)`.
+  - Las unidades de red mapeadas pertenecen a la sesión de inicio: una app elevada no las ve salvo que estén mapeadas también en la sesión de administrador (`EnableLinkedConnections`). Tenerlo en cuenta en 3.2 `add-permissions-onboarding`.
 
 ### 5.3 Ventana
 
@@ -274,7 +291,8 @@ Los tipos se generan para TypeScript con `specta` + `tauri-specta` (versiones RC
 
 | Nivel | Herramienta | Qué cubre |
 |---|---|---|
-| Core unitario | `cargo test` + `tempfile` | Tamaños agregados, hardlinks, no cruzar volúmenes, protegidas, restar tras borrar |
+| Core unitario | `cargo test` + `tempfile` | Tamaños agregados, hardlinks, no cruzar volúmenes, protegidas, restar tras borrar; unidades: filtrado, clasificación, orden y límite de tiempo con fuentes falsas |
+| Core integración | `cargo test` (`crates/*/tests/`) | `list_drives()` y `barrendero-cli drives` contra las unidades reales de la máquina (solo lectura) |
 | Core propiedades | `proptest` | «total = own + Σ hijos» tras cualquier secuencia de borrados |
 | Rendimiento | `barrendero-cli bench` + `criterion` | RNF-1 a RNF-4 sobre árboles sintéticos de 1–5 M |
 | UI unitario | `vitest` | Layout del icicle, cálculo de marcadas, reducers de estado, segmentos de la barra de uso; `no-hardcoded-values.test.ts` falla si un componente lleva un color, una longitud en px o una duración escritos a mano |

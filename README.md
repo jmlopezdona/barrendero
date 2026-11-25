@@ -15,7 +15,7 @@ App de escritorio para **macOS** y **Windows 11** que muestra, de arriba abajo, 
 
 ## Estado
 
-🚧 **Esqueleto del proyecto listo; empieza el MVP de solo lectura.** La app abre una ventana provisional con su versión y plataforma.
+🚧 **MVP de solo lectura en curso.** La app abre en la pantalla **Unidades**, con el espacio de cada disco tal como lo informa el sistema; «Analizar» lleva por ahora a una pantalla provisional.
 
 | Fase | Estado |
 |---|---|
@@ -23,7 +23,7 @@ App de escritorio para **macOS** y **Windows 11** que muestra, de arriba abajo, 
 | Diseño de alta fidelidad del flujo principal y sistema de diseño | ✅ [docs/design-hifi/](docs/design-hifi/README.md) |
 | OpenSpec configurado | ✅ [openspec/](openspec/config.yaml) |
 | Hito 0 · Esqueleto del proyecto | ✅ Hecho (0.1 `setup-project-skeleton` · 0.2 `add-design-tokens` · 0.3 `add-base-components`: componentes base en `/catalog`) |
-| Hito 1 · MVP de solo lectura | — |
+| Hito 1 · MVP de solo lectura | 🚧 1.1 `add-drive-listing`: pantalla Unidades |
 | Hito 2 · Borrado seguro (v0.1) | — |
 
 Plan completo en [docs/03-planificacion.md](docs/03-planificacion.md).
@@ -109,6 +109,7 @@ pnpm test:e2e                        # pruebas e2e con Playwright contra el back
 pnpm bindings                        # regenera los tipos IPC (ui/src/lib/ipc/bindings.ts)
 pnpm tokens                          # regenera tokens.css y tokens.ts desde ui/src/lib/design/tokens.json
 cargo run -p barrendero-cli -- version   # CLI de depuración
+cargo run -p barrendero-cli -- drives    # unidades con su espacio (--raw: tabla de montaje completa)
 ```
 
 - Catálogo del sistema de diseño: con `pnpm dev`, en http://localhost:5173/catalog (no existe en la app compilada). Muestra los tokens y, en la sección «Componentes», los componentes base de `ui/src/lib/components/` con todas sus variantes. Un valor visual nuevo se añade a `tokens.json`, se regenera con `pnpm tokens` y aparece en el catálogo.

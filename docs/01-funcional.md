@@ -51,9 +51,9 @@ Cada capacidad corresponde a una **spec de OpenSpec** (`openspec/specs/<capacida
 ### 4.1 `drive-listing` — Unidades
 
 - **RF-DRV-1** Listar las unidades montadas con nombre, tipo (interno, externo, red, extraíble), sistema de ficheros, tamaño total, usado y libre.
-- **RF-DRV-2** Los datos de espacio vienen del sistema operativo y se muestran al instante, sin analizar.
+- **RF-DRV-2** Los datos de espacio vienen del sistema operativo y se muestran al instante, sin analizar. El libre es el mismo que muestran Finder (incluye el espacio purgable) y el Explorador de archivos, y el usado es el total menos el libre. En APFS incluye lo que ocupan los demás volúmenes del contenedor (`VM`, `Preboot`…), así que puede ser mayor que el «Usado» de «Obtener información» de Finder, que solo cuenta ese volumen. Una unidad que no informa de su espacio en 2 s (p. ej. una unidad de red caída) aparece como «No responde», sin bloquear las demás, y no se puede analizar hasta que responda.
 - **RF-DRV-3** Resaltar las unidades con más de un 85 % de uso.
-- **RF-DRV-4** Actualizar la lista al conectar o desconectar una unidad.
+- **RF-DRV-4** Actualizar la lista al conectar o desconectar una unidad, en 5 s como máximo, con un aviso breve que también se anuncia a los lectores de pantalla.
 - **RF-DRV-5** Si existe un análisis previo guardado, ofrecer «Ver último análisis» con su fecha.
 
 ### 4.2 `disk-scan` — Análisis
