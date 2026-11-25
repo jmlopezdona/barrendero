@@ -255,6 +255,12 @@ impl TreeBuilder {
         NodeId(0)
     }
 
+    /// Full path of a node already added, for the live progress (design D3 of
+    /// `add-scan-progress`).
+    pub fn path(&self, id: NodeId) -> PathBuf {
+        self.tree.path(id)
+    }
+
     /// Reserves room for `nodes` more nodes and `name_bytes` more bytes of names.
     pub fn reserve(&mut self, nodes: usize, name_bytes: usize) {
         self.tree.nodes.reserve(nodes);

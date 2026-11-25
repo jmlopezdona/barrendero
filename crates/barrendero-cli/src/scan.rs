@@ -29,12 +29,17 @@ pub fn run(path: &Path, threshold: u64, top: usize, depth: usize) -> ExitCode {
     let progress = |p: &Progress| {
         if !p.done {
             let mut stderr = std::io::stderr().lock();
+            let largest = p
+                .largest
+                .first()
+                .map_or_default(|f| format!(" · largest {} {}", gb(f.bytes), f.path.display()));
             let _ = write!(
                 stderr,
-                "\r\x1b[2K{} · {} files · {} folders · {}",
+                "\r\x1b[2K{} · {} files · {} folders · {} unreadable{largest} · {}",
                 gb(p.bytes),
                 p.files,
                 p.dirs,
+                p.unreadable,
                 p.current_path.display()
             );
             let _ = stderr.flush();

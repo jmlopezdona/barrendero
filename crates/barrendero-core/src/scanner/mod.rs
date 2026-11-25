@@ -4,6 +4,7 @@
 //! - `sys`: reads one directory with the OS API ([`DirSource`]); nothing else.
 //! - `walk`: the parallel walk, pure and tested with synthetic directories of both OSes.
 
+pub mod largest;
 mod sys;
 mod walk;
 
@@ -12,6 +13,7 @@ use std::fmt;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
+use std::time::Duration;
 
 pub use sys::OsDirSource;
 pub use walk::WalkScanner;
@@ -101,7 +103,18 @@ impl fmt::Display for ScanError {
 
 impl std::error::Error for ScanError {}
 
-/// How far the scan has got (base of RF-SCN-2).
+/// A folder among the largest found so far, with its size counted so far (RF-SCN-3).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LiveFolder {
+    pub path: PathBuf,
+    pub bytes: u64,
+}
+
+/// How many unreadable folders are reported by path in the progress of one scan; the rest are
+/// only counted. The full list is [`Tree::unreadable`].
+pub const MAX_REPORTED_UNREADABLE: usize = 200;
+
+/// How far the scan has got (RF-SCN-2, 3, 7).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Progress {
     /// Size on disk counted so far.
@@ -110,6 +123,16 @@ pub struct Progress {
     pub dirs: u64,
     /// The folder being read.
     pub current_path: PathBuf,
+    /// Time since the scan started.
+    pub elapsed: Duration,
+    /// The largest folders so far ([`largest`]), largest first. In the last report, with
+    /// the totals of the resulting tree.
+    pub largest: Vec<LiveFolder>,
+    /// Unreadable folders found since the previous report (each one is reported once; at
+    /// most [`MAX_REPORTED_UNREADABLE`] per scan).
+    pub new_unreadable: Vec<PathBuf>,
+    /// Unreadable folders found so far, reported by path or not.
+    pub unreadable: u64,
     /// `true` only in the last report, whose totals are those of the resulting tree.
     pub done: bool,
 }

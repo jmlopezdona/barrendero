@@ -6,10 +6,12 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::sync::{Mutex, MutexGuard, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
+use super::largest::{self, Candidates, LARGEST_COUNT, LIVE_DEPTH, NO_PARENT};
 use super::{
-    DirSource, EntryKind, Progress, ProgressSink, RawEntry, ScanError, ScanOptions, Scanner,
+    DirSource, EntryKind, LiveFolder, MAX_REPORTED_UNREADABLE, Progress, ProgressSink, RawEntry,
+    ScanError, ScanOptions, Scanner,
 };
 use crate::tree::{Flags, NodeId, Tree, TreeBuilder};
 
@@ -45,13 +47,59 @@ struct Walk<'a> {
     volumes: Vec<u64>,
     /// Path that is never entered (the APFS data volume, when scanning `/`).
     skip: Option<PathBuf>,
-    builder: Mutex<TreeBuilder>,
+    /// The tree under construction and the sizes so far of the candidate folders for the
+    /// largest list, behind one lock taken once per folder.
+    building: Mutex<Building>,
     /// Identities of the files with several hard links already counted.
     seen: Mutex<HashSet<u128>>,
     bytes: AtomicU64,
     files: AtomicU64,
     dirs: AtomicU64,
     current: Mutex<PathBuf>,
+    /// Unreadable folders found so far.
+    unreadable: AtomicU64,
+    /// Unreadable folders not yet reported in the progress.
+    pending_unreadable: Mutex<Vec<PathBuf>>,
+    started: Instant,
+}
+
+/// What the walk builds while it runs.
+struct Building {
+    builder: TreeBuilder,
+    /// Folders in the first `LIVE_DEPTH` levels, with their size so far (design D3).
+    live: Candidates,
+    /// The tree node of each candidate slot.
+    live_nodes: Vec<NodeId>,
+}
+
+/// The candidate slots of a folder and its ancestors (at most `LIVE_DEPTH`), and its level
+/// below the root (the root is level 0).
+#[derive(Debug, Clone, Copy, Default)]
+struct Chain {
+    slots: [u32; LIVE_DEPTH],
+    len: usize,
+    level: usize,
+}
+
+impl Chain {
+    fn slots(&self) -> &[u32] {
+        &self.slots[..self.len]
+    }
+
+    /// The chain of a subfolder; `slot` is its own slot if it is a candidate.
+    fn child(&self, slot: Option<u32>) -> Self {
+        let mut chain = *self;
+        chain.level += 1;
+        if let Some(slot) = slot {
+            chain.slots[chain.len] = slot;
+            chain.len += 1;
+        }
+        chain
+    }
+
+    fn last_slot(&self) -> u32 {
+        self.slots().last().copied().unwrap_or(NO_PARENT)
+    }
 }
 
 impl<S: DirSource> Scanner for WalkScanner<S> {
@@ -89,12 +137,19 @@ impl<S: DirSource> Scanner for WalkScanner<S> {
             cancel,
             volumes,
             skip,
-            builder: Mutex::new(TreeBuilder::new(root)),
+            building: Mutex::new(Building {
+                builder: TreeBuilder::new(root),
+                live: Candidates::default(),
+                live_nodes: Vec::new(),
+            }),
             seen: Mutex::new(HashSet::new()),
             bytes: AtomicU64::new(0),
             files: AtomicU64::new(0),
             dirs: AtomicU64::new(0),
             current: Mutex::new(root.to_path_buf()),
+            unreadable: AtomicU64::new(0),
+            pending_unreadable: Mutex::new(Vec::new()),
+            started: Instant::now(),
         };
 
         let (stop, stopped) = mpsc::channel::<()>();
@@ -105,16 +160,18 @@ impl<S: DirSource> Scanner for WalkScanner<S> {
                     sink.progress(&walk.progress());
                 }
             });
-            let root_id = lock(&walk.builder).root();
-            rayon::scope(|scope| walk.visit(scope, root_id, root));
+            let root_id = lock(&walk.building).builder.root();
+            rayon::scope(|scope| walk.visit(scope, root_id, root, Chain::default()));
             let _ = stop.send(());
         });
 
-        let builder = walk
-            .builder
+        let elapsed = walk.started.elapsed();
+        let new_unreadable = std::mem::take(&mut *lock(&walk.pending_unreadable));
+        let building = walk
+            .building
             .into_inner()
             .unwrap_or_else(PoisonError::into_inner);
-        let tree = builder.finish(!cancel.load(Ordering::Relaxed));
+        let tree = building.builder.finish(!cancel.load(Ordering::Relaxed));
         let root_info = tree.node(tree.root());
         if root_info.flags.contains(Flags::UNREADABLE) {
             return Err(ScanError::Unreadable(root.to_path_buf()));
@@ -124,6 +181,10 @@ impl<S: DirSource> Scanner for WalkScanner<S> {
             files: u64::from(root_info.files),
             dirs: u64::from(root_info.dirs),
             current_path: root.to_path_buf(),
+            elapsed,
+            largest: largest::in_tree(&tree, LARGEST_COUNT),
+            new_unreadable,
+            unreadable: tree.unreadable().len() as u64,
             done: true,
         });
         Ok(tree)
@@ -141,16 +202,32 @@ struct Listing {
 
 impl<'w> Walk<'w> {
     fn progress(&self) -> Progress {
+        let largest = {
+            let building = lock(&self.building);
+            building
+                .live
+                .largest(LARGEST_COUNT)
+                .into_iter()
+                .map(|slot| LiveFolder {
+                    path: building.builder.path(building.live_nodes[slot as usize]),
+                    bytes: building.live.bytes[slot as usize],
+                })
+                .collect()
+        };
         Progress {
             bytes: self.bytes.load(Ordering::Relaxed),
             files: self.files.load(Ordering::Relaxed),
             dirs: self.dirs.load(Ordering::Relaxed),
             current_path: lock(&self.current).clone(),
+            elapsed: self.started.elapsed(),
+            largest,
+            new_unreadable: std::mem::take(&mut *lock(&self.pending_unreadable)),
+            unreadable: self.unreadable.load(Ordering::Relaxed),
             done: false,
         }
     }
 
-    fn visit(&'w self, scope: &rayon::Scope<'w>, id: NodeId, path: &Path) {
+    fn visit(&'w self, scope: &rayon::Scope<'w>, id: NodeId, path: &Path, chain: Chain) {
         if self.cancel.load(Ordering::Relaxed) {
             return;
         }
@@ -162,7 +239,11 @@ impl<'w> Walk<'w> {
             // A folder deleted while scanning is simply not there; anything else is reported
             // as unreadable, with what could be counted (nothing), and the walk goes on.
             if error.kind() != io::ErrorKind::NotFound {
-                lock(&self.builder).mark_unreadable(id);
+                lock(&self.building).builder.mark_unreadable(id);
+                let found = self.unreadable.fetch_add(1, Ordering::Relaxed);
+                if usize::try_from(found).is_ok_and(|n| n < MAX_REPORTED_UNREADABLE) {
+                    lock(&self.pending_unreadable).push(path.to_path_buf());
+                }
             }
             return;
         }
@@ -170,16 +251,31 @@ impl<'w> Walk<'w> {
         let listing = self.sort_entries(path, entries);
         let large_bytes: u64 = listing.large.iter().map(|e| e.disk_bytes).sum();
         let large_files = listing.large.len() as u64;
-        let children: Vec<(NodeId, RawEntry)> = {
-            let mut builder = lock(&self.builder);
-            builder.add_loose(id, listing.loose_bytes, listing.loose_files);
+        let child_is_candidate = chain.level < LIVE_DEPTH;
+        let children: Vec<(NodeId, RawEntry, Chain)> = {
+            let mut guard = lock(&self.building);
+            let building = &mut *guard;
+            building
+                .builder
+                .add_loose(id, listing.loose_bytes, listing.loose_files);
             for entry in &listing.large {
-                builder.add_file(id, &entry.name, entry.disk_bytes);
+                building.builder.add_file(id, &entry.name, entry.disk_bytes);
+            }
+            let own_bytes = listing.loose_bytes + large_bytes;
+            for &slot in chain.slots() {
+                building.live.bytes[slot as usize] += own_bytes;
             }
             listing
                 .dirs
                 .into_iter()
-                .map(|entry| (builder.add_dir(id, &entry.name), entry))
+                .map(|entry| {
+                    let child = building.builder.add_dir(id, &entry.name);
+                    let slot = child_is_candidate.then(|| {
+                        building.live_nodes.push(child);
+                        building.live.push(chain.last_slot(), 0)
+                    });
+                    (child, entry, chain.child(slot))
+                })
                 .collect()
         };
         self.bytes
@@ -191,9 +287,9 @@ impl<'w> Walk<'w> {
         self.dirs
             .fetch_add(children.len() as u64, Ordering::Relaxed);
 
-        for (child, entry) in children {
+        for (child, entry, child_chain) in children {
             let child_path = path.join(&entry.name);
-            scope.spawn(move |scope| self.visit(scope, child, &child_path));
+            scope.spawn(move |scope| self.visit(scope, child, &child_path, child_chain));
         }
     }
 
@@ -734,6 +830,115 @@ mod tests {
             )
         );
         assert!(reports[..reports.len() - 1].iter().all(|p| !p.done));
+
+        // Time never goes back; each list is sorted and a folder never shrinks between reports.
+        for pair in reports.windows(2) {
+            assert!(pair[1].elapsed >= pair[0].elapsed);
+            for folder in &pair[1].largest {
+                if let Some(before) = pair[0].largest.iter().find(|f| f.path == folder.path) {
+                    assert!(folder.bytes >= before.bytes, "{folder:?} shrank");
+                }
+            }
+        }
+        for report in &reports {
+            assert!(report.largest.len() <= LARGEST_COUNT);
+            assert!(report.largest.windows(2).all(|w| w[0].bytes >= w[1].bytes));
+        }
+        // The last list has the totals of the tree.
+        assert_ne!(last.largest.len(), 0);
+        for folder in &last.largest {
+            let relative = folder.path.strip_prefix("/r").unwrap();
+            let relative: Vec<&str> = relative
+                .components()
+                .map(|c| c.as_os_str().to_str().unwrap())
+                .collect();
+            let id = find(&tree, &relative.join("/")).unwrap();
+            assert_eq!(folder.bytes, tree.node(id).total_bytes);
+        }
+    }
+
+    fn record(fs: FakeFs, root: &str) -> (Tree, Vec<Progress>) {
+        let recorder = Recorder::default();
+        let options = ScanOptions {
+            large_file_threshold: u64::MAX,
+        };
+        let tree = WalkScanner::new(fs)
+            .scan(
+                Path::new(root),
+                &options,
+                &recorder,
+                &AtomicBool::new(false),
+            )
+            .unwrap();
+        (tree, recorder.0.into_inner().unwrap())
+    }
+
+    #[test]
+    fn largest_folders_name_subfolders_rather_than_their_folders() {
+        const GB: u64 = 1_000_000_000;
+        let mut fs = FakeFs::default();
+        fs.dir("/", vec![dir("Users"), dir("System")])
+            .dir("/Users", vec![dir("ana")])
+            .dir("/Users/ana", vec![dir("Library"), dir("Movies")])
+            .dir(
+                "/Users/ana/Library",
+                vec![dir("Developer"), dir("Caches"), file("prefs", GB)],
+            )
+            .dir("/Users/ana/Library/Developer", vec![dir("Xcode")])
+            .dir(
+                "/Users/ana/Library/Developer/Xcode",
+                vec![file("d", 78 * GB)],
+            )
+            .dir("/Users/ana/Library/Caches", vec![file("c", 29 * GB)])
+            .dir("/Users/ana/Movies", vec![file("m", 71 * GB)])
+            .dir("/System", vec![dir("Library")])
+            .dir("/System/Library", vec![file("s", 63 * GB)]);
+        let (_, reports) = record(fs, "/");
+        let last = reports.last().unwrap();
+        let listed: Vec<(&Path, u64)> = last
+            .largest
+            .iter()
+            .map(|f| (f.path.as_path(), f.bytes / GB))
+            .collect();
+        // Level 5 (`…/Developer/Xcode`) is not a candidate, so `Developer` holds its bytes;
+        // `~/Library` and `/System` are left out because their subfolders are listed.
+        assert_eq!(
+            listed,
+            vec![
+                (Path::new("/Users/ana/Library/Developer"), 78),
+                (Path::new("/Users/ana/Movies"), 71),
+                (Path::new("/System/Library"), 63),
+                (Path::new("/Users/ana/Library/Caches"), 29),
+            ]
+        );
+    }
+
+    #[test]
+    fn each_unreadable_folder_is_reported_once() {
+        let mut fs = wide_fs(3, 4);
+        for path in ["/r/d0", "/r/d1/d2", "/r/d2/d0/d1"] {
+            fs.failing(path, io::ErrorKind::PermissionDenied);
+        }
+        fs.delay = Duration::from_millis(8);
+        let (tree, reports) = record(fs, "/r");
+        let mut reported: Vec<&Path> = reports
+            .iter()
+            .flat_map(|p| p.new_unreadable.iter().map(PathBuf::as_path))
+            .collect();
+        reported.sort();
+        assert_eq!(
+            reported,
+            [
+                Path::new("/r/d0"),
+                Path::new("/r/d1/d2"),
+                Path::new("/r/d2/d0/d1")
+            ]
+        );
+        assert_eq!(reports.last().unwrap().unreadable, 3);
+        assert_eq!(tree.unreadable().len(), 3);
+        for pair in reports.windows(2) {
+            assert!(pair[1].unreadable >= pair[0].unreadable);
+        }
     }
 
     #[test]
