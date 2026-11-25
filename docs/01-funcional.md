@@ -90,14 +90,19 @@ Cada capacidad corresponde a una **spec de OpenSpec** (`openspec/specs/<capacida
 - **RF-DEL-5** Si el foco o la selección se borran, saltar al antepasado más cercano que siga existiendo.
 - **RF-DEL-6** Deshacer un borrado a la Papelera desde el aviso posterior.
 - **RF-DEL-7** Fallos parciales (fichero en uso, sin permiso): informar de qué no se borró y recalcular solo con lo realmente borrado.
-- **RF-DEL-8** Las carpetas protegidas no se pueden marcar (candado visible).
+- **RF-DEL-8** Las carpetas protegidas no se pueden marcar (candado visible). El candado (en la lista y en la tarjeta de selección) llega con 2.1; impedir marcarlas, con 2.2, que crea el marcado.
 - **RF-DEL-9** Lo movido a la Papelera se muestra como segmento **«En Papelera»** en la barra de la unidad, separado del espacio libre real, porque el sistema no lo libera hasta vaciarla.
 - **RF-DEL-10** El aviso posterior a mover a la Papelera ofrece *Deshacer* y *Vaciar Papelera…*. Vaciar pide confirmación, indica el tamaño total de la Papelera de esa unidad (no solo lo movido por Barrendero) y no se puede deshacer.
 
 ### 4.5 `protected-paths` — Protección
 
-- **RF-PRT-1** Lista de rutas protegidas por sistema operativo (p. ej. `/System`, `/Library`, `/private`, `/bin`, `C:\Windows`, `C:\Program Files`, la raíz de cada unidad y la carpeta personal en sí).
-- **RF-PRT-2** La comprobación se hace **en el backend** antes de cada borrado, aunque la UI ya lo impida.
+- **RF-PRT-1** Lista fija de rutas protegidas por sistema operativo, con tres formas de protección:
+  - **Con todo lo que contienen**: en macOS `/System`, `/Library`, `/private`, `/usr`, `/bin`, `/sbin` y `/dev`; en Windows 11 `Windows`, `Program Files`, `Program Files (x86)` y `ProgramData` de la unidad del sistema; en cualquier unidad, las carpetas que el SO guarda en cada volumen (`.Spotlight-V100`, `.fseventsd`, `.DocumentRevisions-V100`, `.Trashes`; `System Volume Information`, `$Recycle.Bin`); y la carpeta desde la que se ejecuta Barrendero.
+  - **Solo la carpeta en sí** (lo que contiene se puede borrar): la raíz de cada unidad; en macOS `/Applications`, `/Volumes`, `/Users` y cada carpeta directa de `/Users`; en Windows `Users` y cada carpeta directa suya; la carpeta personal y sus carpetas estándar (Escritorio, Documentos, Descargas, Imágenes, Música, Películas / Vídeos, Público en macOS, `~/Library` en macOS y `AppData` con `Local`, `LocalLow` y `Roaming` en Windows), también donde estén de verdad (p. ej. movidas a OneDrive); y en Windows `pagefile.sys`, `hiberfil.sys` y `swapfile.sys` de la raíz de cada unidad.
+  - **Las que contienen una protegida**, porque borrarlas la borraría.
+
+  Una ruta se reconoce aunque se escriba de otra forma: mayúsculas, separadores, `.` y `..`, tildes en NFC o NFD, el prefijo `\\?\` de Windows, el firmlink `/System/Volumes/Data` y los alias `/etc`, `/var` y `/tmp` de macOS.
+- **RF-PRT-2** La comprobación se hace **en el backend** antes de cada borrado, aunque la UI ya lo impida: con la ruta tal cual, con la ruta real de su carpeta en el disco (enlaces resueltos) y, si la ruta no es un enlace, con su ruta real entera (así `C:\PROGRA~1`, el nombre corto de `Program Files`, también se rechaza). Un enlace que se va a borrar nunca se sigue: borrarlo no toca su destino. La guarda existe desde 2.1; el borrado (2.3) la llama.
 
 ### 4.6 `fs-sync` — Cambios externos
 
@@ -161,5 +166,6 @@ Unidades ──Analizar──▶ Analizando ──(fin o "parciales")──▶ E
 | 3 | ¿Cómo tratar la Papelera? | Papelera por defecto; segmento «En Papelera» en la barra y opción *Vaciar Papelera…* en el aviso | RF-DEL-9, RF-DEL-10 |
 | 4 | ¿Ficheros grandes? | Ficheros ≥ 1 GB (configurable) como bloques propios marcables; el resto en «Otros ficheros» | RF-SCN-9, RF-EXP-10 |
 | 5 | ¿En qué idioma arranca la app? (2026-11-25) | En el del sistema si es español o inglés; si no, en inglés. El usuario podrá cambiarlo en Ajustes | RNF-9 |
+| 6 | ¿Se protegen las carpetas estándar de la carpeta personal? (2026-11-25) | Sí, pero solo la carpeta en sí: `~/Library` o `AppData\Local` no se pueden borrar enteras, su contenido (`~/Library/Caches`, `AppData\Local\Temp`) sí | RF-PRT-1 |
 
 No quedan preguntas abiertas.

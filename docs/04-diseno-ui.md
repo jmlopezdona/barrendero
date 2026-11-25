@@ -175,7 +175,7 @@ Los componentes base viven en `ui/src/lib/components/` (se importan desde `#lib/
 | `Tooltip` | nombre + tamaño mono + ruta recortada por el centro (completa en el `title`) · `role="tooltip"`, sin puntero · debajo del bloque, alineado con el puntero y reflejado a la izquierda o arriba si no cabe (`placeTooltip`, pura) · `bg.raised`, `border.strong`, `shadow.menu`, `tooltip.max` | Icicle | ✅ 1.4b |
 | `Legend` | muestras de color de un token (`kind.*`), decorativas · elemento opcional con el icono de fichero («Fichero ≥ 1 GB») · lista con nombre accesible | Explorador | ✅ 1.4b |
 | `Icicle` (viz, `lib/viz/icicle/`) | niveles 2–5 (la UI usa 4) · seleccionado (anillo `focus.ring`) · puntero encima (`brightness(1.12)`) · «Otros ficheros» (`opacity.other`) · fichero grande (icono de fichero y borde `overlay.block-edge`, sin hijos) · foco que no es la raíz con «↑ » · animación entre vistas con `motion.resize` · capa accesible de botones con tabindex itinerante · marcado (hito 2) | Explorador | ✅ 1.4b (marcado en 2.2) |
-| `FolderRow` | muestra de color de un token, nombre recortado (completo en el `title`), tamaño mono y barra con la proporción del foco · seleccionada (`bg.raised`, nombre en semibold) · foco visible (`shadow.row-focus`) · atenuada («Otros ficheros») · fichero (icono a la derecha) · botón de entrar opcional (`IconButton` fuera del orden de tabulación; Intro hace lo mismo) · `option` de un `listbox` con tabindex que da la pantalla · huecos `leading` (casilla, 2.2) y `trailing` (candado, 2.1) | Explorador | ✅ 1.5 (casilla en 2.2, candado en 2.1) |
+| `FolderRow` | muestra de color de un token, nombre recortado (completo en el `title`), tamaño mono y barra con la proporción del foco · seleccionada (`bg.raised`, nombre en semibold) · foco visible (`shadow.row-focus`) · atenuada («Otros ficheros») · fichero (icono a la derecha) · botón de entrar opcional (`IconButton` fuera del orden de tabulación; Intro hace lo mismo) · `option` de un `listbox` con tabindex que da la pantalla · protegida (`lockLabel`: candado `lock` de `icon.12` en `text.secondary` tras el nombre, con nombre accesible y `title`, que no se recorta con el nombre; 2.1) · huecos `leading` (casilla, 2.2) y `trailing` (otros añadidos tras el nombre) | Explorador | ✅ 1.5, candado en 2.1 (casilla en 2.2) |
 | `ContextMenu` | cabecera opcional (nombre, tamaño, ruta recortada por el centro) · elementos con icono, atajo opcional, badge opcional (IA) · separador · deshabilitado · `role="menu"`, foco en el primer elemento habilitado, ↑/↓ (saltando separadores y deshabilitados), Inicio, Fin, Intro o Espacio, Esc / Tab / clic fuera cierran · reflejado si no cabe (`placeMenu`, pura) | Icicle, lista | ✅ 1.5 |
 | `Treemap` (viz, hito 4) | mismos estados que `Icicle` | Explorador | 4.x |
 | `ViewToggle` (hito 4) | Icicle / Treemap | Explorador | 4.x |
@@ -183,6 +183,8 @@ Los componentes base viven en `ui/src/lib/components/` (se importan desde `#lib/
 > **Explorador en 1.4b** (decisión del usuario): la columna derecha del Explorador tiene solo la tarjeta de selección; el panel con la lista de hijos (`FolderRow`) llega con 1.5. La profundidad del icicle es 4 hasta que exista una pantalla de Ajustes (el núcleo acepta de 2 a 5).
 >
 > **Explorador en 1.5**: bajo la tarjeta, el panel «Dentro de …» con la lista de hijos del foco (hasta 200 filas y un pie con el resto; la lista se desplaza dentro del panel y la pantalla ocupa el alto de la ventana, sin scroll de página) y, fuera de la raíz, el botón «Subir a …» en su cabecera, sin casillas ni candados (llegan con 2.2 y 2.1); el menú contextual tiene «Mostrar en Finder / el Explorador» y «Copiar ruta», sin «Marcar para borrar» (2.2) ni «¿Qué es esto?» (4.4) ni atajos; los resultados se cuentan en un `Toast` abajo a la izquierda. Mesas 3.19–3.27.
+
+> **Explorador en 2.1** (`add-protected-paths`): como en 1.5, más el candado tras el nombre de las filas protegidas y, en la tarjeta de selección, la línea «Protegida: no se puede borrar desde Barrendero» con un candado de `icon.14`, también para la raíz. Los bloques del icicle no dibujan candado: lo anuncia su elemento accesible («System, 63,8 GB, protegida»). Sin casillas (2.2). Mesas 3.28–3.32 (alcance `2.1` del canvas).
 
 Notas de implementación:
 
@@ -256,6 +258,7 @@ Glosario (un término nuevo se añade aquí antes de usarlo):
 | Entrar en Users | Open Users | Botón de entrar de una fila (nombre accesible) |
 | Subir a Users | Up to Users | Botón de la cabecera del panel para subir un nivel |
 | Copiar ruta · Ruta copiada | Copy path · Path copied | Menú contextual y su aviso |
+| Protegida · Protegida: no se puede borrar desde Barrendero | Protected · Protected: Barrendero can’t delete this | Candado de las filas y línea de la tarjeta de selección (2.1); «protegido» para un fichero |
 | Ya no está en el disco | It’s no longer on the disk | Aviso de error: se movió o borró desde fuera tras el análisis |
 
 ## 3. Pantallas y estados
@@ -283,7 +286,7 @@ Canvas con las 4 pantallas y el Explorador interactivo. Valida el flujo, la jera
 
 ### Nivel 2 · Alta fidelidad en el canvas (en curso)
 
-> **Estado 2026-11-25**: validados el flujo principal, los 8 estados del Explorador (incluida la variante Windows), la página «Sistema de diseño» y los estados de Unidades (cargando, error al listar, solo una unidad, unidad desconectada y unidad de red que no responde; `add-drive-listing`) y los de Analizando (inicio, avisos de permisos y su lista, cancelando, unidad desmontada y variante Windows; `add-scan-progress`, canvas versión 12) y los del Explorador de 1.4b (normal, nombres largos, foco profundo, un hijo, 2.000 hijos, tooltip, cargando, parcial, sin análisis y Windows; mesas 3.9–3.18, `add-icicle-explorer`, canvas versión 17) y de 1.5 (panel, menú de un bloque y de una fila, 2.000 hijos en la lista, nombres largos, ruta copiada, ya no está en el disco, carpeta vacía y Windows; mesas 3.19–3.27, `add-folder-panel`, canvas versiones 18 y 19). Instantánea en [design-hifi/](design-hifi/README.md). Pendiente: estados de Sugerencias, primer arranque, Ajustes y tema claro.
+> **Estado 2026-11-25**: validados el flujo principal, los 8 estados del Explorador (incluida la variante Windows), la página «Sistema de diseño» y los estados de Unidades (cargando, error al listar, solo una unidad, unidad desconectada y unidad de red que no responde; `add-drive-listing`) y los de Analizando (inicio, avisos de permisos y su lista, cancelando, unidad desmontada y variante Windows; `add-scan-progress`, canvas versión 12) y los del Explorador de 1.4b (normal, nombres largos, foco profundo, un hijo, 2.000 hijos, tooltip, cargando, parcial, sin análisis y Windows; mesas 3.9–3.18, `add-icicle-explorer`, canvas versión 17) y de 1.5 (panel, menú de un bloque y de una fila, 2.000 hijos en la lista, nombres largos, ruta copiada, ya no está en el disco, carpeta vacía y Windows; mesas 3.19–3.27, `add-folder-panel`, canvas versiones 18 y 19) y de 2.1 (candados en la lista de macOS y de Windows, carpeta protegida seleccionada y carpeta personal; mesas 3.28–3.32, `add-protected-paths`, canvas versión 20). Instantánea en [design-hifi/](design-hifi/README.md). Pendiente: estados de Sugerencias, primer arranque, Ajustes y tema claro.
 
 En el mismo canvas, una **página por pantalla** con:
 
@@ -304,6 +307,7 @@ Ya en código, dentro de los changes `add-design-tokens` y `add-base-components`
   - `fixtures/windows-c.json`: unidad C: casi llena.
   - `fixtures/huge.json`: 2 M de carpetas generadas para medir rendimiento.
   - `fixtures/edge-cases.json`: nombres largos, Unicode, 1 hijo, 2.000 hijos.
+  - Los árboles de `fixtures/trees/` llevan el tipo de cada carpeta y, desde 2.1, qué está protegido (`"protected": "self" | "tree"`): el mock no duplica las reglas del núcleo.
 - Los fixtures reales se generan con `barrendero-cli dump --anonymize` (nombres cambiados por otros genéricos) desde el Mac y el PC.
 
 ### Nivel 4 · Pantallas integradas
