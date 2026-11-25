@@ -43,7 +43,7 @@
 
 - [x] 5.1 Ejecutar `pnpm lint`, `pnpm test` y `pnpm test:e2e` en macOS y verificar que pasan
 - [x] 5.2 Revisar `docs/` frente a lo implementado (`01-funcional`, `02-arquitectura`, `03-planificacion`, `04-diseno-ui`, `design-hifi/`) y confirmar que solo cambia lo previsto en «Impacto en docs/» del design, o actualizar lo que se haya desviado (p. ej. nombres definitivos de tokens)
-- [ ] 5.3 Comprobación manual en macOS:
+- [x] 5.3 Comprobación manual en macOS:
   - con la apariencia del sistema en «Claro», `pnpm tauri dev` abre la ventana en oscuro y sin destello blanco, con Inter y JetBrains Mono;
   - `/catalog` en `pnpm dev` coincide con la captura de referencia;
   - con «Reducir movimiento» activo, la duración de tamaño mostrada en el catálogo es 0 ms.
