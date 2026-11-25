@@ -35,9 +35,26 @@ export function blockLabel(
 	const name = blockName(t, node, rootName, isRoot);
 	if (node.other) return t.explore.block.other(size);
 	if (node.parent === null && !isRoot) return t.explore.block.up(name, size);
-	if (node.isFile) return t.explore.block.file(name, size);
-	if (node.unreadable) return t.explore.block.unreadable(name, size);
-	return t.explore.block.folder(name, size);
+	return itemLabel(t, { ...node, name }, size);
+}
+
+/**
+ * What the screen reader says for a folder or a large file, in the icicle or in the list: its
+ * name and size, whether it is a file or unreadable and, last, whether it is protected.
+ */
+export function itemLabel(
+	t: Messages,
+	item: { name: string; isFile: boolean; unreadable: boolean; protected: boolean },
+	size: string
+): string {
+	const { block } = t.explore;
+	const label = item.isFile
+		? block.file(item.name, size)
+		: item.unreadable
+			? block.unreadable(item.name, size)
+			: block.folder(item.name, size);
+	if (!item.protected) return label;
+	return item.isFile ? block.protectedFile(label) : block.protectedFolder(label);
 }
 
 /** Breadcrumbs from the root to the focus; the root named as the drive. */
@@ -96,6 +113,8 @@ export type SelectionCard = {
 	detail: string;
 	color: string;
 	isFile: boolean;
+	/** Barrendero never deletes it: the card says so (RF-DEL-8). */
+	protected: boolean;
 };
 
 /** The selection card for a block of the view. */
@@ -115,6 +134,7 @@ export function selectionCard(
 		size: formatBytes(node.bytes, language),
 		detail: diskBytes ? t.explore.share(formatShare(node.bytes / diskBytes, language), kind) : kind,
 		color: `kind.${node.kind}`,
-		isFile: node.isFile
+		isFile: node.isFile,
+		protected: node.protected
 	};
 }

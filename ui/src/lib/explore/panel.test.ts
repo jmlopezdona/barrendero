@@ -20,6 +20,26 @@ const focusOf = (tree: MockTree, id: number, name: string) => ({
 });
 const view = (tree: MockTree, id: number): View => tree.view(id, 4, MIN_FRACTION);
 
+describe('padlocks in the panel (add-protected-paths)', () => {
+	it('rows of protected children are locked and say so; loose files never', () => {
+		const p = panel(es, 'es', mac.children(0, LIST_LIMIT), focusOf(mac, 0, 'Macintosh HD'));
+		const locked = p.rows.filter((row) => row.locked).map((row) => row.name);
+		expect(locked).toEqual(
+			expect.arrayContaining(['Users', 'Applications', 'System', 'Library', 'private'])
+		);
+		const system = p.rows.find((row) => row.name === 'System')!;
+		expect(system.label).toMatch(/, protegida$/);
+		const home = idIn(win, 'jomalopez');
+		const q = panel(en, 'en', win.children(home, LIST_LIMIT), focusOf(win, home, 'jomalopez'));
+		const byName = Object.fromEntries(q.rows.map((row) => [row.name, row.locked]));
+		expect(byName).toMatchObject({ AppData: true, Downloads: true, source: false });
+		expect(q.rows.find((row) => row.dim)?.locked ?? false).toBe(false);
+		const appdata = q.rows.find((row) => row.name === 'AppData')!;
+		expect(appdata.label).toMatch(/, protected$/);
+		expect(rowCard(en, 'en', view(win, home), appdata, 'C:\\', undefined).protected).toBe(true);
+	});
+});
+
 describe('panel (add-folder-panel, D5)', () => {
 	it('the root of macOS: title, count and rows largest first with their share', () => {
 		const p = panel(es, 'es', mac.children(0, LIST_LIMIT), focusOf(mac, 0, 'Macintosh HD'));

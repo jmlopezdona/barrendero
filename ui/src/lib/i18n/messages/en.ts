@@ -142,7 +142,13 @@ export const en: Messages = {
 			file: (name, size) => `File ${name}, ${size}`,
 			other: (size) => `Other files, ${size}`,
 			unreadable: (name, size) => `${name}, ${size}, without read permission`,
-			up: (name, size) => `${name}, ${size}. Go up one level`
+			up: (name, size) => `${name}, ${size}. Go up one level`,
+			protectedFolder: (label) => `${label}, protected`,
+			protectedFile: (label) => `${label}, protected`
+		},
+		protected: {
+			label: 'Protected',
+			card: 'Protected: Barrendero can’t delete this'
 		},
 		showing: (name) => `Showing ${name}`,
 		panel: {

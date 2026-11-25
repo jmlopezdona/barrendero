@@ -7,7 +7,7 @@ import { formatCount } from '#lib/format/number.ts';
 import { isWindowsPath } from '#lib/format/path.ts';
 import { formatBytes, formatShare } from '#lib/format/size.ts';
 import type { Selection } from './state.svelte.ts';
-import { blockName, kindName, nodePath, type SelectionCard } from './texts.ts';
+import { blockName, itemLabel, kindName, nodePath, type SelectionCard } from './texts.ts';
 
 /** One row of the list: a child of the focus, or its loose files («Otros ficheros»). */
 export type PanelRow = {
@@ -24,6 +24,8 @@ export type PanelRow = {
 	color: string;
 	file: boolean;
 	dim: boolean;
+	/** Protected (RF-PRT-1): the row shows the padlock. */
+	locked: boolean;
 	/** What the screen reader says («Fichero entrevista-completa.mov, 12,1 GB»). */
 	label: string;
 	/** The folder to enter with its button or Intro; `undefined` if there is nothing inside. */
@@ -54,11 +56,7 @@ export function panel(
 	const share = (bytes: number) => (focus.bytes > 0 ? bytes / focus.bytes : 0);
 	const rows: PanelRow[] = children.items.map((item) => {
 		const size = formatBytes(item.bytes, language);
-		const label = item.isFile
-			? t.explore.block.file(item.name, size)
-			: item.unreadable
-				? t.explore.block.unreadable(item.name, size)
-				: t.explore.block.folder(item.name, size);
+		const label = itemLabel(t, item, size);
 		return {
 			key: String(item.id),
 			selection: { node: item.id },
@@ -70,6 +68,7 @@ export function panel(
 			color: `kind.${item.kind}`,
 			file: item.isFile,
 			dim: false,
+			locked: item.protected,
 			label,
 			enter: item.hasChildren ? item.id : undefined
 		};
@@ -87,6 +86,7 @@ export function panel(
 			color: `kind.${focus.kind}`,
 			file: false,
 			dim: true,
+			locked: false,
 			label: t.explore.block.other(size),
 			enter: undefined
 		};
@@ -135,7 +135,8 @@ export function rowCard(
 		size: row.size,
 		detail: diskBytes ? t.explore.share(formatShare(row.bytes / diskBytes, language), kind) : kind,
 		color: row.color,
-		isFile: row.file
+		isFile: row.file,
+		protected: row.locked
 	};
 }
 

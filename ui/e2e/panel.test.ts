@@ -62,7 +62,9 @@ test('the panel of the root: title, count and rows by size (03.19)', async ({ pa
 	await expect(panel(page)).toContainText('6 elementos');
 	await expect(list(page)).toHaveAttribute('aria-label', 'Contenido de Macintosh HD');
 	await expect(list(page).getByRole('option')).toHaveCount(6);
-	await expect(list(page).getByRole('option').first()).toHaveAccessibleName(/^Users, 530\sGB$/);
+	await expect(list(page).getByRole('option').first()).toHaveAccessibleName(
+		/^Users, 530\sGB, protegida$/
+	);
 	await expect(list(page).getByRole('option').last()).toHaveAccessibleName(/^Otros ficheros, /);
 	await expect(panel(page).getByRole('button', { name: /^Entrar en / })).toHaveCount(5);
 	await expect(

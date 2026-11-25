@@ -148,7 +148,18 @@ export const es = {
 			file: (name: string, size: string) => `Fichero ${name}, ${size}`,
 			other: (size: string) => `Otros ficheros, ${size}`,
 			unreadable: (name: string, size: string) => `${name}, ${size}, sin permiso de lectura`,
-			up: (name: string, size: string) => `${name}, ${size}. Subir un nivel`
+			up: (name: string, size: string) => `${name}, ${size}. Subir un nivel`,
+			/** Said after the rest of a protected folder's label (add-protected-paths). */
+			protectedFolder: (label: string) => `${label}, protegida`,
+			/** A large file is «un fichero»: masculine in Spanish. */
+			protectedFile: (label: string) => `${label}, protegido`
+		},
+		/** Paths Barrendero never deletes (add-protected-paths). */
+		protected: {
+			/** Accessible name and tooltip of the padlock of a row. */
+			label: 'Protegida',
+			/** Line of the selection card. */
+			card: 'Protegida: no se puede borrar desde Barrendero'
 		},
 		showing: (name: string) => `Mostrando ${name}`,
 		/** Panel with the children of the focus (add-folder-panel). */

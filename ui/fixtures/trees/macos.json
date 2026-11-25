@@ -6,13 +6,16 @@
 		"children": [
 			{
 				"name": "Users",
+				"protected": "self",
 				"kind": "docs",
 				"children": [
 					{
 						"name": "jomalopez",
+						"protected": "self",
 						"children": [
 							{
 								"name": "Library",
+								"protected": "self",
 								"kind": "cache",
 								"children": [
 									{
@@ -145,6 +148,7 @@
 							},
 							{
 								"name": "Movies",
+								"protected": "self",
 								"kind": "media",
 								"children": [
 									{
@@ -168,6 +172,7 @@
 							},
 							{
 								"name": "Downloads",
+								"protected": "self",
 								"children": [
 									{
 										"name": "Instaladores",
@@ -196,6 +201,7 @@
 							},
 							{
 								"name": "Pictures",
+								"protected": "self",
 								"kind": "media",
 								"children": [
 									{
@@ -213,6 +219,7 @@
 							},
 							{
 								"name": "Documents",
+								"protected": "self",
 								"bytes": 11800000000,
 								"files": 32336,
 								"dirs": 5563
@@ -221,6 +228,7 @@
 					},
 					{
 						"name": "Shared",
+						"protected": "self",
 						"bytes": 3900000000,
 						"files": 10687,
 						"dirs": 1838
@@ -229,6 +237,7 @@
 			},
 			{
 				"name": "Applications",
+				"protected": "self",
 				"kind": "apps",
 				"children": [
 					{
@@ -259,18 +268,21 @@
 			},
 			{
 				"name": "System",
+				"protected": "tree",
 				"bytes": 63800000000,
 				"files": 174837,
 				"dirs": 30078
 			},
 			{
 				"name": "Library",
+				"protected": "tree",
 				"bytes": 52300000000,
 				"files": 143322,
 				"dirs": 24656
 			},
 			{
 				"name": "private",
+				"protected": "tree",
 				"bytes": 31700000000,
 				"files": 86870,
 				"dirs": 14944

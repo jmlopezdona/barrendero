@@ -64,6 +64,16 @@ describe('paths', () => {
 describe('selection card', () => {
 	const disk = 994.7e9;
 
+	it('says whether the selection is protected (add-protected-paths)', () => {
+		const root = { name: 'Macintosh HD', path: '/', isRoot: true };
+		const view = viewOf(mac);
+		expect(selectionCard(es, 'es', view, 0, root, disk).protected).toBe(true);
+		expect(selectionCard(es, 'es', view, indexOf(view, 'System'), root, disk).protected).toBe(true);
+		const lib = walk(mac, 'Users', 'jomalopez', 'Library');
+		expect(selectionCard(es, 'es', lib, 0, root, disk).protected).toBe(true);
+		expect(selectionCard(es, 'es', lib, indexOf(lib, 'Caches'), root, disk).protected).toBe(false);
+	});
+
 	it('shows the root as the drive with its share of the disk and kind', () => {
 		const view = viewOf(mac);
 		const card = selectionCard(
@@ -149,6 +159,25 @@ describe('texts', () => {
 		);
 		const loose = view.nodes.find((n) => n.other)!;
 		expect(blockLabel(es, 'es', loose, 'Macintosh HD', false)).toMatch(/^Otros ficheros, /);
+	});
+
+	it('says that a block is protected (add-protected-paths)', () => {
+		const root = viewOf(mac);
+		const system = root.nodes[indexOf(root, 'System')];
+		expect(blockLabel(es, 'es', system, 'Macintosh HD', true)).toMatch(
+			/^System, [\d,]+\u00a0GB, protegida$/
+		);
+		expect(blockLabel(en, 'en', system, 'Macintosh HD', true)).toMatch(/, protected$/);
+		const users = walk(mac, 'Users', 'jomalopez');
+		const dev = users.nodes[indexOf(users, 'Development')];
+		expect(blockLabel(es, 'es', dev, 'Macintosh HD', true)).not.toMatch(/protegid/);
+		const c = viewOf(win);
+		const pagefile = c.nodes[indexOf(c, 'pagefile.sys')];
+		expect(blockLabel(es, 'es', pagefile, 'Windows (C:)', true)).toMatch(
+			/^Fichero pagefile\.sys, .*, protegido$/
+		);
+		const loose = walk(mac, 'Users', 'jomalopez', 'Downloads').nodes.find((n) => n.other)!;
+		expect(blockLabel(es, 'es', loose, 'Macintosh HD', false)).not.toMatch(/protegid/);
 	});
 
 	it('says how long ago the scan was', () => {

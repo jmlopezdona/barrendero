@@ -6,17 +6,21 @@
 		"children": [
 			{
 				"name": "Users",
+				"protected": "self",
 				"kind": "docs",
 				"children": [
 					{
 						"name": "jomalopez",
+						"protected": "self",
 						"children": [
 							{
 								"name": "AppData",
+								"protected": "self",
 								"kind": "cache",
 								"children": [
 									{
 										"name": "Local",
+										"protected": "self",
 										"children": [
 											{
 												"name": "Docker",
@@ -52,6 +56,7 @@
 									},
 									{
 										"name": "Roaming",
+										"protected": "self",
 										"children": [
 											{
 												"name": "npm-cache",
@@ -101,6 +106,7 @@
 							},
 							{
 								"name": "Videos",
+								"protected": "self",
 								"kind": "media",
 								"children": [
 									{
@@ -118,6 +124,7 @@
 							},
 							{
 								"name": "Downloads",
+								"protected": "self",
 								"children": [
 									{
 										"name": "Instaladores",
@@ -153,6 +160,7 @@
 							},
 							{
 								"name": "Documents",
+								"protected": "self",
 								"bytes": 9800000000,
 								"files": 49493,
 								"dirs": 10311
@@ -161,6 +169,7 @@
 					},
 					{
 						"name": "Public",
+						"protected": "self",
 						"bytes": 2100000000,
 						"files": 10605,
 						"dirs": 2209
@@ -187,6 +196,7 @@
 			},
 			{
 				"name": "Program Files",
+				"protected": "tree",
 				"kind": "apps",
 				"bytes": 43500000000,
 				"files": 219692,
@@ -194,6 +204,7 @@
 			},
 			{
 				"name": "Program Files (x86)",
+				"protected": "tree",
 				"kind": "apps",
 				"bytes": 14200000000,
 				"files": 71715,
@@ -201,23 +212,27 @@
 			},
 			{
 				"name": "Windows",
+				"protected": "tree",
 				"bytes": 42400000000,
 				"files": 214137,
 				"dirs": 44615
 			},
 			{
 				"name": "ProgramData",
+				"protected": "tree",
 				"bytes": 12700000000,
 				"files": 64140,
 				"dirs": 13363
 			},
 			{
 				"name": "pagefile.sys",
+				"protected": "self",
 				"file": true,
 				"bytes": 16000000000
 			},
 			{
 				"name": "hiberfil.sys",
+				"protected": "self",
 				"file": true,
 				"bytes": 12800000000
 			},

@@ -222,6 +222,18 @@ test.describe('Scanning in English', () => {
 		await expect(page.getByTestId('explore-space')).toContainText(/212\sGB\s*free of 995\sGB/);
 		await expect(page.getByTestId('selection-card')).toContainText(/78\.1% of disk · System/);
 		await expect(page.getByRole('list', { name: 'Content types' })).toContainText('Development');
+		// The root is protected (add-protected-paths): the card's line and the rows' padlocks.
+		await expect(page.getByTestId('selection-protected')).toHaveText(
+			'Protected: Barrendero can’t delete this'
+		);
+		const list = page.getByTestId('children-panel').getByRole('listbox');
+		await expect(list.getByRole('img', { name: 'Protected' })).toHaveCount(5);
+		await expect(list.getByRole('option', { name: /^System, .*, protected$/ })).toBeVisible();
+		await expect(
+			page
+				.getByRole('group', { name: 'Folder map' })
+				.getByRole('button', { name: /^System, .*, protected$/ })
+		).toBeVisible();
 		await expectEnglish(page);
 		await expectNoOverflow(page);
 		await page.emulateMedia({ reducedMotion: 'reduce' });

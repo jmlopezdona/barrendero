@@ -2,8 +2,8 @@
 // `ui/fixtures/trees/` into an arena like the Rust one and answers `getTreeSummary`, `getView`,
 // `getNode` and `getChildren` with the same contract: the same view algorithm and bound as
 // `crates/barrendero-core/src/view.rs`, the same list as `children.rs`, and the same rejection
-// codes. The kinds come from the
-// fixture: the mock does not duplicate the classification rules.
+// codes. The kinds and the protected paths come from the fixture: the mock does not duplicate
+// the classification rules nor the protected paths (add-protected-paths, D7).
 
 import edgeCases from '../../../fixtures/trees/edge-cases.json' with { type: 'json' };
 import macos from '../../../fixtures/trees/macos.json' with { type: 'json' };
@@ -34,6 +34,11 @@ export interface FixtureNode {
 	file?: boolean;
 	loose?: boolean;
 	unreadable?: boolean;
+	/**
+	 * Protected (RF-PRT-1): `self` the entry itself, `tree` the entry and everything inside. The
+	 * root is always protected. Folders that hold a protected entry must say so too.
+	 */
+	protected?: 'self' | 'tree';
 	/** Size on disk, in bytes, of a leaf. */
 	bytes?: number;
 	/** Files and folders inside a leaf (folders not counting itself). */
@@ -74,6 +79,8 @@ export interface ArenaNode {
 	kind: Kind;
 	isFile: boolean;
 	unreadable: boolean;
+	/** Barrendero never deletes it (RF-PRT-1). */
+	protected: boolean;
 	/** A leaf folder whose content is not detailed in the fixture. */
 	undetailed: boolean;
 }
@@ -98,7 +105,7 @@ class FixtureStore implements NodeStore {
 	constructor(fixture: TreeFixture) {
 		const root = fixture.root;
 		this.rootPath = root.name ?? '';
-		this.add(root, null, root.kind ?? 'docs');
+		this.add(root, null, root.kind ?? 'docs', false);
 		this.unreadable = this.nodes.filter((node) => node.unreadable).length;
 	}
 
@@ -112,7 +119,7 @@ class FixtureStore implements NodeStore {
 		return this.nodes[id];
 	}
 
-	private add(entry: FixtureNode, parent: number | null, inherited: Kind): number {
+	private add(entry: FixtureNode, parent: number | null, inherited: Kind, inside: boolean): number {
 		const id = this.nodes.length;
 		const kind = entry.kind ?? inherited;
 		const isFile = entry.file === true;
@@ -127,6 +134,7 @@ class FixtureStore implements NodeStore {
 			kind,
 			isFile,
 			unreadable: entry.unreadable === true,
+			protected: parent === null || inside || entry.protected !== undefined,
 			undetailed: false
 		};
 		this.nodes.push(node);
@@ -147,7 +155,7 @@ class FixtureStore implements NodeStore {
 		}
 		node.totalBytes = node.ownBytes;
 		for (const child of children) {
-			const childId = this.add(child, id, kind);
+			const childId = this.add(child, id, kind, inside || entry.protected === 'tree');
 			const added = this.nodes[childId];
 			(node.children as number[]).push(childId);
 			node.totalBytes += added.totalBytes;
@@ -233,7 +241,8 @@ export class MockTree {
 			dirs: node.dirs,
 			kind: node.kind,
 			isFile: node.isFile,
-			unreadable: node.unreadable
+			unreadable: node.unreadable,
+			protected: node.protected
 		};
 	}
 
@@ -265,9 +274,25 @@ export class MockTree {
 		// Children are sorted largest first, ties by name.
 		for (let i = 0; i < Math.min(limit, node.children.length); i++) {
 			const childId = node.children[i];
-			const { name, totalBytes, kind, isFile, unreadable } = this.store.node(childId);
+			const {
+				name,
+				totalBytes,
+				kind,
+				isFile,
+				unreadable,
+				protected: locked
+			} = this.store.node(childId);
 			const { hasChildren } = this.block(childId, null, 0, 0, 0);
-			items.push({ id: childId, name, bytes: totalBytes, kind, isFile, hasChildren, unreadable });
+			items.push({
+				id: childId,
+				name,
+				bytes: totalBytes,
+				kind,
+				isFile,
+				hasChildren,
+				unreadable,
+				protected: locked
+			});
 		}
 		const shown = items.reduce((sum, item) => sum + item.bytes, 0);
 		return {
@@ -344,6 +369,7 @@ export class MockTree {
 						isFile: false,
 						hasChildren: false,
 						unreadable: false,
+						protected: false,
 						other: true
 					}
 				: null;
@@ -387,6 +413,7 @@ export class MockTree {
 			hasChildren:
 				!node.isFile && !node.unreadable && (node.children.length > 0 || node.undetailed),
 			unreadable: node.unreadable,
+			protected: node.protected,
 			other: false
 		};
 	}

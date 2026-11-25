@@ -512,7 +512,7 @@ test.describe('FolderRow · ContextMenu (add-folder-panel)', () => {
 		page
 	}) => {
 		const list = page.getByRole('listbox', { name: 'Contenido de Macintosh HD' });
-		await expect(list.getByRole('option')).toHaveCount(6);
+		await expect(list.getByRole('option')).toHaveCount(7);
 		const users = list.getByRole('option', { name: 'Users, 530 GB' });
 		await expect(users).toHaveAttribute('aria-selected', 'false');
 		await users.click();
@@ -532,6 +532,24 @@ test.describe('FolderRow · ContextMenu (add-folder-panel)', () => {
 		).toBeVisible();
 	});
 
+	test("protected rows: a padlock after the name, named, and in the row's label (add-protected-paths)", async ({
+		page
+	}) => {
+		const list = page.getByRole('listbox', { name: 'Contenido de Macintosh HD' });
+		await expect(list.getByRole('option', { name: 'System, 63,8 GB, protegida' })).toBeVisible();
+		await expect(
+			list.getByRole('option', { name: 'Fichero pagefile.sys, 16,0 GB, protegido' })
+		).toBeVisible();
+		await expect(
+			page.getByTestId('row-System').getByRole('img', { name: 'Protegida' })
+		).toBeVisible();
+		await expect(page.getByTestId('row-Users').getByTestId('lock')).toHaveCount(0);
+		await expect(page.getByTestId('row-System').getByTestId('lock')).toHaveAttribute(
+			'title',
+			'Protegida'
+		);
+	});
+
 	test('a long name is cut with an ellipsis and keeps the size whole', async ({ page }) => {
 		const row = page.getByTestId('row-Carpeta');
 		const text = row.locator('.text');
@@ -542,6 +560,11 @@ test.describe('FolderRow · ContextMenu (add-folder-panel)', () => {
 			row.locator('.line').boundingBox()
 		]);
 		expect(name!.x + name!.width).toBeLessThanOrEqual(size!.x);
+		// The padlock is never cut with the name: whole, between the name and the size.
+		const lock = await row.getByTestId('lock').boundingBox();
+		expect(lock!.width).toBeGreaterThan(0);
+		expect(name!.x + name!.width).toBeLessThanOrEqual(lock!.x + 1);
+		expect(lock!.x + lock!.width).toBeLessThanOrEqual(size!.x);
 		expect(size!.x + size!.width).toBeLessThanOrEqual(line!.x + line!.width + 1);
 	});
 

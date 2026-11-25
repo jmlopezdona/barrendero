@@ -36,6 +36,7 @@
 	import Brush from '@lucide/svelte/icons/brush';
 	import Copy from '@lucide/svelte/icons/copy';
 	import Folder from '@lucide/svelte/icons/folder';
+	import Lock from '@lucide/svelte/icons/lock';
 	import X from '@lucide/svelte/icons/x';
 	import {
 		Badge,
@@ -418,6 +419,12 @@
 						<strong class="selection-size bz-mono">{card.size}</strong>
 						<span class="selection-detail">{card.detail}</span>
 					</div>
+					{#if card.protected}
+						<p class="selection-protected" data-testid="selection-protected">
+							<Icon icon={Lock} size="14" />
+							{t.explore.protected.card}
+						</p>
+					{/if}
 				</section>
 				{#if panel}
 					<section class="panel children" data-testid="children-panel">
@@ -454,6 +461,7 @@
 										selected={index === selectedRow}
 										tabindex={index === Math.max(selectedRow, 0) ? 0 : -1}
 										openLabel={row.enter !== undefined ? t.explore.panel.open(row.name) : undefined}
+										lockLabel={row.locked ? t.explore.protected.label : undefined}
 										onselect={() => explorer?.selectNode(row.selection)}
 										onopen={() => row.enter !== undefined && enter(row.enter)}
 										oncontextmenu={(event) => {
@@ -745,6 +753,15 @@
 		gap: var(--bz-space-20);
 		font-size: var(--bz-type-size-13);
 		color: var(--bz-text-body);
+	}
+
+	.selection-protected {
+		display: flex;
+		align-items: center;
+		gap: var(--bz-space-6);
+		margin: 0;
+		font-size: var(--bz-type-size-13);
+		color: var(--bz-text-secondary);
 	}
 
 	.selection-size {

@@ -7,12 +7,15 @@
   The row itself is the `option` of the screen's `listbox` (roving tabindex: the screen gives
   `tabindex` and handles the keys). The open button sits beside it, out of the tab order, so that
   no interactive element is nested in the option; Intro does the same from the keyboard.
-  `leading` and `trailing` keep the places of the checkbox (2.2) and the padlock (2.1).
+  With `lockLabel` the row is protected (add-protected-paths, D7): a padlock after the name that
+  is never cut with it. `leading` keeps the place of the checkbox (2.2); `trailing` takes anything
+  else after the name.
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import FileIcon from '@lucide/svelte/icons/file';
+	import Lock from '@lucide/svelte/icons/lock';
 	import Icon from './Icon.svelte';
 	import IconButton from './IconButton.svelte';
 
@@ -34,13 +37,15 @@
 		tabindex?: 0 | -1;
 		/** Accessible name of the open button («Entrar en Users»); without it there is no button. */
 		openLabel?: string;
+		/** Accessible name and tooltip of the padlock («Protegida»); without it, no padlock. */
+		lockLabel?: string;
 		onselect?: () => void;
 		onopen?: () => void;
 		oncontextmenu?: (event: MouseEvent) => void;
 		onkeydown?: (event: KeyboardEvent) => void;
 		/** Before the swatch: the checkbox, from 2.2. */
 		leading?: Snippet;
-		/** After the name: the padlock, from 2.1. */
+		/** After the name (and the padlock). */
 		trailing?: Snippet;
 		[key: `data-${string}`]: unknown;
 	};
@@ -56,6 +61,7 @@
 		selected = false,
 		tabindex = -1,
 		openLabel,
+		lockLabel,
 		onselect,
 		onopen,
 		oncontextmenu,
@@ -86,6 +92,11 @@
 			<span class="name" class:dim>
 				<span class="swatch" aria-hidden="true" style:background={fill}></span>
 				<span class="text" title={name}>{name}</span>
+				{#if lockLabel}
+					<span class="lock" title={lockLabel} data-testid="lock">
+						<Icon icon={Lock} size="12" label={lockLabel} />
+					</span>
+				{/if}
 				{#if trailing}{@render trailing()}{/if}
 			</span>
 			<span class="size bz-mono">{size}</span>
@@ -178,6 +189,12 @@
 		justify-content: center;
 		width: var(--bz-target-dense);
 		height: var(--bz-target-dense);
+		color: var(--bz-text-secondary);
+	}
+
+	.lock {
+		display: inline-flex;
+		flex: none;
 		color: var(--bz-text-secondary);
 	}
 

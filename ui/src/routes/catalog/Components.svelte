@@ -379,22 +379,24 @@
 		<article class="card wide" data-testid="panel-parts">
 			<h3>FolderRow · ContextMenu</h3>
 			<span class="note">
-				FolderRow · normal, seleccionada, de fichero, atenuada, sin botón y con nombre largo
+				FolderRow · normal, seleccionada, de fichero, atenuada, protegida, fichero protegido, sin
+				botón y nombre largo protegido
 			</span>
 			<ul class="rows" role="listbox" aria-label="Contenido de Macintosh HD" data-testid="rows">
-				{#each [{ name: 'Users', size: '530 GB', fraction: 0.68, color: 'kind.docs', open: true }, { name: 'Applications', size: '98,1 GB', fraction: 0.13, color: 'kind.apps', open: true }, { name: 'entrevista-completa.mov', size: '12,1 GB', fraction: 0.04, color: 'kind.media', file: true }, { name: 'Otros ficheros', size: '9,3 GB', fraction: 0.03, color: 'kind.cache', dim: true }, { name: 'System', size: '63,8 GB', fraction: 0.08, color: 'kind.sys' }, { name: 'Carpeta con un nombre larguísimo para comprobar que nada se desborda en la interfaz', size: '30,0 GB', fraction: 0.46, color: 'kind.docs', open: true }] as row (row.name)}
+				{#each [{ name: 'Users', size: '530 GB', fraction: 0.68, color: 'kind.docs', open: true }, { name: 'Applications', size: '98,1 GB', fraction: 0.13, color: 'kind.apps', open: true }, { name: 'entrevista-completa.mov', size: '12,1 GB', fraction: 0.04, color: 'kind.media', file: true }, { name: 'Otros ficheros', size: '9,3 GB', fraction: 0.03, color: 'kind.cache', dim: true }, { name: 'System', size: '63,8 GB', fraction: 0.08, color: 'kind.sys', locked: true }, { name: 'pagefile.sys', size: '16,0 GB', fraction: 0.02, color: 'kind.sys', file: true, locked: true }, { name: 'Carpeta con un nombre larguísimo para comprobar que nada se desborda en la interfaz', size: '30,0 GB', fraction: 0.46, color: 'kind.docs', open: true, locked: true }] as row (row.name)}
 					<FolderRow
 						data-testid={`row-${row.name.split(' ')[0]}`}
 						color={row.color}
 						name={row.name}
 						size={row.size}
 						fraction={row.fraction}
-						label={`${row.file ? 'Fichero ' : ''}${row.name}, ${row.size}`}
+						label={`${row.file ? 'Fichero ' : ''}${row.name}, ${row.size}${row.locked ? (row.file ? ', protegido' : ', protegida') : ''}`}
 						file={row.file}
 						dim={row.dim}
 						selected={selectedRow === row.name}
 						tabindex={selectedRow === row.name ? 0 : -1}
 						openLabel={row.open ? `Entrar en ${row.name}` : undefined}
+						lockLabel={row.locked ? 'Protegida' : undefined}
 						onselect={() => {
 							selectedRow = row.name;
 							record(`select ${row.name}`);

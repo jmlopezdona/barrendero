@@ -130,6 +130,8 @@ export class HugeStore implements NodeStore {
 			kind: id === 0 ? 'sys' : KINDS[this.kind[id]],
 			isFile: false,
 			unreadable: false,
+			// Generated names match no rule: only the drive's root is protected.
+			protected: id === 0,
 			undetailed: false
 		};
 	}

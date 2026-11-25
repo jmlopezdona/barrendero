@@ -429,3 +429,65 @@ describe('simulated actions of the context menu (add-folder-panel, D4)', () => {
 		await expect(backend.copyPath(id, 0)).rejects.toEqual({ code: 'scanNotOpen' });
 	});
 });
+
+describe('simulated protected paths (add-protected-paths, D7)', () => {
+	/** Names of the protected nodes of a fixture, by path. */
+	function protectedPaths(name: string): Set<string> {
+		const tree = new MockTree(TREE_FIXTURES[name]);
+		return new Set(tree.nodes.flatMap((node, id) => (node.protected ? [tree.path(id)] : [])));
+	}
+
+	it('the root is always protected and «tree» is inherited, «self» is not', () => {
+		const mac = protectedPaths('macos');
+		for (const path of [
+			'/',
+			'/Users',
+			'/Users/jomalopez',
+			'/Users/jomalopez/Library',
+			'/Applications',
+			'/System',
+			'/private'
+		]) {
+			expect(mac, path).toContain(path);
+		}
+		expect(mac).not.toContain('/Users/jomalopez/Library/Caches');
+		expect(mac).not.toContain('/Users/jomalopez/Development');
+		expect(mac).not.toContain('/Applications/Xcode.app');
+		const win = protectedPaths('windows');
+		for (const path of [
+			'C:\\',
+			'C:\\Windows',
+			'C:\\Program Files',
+			'C:\\pagefile.sys',
+			'C:\\Users\\jomalopez\\AppData\\Local'
+		]) {
+			expect(win, path).toContain(path);
+		}
+		expect(win).not.toContain('C:\\Users\\jomalopez\\AppData\\Local\\Temp');
+		expect(win).not.toContain('C:\\SteamLibrary');
+		expect(protectedPaths('edge-cases')).toEqual(new Set(['/Volumes/Casos extremos']));
+	});
+
+	it('every folder that holds a protected entry is protected too', () => {
+		for (const name of Object.keys(TREE_FIXTURES)) {
+			const tree = new MockTree(TREE_FIXTURES[name]);
+			tree.nodes.forEach((node, id) => {
+				if (!node.protected || node.parent === null) return;
+				expect(tree.nodes[node.parent].protected, `${name}: above ${tree.path(id)}`).toBe(true);
+			});
+		}
+	});
+
+	it('views, children and details carry the same mark; loose files never', () => {
+		const tree = new MockTree(TREE_FIXTURES.macos);
+		const view = tree.view(tree.root, 4, MIN_FRACTION);
+		for (const block of view.nodes) {
+			if (block.id === null) expect(block.protected).toBe(false);
+			else expect(block.protected).toBe(tree.nodes[block.id].protected);
+		}
+		for (const item of tree.children(tree.root, 200).items) {
+			expect(item.protected).toBe(tree.detail(item.id).protected);
+		}
+		expect(tree.detail(tree.root).protected).toBe(true);
+	});
+});
