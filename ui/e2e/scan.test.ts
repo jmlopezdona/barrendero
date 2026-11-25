@@ -225,7 +225,8 @@ test('screen readers hear the tens of the percentage only', async ({ page }) => 
 	for (const pct of [5, 9, 15, 22, 26, 35]) {
 		await page.evaluate((p) => window.__barrenderoMock!.scan.advanceTo(p), pct);
 		await expect(percent(page)).toHaveText(`${pct} %`);
-		heard.push((await announcer(page).textContent()) ?? '');
+		// The percentage keeps its non-breaking space («30 %»), like everywhere else.
+		heard.push(((await announcer(page).textContent()) ?? '').replace('\u00a0', ' '));
 	}
 	expect(heard).toEqual([
 		'Analizando Macintosh HD',

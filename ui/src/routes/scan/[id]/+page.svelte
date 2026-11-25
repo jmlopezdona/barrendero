@@ -22,12 +22,14 @@
 		StatTile
 	} from '#lib/components/index.ts';
 	import { driveName } from '#lib/drives/labels.ts';
-	import { formatBytes } from '#lib/format/size.ts';
+	import { formatBytes, formatPercent } from '#lib/format/size.ts';
 	import { formatCount, formatElapsed, formatRate } from '#lib/format/number.ts';
-	import { getBackend, type Backend, type ScanEvent } from '#lib/ipc/index.ts';
+	import { i18n } from '#lib/i18n/index.svelte.ts';
+	import { getBackend, type Backend, type Drive, type ScanEvent } from '#lib/ipc/index.ts';
 	import { percentAnnouncement, phaseAnnouncement } from '#lib/scan/announce.ts';
 	import { displayPath, isWindowsPath, truncateMiddle } from '#lib/scan/paths.ts';
 	import {
+		asStartScanError,
 		initialView,
 		percent,
 		reduce,
@@ -48,7 +50,11 @@
 	const driveId = $derived(page.params.id ?? '');
 
 	let backend: Backend | undefined;
-	let name = $state('');
+	/** The drive as listed, to name it in the active language; `undefined` until it is known. */
+	let drive = $state<Drive | undefined>();
+	const t = $derived(i18n.t);
+	const language = $derived(i18n.language);
+	const name = $derived(drive ? driveName(t, drive) : driveId);
 	let home = $state<string | null>(null);
 	let view = $state<ScanView>(initialView());
 	/** What the user asked for: nothing yet, stop and go back, or stop and explore. */
@@ -63,21 +69,22 @@
 	const windows = $derived(isWindowsPath(view.root || driveId));
 	const stopping = $derived(view.phase === 'stopping');
 	const failed = $derived(view.phase === 'failed');
-	const problem = $derived(view.problem ? problemTexts(view.problem, name || driveId) : null);
-	const skipped = $derived(skippedNotice(windows));
+	const problem = $derived(view.problem ? problemTexts(t, view.problem, name) : null);
+	const skipped = $derived(skippedNotice(t, windows));
+	const unreadableHeading = $derived(unreadableTitle(t, language, view.unreadable));
 	const largest = $derived(
 		view.largest.map((folder) => ({
 			path: folder.path,
 			label: displayPath(folder.path, home),
-			size: formatBytes(folder.bytes),
+			size: formatBytes(folder.bytes, language),
 			fraction: view.largest[0].bytes > 0 ? folder.bytes / view.largest[0].bytes : 0
 		}))
 	);
 	const stats = $derived([
-		{ label: 'Ficheros', value: formatCount(view.files) },
-		{ label: 'Carpetas', value: formatCount(view.dirs) },
-		{ label: 'Velocidad', value: formatRate(filesPerSecond(view.samples)) },
-		{ label: 'Tiempo', value: formatElapsed(view.elapsedMs) }
+		{ label: t.scan.files, value: formatCount(view.files, language) },
+		{ label: t.scan.folders, value: formatCount(view.dirs, language) },
+		{ label: t.scan.speed, value: formatRate(filesPerSecond(view.samples), language) },
+		{ label: t.scan.time, value: formatElapsed(view.elapsedMs) }
 	]);
 	const hiddenUnreadable = $derived(Math.max(0, view.unreadable - view.unreadablePaths.length));
 
@@ -107,7 +114,7 @@
 		}
 		rememberResult({
 			scanId: view.scanId,
-			drive: name || driveId,
+			drive: name,
 			complete: view.complete,
 			bytes: view.bytes,
 			files: view.files,
@@ -123,10 +130,10 @@
 		const before = view.phase;
 		view = reduce(view, event);
 		const next = percent(view);
-		announce(percentAnnouncement(lastPercent, next));
+		announce(percentAnnouncement(language, lastPercent, next));
 		lastPercent = next;
 		if (view.phase !== before) {
-			announce(phaseAnnouncement(view.phase, name, view.complete));
+			announce(phaseAnnouncement(t, view.phase, name, view.complete));
 			if (view.phase === 'finished') onFinished();
 			if (view.phase === 'failed')
 				queueMicrotask(() => errorSection?.querySelector('button')?.focus());
@@ -137,7 +144,7 @@
 		if (view.phase !== 'starting' && view.phase !== 'running') return;
 		intent = next;
 		view = requestStop(view);
-		announce(phaseAnnouncement('stopping', name));
+		announce(phaseAnnouncement(t, 'stopping', name));
 		if (view.scanId !== null) backend?.cancelScan(view.scanId);
 	}
 
@@ -156,8 +163,7 @@
 			]);
 			if (gone) return;
 			home = info?.homeDir ?? null;
-			const drive = drives.find((d) => d.id === driveId);
-			name = drive ? driveName(drive) : driveId;
+			drive = drives.find((d) => d.id === driveId);
 			view = initialView(drive?.mountPoint ?? driveId, drive?.space?.usedBytes ?? 0);
 			try {
 				const scanId = await backend.startScan(driveId, onEvent);
@@ -169,8 +175,8 @@
 				// «Cancelar» pressed before the id arrived.
 				if (view.phase === 'stopping') backend.cancelScan(scanId);
 			} catch (error) {
-				view = rejected(view, error instanceof Error ? error.message : String(error));
-				announce(phaseAnnouncement('failed', name));
+				view = rejected(view, asStartScanError(error));
+				announce(phaseAnnouncement(t, 'failed', name));
 				queueMicrotask(() => errorSection?.querySelector('button')?.focus());
 			}
 		})();
@@ -186,9 +192,9 @@
 <main class="screen" data-phase={view.phase}>
 	<header class="header">
 		<Breadcrumbs
-			label="Ruta"
+			label={t.common.breadcrumbs}
 			items={[
-				{ id: 'drives', label: 'Unidades' },
+				{ id: 'drives', label: t.common.drives },
 				{ id: 'drive', label: name }
 			]}
 			onselect={backToDrives}
@@ -200,7 +206,7 @@
 					disabled={stopping && intent !== 'cancel'}
 					onclick={() => stop('cancel')}
 				>
-					Cancelar
+					{t.scan.cancel}
 				</Button>
 				<Button
 					variant="primary"
@@ -208,7 +214,7 @@
 					disabled={stopping && intent !== 'explore'}
 					onclick={() => stop('explore')}
 				>
-					Explorar resultados parciales
+					{t.scan.explorePartial}
 				</Button>
 			</div>
 		{/if}
@@ -222,33 +228,38 @@
 			<div class="error-text">
 				<h1 class="error-title">{problem.title}</h1>
 				<p class="error-body">{problem.text}</p>
+				{#if problem.detail}
+					<p class="error-detail bz-mono">{problem.detail}</p>
+				{/if}
 			</div>
-			<Button onclick={() => leave('drives')}>Volver a Unidades</Button>
+			<Button onclick={() => leave('drives')}>{t.common.backToDrives}</Button>
 		</section>
 	{:else}
 		<section class="card progress" aria-labelledby="scan-title" data-testid="scan-progress">
 			<div class="title-row">
-				<h1 id="scan-title" class="title">{stopping ? 'Cancelando…' : `Analizando ${name}`}</h1>
+				<h1 id="scan-title" class="title">
+					{stopping ? t.scan.cancelling : t.scan.scanning(name)}
+				</h1>
 				<span class="percent bz-mono" class:muted={stopping} data-testid="scan-percent">
-					{pct}&nbsp;%
+					{formatPercent(pct / 100, language)}
 				</span>
 			</div>
-			<ProgressBar value={pct} label="Progreso del análisis" paused={stopping} />
+			<ProgressBar value={pct} label={t.scan.progressLabel} paused={stopping} />
 			<div class="meta">
-				<span data-testid="scan-walked">{walkedText(view)}</span>
+				<span data-testid="scan-walked">{walkedText(t, language, view)}</span>
 				<span data-testid="scan-eta">
-					{stopping ? 'Terminando las lecturas en curso…' : remainingText(view)}
+					{stopping ? t.scan.finishingReads : remainingText(t, view)}
 				</span>
 			</div>
 			<PathBox
 				data-testid="scan-path"
-				label="Leyendo"
+				label={t.scan.reading}
 				path={view.currentPath}
 				text={truncateMiddle(view.currentPath, PATH_CHARS)}
 			/>
 		</section>
 
-		<section class="stats" aria-label="Estadísticas">
+		<section class="stats" aria-label={t.scan.stats}>
 			{#each stats as stat (stat.label)}
 				<StatTile label={stat.label} value={stat.value} />
 			{/each}
@@ -257,8 +268,8 @@
 		<div class="lower">
 			<section class="card largest" aria-labelledby="largest-title" data-testid="scan-largest">
 				<div class="section-head">
-					<h2 id="largest-title" class="section-title">Lo más grande encontrado hasta ahora</h2>
-					<span class="hint">Se reordena en vivo</span>
+					<h2 id="largest-title" class="section-title">{t.scan.largestTitle}</h2>
+					<span class="hint">{t.scan.largestHint}</span>
 				</div>
 				{#if largest.length > 0}
 					<ol class="rows">
@@ -275,20 +286,20 @@
 						{/each}
 					</ol>
 				{:else}
-					<p class="waiting">Buscando las carpetas más grandes…</p>
+					<p class="waiting">{t.scan.largestWaiting}</p>
 				{/if}
 			</section>
 
 			<section class="card notices" aria-labelledby="notices-title" data-testid="scan-notices">
-				<h2 id="notices-title" class="section-title">Avisos</h2>
+				<h2 id="notices-title" class="section-title">{t.scan.notices}</h2>
 				{#if view.unreadable > 0}
 					<Notice
 						data-testid="notice-unreadable"
-						title={unreadableTitle(view.unreadable)}
-						actionLabel="Ver lista"
+						title={unreadableHeading}
+						actionLabel={t.scan.showList}
 						onaction={() => (listOpen = true)}
 					>
-						{unreadableText(windows)}
+						{unreadableText(t, windows)}
 					</Notice>
 				{/if}
 				<Notice variant="info" title={skipped.title}>{skipped.text}</Notice>
@@ -302,8 +313,8 @@
 <Dialog
 	bind:open={listOpen}
 	size="sm"
-	title={unreadableTitle(view.unreadable)}
-	description="Su contenido no se ha podido leer, así que su tamaño no se cuenta en el análisis."
+	title={unreadableHeading}
+	description={t.scan.unreadableListDescription}
 	initialFocus="[data-close]"
 	onclose={() => (listOpen = false)}
 >
@@ -313,17 +324,17 @@
 		class="unreadable bz-mono"
 		data-testid="unreadable-list"
 		tabindex="0"
-		aria-label="Carpetas sin permiso de lectura"
+		aria-label={t.scan.unreadableListLabel}
 	>
 		{#each view.unreadablePaths as path (path)}
 			<li title={path}>{displayPath(path, home)}</li>
 		{/each}
 	</ul>
 	{#if hiddenUnreadable > 0}
-		<p class="more">Y {formatCount(hiddenUnreadable)} más.</p>
+		<p class="more">{t.scan.andMore(formatCount(hiddenUnreadable, language))}</p>
 	{/if}
 	{#snippet actions()}
-		<Button data-close onclick={() => (listOpen = false)}>Cerrar</Button>
+		<Button data-close onclick={() => (listOpen = false)}>{t.common.close}</Button>
 	{/snippet}
 </Dialog>
 
@@ -499,6 +510,14 @@
 		font-size: var(--bz-type-size-14);
 		line-height: var(--bz-type-line-height-snug);
 		color: var(--bz-text-secondary);
+	}
+
+	/* The OS's technical message, untranslated (add-i18n-foundation, D6). */
+	.error-detail {
+		margin: 0;
+		font-size: var(--bz-type-size-13);
+		color: var(--bz-text-secondary);
+		overflow-wrap: anywhere;
 	}
 
 	.unreadable {

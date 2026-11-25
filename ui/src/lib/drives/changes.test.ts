@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { DRIVE_FIXTURES } from '#lib/ipc/mock.ts';
-import { driveChanges } from './changes.ts';
+import type { Drive } from '#lib/ipc/index.ts';
+import { en } from '#lib/i18n/messages/en.ts';
+import { es } from '#lib/i18n/messages/es.ts';
+import { driveChanges as changesIn } from './changes.ts';
+
+const driveChanges = (before: Drive[], after: Drive[]) => changesIn(es, before, after);
 
 const { macos, single, windows } = DRIVE_FIXTURES;
 
@@ -35,5 +40,13 @@ describe('driveChanges (spec «Actualizar al conectar o desconectar»)', () => {
 	it('says nothing when only the space changes', () => {
 		const after = macos.map((d) => ({ ...d, space: null }));
 		expect(driveChanges(macos, after)).toEqual([]);
+	});
+});
+
+describe('driveChanges in English', () => {
+	it('announces with English quotes', () => {
+		const after = macos.filter((d) => d.label !== 'Samsung T7');
+		expect(changesIn(en, macos, after)[0].message).toBe('“Samsung T7” was disconnected');
+		expect(changesIn(en, windows.slice(0, 2), windows)[0].message).toBe('“USB (E:)” was connected');
 	});
 });

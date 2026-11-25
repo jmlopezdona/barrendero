@@ -1,25 +1,28 @@
 <!--
   Removable chip of the «Para borrar» panel (add-base-components). The remove button is named
-  «Quitar <label>» and is at least `control.chip-remove` (28 px) wide.
+  with `removeLabel` («Quitar <label>», already in the active language) and is at least
+  `control.chip-remove` (28 px) wide.
 -->
 <script lang="ts">
 	import X from '@lucide/svelte/icons/x';
 	import Icon from './Icon.svelte';
 
 	type Props = {
-		/** Name of the item, e.g. «Caches». Also used for the remove button's name. */
+		/** Name of the item, e.g. «Caches». */
 		label: string;
+		/** Accessible name of the remove button, including the label: «Quitar Caches». */
+		removeLabel: string;
 		/** Already formatted detail shown after the name, e.g. «29,4 GB». */
 		detail?: string;
 		onremove?: () => void;
 	};
 
-	let { label, detail, onremove }: Props = $props();
+	let { label, removeLabel, detail, onremove }: Props = $props();
 </script>
 
 <span class="chip">
 	<span class="text">{detail ? `${label} · ${detail}` : label}</span>
-	<button type="button" class="remove" aria-label={`Quitar ${label}`} onclick={() => onremove?.()}>
+	<button type="button" class="remove" aria-label={removeLabel} onclick={() => onremove?.()}>
 		<Icon icon={X} size="12" />
 	</button>
 </span>

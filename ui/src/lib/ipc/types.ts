@@ -3,6 +3,7 @@ import type {
 	DriveKind,
 	DriveMedia,
 	DriveSpace,
+	Language,
 	Drive_Serialize as Drive,
 	ScanEvent,
 	ScanFailed,
@@ -10,7 +11,8 @@ import type {
 	ScanFinished,
 	ScanFolder,
 	ScanProgress,
-	ScanStarted
+	ScanStarted,
+	StartScanError
 } from './bindings.ts';
 
 /**
@@ -22,13 +24,15 @@ export type {
 	DriveKind,
 	DriveMedia,
 	DriveSpace,
+	Language,
 	ScanEvent,
 	ScanFailed,
 	ScanFailure,
 	ScanFinished,
 	ScanFolder,
 	ScanProgress,
-	ScanStarted
+	ScanStarted,
+	StartScanError
 };
 
 /**
@@ -38,14 +42,17 @@ export type {
 export interface Backend {
 	/** Diagnostic command: application name, version and platform. */
 	appInfo(): Promise<AppInfo>;
+	/** Interface language: the OS's, if it is Spanish or English; otherwise English (RNF-9). */
+	getLanguage(): Promise<Language>;
 	/** Mounted drives, boot drive first. Rejects with the OS message if they cannot be listed. */
 	listDrives(): Promise<Drive[]>;
 	/** Calls `listener` with the whole list whenever it changes (`drives://changed`). */
 	onDrivesChanged(listener: (drives: Drive[]) => void): Promise<() => void>;
 	/**
 	 * Starts scanning a drive and resolves with the scan id. `onEvent` receives, in order, one
-	 * `started`, any number of `progress` and one `finished` or `failed`. Rejects (with a message
-	 * for the user) if the drive is gone, does not respond or another scan is running.
+	 * `started`, any number of `progress` and one `finished` or `failed`. Rejects with a
+	 * `StartScanError` code (the UI writes the text) if the drive is gone, does not respond or
+	 * another scan is running.
 	 */
 	startScan(driveId: string, onEvent: (event: ScanEvent) => void): Promise<number>;
 	/** Stops a running scan: it ends with `finished` and `complete: false`. */

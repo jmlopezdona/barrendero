@@ -14,23 +14,41 @@
 	import { tokens } from '#lib/design/tokens.ts';
 	import { driveCard } from '#lib/drives/card.ts';
 	import { driveChanges } from '#lib/drives/changes.ts';
+	import { i18n } from '#lib/i18n/index.svelte.ts';
 	import { getBackend, type Drive } from '#lib/ipc/index.ts';
 
+	/**
+	 * `detail` is the OS's technical message, shown untranslated; `null` when the system listed
+	 * no drives (the text then comes from the dictionary).
+	 */
 	type Screen =
 		| { status: 'loading' }
-		| { status: 'error'; reason: string }
+		| { status: 'error'; detail: string | null }
 		| { status: 'ready'; drives: Drive[] };
 
-	const NO_DRIVES = 'El sistema no ha informado de ninguna unidad.';
-
 	let screen = $state<Screen>({ status: 'loading' });
-	let notice = $state<{ title: string; detail: string } | undefined>();
+	/** The two lists of the last change announced; the toast is written from them. */
+	let notice = $state<{ before: Drive[]; after: Drive[] } | undefined>();
 	let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 
-	const cards = $derived(screen.status === 'ready' ? screen.drives.map((d) => driveCard(d)) : []);
+	const t = $derived(i18n.t);
+	const cards = $derived(
+		screen.status === 'ready' ? screen.drives.map((d) => driveCard(t, i18n.language, d)) : []
+	);
+	/** Rebuilt from the drives, so the toast follows the active language. */
+	const toast = $derived.by(() => {
+		if (!notice) return undefined;
+		const changes = driveChanges(t, notice.before, notice.after);
+		const last = changes.at(-1);
+		if (!last) return undefined;
+		return {
+			title: changes.map((c) => c.message).join(' · '),
+			detail: last.kind === 'connected' ? t.drives.connectedDetail : t.drives.disconnectedDetail
+		};
+	});
 
 	function show(drives: Drive[]): Screen {
-		return drives.length > 0 ? { status: 'ready', drives } : { status: 'error', reason: NO_DRIVES };
+		return drives.length > 0 ? { status: 'ready', drives } : { status: 'error', detail: null };
 	}
 
 	async function load() {
@@ -38,7 +56,7 @@
 		try {
 			screen = show(await (await getBackend()).listDrives());
 		} catch (error) {
-			screen = { status: 'error', reason: error instanceof Error ? error.message : String(error) };
+			screen = { status: 'error', detail: error instanceof Error ? error.message : String(error) };
 		}
 	}
 
@@ -47,16 +65,8 @@
 		// Before the first list arrives there is nothing to compare with: just show it.
 		if (screen.status === 'loading') return;
 		screen = show(next);
-		const changes = before ? driveChanges(before, next) : [];
-		if (changes.length === 0) return;
-		const last = changes.at(-1)!;
-		notice = {
-			title: changes.map((c) => c.message).join(' · '),
-			detail:
-				last.kind === 'connected'
-					? 'Ya aparece en la lista de unidades.'
-					: 'Ya no aparece en la lista de unidades.'
-		};
+		if (!before || driveChanges(t, before, next).length === 0) return;
+		notice = { before, after: next };
 		clearTimeout(noticeTimer);
 		noticeTimer = setTimeout(() => (notice = undefined), tokens.motion.toast.duration);
 	}
@@ -86,8 +96,8 @@
 	<header class="header">
 		<div class="logo"><Icon icon={Brush} size="24" /></div>
 		<div class="titles">
-			<h1 class="title">Barrendero</h1>
-			<p class="subtitle">Elige una unidad para ver qué carpetas ocupan el espacio</p>
+			<h1 class="title">{t.common.appName}</h1>
+			<p class="subtitle">{t.drives.subtitle}</p>
 		</div>
 	</header>
 
@@ -97,7 +107,7 @@
 		aria-busy={screen.status === 'loading'}
 		data-testid="drives"
 	>
-		<h2 id="drives-heading" class="bz-type-overline secondary">Unidades</h2>
+		<h2 id="drives-heading" class="bz-type-overline secondary">{t.common.drives}</h2>
 
 		{#if screen.status === 'loading'}
 			<div class="grid">
@@ -109,20 +119,30 @@
 			<div class="error" role="alert">
 				<div class="error-icon"><Icon icon={CircleAlert} size="22" /></div>
 				<div class="error-text">
-					<strong class="error-title">No se pudieron leer las unidades</strong>
-					<span class="error-reason bz-mono">{screen.reason}</span>
+					<strong class="error-title">{t.drives.loadErrorTitle}</strong>
+					{#if screen.detail === null}
+						<span class="error-reason">{t.drives.noDrives}</span>
+					{:else}
+						<span class="error-reason bz-mono">{screen.detail}</span>
+					{/if}
 				</div>
-				<Button onclick={load}>Reintentar</Button>
+				<Button onclick={load}>{t.common.retry}</Button>
 			</div>
 		{:else}
 			<ul class="grid" data-testid="drive-list">
 				{#each cards as card (card.id)}
 					<li>
 						{#if card.unresponsive}
-							<DriveCard name={card.name} subtitle={card.subtitle} status={card.status}>
+							<DriveCard
+								name={card.name}
+								subtitle={card.subtitle}
+								status={card.status}
+								unresponsiveText={t.drives.unresponsive}
+								noSpaceText={t.drives.noSpaceData}
+							>
 								{#snippet actions()}
 									<Button variant="primary" disabled aria-label={card.analyzeLabel}>
-										Analizar
+										{t.drives.analyze}
 									</Button>
 								{/snippet}
 							</DriveCard>
@@ -144,7 +164,7 @@
 										aria-label={card.analyzeLabel}
 										onclick={() => analyze(card.id)}
 									>
-										Analizar
+										{t.drives.analyze}
 									</Button>
 								{/snippet}
 							</DriveCard>
@@ -155,14 +175,11 @@
 		{/if}
 	</section>
 
-	<p class="footnote">
-		Los porcentajes vienen del sistema de ficheros y se muestran al instante; el análisis de
-		carpetas empieza solo cuando pulsas «Analizar».
-	</p>
+	<p class="footnote">{t.drives.footnote}</p>
 
 	<div class="notice" data-testid="drive-notice" aria-live="polite">
-		{#if notice}
-			<Toast variant="info" icon={HardDrive} title={notice.title}>{notice.detail}</Toast>
+		{#if toast}
+			<Toast variant="info" icon={HardDrive} title={toast.title}>{toast.detail}</Toast>
 		{/if}
 	</div>
 </main>

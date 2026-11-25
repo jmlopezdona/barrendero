@@ -2,7 +2,8 @@
   Drive card (add-drive-listing): docs/design-hifi/01-unidades-*.png and mesas 01.3–01.5.
   Presentational: every text arrives formatted («79 %», «782 GB / 995 GB», «212 GB libres») and
   the buttons come in the `actions` snippet. Without `usage` the drive did not report its space
-  and the card shows «No responde».
+  and the card shows `unresponsiveText` («No responde») and `noSpaceText` («Sin datos de
+  espacio»), also already in the active language (add-i18n-foundation, D4).
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
@@ -26,6 +27,10 @@
 		barLabel?: string;
 		/** Usage above 85 %: warning colour on the bar and the free space. */
 		warning?: boolean;
+		/** Shown instead of the percentage without `usage`: «No responde». */
+		unresponsiveText?: string;
+		/** Shown instead of the free space without `usage`: «Sin datos de espacio». */
+		noSpaceText?: string;
 		actions?: Snippet;
 		'data-testid'?: string;
 	};
@@ -40,6 +45,8 @@
 		freeLabel,
 		barLabel = '',
 		warning = false,
+		unresponsiveText,
+		noSpaceText,
 		actions,
 		...rest
 	}: Props = $props();
@@ -67,10 +74,10 @@
 					<span class="status">{status}</span>
 				</div>
 			{:else}
-				<span class="percent muted">No responde</span>
+				<span class="percent muted">{unresponsiveText}</span>
 				<div class="track" aria-hidden="true"></div>
 				<div class="between">
-					<span class="free">Sin datos de espacio</span>
+					<span class="free">{noSpaceText}</span>
 					<span class="status">{status}</span>
 				</div>
 			{/if}

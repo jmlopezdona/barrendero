@@ -1,7 +1,14 @@
 // State of the Analizando screen, built from the scan events (add-scan-progress, D6). Pure.
 
 import { formatBytes } from '#lib/format/size.ts';
-import type { ScanEvent, ScanFailure, ScanFolder } from '#lib/ipc/types.ts';
+import type { Messages } from '#lib/i18n/messages/es.ts';
+import type {
+	Language,
+	ScanEvent,
+	ScanFailure,
+	ScanFolder,
+	StartScanError
+} from '#lib/ipc/types.ts';
 
 /** Most unreadable folders kept for «Ver lista» (the backend sends at most 200). */
 export const MAX_UNREADABLE_PATHS = 200;
@@ -11,8 +18,37 @@ export const RATE_WINDOW_MS = 5000;
 
 export type ScanPhase = 'starting' | 'running' | 'stopping' | 'finished' | 'failed';
 
-/** Why the screen shows an error: a failed scan, or `startScan` rejected. */
-export type ScanProblem = { reason: ScanFailure | 'rejected'; message: string };
+/**
+ * Why the screen shows an error: a failed scan (with the technical `message`, untranslated) or
+ * `startScan` rejected with a code (add-i18n-foundation, D6).
+ */
+export type ScanProblem =
+	{ reason: ScanFailure; message: string } | { reason: 'rejected'; error: StartScanError };
+
+const START_SCAN_CODES = new Set<string>([
+	'alreadyRunning',
+	'driveGone',
+	'driveUnresponsive',
+	'drivesUnavailable'
+]);
+
+/**
+ * The `StartScanError` a rejected `startScan` carries. Anything else (an IPC failure) counts as
+ * the drives being unavailable, with its text as the technical detail.
+ */
+export function asStartScanError(error: unknown): StartScanError {
+	if (typeof error === 'object' && error !== null && 'code' in error) {
+		const code = String((error as { code: unknown }).code);
+		if (code === 'drivesUnavailable') {
+			return { code, detail: String((error as { detail?: unknown }).detail ?? '') };
+		}
+		if (START_SCAN_CODES.has(code)) return { code } as StartScanError;
+	}
+	return {
+		code: 'drivesUnavailable',
+		detail: error instanceof Error ? error.message : String(error)
+	};
+}
 
 /** One progress sample, for the speed and the estimate. */
 export interface Sample {
@@ -132,8 +168,8 @@ export function requestStop(view: ScanView): ScanView {
 }
 
 /** `startScan` was rejected: the scan never started. */
-export function rejected(view: ScanView, message: string): ScanView {
-	return { ...view, phase: 'failed', problem: { reason: 'rejected', message } };
+export function rejected(view: ScanView, error: StartScanError): ScanView {
+	return { ...view, phase: 'failed', problem: { reason: 'rejected', error } };
 }
 
 /**
@@ -147,6 +183,6 @@ export function percent(view: ScanView): number {
 }
 
 /** «485 GB recorridos de los 782 GB que el sistema reporta como usados». */
-export function walkedText(view: ScanView): string {
-	return `${formatBytes(view.bytes)} recorridos de los ${formatBytes(view.usedBytes)} que el sistema reporta como usados`;
+export function walkedText(t: Messages, language: Language, view: ScanView): string {
+	return t.scan.walked(formatBytes(view.bytes, language), formatBytes(view.usedBytes, language));
 }

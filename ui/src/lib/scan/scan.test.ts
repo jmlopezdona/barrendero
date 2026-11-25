@@ -1,18 +1,31 @@
 import { describe, expect, it } from 'vitest';
+import { en } from '#lib/i18n/messages/en.ts';
+import { es } from '#lib/i18n/messages/es.ts';
 import type { ScanEvent, ScanProgress } from '#lib/ipc/types.ts';
-import { percentAnnouncement, phaseAnnouncement } from './announce.ts';
+import * as announcements from './announce.ts';
 import { displayPath, truncateMiddle } from './paths.ts';
 import {
 	MAX_UNREADABLE_PATHS,
 	initialView,
 	percent,
 	reduce,
+	asStartScanError,
 	rejected,
 	requestStop,
-	walkedText,
+	walkedText as walkedIn,
 	type ScanView
 } from './progress.ts';
-import { CALCULATING, filesPerSecond, formatRemaining, remainingText } from './rate.ts';
+import { filesPerSecond, formatRemaining, remainingText as remainingIn } from './rate.ts';
+import { problemTexts, skippedNotice, unreadableText, unreadableTitle } from './texts.ts';
+
+const CALCULATING = es.scan.calculating;
+const walkedText = (view: ScanView) => walkedIn(es, 'es', view);
+const remainingText = (view: ScanView) => remainingIn(es, view);
+const percentAnnouncement = (previous: number, next: number) =>
+	announcements.percentAnnouncement('es', previous, next);
+const phaseAnnouncement = (
+	...args: [Parameters<typeof announcements.phaseAnnouncement>[1], string, boolean?]
+) => announcements.phaseAnnouncement(es, ...args);
 
 const GB = 1e9;
 const NBSP = ' ';
@@ -98,10 +111,26 @@ describe('events', () => {
 		).toBe('failed');
 	});
 
-	it('a rejected start is a failure with the message', () => {
-		const view = rejected(initialView(), 'Ya hay un análisis en curso');
+	it('a rejected start is a failure with the code', () => {
+		const view = rejected(initialView(), { code: 'alreadyRunning' });
 		expect(view.phase).toBe('failed');
-		expect(view.problem).toEqual({ reason: 'rejected', message: 'Ya hay un análisis en curso' });
+		expect(view.problem).toEqual({ reason: 'rejected', error: { code: 'alreadyRunning' } });
+	});
+
+	it('reads the code of a rejection, and anything else as drives unavailable', () => {
+		expect(asStartScanError({ code: 'driveGone' })).toEqual({ code: 'driveGone' });
+		expect(asStartScanError({ code: 'drivesUnavailable', detail: 'os error 5' })).toEqual({
+			code: 'drivesUnavailable',
+			detail: 'os error 5'
+		});
+		expect(asStartScanError(new Error('IPC down'))).toEqual({
+			code: 'drivesUnavailable',
+			detail: 'IPC down'
+		});
+		expect(asStartScanError({ code: 'other' })).toEqual({
+			code: 'drivesUnavailable',
+			detail: '[object Object]'
+		});
 	});
 });
 
@@ -189,8 +218,9 @@ describe('announcements', () => {
 			if (text) said.push(text);
 			previous = next;
 		}
-		expect(said).toEqual(['10 %', '20 %', '30 %']);
-		expect(percentAnnouncement(5, 35)).toBe('30 %');
+		expect(said).toEqual([`10${NBSP}%`, `20${NBSP}%`, `30${NBSP}%`]);
+		expect(percentAnnouncement(5, 35)).toBe(`30${NBSP}%`);
+		expect(announcements.percentAnnouncement('en', 5, 35)).toBe('30%');
 		expect(percentAnnouncement(95, 100)).toBeNull();
 	});
 
@@ -200,5 +230,71 @@ describe('announcements', () => {
 		expect(phaseAnnouncement('finished', 'x')).toBe('Análisis completado');
 		expect(phaseAnnouncement('finished', 'x', false)).toBe('Análisis detenido');
 		expect(phaseAnnouncement('starting', 'x')).toBeNull();
+	});
+});
+
+describe('texts in both languages (spec localization)', () => {
+	it('walked text and estimate in English', () => {
+		const view = reduce(started(), progress({ bytes: 485 * GB, elapsedMs: 21_000 }));
+		expect(walkedIn(en, 'en', view)).toBe(
+			`485${NBSP}GB scanned of the 782${NBSP}GB the system reports as used`
+		);
+		expect(remainingIn(en, initialView())).toBe('Calculating…');
+		let estimate = started(782 * GB);
+		estimate = reduce(estimate, progress({ bytes: 382 * GB, elapsedMs: 15_000 }));
+		estimate = reduce(estimate, progress({ bytes: 482 * GB, elapsedMs: 20_000 }));
+		expect(remainingIn(en, estimate)).toBe('About 15 s left');
+	});
+
+	it('counts the unreadable folders with plural and grouping', () => {
+		expect(unreadableTitle(es, 'es', 1)).toBe('1 carpeta sin permiso de lectura');
+		expect(unreadableTitle(es, 'es', 1047)).toBe('1.047 carpetas sin permiso de lectura');
+		expect(unreadableTitle(en, 'en', 1)).toBe('1 folder without read permission');
+		expect(unreadableTitle(en, 'en', 1047)).toBe('1,047 folders without read permission');
+	});
+
+	it('explains the notices per OS', () => {
+		expect(unreadableText(es, false)).toContain('SIP');
+		expect(unreadableText(en, true)).toBe(
+			'Their size isn’t counted. They’re usually system folders or other users’ folders.'
+		);
+		expect(skippedNotice(en, false)).toEqual({
+			title: 'Other volumes are skipped',
+			text: '/Volumes and APFS firmlinks aren’t scanned twice.'
+		});
+		expect(skippedNotice(es, true).title).toBe('No se siguen enlaces ni otras unidades');
+		expect(skippedNotice(en, true).text).toContain('symbolic links and junctions');
+	});
+
+	it('explains every rejection of startScan', () => {
+		const rejection = (t: typeof es, error: Parameters<typeof rejected>[1]) =>
+			problemTexts(t, { reason: 'rejected', error }, 'Macintosh HD');
+		expect(rejection(es, { code: 'alreadyRunning' })).toEqual({
+			title: 'No se pudo analizar «Macintosh HD»',
+			text: 'Ya hay un análisis en curso.'
+		});
+		expect(rejection(en, { code: 'alreadyRunning' }).text).toBe('A scan is already running.');
+		expect(rejection(es, { code: 'driveGone' }).text).toBe('La unidad ya no está conectada.');
+		expect(rejection(en, { code: 'driveUnresponsive' }).text).toBe('The drive isn’t responding.');
+		expect(rejection(en, { code: 'drivesUnavailable', detail: 'os error 5' })).toEqual({
+			title: 'Couldn’t scan “Macintosh HD”',
+			text: 'Couldn’t get the list of drives.',
+			detail: 'os error 5'
+		});
+	});
+
+	it('explains an unmounted drive and an unreadable root', () => {
+		const unmounted = { reason: 'unmounted' as const, message: 'gone' };
+		expect(problemTexts(es, unmounted, 'T7').title).toBe('Se ha desconectado «T7»');
+		expect(problemTexts(en, unmounted, 'T7').title).toBe('“T7” was disconnected');
+		const unreadable = { reason: 'unreadable' as const, message: '/ cannot be read' };
+		expect(problemTexts(en, unreadable, 'T7').text).toBe('The drive’s folder can’t be read.');
+	});
+
+	it('announces in English', () => {
+		expect(announcements.phaseAnnouncement(en, 'running', 'Macintosh HD')).toBe(
+			'Scanning Macintosh HD'
+		);
+		expect(announcements.phaseAnnouncement(en, 'finished', 'x', false)).toBe('Scan stopped');
 	});
 });

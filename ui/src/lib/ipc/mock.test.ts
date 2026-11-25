@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { DRIVE_FIXTURES, MOCK_APP_INFO, MOCK_DRIVES_ERROR, createMockBackend } from './mock.ts';
+import {
+	DRIVE_FIXTURES,
+	MOCK_APP_INFO,
+	MOCK_DRIVES_ERROR,
+	createMockBackend,
+	languageFromEnvironment
+} from './mock.ts';
 import type { Drive, DriveKind, DriveMedia } from './types.ts';
 
 describe('mock backend', () => {
@@ -18,6 +24,23 @@ describe('mock backend', () => {
 		const info = await createMockBackend().appInfo();
 		info.version = 'changed';
 		expect(MOCK_APP_INFO.version).toBe('0.0.0-mock');
+	});
+});
+
+describe('mock language (add-i18n-foundation, D7)', () => {
+	it('?lang wins over the browser languages', () => {
+		expect(languageFromEnvironment('?lang=en', ['es-ES'])).toBe('en');
+		expect(languageFromEnvironment('?drives=windows&lang=es', ['en-US'])).toBe('es');
+	});
+
+	it('follows the browser languages without ?lang, with English as the fallback', () => {
+		expect(languageFromEnvironment('', ['es-ES', 'en'])).toBe('es');
+		expect(languageFromEnvironment('', ['de-DE'])).toBe('en');
+		expect(languageFromEnvironment('?lang=fr', ['de-DE'])).toBe('en');
+	});
+
+	it('getLanguage answers with it', async () => {
+		await expect(createMockBackend().getLanguage()).resolves.toMatch(/^(es|en)$/);
 	});
 });
 

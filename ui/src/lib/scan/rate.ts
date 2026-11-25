@@ -1,11 +1,10 @@
 // Speed and remaining time of a scan, from the recent samples (add-scan-progress, D6). Pure.
 
+import type { Messages } from '#lib/i18n/messages/es.ts';
 import { percent, type Sample, type ScanView } from './progress.ts';
 
 /** No estimate before this: the first seconds are not representative. */
 export const ESTIMATE_AFTER_MS = 3000;
-
-export const CALCULATING = 'Calculando…';
 
 function window(samples: Sample[]): { first: Sample; last: Sample; seconds: number } | null {
 	if (samples.length < 2) return null;
@@ -27,7 +26,7 @@ export function bytesPerSecond(samples: Sample[]): number {
 	return w ? Math.max(0, (w.last.bytes - w.first.bytes) / w.seconds) : 0;
 }
 
-/** «15 s» (to 5 s), «3 min», «1 h 20 min». */
+/** «15 s» (to 5 s), «3 min», «1 h 20 min»: the same symbols in Spanish and English. */
 export function formatRemaining(seconds: number): string {
 	if (seconds < 57.5) return `${Math.max(5, Math.round(seconds / 5) * 5)} s`;
 	const minutes = Math.round(seconds / 60);
@@ -36,11 +35,11 @@ export function formatRemaining(seconds: number): string {
 }
 
 /** «Quedan unos 15 s», or «Calculando…» when there is no reliable estimate. */
-export function remainingText(view: ScanView): string {
+export function remainingText(t: Messages, view: ScanView): string {
 	const speed = bytesPerSecond(view.samples);
 	const left = view.usedBytes - view.bytes;
 	if (view.elapsedMs < ESTIMATE_AFTER_MS || speed <= 0 || left <= 0 || percent(view) >= 99) {
-		return CALCULATING;
+		return t.scan.calculating;
 	}
-	return `Quedan unos ${formatRemaining(left / speed)}`;
+	return t.scan.remaining(formatRemaining(left / speed));
 }

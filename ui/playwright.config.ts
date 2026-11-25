@@ -8,6 +8,9 @@ import { defineConfig, devices } from '@playwright/test';
 // uses port 5174 so it does not clash with a `pnpm dev` already running on 5173.
 const PREVIEW = 'http://localhost:4173';
 const DEV = 'http://localhost:5174';
+// The app follows the browser's language in the mock (add-i18n-foundation, D9): the tests and
+// their references are in Spanish; e2e/i18n.test.ts checks English with `?lang=en`.
+const LOCALE = 'es-ES';
 
 export default defineConfig({
 	testDir: 'e2e',
@@ -20,12 +23,12 @@ export default defineConfig({
 		{
 			name: 'preview',
 			testMatch: /^(?!.*\.dev\.test\.ts$).*\.test\.ts$/,
-			use: { ...devices['Desktop Chrome'], baseURL: PREVIEW }
+			use: { ...devices['Desktop Chrome'], baseURL: PREVIEW, locale: LOCALE }
 		},
 		{
 			name: 'dev',
 			testMatch: /\.dev\.test\.ts$/,
-			use: { ...devices['Desktop Chrome'], baseURL: DEV }
+			use: { ...devices['Desktop Chrome'], baseURL: DEV, locale: LOCALE }
 		}
 	],
 	webServer: [

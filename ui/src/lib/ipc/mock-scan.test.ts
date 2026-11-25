@@ -156,23 +156,27 @@ describe('simulated scan', () => {
 
 	it('error rejects startScan', async () => {
 		const { backend, onEvent } = setup('error');
-		await expect(backend.startScan('/', onEvent)).rejects.toThrow(MOCK_SCAN_ERROR);
+		await expect(backend.startScan('/', onEvent)).rejects.toEqual(MOCK_SCAN_ERROR);
+		expect(MOCK_SCAN_ERROR).toEqual({ code: 'driveUnresponsive' });
+	});
+
+	it('running rejects startScan as if another scan were running', async () => {
+		const { backend, onEvent } = setup('running');
+		await expect(backend.startScan('/', onEvent)).rejects.toEqual({ code: 'alreadyRunning' });
 	});
 
 	it('a drive without space or not listed is rejected, like the real backend', async () => {
 		const { backend, onEvent } = setup(null, 'unresponsive');
-		await expect(backend.startScan('/Volumes/Backups', onEvent)).rejects.toThrow(
-			'La unidad no responde'
-		);
-		await expect(backend.startScan('Z:\\', onEvent)).rejects.toThrow(
-			'La unidad ya no está conectada'
-		);
+		await expect(backend.startScan('/Volumes/Backups', onEvent)).rejects.toEqual({
+			code: 'driveUnresponsive'
+		});
+		await expect(backend.startScan('Z:\\', onEvent)).rejects.toEqual({ code: 'driveGone' });
 	});
 
 	it('one scan at a time', async () => {
 		const { backend, onEvent, advance } = setup(null);
 		await backend.startScan('/', onEvent);
-		await expect(backend.startScan('/', onEvent)).rejects.toThrow('Ya hay un análisis en curso');
+		await expect(backend.startScan('/', onEvent)).rejects.toEqual({ code: 'alreadyRunning' });
 		advance(40_000);
 		await expect(backend.startScan('/', onEvent)).resolves.toBe(2);
 	});

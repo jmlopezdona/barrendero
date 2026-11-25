@@ -11,11 +11,14 @@
 	import { Badge, Button, Icon, StatTile } from '#lib/components/index.ts';
 	import { formatCount } from '#lib/format/number.ts';
 	import { formatBytes } from '#lib/format/size.ts';
+	import { i18n } from '#lib/i18n/index.svelte.ts';
 	import { getBackend } from '#lib/ipc/index.ts';
 	import { forgetResult, scanResult } from '#lib/scan/session.ts';
 
 	const scanId = $derived(Number(page.params.scanId));
 	const result = $derived(Number.isInteger(scanId) ? scanResult(scanId) : undefined);
+	const t = $derived(i18n.t);
+	const language = $derived(i18n.language);
 
 	async function back() {
 		if (result) {
@@ -31,28 +34,26 @@
 		<header class="head">
 			<h1 class="title">{result.drive}</h1>
 			<Badge variant={result.complete ? 'neutral' : 'review'}>
-				{result.complete ? 'Análisis completo' : 'Resultados parciales'}
+				{result.complete ? t.results.complete : t.results.partial}
 			</Badge>
 		</header>
 		<p class="secondary">
-			{result.complete
-				? 'El explorador de carpetas llegará en una próxima versión.'
-				: 'El análisis se detuvo antes de terminar: los tamaños cuentan solo lo recorrido. El explorador de carpetas llegará en una próxima versión.'}
+			{result.complete ? t.results.completeText : t.results.partialText}
 		</p>
-		<section class="stats" aria-label="Resumen del análisis" data-testid="results-summary">
-			<StatTile label="Tamaño total" value={formatBytes(result.bytes)} />
-			<StatTile label="Ficheros" value={formatCount(result.files)} />
-			<StatTile label="Carpetas" value={formatCount(result.dirs)} />
-			<StatTile label="Sin permiso de lectura" value={formatCount(result.unreadable)} />
+		<section class="stats" aria-label={t.results.summary} data-testid="results-summary">
+			<StatTile label={t.results.totalSize} value={formatBytes(result.bytes, language)} />
+			<StatTile label={t.scan.files} value={formatCount(result.files, language)} />
+			<StatTile label={t.scan.folders} value={formatCount(result.dirs, language)} />
+			<StatTile label={t.results.unreadable} value={formatCount(result.unreadable, language)} />
 		</section>
 	{:else}
-		<h1 class="title">No hay ningún análisis abierto</h1>
-		<p class="secondary">Vuelve a Unidades y analiza una unidad.</p>
+		<h1 class="title">{t.results.noneTitle}</h1>
+		<p class="secondary">{t.results.noneText}</p>
 	{/if}
 	<div>
 		<Button onclick={back}>
 			<Icon icon={ArrowLeft} size="18" />
-			Volver a Unidades
+			{t.common.backToDrives}
 		</Button>
 	</div>
 </main>

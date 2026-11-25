@@ -11,7 +11,8 @@ import {
 	type Clock,
 	type ScanFixture
 } from './mock-scan.ts';
-import type { AppInfo, Backend, Drive } from './types.ts';
+import { pickLanguage } from '#lib/i18n/pick.ts';
+import type { AppInfo, Backend, Drive, Language, StartScanError } from './types.ts';
 
 /** Fixed data returned by the simulated backend. */
 export const MOCK_APP_INFO: AppInfo = {
@@ -54,7 +55,7 @@ export interface MockControls {
 
 /** How the simulated scan behaves: `?scan=<scenario>&at=<percentage>` in the URL. */
 export interface MockScanSettings {
-	/** A fixture of `ui/fixtures/scan/` (by default, `windows` for `C:\…` and `normal` otherwise), `error` (`startScan` is rejected) or `instant` (finishes at once). */
+	/** A fixture of `ui/fixtures/scan/` (by default, `windows` for `C:\…` and `normal` otherwise), `error` (`startScan` is rejected: the drive does not respond), `running` (rejected: another scan is running) or `instant` (finishes at once). */
 	scenario?: string | null;
 	/** Freeze at this percentage (0: only `started`). */
 	at?: number | null;
@@ -81,7 +82,21 @@ function scanSettingsFromUrl(): MockScanSettings {
 	return { scenario: params.get('scan'), at: number('at'), stopDelayMs: number('stop') };
 }
 
-const RUNNING = 'Ya hay un análisis en curso';
+const RUNNING: StartScanError = { code: 'alreadyRunning' };
+const DRIVE_GONE: StartScanError = { code: 'driveGone' };
+
+/**
+ * The interface language: `?lang=es|en` in the URL wins; otherwise the browser's languages with
+ * the same rule as the real app (add-i18n-foundation, D7).
+ */
+export function languageFromEnvironment(
+	search: string = typeof location === 'undefined' ? '' : location.search,
+	preferred: readonly string[] = typeof navigator === 'undefined' ? [] : navigator.languages
+): Language {
+	const forced = new URLSearchParams(search).get('lang');
+	if (forced === 'es' || forced === 'en') return forced;
+	return pickLanguage(preferred);
+}
 
 function scanFixture(scenario: string | null | undefined, root: string): ScanFixture {
 	if (scenario && SCAN_FIXTURES[scenario]) return SCAN_FIXTURES[scenario];
@@ -131,6 +146,9 @@ export function createMockBackend(
 		async appInfo() {
 			return { ...MOCK_APP_INFO };
 		},
+		async getLanguage() {
+			return languageFromEnvironment();
+		},
 		listDrives() {
 			if (scenario === 'loading') return new Promise<Drive[]>(() => {});
 			if (failNext) {
@@ -145,9 +163,10 @@ export function createMockBackend(
 		},
 		async startScan(driveId, onEvent) {
 			const drive = drives.find((d) => d.id === driveId);
-			if (!drive) throw new Error('La unidad ya no está conectada');
-			if (!drive.space || scanSettings.scenario === 'error') throw new Error(MOCK_SCAN_ERROR);
-			if (scan && !scan.isEnded) throw new Error(RUNNING);
+			// Rejections are codes, like the real backend's `StartScanError`.
+			if (!drive) throw DRIVE_GONE;
+			if (!drive.space || scanSettings.scenario === 'error') throw MOCK_SCAN_ERROR;
+			if ((scan && !scan.isEnded) || scanSettings.scenario === 'running') throw RUNNING;
 			nextScanId += 1;
 			scanDrive = driveId;
 			scan = new MockScan({

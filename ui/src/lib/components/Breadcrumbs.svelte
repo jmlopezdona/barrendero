@@ -10,12 +10,12 @@
 
 	type Props = {
 		items: Item[];
-		/** Accessible name of the navigation region. */
-		label?: string;
+		/** Accessible name of the navigation region («Ruta»), in the active language. */
+		label: string;
 		onselect?: (id: T) => void;
 	};
 
-	let { items, label = 'Ruta', onselect }: Props = $props();
+	let { items, label, onselect }: Props = $props();
 </script>
 
 <nav aria-label={label}>

@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { DRIVE_FIXTURES } from '#lib/ipc/mock.ts';
 import type { Drive } from '#lib/ipc/index.ts';
-import { driveCard } from './card.ts';
+import { en } from '#lib/i18n/messages/en.ts';
+import { es } from '#lib/i18n/messages/es.ts';
+import { driveCard as cardIn } from './card.ts';
+
+const driveCard = (drive: Drive) => cardIn(es, 'es', drive);
 
 /** Only the space between a number and its unit is non-breaking. */
 const nb = (s: string) => s.replace(/(\d) (GB|TB|MB|%)/g, '$1\u00a0$2');
@@ -63,5 +67,23 @@ describe('driveCard (spec «Tarjeta de unidad»)', () => {
 			analyzeLabel: 'Analizar Backups',
 			unresponsive: true
 		});
+	});
+});
+
+describe('driveCard in English (spec localization)', () => {
+	it('formats Macintosh HD in English', () => {
+		const card = cardIn(en, 'en', macintosh);
+		expect(card).toMatchObject({
+			subtitle: 'Internal SSD · APFS',
+			status: 'Not scanned',
+			analyzeLabel: 'Scan Macintosh HD',
+			percent: '79%',
+			freeLabel: nb('212 GB free')
+		});
+		expect(card.unresponsive || card.barLabel).toBe(nb('79% used: 782 GB of 995 GB, 212 GB free'));
+	});
+
+	it('uses English decimals', () => {
+		expect(cardIn(en, 'en', windowsC)).toMatchObject({ freeLabel: nb('44.5 GB free') });
 	});
 });

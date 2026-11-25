@@ -1,48 +1,46 @@
-// Texts of the Analizando screen that depend on the OS or on a count (add-scan-progress). Pure.
+// Texts of the Analizando screen that depend on the OS or on a count (add-scan-progress), in the
+// language of `t` (add-i18n-foundation, D3). Pure.
 
 import { formatCount } from '#lib/format/number.ts';
+import type { Messages } from '#lib/i18n/messages/es.ts';
+import type { Language } from '#lib/ipc/types.ts';
 import type { ScanProblem } from './progress.ts';
 
 /** «37 carpetas sin permiso de lectura», «1 carpeta sin permiso de lectura». */
-export function unreadableTitle(count: number): string {
-	return count === 1
-		? '1 carpeta sin permiso de lectura'
-		: `${formatCount(count)} carpetas sin permiso de lectura`;
+export function unreadableTitle(t: Messages, language: Language, count: number): string {
+	return t.scan.unreadableTitle(count, formatCount(count, language));
 }
 
-export function unreadableText(windows: boolean): string {
-	return windows
-		? 'Su tamaño no se cuenta. Suelen ser carpetas del sistema o de otros usuarios.'
-		: 'Su tamaño no se cuenta. Suelen ser cachés del sistema protegidas por SIP.';
+export function unreadableText(t: Messages, windows: boolean): string {
+	return windows ? t.scan.unreadableText.windows : t.scan.unreadableText.macos;
 }
 
 /** The notice of what is not walked (RF-SCN-5), per OS. */
-export function skippedNotice(windows: boolean): { title: string; text: string } {
-	return windows
-		? {
-				title: 'No se siguen enlaces ni otras unidades',
-				text: 'Las unidades montadas en carpetas, los enlaces simbólicos y las uniones no se recorren.'
-			}
-		: {
-				title: 'Se omiten otros volúmenes',
-				text: '/Volumes y los firmlinks de APFS no se recorren dos veces.'
-			};
+export function skippedNotice(t: Messages, windows: boolean): { title: string; text: string } {
+	return windows ? t.scan.skipped.windows : t.scan.skipped.macos;
 }
 
-/** Title and text of the error state. */
-export function problemTexts(problem: ScanProblem, drive: string): { title: string; text: string } {
+/**
+ * Title and text of the error state. `detail` is the OS's technical message, shown untranslated
+ * below them (spec localization, «Errores del backend en el idioma activo»).
+ */
+export function problemTexts(
+	t: Messages,
+	problem: ScanProblem,
+	drive: string
+): { title: string; text: string; detail?: string } {
 	switch (problem.reason) {
 		case 'unmounted':
-			return {
-				title: `Se ha desconectado «${drive}»`,
-				text: 'El análisis no se puede completar porque la unidad ya no está conectada. Vuelve a conectarla y analízala de nuevo.'
-			};
-		case 'rejected':
-			return { title: `No se pudo analizar «${drive}»`, text: `${problem.message}.` };
+			return { title: t.scan.unmountedTitle(drive), text: t.scan.unmountedText };
+		case 'rejected': {
+			const { error } = problem;
+			const text = t.scan.rejected[error.code];
+			const title = t.scan.failedTitle(drive);
+			return error.code === 'drivesUnavailable' && error.detail
+				? { title, text, detail: error.detail }
+				: { title, text };
+		}
 		default:
-			return {
-				title: `No se pudo analizar «${drive}»`,
-				text: 'No se puede leer la carpeta de la unidad.'
-			};
+			return { title: t.scan.failedTitle(drive), text: t.scan.unreadableRoot };
 	}
 }

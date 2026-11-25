@@ -6,6 +6,7 @@ import type { Backend, ScanEvent } from './types.ts';
 export function createTauriBackend(): Backend {
 	return {
 		appInfo: () => commands.appInfo(),
+		getLanguage: () => commands.getLanguage(),
 		listDrives: () => commands.listDrives(),
 		onDrivesChanged: (listener) => events.drivesChanged.listen((event) => listener(event.payload)),
 		startScan: (driveId, onEvent) => {

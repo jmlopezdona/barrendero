@@ -117,6 +117,7 @@
 				{#each chips as chip (chip.label)}
 					<Chip
 						label={chip.label}
+						removeLabel={`Quitar ${chip.label}`}
 						detail={chip.detail}
 						onremove={() => {
 							chips = chips.filter((c) => c !== chip);
@@ -353,6 +354,8 @@
 					name="Backups"
 					subtitle="Unidad de red · SMB"
 					status="Sin analizar"
+					unresponsiveText="No responde"
+					noSpaceText="Sin datos de espacio"
 				>
 					{#snippet actions()}
 						<Button variant="primary" disabled>Analizar</Button>
