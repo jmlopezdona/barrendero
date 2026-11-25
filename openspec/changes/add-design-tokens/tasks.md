@@ -36,7 +36,7 @@
   Verificar que cada valor citado existe en `tokens.json`
 - [x] 4.2 Actualizar `docs/03-planificacion.md`: añadir `add-light-theme` (capacidad `design-system`; cubre el tema claro y seguir la preferencia del sistema; depende de 0.3 y del diseño del tema claro en el canvas) a la tabla del hito 3 y al grafo de dependencias. Verificar que el grafo mermaid sigue siendo válido
 - [x] 4.3 Actualizar `docs/02-arquitectura.md` §3 con `ui/src/lib/design/` (fuente y ficheros generados) y `ui/scripts/`. Verificar que las rutas citadas existen
-- [ ] 4.4 Actualizar `docs/design-hifi/`: en el canvas, corregir el rótulo del radio del chip (32 → 999) en la página «Sistema de diseño» y volver a exportar `05-sistema-de-diseno.png`; en `README.md`, anotar que los tokens cubren todos los colores de `sources/`. Si no se puede editar el canvas desde aquí, pausar y pedir al usuario que lo haga. Verificar que la captura nueva solo cambia en ese rótulo
+- [x] 4.4 Actualizar `docs/design-hifi/`: en el canvas, corregir el rótulo del radio del chip (32 → 999) en la página «Sistema de diseño» y volver a exportar `05-sistema-de-diseno.png`; en `README.md`, anotar que los tokens cubren todos los colores de `sources/`. Si no se puede editar el canvas desde aquí, pausar y pedir al usuario que lo haga. Verificar que la captura nueva solo cambia en ese rótulo
 - [x] 4.5 Actualizar `README.md` y `AGENTS.md` con `pnpm tokens` y el flujo «valor nuevo → `tokens.json` → `pnpm tokens` → aparece en `/catalog`». Verificar que el comando documentado se ejecuta tal como está escrito
 
 ## 5. Verificación final

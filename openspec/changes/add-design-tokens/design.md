@@ -98,7 +98,7 @@ La prueba de cobertura (`design-coverage.test.ts`) extrae todos los hexadecimale
 
 - **Espaciado**: la escala de 4 de §2.4 (`4…48`, más `56`) más `2, 3, 6, 10, 14, 18, 22`, que el canvas usa mucho en huecos de componentes densos (chips, filas, badges). Si se forzaran a la escala de 4, los componentes de 0.3 se desviarían del diseño validado.
 - **Radios**: `2, 3, 4` (barras y separadores), `6` (bloque), `8` (control), `10` (botón), `12, 14` (tarjeta), `16` (diálogo) y `999` (chip).
-  - La captura rotula el chip como «32», pero las fuentes usan `999px`. Manda la fuente y se corrige el rótulo al volver a exportar la captura.
+  - La captura rotula el chip como «32», pero las fuentes usan `999px`. Manda la fuente y se corrige el rótulo al volver a exportar la captura. Hecho: en el canvas (versión 9) se cambió el dato `{ v: 32, use: 'chip' }` a `999`; como el radio 32 y el 999 dibujan el mismo círculo en una caja de 64 px, en la captura solo se reescribió ese rótulo (1198 píxeles, en la misma tipografía), sin volver a exportarla entera.
 - **Tipografía**:
   - Los siete estilos de §2.3, más todos los tamaños sueltos que usa el canvas (`11` a `28` y `40`) como `type.size.*`. `mono-sm` queda en 12 / 500, como en el canvas.
   - Interlineados `1.2`, `1.45` y `1.5`.
