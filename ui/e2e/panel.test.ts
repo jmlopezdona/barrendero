@@ -30,14 +30,25 @@ async function open(page: Page, url: string) {
 	await expect(panel(page)).toBeVisible();
 }
 
-/** Enters each folder with the button of its row. */
+/** Enters each folder with a click on its row (update-panel-navigation). */
 async function enter(page: Page, ...names: string[]) {
 	for (const name of names) {
-		await panel(page)
-			.getByRole('button', { name: `Entrar en ${name}`, exact: true })
-			.click();
+		await row(page, name).click();
 		await expect(panel(page).getByRole('heading')).toHaveText(`Dentro de ${name}`);
 	}
+}
+
+/** Selects a row without entering it: with the arrows, as a click on a folder would enter it. */
+async function select(page: Page, name: string) {
+	const labels = await list(page)
+		.getByRole('option')
+		.evaluateAll((rows) => rows.map((r) => r.getAttribute('aria-label') ?? ''));
+	const index = labels.findIndex((label) => new RegExp(`^(Fichero )?${escape(name)},`).test(label));
+	expect(index).toBeGreaterThanOrEqual(0);
+	await list(page).locator('[tabindex="0"]').focus();
+	await page.keyboard.press('Home');
+	for (let i = 0; i < index; i++) await page.keyboard.press('ArrowDown');
+	await expect(row(page, name)).toHaveAttribute('aria-selected', 'true');
 }
 
 async function screenshot(page: Page, name: string) {
@@ -66,7 +77,8 @@ test('the panel of the root: title, count and rows by size (03.19)', async ({ pa
 		/^Users, 530\sGB, protegida$/
 	);
 	await expect(list(page).getByRole('option').last()).toHaveAccessibleName(/^Otros ficheros, /);
-	await expect(panel(page).getByRole('button', { name: /^Entrar en / })).toHaveCount(5);
+	// No row has a button: a click on the row enters (update-panel-navigation).
+	await expect(list(page).getByRole('button')).toHaveCount(0);
 	await expect(
 		page.getByText('Clic: entrar · clic derecho: acciones · Retroceso: subir')
 	).toBeVisible();
@@ -76,7 +88,7 @@ test('the panel of the root: title, count and rows by size (03.19)', async ({ pa
 
 test('one selection for the icicle and the list', async ({ page }) => {
 	await open(page, MAC);
-	await row(page, 'Applications').click();
+	await select(page, 'Applications');
 	await expect(row(page, 'Applications')).toHaveAttribute('aria-selected', 'true');
 	await expect(card(page)).toContainText('Applications');
 	await expect(card(page)).toContainText('/Applications');
@@ -88,14 +100,17 @@ test('one selection for the icicle and the list', async ({ page }) => {
 	await expect(row(page, 'Applications')).toHaveAttribute('aria-selected', 'false');
 });
 
-test('entering from the list: its button and Intro; Backspace goes up', async ({ page }) => {
+test('entering from the list: a click on the row and Intro; Backspace goes up', async ({
+	page
+}) => {
 	await open(page, MAC);
 	await enter(page, 'Users');
 	await expect(block(page, '↑ Users').or(block(page, 'Users'))).toBeVisible();
-	await row(page, 'jomalopez').click();
+	await expect(card(page)).toContainText('/Users');
+	await select(page, 'jomalopez');
 	await page.keyboard.press('Enter');
 	await expect(panel(page).getByRole('heading')).toHaveText('Dentro de jomalopez');
-	await row(page, 'Library').click();
+	await select(page, 'Library');
 	await page.keyboard.press('Backspace');
 	await expect(panel(page).getByRole('heading')).toHaveText('Dentro de Users');
 });
@@ -103,10 +118,12 @@ test('entering from the list: its button and Intro; Backspace goes up', async ({
 test('keyboard of the list: one Tab stop, arrows, Home and End', async ({ page }) => {
 	await open(page, MAC);
 	await expect(list(page).locator('[tabindex="0"]')).toHaveCount(1);
-	await row(page, 'Users').click();
+	await select(page, 'Users');
 	await page.keyboard.press('ArrowDown');
 	await expect(row(page, 'Applications')).toBeFocused();
 	await expect(card(page)).toContainText('Applications');
+	// The arrows select without entering.
+	await expect(panel(page).getByRole('heading')).toHaveText('Dentro de Macintosh HD');
 	await page.keyboard.press('End');
 	await expect(row(page, 'Otros ficheros')).toBeFocused();
 	await expect(card(page)).toContainText('Otros ficheros');
@@ -123,7 +140,7 @@ test('2,000 children: 200 rows, the rest in the footer, a row without block (03.
 	await expect(panel(page)).toContainText('2.000 elementos');
 	await expect(list(page).getByRole('option')).toHaveCount(200);
 	await expect(page.getByTestId('children-rest')).toHaveText(/y 1\.800 más\s*9,0\sGB/);
-	await row(page, 'entrada-0003').click();
+	await select(page, 'entrada-0003');
 	await expect(card(page)).toContainText('entrada-0003');
 	await expect(card(page)).toContainText('/Volumes/Casos extremos/Miles de carpetas/entrada-0003');
 	await expect(
@@ -136,7 +153,9 @@ test('2,000 children: 200 rows, the rest in the footer, a row without block (03.
 test('long names are cut in the list (03.23)', async ({ page }) => {
 	await open(page, EDGE);
 	const long = list(page).getByRole('option', { name: /^Carpeta con un nombre larguísimo/ });
-	await long.click();
+	await long.focus();
+	await page.keyboard.press('Home');
+	await expect(long).toHaveAttribute('aria-selected', 'true');
 	const [name, size] = await Promise.all([
 		long.locator('.text').boundingBox(),
 		long.locator('.size').boundingBox()
@@ -182,7 +201,8 @@ test('the menu key and Mayús+F10 open it on a block', async ({ page }) => {
 test('Windows: menu of a row with the keyboard, focus back on Esc (03.21)', async ({ page }) => {
 	await open(page, WINDOWS_C);
 	await enter(page, 'Users', 'jomalopez');
-	await row(page, 'AppData').click();
+	await select(page, 'AppData');
+	await page.mouse.move(0, 0);
 	await page.keyboard.press('Shift+F10');
 	await expect(menu(page).getByRole('menuitem')).toHaveText([
 		'Mostrar en el Explorador',
@@ -241,22 +261,59 @@ test('a folder gone from the disk: error toast (03.25)', async ({ page }) => {
 test('Windows 11: the panel of C: (03.27)', async ({ page }) => {
 	await open(page, WINDOWS_C);
 	await expect(panel(page).getByRole('heading')).toHaveText('Dentro de Windows (C:)');
-	await row(page, 'Users').click();
+	await select(page, 'Users');
 	await expect(card(page)).toContainText('C:\\Users');
 	await page.mouse.move(0, 0);
 	await screenshot(page, 'panel-windows.png');
 });
 
-test('«Subir a …» in the panel goes up one level; none at the root', async ({ page }) => {
+test('«↑ Users» in the panel goes up one level; none at the root', async ({ page }) => {
 	await open(page, MAC);
 	await expect(panel(page).getByRole('button', { name: /^Subir a / })).toHaveCount(0);
+	const rootTitle = await panel(page).getByRole('heading').boundingBox();
 	await enter(page, 'Users', 'jomalopez');
+	// It shows where it goes and is announced as «Subir a Users», above the title, which keeps
+	// its horizontal place (update-panel-navigation, D3).
 	const up = panel(page).getByRole('button', { name: 'Subir a Users', exact: true });
+	await expect(up).toHaveText('Users');
+	await expect(up).toHaveAttribute('title', 'Users');
+	const [upBox, title] = await Promise.all([
+		up.boundingBox(),
+		panel(page).getByRole('heading').boundingBox()
+	]);
+	expect(upBox!.y + upBox!.height).toBeLessThanOrEqual(title!.y);
+	expect(Math.abs(title!.x - rootTitle!.x)).toBeLessThan(1);
 	await up.click();
 	await expect(panel(page).getByRole('heading')).toHaveText('Dentro de Users');
 	await panel(page).getByRole('button', { name: 'Subir a Macintosh HD', exact: true }).click();
 	await expect(panel(page).getByRole('heading')).toHaveText('Dentro de Macintosh HD');
 	await expect(panel(page).getByRole('button', { name: /^Subir a / })).toHaveCount(0);
+});
+
+test('a click selects a file, the loose files and an empty folder without entering them', async ({
+	page
+}) => {
+	await open(page, EDGE);
+	await row(page, 'Carpeta vacía').click();
+	await expect(row(page, 'Carpeta vacía')).toHaveAttribute('aria-selected', 'true');
+	await expect(card(page)).toContainText('Carpeta vacía');
+	await row(page, 'Otros ficheros').click();
+	await expect(row(page, 'Otros ficheros')).toHaveAttribute('aria-selected', 'true');
+	await expect(panel(page).getByRole('heading')).toHaveText('Dentro de Casos extremos');
+
+	await open(page, MAC);
+	await enter(page, 'Users', 'jomalopez', 'Downloads');
+	await row(page, 'entrevista-completa.mov').click();
+	await expect(card(page)).toContainText('entrevista-completa.mov');
+	await expect(panel(page).getByRole('heading')).toHaveText('Dentro de Downloads');
+});
+
+test('a right click on a folder opens its menu without entering it', async ({ page }) => {
+	await open(page, MAC);
+	await row(page, 'Applications').click({ button: 'right' });
+	await expect(menu(page)).toBeVisible();
+	await expect(row(page, 'Applications')).toHaveAttribute('aria-selected', 'true');
+	await expect(panel(page).getByRole('heading')).toHaveText('Dentro de Macintosh HD');
 });
 
 test('a maximized window has no page scroll: the list scrolls inside the panel', async ({

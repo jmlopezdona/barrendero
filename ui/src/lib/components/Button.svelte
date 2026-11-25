@@ -2,9 +2,11 @@
   Action button (add-base-components, D1). Variants from 05-sistema-de-diseno.png; `tone` adapts
   the button to the surface it sits on (accent banner, error toast, light toast).
   While `loading`, it keeps its width, is announced as busy and ignores activation.
+  `icon` puts a decorative icon before the text (update-panel-navigation, D3); the text is cut
+  with an ellipsis when the button is narrower than it.
 -->
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import type { Component, Snippet } from 'svelte';
 	import type { HTMLButtonAttributes } from 'svelte/elements';
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 	import Icon from './Icon.svelte';
@@ -16,6 +18,8 @@
 		/** `dense` (36 px) for secondary controls in dense lists and toasts. */
 		size?: 'default' | 'dense';
 		loading?: boolean;
+		/** A Lucide icon shown before the text; decorative (hidden from screen readers). */
+		icon?: Component<{ size?: number; strokeWidth?: number; class?: string }>;
 		children: Snippet;
 	};
 
@@ -24,6 +28,7 @@
 		tone = 'default',
 		size = 'default',
 		loading = false,
+		icon,
 		disabled = false,
 		type = 'button',
 		onclick,
@@ -52,7 +57,10 @@
 	aria-disabled={loading || undefined}
 	onclick={handleClick}
 >
-	<span class="label" class:hidden={loading}>{@render children()}</span>
+	<span class="label" class:hidden={loading} class:with-icon={icon}>
+		{#if icon}<Icon {icon} size="14" />{/if}
+		<span class="text">{@render children()}</span>
+	</span>
 	{#if loading}
 		<span class="spinner"><Icon icon={LoaderCircle} size="18" /></span>
 	{/if}
@@ -75,6 +83,7 @@
 		font-size: var(--bz-type-size-14);
 		font-weight: var(--bz-type-weight-semibold);
 		line-height: var(--bz-type-line-height-tight);
+		max-width: 100%;
 		white-space: nowrap;
 		cursor: pointer;
 		transition-property: background-color, border-color, color, filter;
@@ -179,6 +188,20 @@
 		display: inline-flex;
 		align-items: center;
 		gap: var(--bz-space-8);
+		min-width: 0;
+	}
+
+	.label.with-icon {
+		gap: var(--bz-space-6);
+	}
+
+	.label :global(.bz-icon) {
+		flex: none;
+	}
+
+	.text {
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 
 	/* Transparent but still laid out and named: the button keeps its width and its accessible

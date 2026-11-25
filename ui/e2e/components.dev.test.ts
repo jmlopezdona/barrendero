@@ -51,6 +51,32 @@ test.describe('Button', () => {
 		await expect(close.locator(':scope > [aria-hidden="true"]')).toHaveCount(1);
 		await expect(page.getByRole('button', { name: 'Abrir carpeta' })).toBeVisible();
 	});
+
+	test('a button with an icon: hidden icon before the text, cut when narrow (update-panel-navigation)', async ({
+		page
+	}) => {
+		const up = page.getByRole('button', { name: 'Subir a Users', exact: true });
+		await expect(up).toHaveText('Users');
+		const icon = up.locator('.bz-icon');
+		await expect(icon).toHaveCount(1);
+		await expect(icon).toHaveAttribute('aria-hidden', 'true');
+		const [iconBox, textBox] = await Promise.all([
+			icon.boundingBox(),
+			up.locator('.text').boundingBox()
+		]);
+		expect(iconBox!.x + iconBox!.width).toBeLessThanOrEqual(textBox!.x);
+		await up.click();
+		await expect(lastAction(page)).toHaveText('Subir a Users');
+
+		const long = page.getByTestId('icon-button-long');
+		const longButton = long.getByRole('button');
+		await expect(longButton.locator('.text')).toHaveCSS('text-overflow', 'ellipsis');
+		const [box, button] = await Promise.all([long.boundingBox(), longButton.boundingBox()]);
+		expect(button!.x + button!.width).toBeLessThanOrEqual(box!.x + box!.width + 1);
+		await expect(page.getByTestId('icon-buttons')).toHaveScreenshot('icon-buttons.png', {
+			animations: 'disabled'
+		});
+	});
 });
 
 test('every interactive component shows the 2 px focus ring', async ({ page }) => {
@@ -508,28 +534,49 @@ test.describe('Legend and Tooltip (add-icicle-explorer)', () => {
 });
 
 test.describe('FolderRow · ContextMenu (add-folder-panel)', () => {
-	test('the rows are options of a named listbox; select, open and menu are reported', async ({
+	test('the rows are options of a named listbox; open, select and menu are reported', async ({
 		page
 	}) => {
 		const list = page.getByRole('listbox', { name: 'Contenido de Macintosh HD' });
-		await expect(list.getByRole('option')).toHaveCount(7);
+		await expect(list.getByRole('option')).toHaveCount(8);
+		// No row has a button of its own (update-panel-navigation, D1).
+		await expect(list.getByRole('button')).toHaveCount(0);
+		// A click on a folder with something inside opens it instead of selecting it.
 		const users = list.getByRole('option', { name: 'Users, 530 GB' });
-		await expect(users).toHaveAttribute('aria-selected', 'false');
 		await users.click();
-		await expect(lastAction(page)).toHaveText('select Users');
-		await expect(users).toHaveAttribute('aria-selected', 'true');
-		await expect(users).toHaveAttribute('tabindex', '0');
-		await page.getByRole('button', { name: 'Entrar en Users' }).click();
 		await expect(lastAction(page)).toHaveText('open Users');
+		await expect(users).toHaveAttribute('aria-selected', 'false');
+		// A file, the loose files and an empty folder are selected.
+		const file = list.getByRole('option', { name: 'Fichero entrevista-completa.mov, 12,1 GB' });
+		await file.click();
+		await expect(lastAction(page)).toHaveText('select entrevista-completa.mov');
+		await expect(file).toHaveAttribute('aria-selected', 'true');
+		await expect(file).toHaveAttribute('tabindex', '0');
+		await list.getByRole('option', { name: 'Otros ficheros, 9,3 GB' }).click();
+		await expect(lastAction(page)).toHaveText('select Otros ficheros');
+		await list.getByRole('option', { name: 'Vacía, 0 GB' }).click();
+		await expect(lastAction(page)).toHaveText('select Vacía');
 		await users.click({ button: 'right' });
 		await expect(lastAction(page)).toHaveText('menu Users');
-		// Files, loose files and folders without a button have nothing to open.
-		await expect(
-			page.getByRole('button', { name: /Entrar en (entrevista|Otros|System)/ })
-		).toHaveCount(0);
-		await expect(
-			list.getByRole('option', { name: 'Fichero entrevista-completa.mov, 12,1 GB' })
-		).toBeVisible();
+	});
+
+	test('folders and files carry a decorative icon; the loose files keep its place empty', async ({
+		page
+	}) => {
+		const icon = (name: string) => page.getByTestId(`row-${name}`).locator('.kind-icon');
+		await expect(icon('Users')).toHaveAttribute('data-icon', 'folder');
+		await expect(icon('Vacía')).toHaveAttribute('data-icon', 'folder');
+		await expect(icon('entrevista-completa.mov')).toHaveAttribute('data-icon', 'file');
+		await expect(icon('Otros')).not.toHaveAttribute('data-icon');
+		await expect(icon('Users')).toHaveAttribute('aria-hidden', 'true');
+		// The size of every row ends at the same place, the loose files' too.
+		const sizes = await Promise.all(
+			['Users', 'entrevista-completa.mov', 'Otros', 'Vacía'].map((name) =>
+				page.getByTestId(`row-${name}`).locator('.size').boundingBox()
+			)
+		);
+		const ends = sizes.map((box) => Math.round(box!.x + box!.width));
+		expect(new Set(ends).size).toBe(1);
 	});
 
 	test("protected rows: a padlock after the name, named, and in the row's label (add-protected-paths)", async ({

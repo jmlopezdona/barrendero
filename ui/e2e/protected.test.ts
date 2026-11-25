@@ -36,13 +36,25 @@ async function open(page: Page, url: string) {
 	await expect(panel(page)).toBeVisible();
 }
 
+/** Enters each folder with a click on its row (update-panel-navigation). */
 async function enter(page: Page, ...names: string[]) {
 	for (const name of names) {
-		await panel(page)
-			.getByRole('button', { name: `Entrar en ${name}`, exact: true })
-			.click();
+		await row(page, name).click();
 		await expect(panel(page).getByRole('heading')).toHaveText(`Dentro de ${name}`);
 	}
+}
+
+/** Selects a row without entering it: with the arrows, as a click on a folder would enter it. */
+async function select(page: Page, name: string) {
+	const labels = await list(page)
+		.getByRole('option')
+		.evaluateAll((rows) => rows.map((r) => r.getAttribute('aria-label') ?? ''));
+	const index = labels.findIndex((label) => new RegExp(`^(Fichero )?${escape(name)},`).test(label));
+	expect(index).toBeGreaterThanOrEqual(0);
+	await list(page).locator('[tabindex="0"]').focus();
+	await page.keyboard.press('Home');
+	for (let i = 0; i < index; i++) await page.keyboard.press('ArrowDown');
+	await expect(row(page, name)).toHaveAttribute('aria-selected', 'true');
 }
 
 async function screenshot(page: Page, name: string) {
@@ -77,7 +89,7 @@ test('padlocks in the list of the macOS root; the root is protected (03.28)', as
 
 test('a protected folder selected: the card says it (03.29)', async ({ page }) => {
 	await open(page, MAC);
-	await row(page, 'System').click();
+	await select(page, 'System');
 	await expect(card(page)).toContainText('/System');
 	await expect(card(page).getByTestId('selection-protected')).toHaveText(PROTECTED_LINE);
 	await screenshot(page, 'protected-selected.png');
@@ -92,7 +104,7 @@ test('the home folder: standard folders protected themselves, not what they hold
 		await lockedRows(page, ['Library', 'Development', 'Movies', 'Downloads', 'Pictures'])
 	).toEqual(['Library', 'Movies', 'Downloads', 'Pictures']);
 	await screenshot(page, 'protected-home.png');
-	await row(page, 'Development').click();
+	await select(page, 'Development');
 	await expect(card(page).getByTestId('selection-protected')).toHaveCount(0);
 	await enter(page, 'Library');
 	expect(await lockedRows(page, ['Developer', 'Caches'])).toEqual([]);

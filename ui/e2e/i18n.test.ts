@@ -270,9 +270,14 @@ test.describe('Scanning in English', () => {
 		await expect(panel.getByRole('heading')).toHaveText('Inside Macintosh HD');
 		await expect(panel).toContainText('6 items');
 		for (const name of ['Users', 'jomalopez', 'Library']) {
-			await panel.getByRole('button', { name: `Open ${name}`, exact: true }).click();
+			await panel.getByRole('option', { name: new RegExp(`^${name},`) }).click();
+			await expect(panel.getByRole('heading')).toHaveText(`Inside ${name}`);
 		}
 		await expect(panel.getByRole('listbox', { name: 'Contents of Library' })).toBeVisible();
+		// The button above the title shows where it goes and is announced in English
+		// (update-panel-navigation).
+		const up = panel.getByRole('button', { name: 'Up to jomalopez', exact: true });
+		await expect(up).toHaveText('jomalopez');
 		await expect(panel.getByRole('option', { name: /^Other files, / })).toBeVisible();
 		await expect(
 			page.getByText('Click: open · right-click: actions · Backspace: go up')

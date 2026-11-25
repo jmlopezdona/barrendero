@@ -169,8 +169,7 @@ export const es = {
 			/** Footer when the list is cut at 200: «y 1.800 más». */
 			rest: (count: string) => `y ${count} más`,
 			empty: 'No hay nada dentro',
-			open: (name: string) => `Entrar en ${name}`,
-			/** Button of the panel's header that goes up one level. */
+			/** Accessible name of the button above the panel's title that goes up one level («↑ Users»). */
 			up: (name: string) => `Subir a ${name}`,
 			list: (name: string) => `Contenido de ${name}`
 		},

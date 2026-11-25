@@ -156,7 +156,6 @@ export const en: Messages = {
 			items: (n, count) => (n === 1 ? '1 item' : `${count} items`),
 			rest: (count) => `and ${count} more`,
 			empty: 'Nothing inside',
-			open: (name) => `Open ${name}`,
 			up: (name) => `Up to ${name}`,
 			list: (name) => `Contents of ${name}`
 		},

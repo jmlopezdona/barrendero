@@ -2,22 +2,22 @@
   Folder row (add-folder-panel, D6): one child of the Explorer's focus in the panel's list. A
   colour swatch (the name of a `kind.*` token), the name cut with an ellipsis, the size and a thin
   bar with its share of the focus; optionally a dimmed look («Otros ficheros»), the selected
-  state, and on the right a button to open the folder or, for a large file, the file icon.
+  state, and on the right a decorative folder or file icon (update-panel-navigation, D1). Without
+  `icon` the place stays empty, so that the size and the bar line up with the other rows.
 
   The row itself is the `option` of the screen's `listbox` (roving tabindex: the screen gives
-  `tabindex` and handles the keys). The open button sits beside it, out of the tab order, so that
-  no interactive element is nested in the option; Intro does the same from the keyboard.
+  `tabindex` and handles the keys). It has no buttons: a click on an `openable` row reports
+  `onopen` (the folder is entered, as with Intro), and on any other row `onselect`.
   With `lockLabel` the row is protected (add-protected-paths, D7): a padlock after the name that
   is never cut with it. `leading` keeps the place of the checkbox (2.2); `trailing` takes anything
   else after the name.
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import FileIcon from '@lucide/svelte/icons/file';
+	import FolderIcon from '@lucide/svelte/icons/folder';
 	import Lock from '@lucide/svelte/icons/lock';
 	import Icon from './Icon.svelte';
-	import IconButton from './IconButton.svelte';
 
 	type Props = {
 		/** Token of the swatch and bar colour, e.g. `kind.cache`. */
@@ -29,14 +29,15 @@
 		fraction: number;
 		/** Accessible name of the row, e.g. «Fichero entrevista-completa.mov, 12,1 GB». */
 		label: string;
-		file?: boolean;
+		/** Decorative icon on the right; without it the place stays empty. */
+		icon?: 'folder' | 'file';
+		/** A click opens the row (`onopen`) instead of selecting it (`onselect`). */
+		openable?: boolean;
 		/** Dimmed («Otros ficheros»). */
 		dim?: boolean;
 		selected?: boolean;
 		/** `0` for the one row of the list that takes the tab, `-1` for the rest. */
 		tabindex?: 0 | -1;
-		/** Accessible name of the open button («Entrar en Users»); without it there is no button. */
-		openLabel?: string;
 		/** Accessible name and tooltip of the padlock («Protegida»); without it, no padlock. */
 		lockLabel?: string;
 		onselect?: () => void;
@@ -56,11 +57,11 @@
 		size,
 		fraction,
 		label,
-		file = false,
+		icon,
+		openable = false,
 		dim = false,
 		selected = false,
 		tabindex = -1,
-		openLabel,
 		lockLabel,
 		onselect,
 		onopen,
@@ -84,7 +85,7 @@
 		aria-selected={selected}
 		aria-label={label}
 		{tabindex}
-		onclick={onselect}
+		onclick={() => (openable ? onopen?.() : onselect?.())}
 		{oncontextmenu}
 		{onkeydown}
 	>
@@ -105,18 +106,10 @@
 			<span class="fill" style:width={`${width}%`} style:background={fill}></span>
 		</span>
 	</div>
-	{#if openLabel}
-		<IconButton
-			icon={ChevronRight}
-			label={openLabel}
-			variant="outline"
-			tabindex={-1}
-			onclick={onopen}
-		/>
-	{:else if file}
-		<!-- Decorative: the row's accessible name already says it is a file. -->
-		<span class="file-icon" aria-hidden="true"><Icon icon={FileIcon} size="14" /></span>
-	{/if}
+	<!-- Decorative: the row's accessible name already says whether it is a file. -->
+	<span class="kind-icon" aria-hidden="true" data-icon={icon}>
+		{#if icon}<Icon icon={icon === 'file' ? FileIcon : FolderIcon} size="14" />{/if}
+	</span>
 </li>
 
 <style>
@@ -182,7 +175,7 @@
 		border-radius: var(--bz-radius-2);
 	}
 
-	.file-icon {
+	.kind-icon {
 		display: inline-flex;
 		flex: none;
 		align-items: center;

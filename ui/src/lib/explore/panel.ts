@@ -24,11 +24,13 @@ export type PanelRow = {
 	color: string;
 	file: boolean;
 	dim: boolean;
+	/** Decorative icon of the row: every folder, empty or not, and every file; none for the loose files. */
+	icon?: 'folder' | 'file';
 	/** Protected (RF-PRT-1): the row shows the padlock. */
 	locked: boolean;
 	/** What the screen reader says («Fichero entrevista-completa.mov, 12,1 GB»). */
 	label: string;
-	/** The folder to enter with its button or Intro; `undefined` if there is nothing inside. */
+	/** The folder a click or Intro enters; `undefined` if there is nothing inside. */
 	enter?: NodeId;
 };
 
@@ -68,6 +70,7 @@ export function panel(
 			color: `kind.${item.kind}`,
 			file: item.isFile,
 			dim: false,
+			icon: item.isFile ? 'file' : 'folder',
 			locked: item.protected,
 			label,
 			enter: item.hasChildren ? item.id : undefined
@@ -86,6 +89,7 @@ export function panel(
 			color: `kind.${focus.kind}`,
 			file: false,
 			dim: true,
+			icon: undefined,
 			locked: false,
 			label: t.explore.block.other(size),
 			enter: undefined

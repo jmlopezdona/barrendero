@@ -428,19 +428,25 @@
 				</section>
 				{#if panel}
 					<section class="panel children" data-testid="children-panel">
-						<div class="children-head">
-							{#if parentName !== undefined}
-								<IconButton
+						{#if parentName !== undefined}
+							<!-- «↑ Users» on its own line, so that the title never moves (update-panel-navigation, D3). -->
+							<div class="children-up">
+								<Button
+									variant="ghost"
+									size="dense"
 									icon={ArrowUp}
-									label={t.explore.panel.up(parentName)}
-									title={t.explore.panel.up(parentName)}
-									variant="outline"
+									aria-label={t.explore.panel.up(parentName)}
+									title={parentName}
 									onclick={() => {
 										menu = undefined;
 										explorer?.up();
 									}}
-								/>
-							{/if}
+								>
+									{parentName}
+								</Button>
+							</div>
+						{/if}
+						<div class="children-head" class:below-up={parentName !== undefined}>
 							<h3 class="children-title" title={panel.title}>{panel.title}</h3>
 							{#if panel.count}<span class="children-count">{panel.count}</span>{/if}
 						</div>
@@ -456,11 +462,11 @@
 										size={row.size}
 										fraction={row.fraction}
 										label={row.label}
-										file={row.file}
+										icon={row.icon}
+										openable={row.enter !== undefined}
 										dim={row.dim}
 										selected={index === selectedRow}
 										tabindex={index === Math.max(selectedRow, 0) ? 0 : -1}
-										openLabel={row.enter !== undefined ? t.explore.panel.open(row.name) : undefined}
 										lockLabel={row.locked ? t.explore.protected.label : undefined}
 										onselect={() => explorer?.selectNode(row.selection)}
 										onopen={() => row.enter !== undefined && enter(row.enter)}
@@ -782,6 +788,22 @@
 		justify-content: space-between;
 		gap: var(--bz-space-8);
 		padding: var(--bz-space-14) var(--bz-space-18) var(--bz-space-10);
+	}
+
+	.children-head.below-up {
+		padding-top: var(--bz-space-6);
+	}
+
+	.children-up {
+		display: flex;
+		min-width: 0;
+		padding: var(--bz-space-10) var(--bz-space-18) 0;
+	}
+
+	/* The ghost button's text lines up with the title below it. */
+	.children-up :global(.button) {
+		max-width: calc(100% + var(--bz-space-14));
+		margin-inline-start: calc(-1 * var(--bz-space-14));
 	}
 
 	.children-title {

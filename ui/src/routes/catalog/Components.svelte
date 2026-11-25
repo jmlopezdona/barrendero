@@ -4,6 +4,7 @@
   Actions are written to a visible log so the e2e tests can check what each component reports.
 -->
 <script lang="ts">
+	import ArrowUp from '@lucide/svelte/icons/arrow-up';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import CircleHelp from '@lucide/svelte/icons/circle-help';
 	import Copy from '@lucide/svelte/icons/copy';
@@ -123,6 +124,31 @@
 					Deshabilitado
 				</Button>
 				<Button variant="primary" loading onclick={() => record('Cargando')}>Cargando</Button>
+			</div>
+			<div class="row" data-testid="icon-buttons">
+				<Button
+					variant="ghost"
+					size="dense"
+					icon={ArrowUp}
+					aria-label="Subir a Users"
+					title="Users"
+					onclick={() => record('Subir a Users')}
+				>
+					Users
+				</Button>
+				<span class="narrow" data-testid="icon-button-long">
+					<Button
+						variant="ghost"
+						size="dense"
+						icon={ArrowUp}
+						aria-label="Subir a Carpeta con un nombre larguísimo"
+						title="Carpeta con un nombre larguísimo"
+						onclick={() => record('Subir a Carpeta con un nombre larguísimo')}
+					>
+						Carpeta con un nombre larguísimo para comprobar que nada se desborda
+					</Button>
+				</span>
+				<span class="note">Button · ghost denso con icono (y recortado)</span>
 			</div>
 			<div class="row">
 				<IconButton
@@ -379,11 +405,11 @@
 		<article class="card wide" data-testid="panel-parts">
 			<h3>FolderRow · ContextMenu</h3>
 			<span class="note">
-				FolderRow · normal, seleccionada, de fichero, atenuada, protegida, fichero protegido, sin
-				botón y nombre largo protegido
+				FolderRow · carpeta, seleccionada, de fichero, atenuada, protegida, fichero protegido,
+				carpeta vacía y nombre largo protegido; clic: entra en las carpetas con algo dentro
 			</span>
 			<ul class="rows" role="listbox" aria-label="Contenido de Macintosh HD" data-testid="rows">
-				{#each [{ name: 'Users', size: '530 GB', fraction: 0.68, color: 'kind.docs', open: true }, { name: 'Applications', size: '98,1 GB', fraction: 0.13, color: 'kind.apps', open: true }, { name: 'entrevista-completa.mov', size: '12,1 GB', fraction: 0.04, color: 'kind.media', file: true }, { name: 'Otros ficheros', size: '9,3 GB', fraction: 0.03, color: 'kind.cache', dim: true }, { name: 'System', size: '63,8 GB', fraction: 0.08, color: 'kind.sys', locked: true }, { name: 'pagefile.sys', size: '16,0 GB', fraction: 0.02, color: 'kind.sys', file: true, locked: true }, { name: 'Carpeta con un nombre larguísimo para comprobar que nada se desborda en la interfaz', size: '30,0 GB', fraction: 0.46, color: 'kind.docs', open: true, locked: true }] as row (row.name)}
+				{#each [{ name: 'Users', size: '530 GB', fraction: 0.68, color: 'kind.docs', open: true }, { name: 'Applications', size: '98,1 GB', fraction: 0.13, color: 'kind.apps', open: true }, { name: 'entrevista-completa.mov', size: '12,1 GB', fraction: 0.04, color: 'kind.media', file: true }, { name: 'Otros ficheros', size: '9,3 GB', fraction: 0.03, color: 'kind.cache', dim: true }, { name: 'System', size: '63,8 GB', fraction: 0.08, color: 'kind.sys', open: true, locked: true }, { name: 'Vacía', size: '0 GB', fraction: 0, color: 'kind.docs' }, { name: 'pagefile.sys', size: '16,0 GB', fraction: 0.02, color: 'kind.sys', file: true, locked: true }, { name: 'Carpeta con un nombre larguísimo para comprobar que nada se desborda en la interfaz', size: '30,0 GB', fraction: 0.46, color: 'kind.docs', open: true, locked: true }] as row (row.name)}
 					<FolderRow
 						data-testid={`row-${row.name.split(' ')[0]}`}
 						color={row.color}
@@ -391,11 +417,11 @@
 						size={row.size}
 						fraction={row.fraction}
 						label={`${row.file ? 'Fichero ' : ''}${row.name}, ${row.size}${row.locked ? (row.file ? ', protegido' : ', protegida') : ''}`}
-						file={row.file}
+						icon={row.file ? 'file' : row.dim ? undefined : 'folder'}
+						openable={row.open}
 						dim={row.dim}
 						selected={selectedRow === row.name}
 						tabindex={selectedRow === row.name ? 0 : -1}
-						openLabel={row.open ? `Entrar en ${row.name}` : undefined}
 						lockLabel={row.locked ? 'Protegida' : undefined}
 						onselect={() => {
 							selectedRow = row.name;
@@ -824,6 +850,12 @@
 
 	.totals .accent {
 		color: var(--bz-accent);
+	}
+
+	.narrow {
+		display: flex;
+		width: var(--bz-menu-width);
+		max-width: 50%;
 	}
 
 	.note {

@@ -73,7 +73,23 @@ describe('panel (add-folder-panel, D5)', () => {
 		expect(p.count).toBe(`${children.total + 1} elementos`);
 	});
 
-	it('a large file has no button and is read as a file', () => {
+	it('icons: a folder for every folder, empty or not, a file for files, none for the loose files', () => {
+		const p = panel(es, 'es', edge.children(0, LIST_LIMIT), focusOf(edge, 0, 'Casos extremos'));
+		const empty = p.rows.find((r) => r.name === 'Carpeta vacía')!;
+		expect(empty).toMatchObject({ icon: 'folder', enter: undefined });
+		expect(p.rows.find((r) => r.name === 'Profundo')).toMatchObject({ icon: 'folder' });
+		expect(p.rows.find((r) => r.dim)!.icon).toBeUndefined();
+		const downloads = mac.nodes.findIndex((n) => n.name === 'Downloads');
+		const d = panel(
+			es,
+			'es',
+			mac.children(downloads, LIST_LIMIT),
+			focusOf(mac, downloads, 'Downloads')
+		);
+		expect(d.rows.find((r) => r.file)!.icon).toBe('file');
+	});
+
+	it('a large file cannot be entered and is read as a file', () => {
 		const downloads = mac.nodes.findIndex((n) => n.name === 'Downloads');
 		const p = panel(
 			es,
