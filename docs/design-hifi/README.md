@@ -42,4 +42,9 @@ Según [04-diseno-ui.md §3](../04-diseno-ui.md), faltan:
 
 ## Ficheros fuente
 
-`sources/` contiene los `.dc.html` y el `canvas.json` exactos del canvas (versión 10: desde `add-base-components`, `DesignSystem`, `Explorer` y `Sugerencias` fijan `color-scheme: dark`, así que las casillas y los radios sin marcar se ven en su variante oscura, como en la app). Los datos de ejemplo cuadran entre pantallas: en macOS, 776 GB en uso + 6,8 GB en la Papelera = 212 GB libres; en Windows, 44,5 GB libres. Sirven como base para los fixtures del backend simulado ([04-diseno-ui.md §4, nivel 3](../04-diseno-ui.md)).
+`sources/` contiene los `.dc.html` y el `canvas.json` exactos del canvas (versión 10: desde `add-base-components`, `DesignSystem`, `Explorer` y `Sugerencias` fijan `color-scheme: dark`, así que las casillas y los radios sin marcar se ven en su variante oscura, como en la app).
+
+**Cómo se regeneran las capturas** sin el editor del canvas (así se hizo en `add-base-components` con `03-explorador.png`, `03.1`–`03.8`, `04-sugerencias-*.png` y `05-sistema-de-diseno.png`):
+1. Servir en local los `.dc.html` de `sources/` junto con el runtime del canvas (`artifact-type/dc-runtime.js` del artefacto) guardado como `support.js`.
+2. Abrir cada artboard con Playwright (Chromium) al tamaño de su entrada en `canvas.json`, con `deviceScaleFactor: 2`.
+3. Para las variantes por propiedades (p. ej. Sugerencias en Windows), crear en local un envoltorio `<dc-import name="Sugerencias" platform="Windows">`, como los `Explorer*.dc.html`. Los datos de ejemplo cuadran entre pantallas: en macOS, 776 GB en uso + 6,8 GB en la Papelera = 212 GB libres; en Windows, 44,5 GB libres. Sirven como base para los fixtures del backend simulado ([04-diseno-ui.md §4, nivel 3](../04-diseno-ui.md)).
