@@ -137,6 +137,9 @@ Formato numérico según el idioma: `41,2 GB` y `1.284.311` en español, `41.2 G
   - `bar.xs = 6`, `bar.sm = 10` y `bar.md = 14`: alto de la barra fina de `SizeRow` (lista «Lo más grande», 1.3), de la barra simple y de la apilada / de progreso.
   - `tile.md = 44` (alias de `target.min`): recuadro del icono de la tarjeta de unidad y del logo.
   - `card.drive-min = 340`: ancho mínimo de la tarjeta de unidad en la rejilla de Unidades.
+  - `icicle.row-0` … `icicle.row-4 = 48, 76, 66, 58, 52`: alto de cada fila del icicle (la 4 solo con profundidad 5); `icicle.gap = 3` (alias de `stroke.3`): separación entre bloques y filas; `icicle.label-min = 64`: ancho mínimo para dibujar nombre y tamaño de un bloque; `icicle.pad-min = 40`: ancho mínimo para darle relleno (1.4b).
+  - `tooltip.max = 360`: ancho máximo del tooltip; `crumb.max = 320`: ancho máximo de un nivel de la ruta de navegación, que se recorta con «…» (1.4b).
+  - `opacity.other = 0.55` (número, `--bz-opacity-other`): bloque «Otros ficheros» del icicle (1.4b).
 - **Indicador de carga**: `motion.spin = 1000ms` (giro del botón en estado cargando; sin giro con «reducir movimiento»).
 
 ### 2.5 Iconos
@@ -159,7 +162,7 @@ Los componentes base viven en `ui/src/lib/components/` (se importan desde `#lib/
 | `Card` | surface, accent | Todas | ✅ 0.3 |
 | `Banner` | aviso (permisos), info · acción opcional | Unidades, Analizando | ✅ 0.3 |
 | `StatTile` | etiqueta + valor mono | Analizando | ✅ 0.3 |
-| `Breadcrumbs` | con elemento actual (`aria-current="page"`) | Analizando, Explorador | ✅ 0.3 |
+| `Breadcrumbs` | con elemento actual (`aria-current="page"`) · cada nivel recortado con «…» a `crumb.max` y completo en el `title` (1.4b) · pasa a varias líneas si no cabe | Analizando, Explorador | ✅ 0.3 · recorte en 1.4b |
 | `Toast` | éxito con acciones (Deshacer + Vaciar Papelera), éxito simple, error con acción, `info` con icono propio en `text.inverse-muted` (unidad conectada o desconectada, 1.1) · `role="status"` / `role="alert"`. Cola, posición y tiempo los gestiona la pantalla | Explorador, Unidades | ✅ 0.3 · `info` en 1.1 |
 | `Dialog` | modal nativo (`showModal`) · tamaños sm / md · icono de peligro opcional · confirmación de borrado y de vaciar Papelera (contenido en 2.3) | Explorador, Sugerencias | ✅ 0.3 |
 | `Icon` | Lucide con tamaño `icon.*`, decorativo por defecto | Todas | ✅ 0.3 |
@@ -168,9 +171,9 @@ Los componentes base viven en `ui/src/lib/components/` (se importan desde `#lib/
 | `PathBox` | icono de carpeta + ruta mono sobre `bg.code`, una línea · `text` ya recortado (por el centro) y `path` completo para el lector de pantalla y el `title` · `label` opcional para el lector («Leyendo») | Analizando | ✅ 1.3 |
 | `SizeRow` | etiqueta mono recortada con puntos suspensivos (`fullLabel` en el `title`) + tamaño + barra fina (`bar.xs`) de longitud `fraction` (0–1) · `color` es el nombre de un token (`usage.used` por defecto; en Analizando, `kind.*` del tipo de cada carpeta desde 1.4a `add-folder-views`) · anima la longitud con `motion.resize` | Analizando | ✅ 1.3 · `kind.*` en 1.4a |
 | `Notice` | aviso de lista sin superficie: `warning` (triángulo en `accent`) e `info` («i» en `text.secondary`) · título, texto y acción opcional con aspecto de enlace (`actionLabel` + `onaction`) | Analizando | ✅ 1.3 |
-| `Tooltip` | nombre + tamaño + ruta | Icicle | 1.4b `add-icicle-explorer` |
-| `Legend` | colores por tipo | Explorador | 1.4b `add-icicle-explorer` |
-| `Icicle` (viz) | niveles 2–5 · seleccionado · marcado · «Otros ficheros» (atenuado) · fichero grande (icono de fichero, sin hijos) | Explorador | 1.4b `add-icicle-explorer` |
+| `Tooltip` | nombre + tamaño mono + ruta recortada por el centro (completa en el `title`) · `role="tooltip"`, sin puntero · debajo del bloque, alineado con el puntero y reflejado a la izquierda o arriba si no cabe (`placeTooltip`, pura) · `bg.raised`, `border.strong`, `shadow.menu`, `tooltip.max` | Icicle | ✅ 1.4b |
+| `Legend` | muestras de color de un token (`kind.*`), decorativas · elemento opcional con el icono de fichero («Fichero ≥ 1 GB») · lista con nombre accesible | Explorador | ✅ 1.4b |
+| `Icicle` (viz, `lib/viz/icicle/`) | niveles 2–5 (la UI usa 4) · seleccionado (anillo `focus.ring`) · puntero encima (`brightness(1.12)`) · «Otros ficheros» (`opacity.other`) · fichero grande (icono de fichero y borde `overlay.block-edge`, sin hijos) · foco que no es la raíz con «↑ » · animación entre vistas con `motion.resize` · capa accesible de botones con tabindex itinerante · marcado (hito 2) | Explorador | ✅ 1.4b (marcado en 2.2) |
 | `FolderRow` | color, nombre, tamaño, barra %, candado, checkbox, abrir | Explorador | 1.5 `add-folder-panel` |
 | `ContextMenu` | elementos con atajo, separador, elemento deshabilitado, elemento opcional (IA) | Icicle, lista | 1.5 `add-folder-panel` |
 | `Treemap` (viz, hito 4) | mismos estados que `Icicle` | Explorador | 4.x |
@@ -187,7 +190,7 @@ Notas de implementación:
 
 - Contraste AA en todos los textos, incluidos los grises de 11–13 px.
 - Foco visible: anillo blanco de 2 px (dentro del bloque en el icicle).
-- Icicle manejable con teclado: ←/→ hermanos, ↓ entrar, ↑ / Retroceso subir, Espacio marcar, Intro abrir.
+- Icicle manejable con teclado (1.4b): un único punto de Tab que lleva al bloque seleccionado; ←/→ hermanos de la misma fila, ↓ primer hijo, ↑ bloque de arriba, Intro entra en una carpeta con algo dentro, Retroceso sube el foco. Espacio (marcar) llega con 2.2. Cada bloque se anuncia con su nombre, su tamaño y si es un fichero, «Otros ficheros» o una carpeta sin permiso; el cambio de foco se anuncia («Mostrando Users»).
 - El icicle tiene un **equivalente en lista** (el panel lateral) y una capa de botones accesibles por encima del Canvas.
 - Los diálogos (`Dialog`, `<dialog>` nativo con `showModal()`) dejan inerte el resto de la página, ponen el foco en el elemento indicado (en las confirmaciones, «Cancelar») o en el primero, lo atrapan con Tab / Mayús+Tab, se cierran con Esc y devuelven el foco a quien los abrió. **Un clic en el velo no los cierra**, para que una confirmación de borrado no se pierda por accidente.
 
@@ -233,6 +236,15 @@ Glosario (un término nuevo se añade aquí antes de usarlo):
 | Ejecutar como administrador | Run as administrator | |
 | Volver a Unidades | Back to Drives | |
 | Reintentar | Try again | |
+| Reanalizar | Rescan | Explorador (1.4b) |
+| Análisis parcial | Partial scan | Badge del Explorador tras «Explorar resultados parciales» |
+| Otros ficheros | Other files | Bloque de los ficheros sueltos de una carpeta |
+| Fichero (badge) · Fichero ≥ 1 GB | File · File ≥ 1 GB | Ficheros grandes (RF-EXP-10) |
+| Sistema · Documentos · Cachés · Desarrollo · Multimedia · Aplicaciones | System · Documents · Caches · Development · Media · Apps | Tipos de contenido (RF-EXP-3) |
+| En uso · Libre · libres de | Used · Free · free of | Barra de la unidad del Explorador |
+| % del disco | % of disk | Tarjeta de selección («78,0 % del disco · Sistema») |
+| Analizado hace 2 min | Scanned 2 min ago | |
+| Mapa de carpetas | Folder map | Nombre accesible del icicle |
 
 ## 3. Pantallas y estados
 
@@ -259,7 +271,7 @@ Canvas con las 4 pantallas y el Explorador interactivo. Valida el flujo, la jera
 
 ### Nivel 2 · Alta fidelidad en el canvas (en curso)
 
-> **Estado 2026-11-25**: validados el flujo principal, los 8 estados del Explorador (incluida la variante Windows), la página «Sistema de diseño» y los estados de Unidades (cargando, error al listar, solo una unidad, unidad desconectada y unidad de red que no responde; `add-drive-listing`) y los de Analizando (inicio, avisos de permisos y su lista, cancelando, unidad desmontada y variante Windows; `add-scan-progress`, canvas versión 12). Instantánea en [design-hifi/](design-hifi/README.md). Pendiente: estados de Sugerencias, primer arranque, Ajustes y tema claro.
+> **Estado 2026-11-25**: validados el flujo principal, los 8 estados del Explorador (incluida la variante Windows), la página «Sistema de diseño» y los estados de Unidades (cargando, error al listar, solo una unidad, unidad desconectada y unidad de red que no responde; `add-drive-listing`) y los de Analizando (inicio, avisos de permisos y su lista, cancelando, unidad desmontada y variante Windows; `add-scan-progress`, canvas versión 12) y los del Explorador de 1.4b (normal, nombres largos, foco profundo, un hijo, 2.000 hijos, tooltip, cargando, parcial, sin análisis y Windows; mesas 3.9–3.18, `add-icicle-explorer`, canvas versión 17). Instantánea en [design-hifi/](design-hifi/README.md). Pendiente: estados de Sugerencias, primer arranque, Ajustes y tema claro.
 
 En el mismo canvas, una **página por pantalla** con:
 
