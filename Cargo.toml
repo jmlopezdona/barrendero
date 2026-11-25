@@ -21,6 +21,12 @@ tauri-specta = { version = "=2.0.0-rc.29", features = ["derive", "typescript"] }
 tauri = { version = "2.12", features = [] }
 tauri-build = { version = "2.7", features = [] }
 
+# Dependencies are built without debug information: debug builds take much less room in
+# target/ (it had grown to 16 GB) and link faster. Our own crates keep it, so backtraces and
+# the debugger still show our lines.
+[profile.dev.package."*"]
+debug = false
+
 [workspace.lints.rust]
 # `deny`, not `forbid`: only the OS bindings in barrendero-core/src/drives/sys/ may opt in
 # with `#![allow(unsafe_code)]` (add-drive-listing, D2).

@@ -407,6 +407,7 @@ Los tipos se generan para TypeScript con `specta` + `tauri-specta` (versiones RC
 
 ## 8. Construcción y distribución
 
+- **Compilación de desarrollo** (2026-11-25): `src-tauri` se compila solo como `rlib` (`staticlib` y `cdylib` son para iOS y Android, que no son plataformas de Barrendero) y las dependencias se compilan sin información de depuración (`[profile.dev.package."*"] debug = false`; los crates propios la conservan). Cargo no borra las compilaciones antiguas de `target/` (una por combinación de órdenes, opciones y variables como `BARRENDERO_LANG`): llegó a 16,7 GB, y con estos ajustes una compilación completa (lint, pruebas y app) ocupa unos 2,2 GB. Si vuelve a crecer, `cargo clean`.
 - GitHub Actions con matriz `macos-14` (universal: `aarch64` + `x86_64`) y `windows-latest` (x64 y ARM64) usando `tauri-action`.
 - macOS: firma con *Developer ID* y notarización (requiere cuenta de Apple Developer; sin ella, `.dmg` sin firmar para uso propio).
 - Windows: `.msi` (WiX) y `.exe` (NSIS); firma opcional.
