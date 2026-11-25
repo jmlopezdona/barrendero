@@ -170,7 +170,7 @@ pub fn view(
 }
 
 /// The nodes from the root down to `id`, both included.
-fn chain(tree: &Tree, id: NodeId) -> Vec<NodeId> {
+pub(crate) fn chain(tree: &Tree, id: NodeId) -> Vec<NodeId> {
     let mut chain = vec![id];
     let mut current = id;
     while let Some(parent) = tree.parent(current) {
@@ -182,7 +182,7 @@ fn chain(tree: &Tree, id: NodeId) -> Vec<NodeId> {
 }
 
 /// The kind context of the last node of `chain`, applying the rules from the root down.
-fn context(tree: &Tree, classifier: &Classifier, chain: &[NodeId]) -> KindCtx {
+pub(crate) fn context(tree: &Tree, classifier: &Classifier, chain: &[NodeId]) -> KindCtx {
     chain[1..]
         .iter()
         .fold(classifier.root(tree.root_path()), |ctx, &id| {

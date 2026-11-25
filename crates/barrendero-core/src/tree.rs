@@ -90,6 +90,8 @@ struct Node {
     files: u32,
     /// Folders in the subtree, not counting this one.
     dirs: u32,
+    /// Folders and large files directly inside (fits in the padding: the node stays 40 bytes).
+    child_count: u32,
     /// Size on disk of the whole subtree.
     total_bytes: u64,
 }
@@ -195,6 +197,11 @@ impl Tree {
             tree: self,
             next: self.raw(id).first_child,
         }
+    }
+
+    /// Folders and large files directly inside `id`, in O(1).
+    pub fn child_count(&self, id: NodeId) -> u32 {
+        self.raw(id).child_count
     }
 
     /// Size on disk of the loose files of `id` («Otros ficheros»), without going through its
@@ -323,7 +330,9 @@ impl TreeBuilder {
         let first_sibling = if parent == NONE {
             NONE
         } else {
-            std::mem::replace(&mut self.tree.nodes[parent as usize].first_child, id.0)
+            let parent = &mut self.tree.nodes[parent as usize];
+            parent.child_count += 1;
+            std::mem::replace(&mut parent.first_child, id.0)
         };
         self.tree.nodes.push(Node {
             parent,
@@ -334,6 +343,7 @@ impl TreeBuilder {
             flags,
             files,
             dirs: 0,
+            child_count: 0,
             total_bytes: bytes,
         });
         id

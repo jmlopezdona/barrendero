@@ -1,5 +1,6 @@
 //! Barrendero core: pure Rust logic with no dependency on Tauri or the UI.
 
+pub mod children;
 pub mod drives;
 pub mod kind;
 pub mod language;
