@@ -13,6 +13,21 @@ Instantánea del [canvas «Barrendero — UI/UX»](https://claude.ai/artifact/X3
 | 4 | Sugerencias (macOS) | ![](04-sugerencias-macos.png) |
 | 4 | Sugerencias (Windows) | ![](04-sugerencias-windows.png) |
 
+## Unidades · estados
+
+Añadidos en `add-drive-listing` (canvas versión 11), con los componentes del sistema de diseño y sin el aviso de permisos (caso con permisos concedidos). La mesa `Main` tiene el ajuste «escenario» que los genera; cada estado es un envoltorio `Unidades*.dc.html` con `<dc-import name="Main" scenario="…">`.
+
+| # | Estado | Requisitos | Captura |
+|---|---|---|---|
+| 1.1 | Cargando (tarjetas esqueleto) | RF-DRV-2 · RNF-7 | ![](01.1-cargando.png) |
+| 1.2 | Error al listar, con «Reintentar» | RF-DRV-1 | ![](01.2-error.png) |
+| 1.3 | Solo una unidad | RF-DRV-1 | ![](01.3-una-unidad.png) |
+| 1.4 | Unidad desconectada (aviso breve) | RF-DRV-4 | ![](01.4-desconectada.png) |
+| 1.5 | Unidad de red que no responde | RF-DRV-1, 2 | ![](01.5-no-responde.png) |
+| — | Unidad casi llena (> 85 %) | RF-DRV-3 | `C:` en ![](01-unidades-windows.png) |
+
+En la versión 11, `Main` deja de mostrar la etiqueta de plataforma de la cabecera (era una anotación del canvas) y `C:` pasa de «NVMe interno» a «SSD interno», que es lo que la app puede detectar. `01-unidades-macos.png` y `01-unidades-windows.png` se reexportaron.
+
 ## Explorador · estados
 
 | # | Estado | Requisitos | Captura |
@@ -36,15 +51,15 @@ Los tokens de `ui/src/lib/design/tokens.json` cubren **todos** los colores y som
 
 Según [04-diseno-ui.md §3](../04-diseno-ui.md), faltan:
 
-- Estados de Unidades (sin permisos, unidad desconectada…), Analizando (cancelando, error) y Sugerencias (vacía, herramienta externa no disponible).
+- Estados de Analizando (cancelando, error) y Sugerencias (vacía, herramienta externa no disponible).
 - Primer arranque y Ajustes.
 - Tema claro.
 
 ## Ficheros fuente
 
-`sources/` contiene los `.dc.html` y el `canvas.json` exactos del canvas (versión 10: desde `add-base-components`, `DesignSystem`, `Explorer` y `Sugerencias` fijan `color-scheme: dark`, así que las casillas y los radios sin marcar se ven en su variante oscura, como en la app).
+`sources/` contiene los `.dc.html` y el `canvas.json` exactos del canvas (versión 11: desde `add-drive-listing`, la página «Unidades · estados»; versión 10: desde `add-base-components`, `DesignSystem`, `Explorer` y `Sugerencias` fijan `color-scheme: dark`, así que las casillas y los radios sin marcar se ven en su variante oscura, como en la app).
 
-**Cómo se regeneran las capturas** sin el editor del canvas (así se hizo en `add-base-components` con `03-explorador.png`, `03.1`–`03.8`, `04-sugerencias-*.png` y `05-sistema-de-diseno.png`):
+**Cómo se regeneran las capturas** sin el editor del canvas (así se hizo en `add-base-components` con `03-explorador.png`, `03.1`–`03.8`, `04-sugerencias-*.png` y `05-sistema-de-diseno.png`, y en `add-drive-listing` con `01-unidades-*.png` y `01.1`–`01.5`; para `01-unidades-windows.png`, un envoltorio local `<dc-import name="Main" platform="Windows">`):
 1. Servir en local los `.dc.html` de `sources/` junto con el runtime del canvas (`artifact-type/dc-runtime.js` del artefacto) guardado como `support.js`.
 2. Abrir cada artboard con Playwright (Chromium) al tamaño de su entrada en `canvas.json`, con `deviceScaleFactor: 2`.
 3. Para las variantes por propiedades (p. ej. Sugerencias en Windows), crear en local un envoltorio `<dc-import name="Sugerencias" platform="Windows">`, como los `Explorer*.dc.html`. Los datos de ejemplo cuadran entre pantallas: en macOS, 776 GB en uso + 6,8 GB en la Papelera = 212 GB libres; en Windows, 44,5 GB libres. Sirven como base para los fixtures del backend simulado ([04-diseno-ui.md §4, nivel 3](../04-diseno-ui.md)).
