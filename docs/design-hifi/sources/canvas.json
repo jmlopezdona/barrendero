@@ -269,6 +269,106 @@
       "expand": "fill",
       "is_interactive": true,
       "page": "analizando"
+    },
+    "ExplorerAlcance.dc.html": {
+      "x": 0,
+      "y": 4720,
+      "w": 1440,
+      "h": 1060,
+      "title": "3.9 · Explorador en 1.4b (sin lista ni borrado)",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "estados"
+    },
+    "ExplorerNombres.dc.html": {
+      "x": 1520,
+      "y": 4720,
+      "w": 1440,
+      "h": 1060,
+      "title": "3.10 · Nombres muy largos, emoji y sin permiso",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "estados"
+    },
+    "ExplorerProfundo.dc.html": {
+      "x": 0,
+      "y": 5900,
+      "w": 1440,
+      "h": 1060,
+      "title": "3.11 · Foco profundo (12 niveles)",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "estados"
+    },
+    "ExplorerUnHijo.dc.html": {
+      "x": 1520,
+      "y": 5900,
+      "w": 1440,
+      "h": 1060,
+      "title": "3.12 · Carpeta con un solo hijo",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "estados"
+    },
+    "ExplorerMiles.dc.html": {
+      "x": 0,
+      "y": 7080,
+      "w": 1440,
+      "h": 1060,
+      "title": "3.13 · Carpeta con 2.000 hijos pequeños",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "estados"
+    },
+    "ExplorerTooltip.dc.html": {
+      "x": 1520,
+      "y": 7080,
+      "w": 1440,
+      "h": 1060,
+      "title": "3.14 · Tooltip de un bloque sin etiqueta",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "estados"
+    },
+    "ExplorerCargando.dc.html": {
+      "x": 0,
+      "y": 8260,
+      "w": 1440,
+      "h": 1060,
+      "title": "3.15 · Cargando",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "estados"
+    },
+    "ExplorerParcial.dc.html": {
+      "x": 1520,
+      "y": 8260,
+      "w": 1440,
+      "h": 1060,
+      "title": "3.16 · Análisis parcial",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "estados"
+    },
+    "ExplorerSinAnalisis.dc.html": {
+      "x": 0,
+      "y": 9440,
+      "w": 1440,
+      "h": 1060,
+      "title": "3.17 · Sin análisis abierto",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "estados"
+    },
+    "ExplorerWindows14b.dc.html": {
+      "x": 1520,
+      "y": 9440,
+      "w": 1440,
+      "h": 1060,
+      "title": "3.18 · Windows 11 en 1.4b",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "estados"
     }
   },
   "order": [
@@ -295,7 +395,17 @@
     "ExplorerDefinitivo.dc.html",
     "ExplorerFicheros.dc.html",
     "ExplorerWindows.dc.html",
-    "DesignSystem.dc.html"
+    "DesignSystem.dc.html",
+    "ExplorerAlcance.dc.html",
+    "ExplorerNombres.dc.html",
+    "ExplorerProfundo.dc.html",
+    "ExplorerUnHijo.dc.html",
+    "ExplorerMiles.dc.html",
+    "ExplorerTooltip.dc.html",
+    "ExplorerCargando.dc.html",
+    "ExplorerParcial.dc.html",
+    "ExplorerSinAnalisis.dc.html",
+    "ExplorerWindows14b.dc.html"
   ],
   "notes": {
     "flow": {
@@ -309,7 +419,7 @@
     "estados": {
       "x": 0,
       "y": -300,
-      "text": "Explorador — estados del borrado",
+      "text": "Explorador — estados (3.1–3.8: borrado, hito 2 · 3.9–3.18: Explorador de 1.4b)",
       "kind": "title1",
       "maxW": 2960,
       "page": "estados"

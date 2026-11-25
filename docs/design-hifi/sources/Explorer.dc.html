@@ -31,20 +31,73 @@ a{color:#F5B544}a:hover{color:#FFD27A}
       <a href="Main.dc.html" aria-label="Volver a unidades" style="width: 44px; height: 44px; border-radius: 10px; background: #F5B544; display: flex; align-items: center; justify-content: center;">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#111317" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 3 11 11"></path><path d="M11 11c-2-1-5 0-6 2l-2 7c3 0 6-1 8-3"></path><path d="M11 11c1 2 0 5-2 6"></path><path d="M6 19l2-3"></path></svg>
       </a>
+      <sc-if value="{{full}}" hint-placeholder-val="{{ true }}">
       <button type="button" style="min-height: 44px; padding: 0 14px; display: flex; align-items: center; gap: 8px; border-radius: 10px; border: 1px solid #3A3F49; background: #1A1D23; color: #E8EAED; font: 600 15px Inter, sans-serif; cursor: pointer;">
         <span>{{P.drive}}</span>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9AA0A6" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
       </button>
+      </sc-if>
+      <sc-if value="{{liteReady}}" hint-placeholder-val="{{ false }}">
+      <h1 style="margin: 0; padding: 0 4px; font-size: 17px; font-weight: 600; color: #E8EAED; max-width: 520px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{P.drive}}</h1>
+      </sc-if>
+      <sc-if value="{{ready}}" hint-placeholder-val="{{ true }}">
       <span style="font-size: 13px; color: #9AA0A6;">Analizado hace 2 min · {{P.files}} ficheros</span>
+      </sc-if>
+      <sc-if value="{{partial}}" hint-placeholder-val="{{ false }}">
+      <span style="font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: #33261A; color: #F6B06A;">Análisis parcial</span>
+      </sc-if>
+      <sc-if value="{{loading}}" hint-placeholder-val="{{ false }}">
+      <span aria-hidden="true" style="display: flex; align-items: center; gap: 12px;"><span style="width: 160px; height: 20px; border-radius: 6px; background: #23272F;"></span><span style="width: 200px; height: 14px; border-radius: 4px; background: #23272F;"></span></span>
+      </sc-if>
     </div>
+    <sc-if value="{{ready}}" hint-placeholder-val="{{ true }}">
     <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+      <sc-if value="{{full}}" hint-placeholder-val="{{ true }}">
       <a href="Sugerencias.dc.html" style="min-height: 44px; padding: 0 16px; display: flex; align-items: center; gap: 8px; border-radius: 10px; border: 1px solid #3A3F49; color: #E8EAED; font-size: 14px; font-weight: 500; text-decoration: none;">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F5B544" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"></path></svg>
         <span>Sugerencias · {{P.sugg}}</span>
       </a>
+      </sc-if>
       <button type="button" style="min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid #3A3F49; background: transparent; color: #E8EAED; font: 500 14px Inter, sans-serif; cursor: pointer;">Reanalizar</button>
     </div>
+    </sc-if>
   </header>
+
+  <sc-if value="{{loading}}" hint-placeholder-val="{{ false }}">
+  <div aria-busy="true" aria-label="Cargando el análisis" style="display: flex; flex-direction: column; gap: 20px;">
+    <div aria-hidden="true" style="display: flex; flex-direction: column; gap: 14px; padding: 18px 20px; border-radius: 14px; background: #1A1D23; border: 1px solid #2A2E36;">
+      <span style="width: 260px; height: 28px; border-radius: 6px; background: #23272F;"></span>
+      <span style="height: 14px; border-radius: 8px; background: #23272F;"></span>
+      <span style="width: 340px; height: 14px; border-radius: 4px; background: #23272F;"></span>
+    </div>
+    <div aria-hidden="true" style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start;">
+      <div style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 12px;">
+        <span style="width: 140px; height: 36px; border-radius: 8px; background: #23272F;"></span>
+        <div style="display: flex; flex-direction: column; gap: 3px; padding: 3px; border-radius: 12px; background: #0C0E11;">
+          <span style="height: 48px; border-radius: 6px; background: #23272F;"></span>
+          <span style="height: 76px; border-radius: 6px; background: #1A1D23;"></span>
+          <span style="height: 66px; border-radius: 6px; background: #1A1D23; width: 72%;"></span>
+          <span style="height: 58px; border-radius: 6px; background: #1A1D23; width: 48%;"></span>
+        </div>
+      </div>
+      <div style="flex: 1 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 14px; background: #1A1D23; border: 1px solid #2A2E36;">
+        <span style="width: 180px; height: 22px; border-radius: 6px; background: #23272F;"></span>
+        <span style="width: 120px; height: 14px; border-radius: 4px; background: #23272F;"></span>
+        <span style="width: 220px; height: 24px; border-radius: 6px; background: #23272F;"></span>
+      </div>
+    </div>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{noScan}}" hint-placeholder-val="{{ false }}">
+  <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 16px; padding: 40px 16px; max-width: 560px;">
+    <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.02em;">No hay ningún análisis abierto</h1>
+    <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #9AA0A6;">Vuelve a Unidades y analiza una unidad.</p>
+    <a href="Main.dc.html" style="min-height: 44px; padding: 0 16px; display: flex; align-items: center; border-radius: 10px; border: 1px solid #3A3F49; color: #E8EAED; font-size: 14px; font-weight: 500; text-decoration: none;">Volver a Unidades</a>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ready}}" hint-placeholder-val="{{ true }}">
 
   <section aria-label="Espacio de la unidad" style="display: flex; flex-direction: column; gap: 10px; padding: 18px 20px; border-radius: 14px; background: #1A1D23; border: 1px solid #2A2E36;">
     <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 24px;">
@@ -64,8 +117,10 @@ a{color:#F5B544}a:hover{color:#FFD27A}
     <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px;">
       <div style="display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 13px; color: #C3C8CF;">
         <span style="display: flex; align-items: center; gap: 6px;"><span style="width: 10px; height: 10px; border-radius: 3px; background: #5B9BF8;"></span>En uso {{usedLabel}}</span>
+        <sc-if value="{{full}}" hint-placeholder-val="{{ true }}">
         <span style="display: flex; align-items: center; gap: 6px;"><span style="width: 10px; height: 10px; border-radius: 3px; background: repeating-linear-gradient(135deg, #6B717A 0 2px, #4A4F59 2px 4px);"></span>En {{P.trash}} {{trashLabel}}</span>
         <span style="display: flex; align-items: center; gap: 6px;"><span style="width: 10px; height: 10px; border-radius: 3px; background: #F5B544;"></span>Marcado {{markedLabel}}</span>
+        </sc-if>
         <span style="display: flex; align-items: center; gap: 6px;"><span style="width: 10px; height: 10px; border-radius: 3px; background: #262A31; border: 1px solid #4A4F59; box-sizing: border-box;"></span>Libre {{freeLabel}}</span>
       </div>
       <sc-if value="{{hasTrash}}" hint-placeholder-val="{{ true }}">
@@ -89,11 +144,17 @@ a{color:#F5B544}a:hover{color:#FFD27A}
         </sc-for>
       </nav>
 
-      <div style="display: flex; flex-direction: column; gap: 3px; padding: 3px; border-radius: 12px; background: #0C0E11;">
+      <div style="position: relative; display: flex; flex-direction: column; gap: 3px; padding: 3px; border-radius: 12px; background: #0C0E11;">
+        <sc-if value="{{tip.show}}" hint-placeholder-val="{{ false }}">
+          <div role="tooltip" style="position: absolute; z-index: 5; top: {{tip.top}}px; right: {{tip.right}}%; max-width: 360px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 10px; background: #23272F; border: 1px solid #3A3F49; box-shadow: 0 16px 40px rgba(0,0,0,.55); pointer-events: none;">
+            <span style="display: flex; justify-content: space-between; gap: 16px; font-size: 14px; font-weight: 600; color: #E8EAED;"><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{tip.name}}</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 500; flex: 0 0 auto;">{{tip.size}}</span></span>
+            <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9AA0A6; white-space: nowrap;">{{tip.path}}</span>
+          </div>
+        </sc-if>
         <sc-for list="{{rows}}" as="row" hint-placeholder-count="4">
           <div style="position: relative; height: {{row.h}}px; overflow: hidden;">
             <sc-for list="{{row.segs}}" as="s" hint-placeholder-count="5">
-              <button type="button" class="bz-seg" onClick="{{s.click}}" onContextMenu="{{s.menu}}" onKeyDown="{{s.key}}" title="{{s.aria}}" aria-label="{{s.aria}}" style="position: absolute; top: 0; bottom: 0; left: {{s.left}}%; width: {{s.width}}%; box-sizing: border-box; border: none; border-right: 3px solid #0C0E11; border-radius: 6px; background: {{s.bg}}; box-shadow: {{s.ring}}; opacity: {{s.opacity}}; color: #0B0D10; padding: {{s.pad}}; text-align: left; overflow: hidden; cursor: pointer; display: flex; flex-direction: column; justify-content: flex-start; gap: 2px; font-family: Inter, sans-serif;">
+              <button type="button" class="bz-seg" onClick="{{s.click}}" onContextMenu="{{s.menu}}" onKeyDown="{{s.key}}" title="{{s.aria}}" aria-label="{{s.aria}}" style="position: absolute; top: 0; bottom: 0; left: {{s.left}}%; width: {{s.width}}%; box-sizing: border-box; border: none; border-right: 3px solid #0C0E11; border-radius: 6px; background: {{s.bg}}; box-shadow: {{s.ring}}; opacity: {{s.opacity}}; filter: {{s.filter}}; color: #0B0D10; padding: {{s.pad}}; text-align: left; overflow: hidden; cursor: pointer; display: flex; flex-direction: column; justify-content: flex-start; gap: 2px; font-family: Inter, sans-serif;">
                 <sc-if value="{{s.showLabel}}" hint-placeholder-val="{{ true }}">
                   <span style="display: flex; align-items: center; gap: 5px; max-width: 100%; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden;">
                     <sc-if value="{{s.isFile}}" hint-placeholder-val="{{ false }}">
@@ -119,7 +180,7 @@ a{color:#F5B544}a:hover{color:#FFD27A}
             Fichero ≥ 1 GB
           </span>
         </div>
-        <span>Clic: entrar · clic derecho: acciones · Espacio: marcar</span>
+        <span>{{hint}}</span>
       </div>
     </section>
 
@@ -145,6 +206,7 @@ a{color:#F5B544}a:hover{color:#FFD27A}
         </sc-if>
       </div>
 
+      <sc-if value="{{full}}" hint-placeholder-val="{{ true }}">
       <div style="display: flex; flex-direction: column; border-radius: 14px; background: #1A1D23; border: 1px solid #2A2E36; overflow: hidden;">
         <div style="display: flex; justify-content: space-between; align-items: baseline; padding: 14px 18px 10px; gap: 8px;">
           <h3 style="margin: 0; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: #9AA0A6;">Dentro de {{focusName}}</h3>
@@ -208,8 +270,10 @@ a{color:#F5B544}a:hover{color:#FFD27A}
         </sc-if>
         <button type="button" onClick="{{openConfirm}}" disabled="{{noMarked}}" style="min-height: 44px; border-radius: 10px; border: none; background: {{cta.bg}}; color: {{cta.color}}; font: 600 14px Inter, sans-serif; cursor: {{cta.cursor}};">Revisar y borrar…</button>
       </div>
+      </sc-if>
     </aside>
   </div>
+  </sc-if>
 
   <sc-if value="{{toast.show}}" hint-placeholder-val="{{ false }}">
     <div role="status" style="position: absolute; left: 32px; bottom: 24px; display: flex; align-items: center; gap: 14px; padding: 12px 12px 12px 18px; border-radius: 12px; background: #E8EAED; color: #111317; box-shadow: 0 12px 32px rgba(0,0,0,.45); font-size: 14px; max-width: calc(100% - 64px); flex-wrap: wrap; z-index: 10;">
@@ -323,12 +387,13 @@ a{color:#F5B544}a:hover{color:#FFD27A}
   </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"platform":{"editor":"enum","options":["macOS","Windows"],"default":"macOS","section":"Vista"},"scenario":{"editor":"enum","options":["inicial","marcadas","menu","confirmar","papelera","vaciar","definitivo","ficheros"],"default":"inicial","section":"Vista"},"depth":{"editor":"range","min":2,"max":5,"step":1,"default":4,"section":"Icicle"},"ai":{"editor":"boolean","default":false,"section":"Vista"},"$preview":{"width":1440,"height":1060}}'>
+<script type="text/x-dc" data-dc-script data-props='{"platform":{"editor":"enum","options":["macOS","Windows"],"default":"macOS","section":"Vista"},"scenario":{"editor":"enum","options":["inicial","marcadas","menu","confirmar","papelera","vaciar","definitivo","ficheros","nombres","profundo","un-hijo","miles","tooltip","cargando","parcial","sin-analisis"],"default":"inicial","section":"Vista"},"alcance":{"editor":"enum","options":["completo","1.4b"],"default":"completo","section":"Vista"},"depth":{"editor":"range","min":2,"max":5,"step":1,"default":4,"section":"Icicle"},"ai":{"editor":"boolean","default":false,"section":"Vista"},"$preview":{"width":1440,"height":1060}}'>
 class Component extends DCLogic {
   constructor(props) {
     super(props);
     const win = (props.platform ?? 'macOS') === 'Windows';
-    const base = { tree: win ? this.seedWin() : this.seedMac(), focus: 'root', sel: 'root', marked: {}, confirming: false, emptying: false, mode: 'trash', toast: null, hist: null, trash: win ? 4.1 : 6.8, ours: 0, menu: null };
+    this.edge = ['nombres', 'profundo', 'un-hijo', 'miles'].includes(props.scenario);
+    const base = { tree: this.edge ? this.seedEdge() : win ? this.seedWin() : this.seedMac(), focus: 'root', sel: 'root', marked: {}, confirming: false, emptying: false, mode: 'trash', toast: null, hist: null, trash: this.edge ? 0 : win ? 4.1 : 6.8, ours: 0, menu: null };
     this.state = this.scenario(base, props.scenario ?? 'inicial', win);
   }
   scenario(st, sc, win) {
@@ -336,7 +401,12 @@ class Component extends DCLogic {
     const marks = win ? { temp: true, wdocker: true } : { dev: true, caches: true };
     if (sc === 'ficheros') return { ...st, focus: win ? 'wdown' : 'downloads', sel: win ? 'iso' : 'mov' };
     if (sc === 'menu') return { ...st, focus, sel: win ? 'temp' : 'derived', marked: win ? { wdocker: true } : { caches: true }, menu: { id: win ? 'temp' : 'derived', x: win ? 520 : 150, y: 430 } };
-    if (sc === 'inicial') return st;
+    if (sc === 'inicial' || sc === 'parcial' || sc === 'cargando' || sc === 'sin-analisis') return st;
+    if (sc === 'nombres') return { ...st, sel: 'long' };
+    if (sc === 'profundo') return { ...st, focus: 'n11', sel: 'n11' };
+    if (sc === 'un-hijo') return { ...st, focus: 'una', sel: 'una' };
+    if (sc === 'miles') return { ...st, focus: 'miles', sel: 'miles' };
+    if (sc === 'tooltip') return { ...st, tip: win ? 'pagefile' : 'private' };
     let s = { ...st, focus, sel: focus, marked: marks };
     if (sc === 'confirmar') return { ...s, confirming: true };
     if (sc === 'papelera' || sc === 'vaciar') { s = { ...s, ...this.deletePatch(s) }; return sc === 'vaciar' ? { ...s, emptying: true, toast: null } : s; }
@@ -348,12 +418,12 @@ class Component extends DCLogic {
       {id:'users', n:'Users', k:'docs', c:[
         {id:'me', n:'jomalopez', c:[
           {id:'lib', n:'Library', k:'cache', c:[
-            {id:'dev', n:'Developer', c:[
+            {id:'dev', n:'Developer', k:'dev', c:[
               {id:'derived', n:'DerivedData', s:41.2},
               {id:'coresim', n:'CoreSimulator', s:33.4},
               {id:'devo', n:'Otros ficheros', s:4.1, loose:true}]},
             {id:'appsup', n:'Application Support', c:[
-              {id:'docker', n:'Docker', s:22.6, k:'dev'},
+              {id:'docker', n:'Docker', s:22.6},
               {id:'google', n:'Google', s:7.9},
               {id:'slack', n:'Slack', s:3.8},
               {id:'appsupo', n:'Otros ficheros', s:10.7, loose:true}]},
@@ -394,6 +464,25 @@ class Component extends DCLogic {
       {id:'private', n:'private', s:31.7, p:true}
     ]};
   }
+  seedEdge() {
+    // Same tree as ui/fixtures/trees/edge-cases.json (an external drive).
+    let deep = {id:'n12', n:'nivel-12', s:5.0};
+    for (let i = 11; i >= 1; i--) deep = {id:'n' + i, n:'nivel-' + i, c:[deep]};
+    const miles = [];
+    for (let i = 1; i <= 2000; i++) miles.push({id:'m' + i, n:'carpeta-' + String(i).padStart(4, '0'), s:0.005});
+    return {id:'root', n:'Casos extremos', k:'docs', c:[
+      {id:'long', n:'Carpeta con un nombre larguísimo para comprobar que nada se desborda en la interfaz Carpeta con un nombre larguísimo para comprobar que nada se desborda en la interfaz Carpeta con un nombre larguísimo', s:30.0},
+      {id:'boda', n:'Boda de Begoña e Íñigo', c:[
+        {id:'nandu', n:'vídeo-ñandú-🎉.mov', s:4.0, file:true, k:'media'},
+        {id:'cere', n:'ceremonia ✨ completa.mp4', s:3.0, file:true, k:'media'},
+        {id:'bodao', n:'Otros ficheros', s:0.9, loose:true}]},
+      {id:'miles', n:'Miles de carpetas', c:miles},
+      {id:'una', n:'Una sola carpeta', c:[{id:'unica', n:'única hija', s:10.0}]},
+      {id:'deep', n:'Profundo', c:[deep]},
+      {id:'noperm', n:'Sin permiso', s:1.5},
+      {id:'rooto', n:'Otros ficheros', s:0.5, loose:true}
+    ]};
+  }
   seedWin() {
     return {id:'root', n:'Windows (C:)', k:'sys', c:[
       {id:'users', n:'Users', k:'docs', c:[
@@ -419,7 +508,7 @@ class Component extends DCLogic {
           {id:'wdown', n:'Downloads', k:'docs', c:[
             {id:'winst', n:'Instaladores', s:12.9},
             {id:'wzips', n:'Comprimidos', s:8.6},
-            {id:'iso', n:'ubuntu-24.04-desktop.iso', s:6.1, file:true},
+            {id:'iso', n:'ubuntu-24.04-desktop.iso', s:6.1, file:true, k:'apps'},
             {id:'wdlo', n:'Otros ficheros', s:0.4, loose:true}]},
           {id:'nuget', n:'.nuget', k:'dev', s:6.4},
           {id:'wdocs', n:'Documents', s:9.8}]},
@@ -470,6 +559,7 @@ class Component extends DCLogic {
     let p = id;
     while (p) { parts.unshift(map[p].n); p = parent[p]; }
     parts.shift();
+    if (this.edge) return '/Volumes/Casos extremos' + (parts.length ? '/' + parts.join('/') : '');
     return win ? 'C:\\' + parts.join('\\') : '/' + parts.join('/');
   }
   blockReason(n, parent, marked) {
@@ -516,6 +606,10 @@ class Component extends DCLogic {
     const P = win
       ? { drive: 'Windows (C:)', total: 476.3, fm: 'el Explorador', trash: 'Papelera de reciclaje', copyKey: 'Ctrl+Mayús+C', files: '1,1 M', sugg: '89 GB' }
       : { drive: 'Macintosh HD', total: 994.7, fm: 'Finder', trash: 'Papelera', copyKey: '⌥⌘C', files: '1,9 M', sugg: '181 GB' };
+    if (this.edge) Object.assign(P, { drive: 'Casos extremos', total: 500, files: '7.659' });
+    const sc = this.props.scenario ?? 'inicial';
+    const full = (this.props.alcance ?? 'completo') !== '1.4b';
+    const loading = sc === 'cargando', noScan = sc === 'sin-analisis', ready = !loading && !noScan;
     const KC = { sys: '#8A919C', docs: '#E879A6', cache: '#F08A3C', dev: '#5B9BF8', media: '#A78BFA', apps: '#34C3B0' };
     const KN = { sys: 'Sistema', docs: 'Documentos', cache: 'Cachés', dev: 'Desarrollo', media: 'Multimedia', apps: 'Aplicaciones' };
     const tree = st.tree;
@@ -554,6 +648,7 @@ class Component extends DCLogic {
         isFile: !!n.file,
         name: d === 0 && n.id !== 'root' ? '↑ ' + n.n : n.n,
         size: this.fmt(n._s),
+        filter: st.tip === n.id ? 'brightness(1.12)' : 'none',
         showLabel: w > 6.5,
         pad: w > 3 ? '8px 10px' : '0',
         aria: (n.file ? 'Fichero ' : '') + n.n + ', ' + this.fmt(n._s) + (m ? ', marcado para borrar' : '') + (n._p ? ', protegido' : ''),
@@ -579,6 +674,20 @@ class Component extends DCLogic {
       }
     };
     walk(focus, 0, 0, 100);
+
+    let tip = { show: false, top: 0, right: 0, name: '', size: '', path: '' };
+    if (st.tip && map[st.tip]) {
+      const n = map[st.tip];
+      let rowIndex = -1, seg = null;
+      rows.forEach((r, i) => r.segs.forEach((x) => { if (x.id === n.id) { rowIndex = i; seg = x; } }));
+      if (seg) {
+        // Below the hovered block, ending at the pointer (the middle of the block): it does not fit
+        // on the right, so it is mirrored to the left.
+        const top = 3 + rows.slice(0, rowIndex + 1).reduce((a, r) => a + r.h + 3, 0) + 5;
+        const pointer = +seg.left + +seg.width / 2;
+        tip = { show: true, top, right: (100 - pointer).toFixed(2), name: n.n, size: this.fmt(n._s), path: this.pathOf(n.id, map, parent, win) };
+      }
+    }
 
     const crumbIds = [];
     let p = focus.id;
@@ -626,8 +735,8 @@ class Component extends DCLogic {
       remove: () => this.toggle(id, map, parent)
     }));
 
-    const used = tree._s;
-    const free = P.total - used - st.trash;
+    const free = P.total - tree._s - st.trash;
+    const used = full ? tree._s : P.total - free;
     const has = cartIds.length > 0;
     const isTrash = st.mode === 'trash';
 
@@ -658,6 +767,10 @@ class Component extends DCLogic {
 
     return {
       P,
+      full, ready, loading, noScan, liteReady: ready && !full,
+      partial: ready && sc === 'parcial',
+      tip,
+      hint: full ? 'Clic: entrar · clic derecho: acciones · Espacio: marcar' : 'Clic: entrar · flechas: moverse · Retroceso: subir',
       ai: !!this.props.ai,
       rows,
       crumbs,
@@ -667,11 +780,11 @@ class Component extends DCLogic {
       legend: Object.keys(KC).map((k) => ({ name: KN[k], color: KC[k] })),
       sel: {
         name: sel.n, size: this.fmt(sel._s), color: KC[sel._k], kind: KN[sel._k], locked: sel._p, isFile: !!sel.file,
-        path: sel.id === 'root' ? (win ? 'C:\\' : '/') : this.pathOf(sel.id, map, parent, win),
+        path: sel.id === 'root' ? (this.edge ? '/Volumes/Casos extremos' : win ? 'C:\\' : '/') : this.pathOf(sel.id, map, parent, win),
         pct: ((sel._s / P.total) * 100).toFixed(1).replace('.', ',') + ' %'
       },
       usedPct: (((used - markedG) / P.total) * 100).toFixed(2),
-      trashPct: ((st.trash / P.total) * 100).toFixed(2),
+      trashPct: full ? ((st.trash / P.total) * 100).toFixed(2) : '0',
       markedPct: ((markedG / P.total) * 100).toFixed(2),
       usedLabel: this.fmt(used),
       totalLabel: this.fmt(P.total),
@@ -681,7 +794,7 @@ class Component extends DCLogic {
       trashLabel: this.fmt(st.trash),
       oursLabel: this.fmt(st.ours),
       othersLabel: this.fmt(st.trash - st.ours),
-      hasTrash: st.trash > 0.0001,
+      hasTrash: full && st.trash > 0.0001,
       barAria: 'En uso ' + this.fmt(used) + ', en ' + P.trash + ' ' + this.fmt(st.trash) + ', marcado ' + this.fmt(markedG) + ', libre ' + this.fmt(free),
       hasMarked: has,
       noMarked: !has,

@@ -59,6 +59,25 @@ En la versión 14 (`add-folder-views`), las barras de «Lo más grande encontrad
 | 3.7 | Ficheros grandes (≥ 1 GB) | RF-SCN-9 · RF-EXP-10 | ![](03.7-ficheros-grandes.png) |
 | 3.8 | Windows · Papelera de reciclaje | RNF-8 · 04-diseno-ui §2.8 | ![](03.8-windows-papelera.png) |
 
+Las mesas 3.1–3.8 son la referencia del panel (1.5) y del borrado (hito 2). En la versión 15 (`add-icicle-explorer`) sus tipos se alinearon con las reglas de clasificación del núcleo (`~/Library/Developer` Desarrollo, `Application Support/Docker` Cachés, el `.iso` de Windows Aplicaciones) y se reexportaron `03.1`–`03.6`, las que muestran esas carpetas.
+
+### Explorador de 1.4b
+
+Añadidas en `add-icicle-explorer` (canvas versiones 15 a 17; en la 16 y la 17, el árbol de casos extremos se alineó con el fixture: 2.000 carpetas de 5 MB y 7.659 ficheros). `Explorer.dc.html` gana el ajuste «alcance» (`completo` | `1.4b`): con `1.4b` oculta lo que llega después (desplegable de unidad, «Sugerencias», lista de hijos, «Para borrar», segmentos «En Papelera» y «Marcado», «Vaciar Papelera…») y cambia la ayuda de uso. Los escenarios nuevos son envoltorios `Explorer*.dc.html` con `alcance="1.4b"`. Las mesas de casos extremos usan el árbol de `ui/fixtures/trees/edge-cases.json` en una unidad externa de 500 GB (`seedEdge`).
+
+| # | Estado | Requisitos | Captura |
+|---|---|---|---|
+| 3.9 | Normal: cabecera mínima, barra En uso / Libre, icicle, leyenda y tarjeta de selección | RF-EXP-1..5, 7 | ![](03.9-explorador-1.4b.png) |
+| 3.10 | Nombres muy largos, tildes, eñes y emoji, carpeta sin permiso | RF-EXP-1, 10 · RNF-7 | ![](03.10-nombres-largos.png) |
+| 3.11 | Foco profundo (12 niveles, migas en dos líneas) | RF-EXP-2 | ![](03.11-foco-profundo.png) |
+| 3.12 | Carpeta con un solo hijo | RF-EXP-1 | ![](03.12-un-hijo.png) |
+| 3.13 | Carpeta con 2.000 hijos pequeños | RF-EXP-1 | ![](03.13-miles-de-hijos.png) |
+| 3.14 | Tooltip de un bloque sin etiqueta (debajo del bloque, reflejado junto al borde) | RF-EXP-1 · RNF-7 | ![](03.14-tooltip.png) |
+| 3.15 | Cargando | RNF-7 | ![](03.15-cargando.png) |
+| 3.16 | Análisis parcial | RF-SCN-4 | ![](03.16-parcial.png) |
+| 3.17 | Sin análisis abierto | RF-SCN-4 | ![](03.17-sin-analisis.png) |
+| 3.18 | Windows 11 | RNF-8 | ![](03.18-windows.png) |
+
 ## Sistema de diseño
 
 Tokens (color, tipografía, espaciado, radios, movimiento) y catálogo de componentes con sus variantes: [05-sistema-de-diseno.png](05-sistema-de-diseno.png). Es la referencia visual de los changes `add-design-tokens` y `add-base-components` ([03-planificacion.md](../03-planificacion.md)).
@@ -75,9 +94,9 @@ Según [04-diseno-ui.md §3](../04-diseno-ui.md), faltan:
 
 ## Ficheros fuente
 
-`sources/` contiene los `.dc.html` y el `canvas.json` exactos del canvas (versión 14: desde `add-folder-views`, `Scan` con los colores por tipo; versión 13: desde `add-scan-progress`, la página «Analizando · estados»; versión 11: desde `add-drive-listing`, la página «Unidades · estados»; versión 10: desde `add-base-components`, `DesignSystem`, `Explorer` y `Sugerencias` fijan `color-scheme: dark`, así que las casillas y los radios sin marcar se ven en su variante oscura, como en la app).
+`sources/` contiene los `.dc.html` y el `canvas.json` exactos del canvas (versión 17: desde `add-icicle-explorer`, el ajuste «alcance» de `Explorer` y las mesas 3.9–3.18; versión 14: desde `add-folder-views`, `Scan` con los colores por tipo; versión 13: desde `add-scan-progress`, la página «Analizando · estados»; versión 11: desde `add-drive-listing`, la página «Unidades · estados»; versión 10: desde `add-base-components`, `DesignSystem`, `Explorer` y `Sugerencias` fijan `color-scheme: dark`, así que las casillas y los radios sin marcar se ven en su variante oscura, como en la app).
 
-**Cómo se regeneran las capturas** sin el editor del canvas (así se hizo en `add-base-components` con `03-explorador.png`, `03.1`–`03.8`, `04-sugerencias-*.png` y `05-sistema-de-diseno.png`, en `add-drive-listing` con `01-unidades-*.png` y `01.1`–`01.5`, en `add-scan-progress` con `02-analizando.png` y `02.1`–`02.6`, y en `add-folder-views` con `02-analizando.png`, `02.2`, `02.4` y `02.6`; para `01-unidades-windows.png`, un envoltorio local `<dc-import name="Main" platform="Windows">`):
+**Cómo se regeneran las capturas** sin el editor del canvas (así se hizo en `add-base-components` con `03-explorador.png`, `03.1`–`03.8`, `04-sugerencias-*.png` y `05-sistema-de-diseno.png`, en `add-drive-listing` con `01-unidades-*.png` y `01.1`–`01.5`, en `add-scan-progress` con `02-analizando.png` y `02.1`–`02.6`, en `add-folder-views` con `02-analizando.png`, `02.2`, `02.4` y `02.6`, y en `add-icicle-explorer` con `03.1`–`03.6` y `03.9`–`03.18`; para `01-unidades-windows.png`, un envoltorio local `<dc-import name="Main" platform="Windows">`):
 1. Servir en local los `.dc.html` de `sources/` junto con el runtime del canvas (`artifact-type/dc-runtime.js` del artefacto) guardado como `support.js`.
 2. Abrir cada artboard con Playwright (Chromium) al tamaño de su entrada en `canvas.json`, con `deviceScaleFactor: 2`, y esperar a `document.fonts.ready`. Una mesa sin cambios (p. ej. `02.1-inicio.png`) sirve de control: debe salir idéntica píxel a píxel.
 3. Para las variantes por propiedades (p. ej. Sugerencias en Windows), crear en local un envoltorio `<dc-import name="Sugerencias" platform="Windows">`, como los `Explorer*.dc.html`. Los datos de ejemplo cuadran entre pantallas: en macOS, 776 GB en uso + 6,8 GB en la Papelera = 212 GB libres; en Windows, 44,5 GB libres. Sirven como base para los fixtures del backend simulado ([04-diseno-ui.md §4, nivel 3](../04-diseno-ui.md)).
