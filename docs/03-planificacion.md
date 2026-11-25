@@ -98,7 +98,7 @@ Los identificadores de change siguen la convención `verbo-objeto` en kebab-case
 
 | # | Change | Capacidad | Cubre | Tamaño |
 |---|---|---|---|---|
-| 1.1 | `add-drive-listing` | `drive-listing` | RF-DRV-1..4 · mesas de estados de Unidades en el canvas, unidades por API nativa (`list_drives`, `drives://changed`, `barrendero-cli drives`), pantalla Unidades, componentes `DriveCard` y `Skeleton`, ruta provisional de análisis | M |
+| 1.1 ✅ | `add-drive-listing` | `drive-listing` | RF-DRV-1..4 · mesas de estados de Unidades en el canvas, unidades por API nativa (`list_drives`, `drives://changed`, `barrendero-cli drives`), pantalla Unidades, componentes `DriveCard` y `Skeleton`, ruta provisional de análisis | M |
 | 1.2 | `add-scan-engine` | `disk-scan` | RF-SCN-1, 5, 6, 7, 9 · árbol en arena con ficheros grandes, `barrendero-cli scan` y bench | L |
 | 1.3 | `add-scan-progress` | `disk-scan` | RF-SCN-2..4 · pantalla Analizando, cancelar, parciales | M |
 | 1.4 | `add-icicle-explorer` | `folder-explorer` | RF-EXP-1..3, 5, 10 · `get_view`, icicle Canvas, foco, breadcrumbs, leyenda (`Legend`), `Tooltip`, bloques de fichero | L |
@@ -199,4 +199,9 @@ openspec/specs/
 3. ~~`openspec init`~~ → hecho.
 4. ~~0.1 `setup-project-skeleton`~~ → hecho y archivado el 2026-11-25.
 5. ~~0.2 `add-design-tokens`~~ → hecho y archivado el 2026-11-25 (spec `design-system` en `openspec/specs/`).
-6. ~~0.3 `add-base-components`~~ → hecho y archivado el 2026-11-25 (componentes base en `/catalog`; spec `design-system` ampliada). Hito 0 completo. Siguiente: `/openspec-propose add-drive-listing` (1.1).
+6. ~~0.3 `add-base-components`~~ → hecho y archivado el 2026-11-25 (componentes base en `/catalog`; spec `design-system` ampliada). Hito 0 completo.
+7. ~~1.1 `add-drive-listing`~~ → hecho y archivado el 2026-11-25 (pantalla Unidades; spec `drive-listing` nueva y `design-system` ampliada). Siguiente: `/openspec-propose add-scan-engine` (1.2).
+   - **Pendiente con hardware real** (no se pudo probar sin conectar nada; se archivó con la decisión del usuario):
+     - macOS: un disco USB real (¿«SSD externo» o «Extraíble»?) y una unidad SMB, también con el servidor apagado («No responde»). Tab y «Analizar» → «Volver a Unidades» en la app (WKWebView).
+     - Windows 11: un USB real, una unidad de red mapeada, un lector de tarjetas sin tarjeta (no debe aparecer) y ver en pantalla el aviso de desconexión.
+     - Lo simulado y lo comprobado está en `openspec/changes/archive/2026-11-25-add-drive-listing/tasks.md` (7.4 y 7.5).
