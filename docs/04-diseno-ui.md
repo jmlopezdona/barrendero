@@ -115,7 +115,7 @@ Formato numérico según el idioma: `41,2 GB` en español, `41.2 GB` en inglés;
 
 ### 2.4 Espaciado, radios, elevación y movimiento
 
-- **Espaciado** (`space.*`): escala de 4 px → `4, 8, 12, 16, 20, 24, 32, 40, 48, 56`, más `2, 3, 6, 10, 14, 18, 22, 26` para los huecos de componentes densos (chips, filas, badges, botones) y el relleno del diálogo, tal como los usa el diseño validado.
+- **Espaciado** (`space.*`): escala de 4 px → `4, 8, 12, 16, 20, 24, 32, 40, 48, 56`, más `2, 3, 6, 10, 14, 18, 22, 26` para los huecos de componentes densos (chips, filas, badges, botones) y el relleno del diálogo, y `28` para el hueco entre bloques y el relleno de la tarjeta de progreso de Analizando (1.3), tal como los usa el diseño validado.
 - **Radios** (`radius.*`): `2, 3, 4` (barras, leyendas, separadores), `6` (bloques del icicle), `8` (controles pequeños), `10` (botones), `12–14` (tarjetas, menús), `16` (diálogos), `full = 999` (chips y badges).
 - **Grosores** (`stroke.*`): `1` (bordes), `2` (anillo de foco), `3` (bloque seleccionado, separación entre bloques).
 - **Elevación**: solo para lo que flota.
@@ -133,8 +133,8 @@ Formato numérico según el idioma: `41,2 GB` en español, `41.2 GB` en inglés;
 - **Tamaños de componentes** (se exportan sin el prefijo `size`: `--bz-icon-14`, `--bz-control-check`…):
   - `icon.11 · 12 · 14 · 18 · 22 · 24`: candado de la badge, quitar de un chip, botón de icono y ruta, toast, aviso, logo de la cabecera.
   - `control.check = 18` (casillas y radios) y `control.chip-remove = 28` (botón de quitar de un chip).
-  - `dialog.sm = 520` y `dialog.md = 560`: anchura máxima de los diálogos de vaciar Papelera y de confirmar borrado.
-  - `bar.sm = 10` y `bar.md = 14`: alto de la barra simple y de la apilada / de progreso.
+  - `dialog.sm = 520` y `dialog.md = 560`: anchura máxima de los diálogos de vaciar Papelera y de confirmar borrado; `dialog.list-max = 300`: alto máximo de una lista con scroll dentro de un diálogo (carpetas sin permiso, 1.3).
+  - `bar.xs = 6`, `bar.sm = 10` y `bar.md = 14`: alto de la barra fina de `SizeRow` (lista «Lo más grande», 1.3), de la barra simple y de la apilada / de progreso.
   - `tile.md = 44` (alias de `target.min`): recuadro del icono de la tarjeta de unidad y del logo.
   - `card.drive-min = 340`: ancho mínimo de la tarjeta de unidad en la rejilla de Unidades.
 - **Indicador de carga**: `motion.spin = 1000ms` (giro del botón en estado cargando; sin giro con «reducir movimiento»).
@@ -153,7 +153,7 @@ Los componentes base viven en `ui/src/lib/components/` (se importan desde `#lib/
 | `IconButton` | ghost, outline · `label` obligatoria (es el `aria-label`) | Explorador, toast | ✅ 0.3 |
 | `Checkbox`, `RadioGroup` | `<input>` nativo dibujado con tokens: normal, marcada, indeterminada, deshabilitada · grupo nativo con flechas, opción `danger`, apariencia `plain` o `card` (diálogo de borrado) | Explorador, Sugerencias, diálogo | ✅ 0.3 |
 | `UsageBar` | simple (unidad, aviso > 85 % con `usage.warning-fill`) · apilada usado / en Papelera / marcado / libre · `role="img"` con resumen | Unidades, Explorador | ✅ 0.3 |
-| `ProgressBar` | determinada con brillo animado (`motion.shimmer`), sin brillo con «reducir movimiento» | Analizando | ✅ 0.3 |
+| `ProgressBar` | determinada con brillo animado (`motion.shimmer`), sin brillo con «reducir movimiento» · `paused`: detenida (relleno `text.disabled`, sin brillo; «Cancelando…») | Analizando | ✅ 0.3 · `paused` en 1.3 |
 | `Badge` | seguro, revisar, neutral (protegida, fichero) · pequeña (IA) · icono opcional | Sugerencias, Explorador | ✅ 0.3 |
 | `Chip` | eliminable («Quitar <nombre>», 28 px) | Panel «Para borrar» | ✅ 0.3 |
 | `Card` | surface, accent | Todas | ✅ 0.3 |
@@ -165,6 +165,9 @@ Los componentes base viven en `ui/src/lib/components/` (se importan desde `#lib/
 | `Icon` | Lucide con tamaño `icon.*`, decorativo por defecto | Todas | ✅ 0.3 |
 | `DriveCard` | sin analizar · analizada (segunda acción) · poco espacio (> 85 %: `usage.warning-fill` y `usage.warning`) · sin respuesta («No responde», sin barra) · nombre largo recortado con puntos suspensivos (completo para el lector de pantalla) · `article` con el nombre como etiqueta, acciones en el snippet `actions` | Unidades | ✅ 1.1 |
 | `Skeleton` | `card` (forma de `DriveCard`) · `row` · brillo `motion.shimmer` entre `bg.raised` y `bg.menu-hover`, sin animación con «reducir movimiento» · `aria-hidden` (la región que lo contiene lleva `aria-busy`) | Unidades (carga inicial) | ✅ 1.1 |
+| `PathBox` | icono de carpeta + ruta mono sobre `bg.code`, una línea · `text` ya recortado (por el centro) y `path` completo para el lector de pantalla y el `title` · `label` opcional para el lector («Leyendo») | Analizando | ✅ 1.3 |
+| `SizeRow` | etiqueta mono recortada con puntos suspensivos (`fullLabel` en el `title`) + tamaño + barra fina (`bar.xs`) de longitud `fraction` (0–1) · `color` es el nombre de un token (`usage.used` en 1.3, `kind.*` desde 1.4) · anima la longitud con `motion.resize` | Analizando | ✅ 1.3 |
+| `Notice` | aviso de lista sin superficie: `warning` (triángulo en `accent`) e `info` («i» en `text.secondary`) · título, texto y acción opcional con aspecto de enlace (`actionLabel` + `onaction`) | Analizando | ✅ 1.3 |
 | `Tooltip` | nombre + tamaño + ruta | Icicle | 1.4 `add-icicle-explorer` |
 | `Legend` | colores por tipo | Explorador | 1.4 `add-icicle-explorer` |
 | `Icicle` (viz) | niveles 2–5 · seleccionado · marcado · «Otros ficheros» (atenuado) · fichero grande (icono de fichero, sin hijos) | Explorador | 1.4 `add-icicle-explorer` |
@@ -202,7 +205,7 @@ Cada pantalla debe diseñarse y probarse en **todos** sus estados, no solo en el
 | Pantalla | Estados obligatorios |
 |---|---|
 | Unidades | normal · cargando · error al listar · sin permisos (3.2) · unidad casi llena · unidad desconectada · solo una unidad · unidad de red que no responde |
-| Analizando | inicio (0 %) · en curso · con avisos de permisos · cancelando · error fatal (unidad desmontada) |
+| Analizando | inicio (0 %) · en curso · con avisos de permisos · lista de carpetas sin permiso (diálogo) · cancelando · error fatal (unidad desmontada) · variante Windows |
 | Explorador | normal · foco profundo (ruta larga) · nombres muy largos · carpeta con 1 hijo · carpeta con 2.000 hijos pequeños · con ficheros grandes · menú contextual abierto · con marcadas · diálogo abierto (Papelera / definitivo) · borrando · borrado parcial · toast con Deshacer y Vaciar Papelera · diálogo de vaciar Papelera · barra con segmento «En Papelera» · análisis desfasado |
 | Sugerencias | normal · sin sugerencias · todas desmarcadas · herramienta externa no disponible (Docker apagado) |
 | Ajustes (nueva) | general · IA desactivada / activada · reglas |
@@ -220,7 +223,7 @@ Canvas con las 4 pantallas y el Explorador interactivo. Valida el flujo, la jera
 
 ### Nivel 2 · Alta fidelidad en el canvas (en curso)
 
-> **Estado 2026-11-25**: validados el flujo principal, los 8 estados del Explorador (incluida la variante Windows), la página «Sistema de diseño» y los estados de Unidades (cargando, error al listar, solo una unidad, unidad desconectada y unidad de red que no responde; `add-drive-listing`). Instantánea en [design-hifi/](design-hifi/README.md). Pendiente: estados de Analizando y Sugerencias, primer arranque, Ajustes y tema claro.
+> **Estado 2026-11-25**: validados el flujo principal, los 8 estados del Explorador (incluida la variante Windows), la página «Sistema de diseño» y los estados de Unidades (cargando, error al listar, solo una unidad, unidad desconectada y unidad de red que no responde; `add-drive-listing`) y los de Analizando (inicio, avisos de permisos y su lista, cancelando, unidad desmontada y variante Windows; `add-scan-progress`, canvas versión 12). Instantánea en [design-hifi/](design-hifi/README.md). Pendiente: estados de Sugerencias, primer arranque, Ajustes y tema claro.
 
 En el mismo canvas, una **página por pantalla** con:
 

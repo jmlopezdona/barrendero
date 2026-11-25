@@ -59,9 +59,9 @@ Cada capacidad corresponde a una **spec de OpenSpec** (`openspec/specs/<capacida
 ### 4.2 `disk-scan` — Análisis
 
 - **RF-SCN-1** Analizar una unidad completa construyendo el árbol de carpetas con tamaño en disco agregado, nº de ficheros y nº de carpetas.
-- **RF-SCN-2** Mostrar progreso real calculado sobre el espacio usado que reporta el sistema, más ficheros/s, tiempo y ruta actual.
-- **RF-SCN-3** Mostrar en vivo las carpetas más grandes encontradas.
-- **RF-SCN-4** Permitir cancelar y permitir abrir el explorador con resultados parciales.
+- **RF-SCN-2** Mostrar progreso real calculado sobre el espacio usado que reporta el sistema al empezar, más ficheros/s, tiempo, ruta actual y una estimación orientativa del tiempo restante («Quedan unos 15 s»; «Calculando…» mientras no es fiable). El porcentaje se queda en 99 % como máximo hasta que el análisis termina, porque el usado incluye lo que no se analiza (RF-SCN-5).
+- **RF-SCN-3** Mostrar en vivo las carpetas más grandes encontradas: las 6 mayores de los 4 primeros niveles bajo la raíz analizada. Si una carpeta y una de sus subcarpetas están entre las mayores, solo se muestra la subcarpeta (`~/Library/Developer` en lugar de `~/Library`).
+- **RF-SCN-4** Permitir cancelar (descarta lo analizado y vuelve a Unidades) y permitir abrir el explorador con resultados parciales. Si la unidad se desconecta durante el análisis, se informa y no se conservan resultados. Hasta 1.4, los resultados (completos o parciales) se abren en una pantalla provisional con el resumen.
 - **RF-SCN-5** No cruzar a otros volúmenes montados ni seguir enlaces simbólicos, uniones (*junctions*) ni puntos de montaje; en macOS, no contar dos veces los firmlinks de APFS. Los demás volúmenes del contenedor APFS (`VM`, `Preboot`…) no se analizan, así que el total analizado puede quedar algo por debajo del usado que informa el sistema.
 - **RF-SCN-6** Contar una sola vez los ficheros con varios enlaces duros (hardlinks).
 - **RF-SCN-7** Registrar las carpetas sin permiso de lectura, mostrarlas como aviso y no abortar el análisis.
