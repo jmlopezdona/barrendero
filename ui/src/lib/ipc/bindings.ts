@@ -2,11 +2,22 @@
 
 import { invoke as __TAURI_INVOKE } from "@tauri-apps/api/core";
 import type { InvokeOptions } from "@tauri-apps/api/core";
+import * as __TAURI_EVENT from "@tauri-apps/api/event";
 
 /** Commands */
 export const commands = {
 	/**  Diagnostic command: application name, version and platform. */
 	appInfo: (options?: InvokeOptions) => __TAURI_INVOKE<AppInfo>("app_info", undefined, options),
+	/**
+	 *  Mounted drives with the space the OS reports (RF-DRV-1, 2). Runs off the main thread: a
+	 *  network drive may take up to the probe timeout (2 s) to answer.
+	 */
+	listDrives: (options?: InvokeOptions) => __TAURI_INVOKE<Drive_Serialize[]>("list_drives", undefined, options),
+};
+
+/** Events */
+export const events = {
+	drivesChanged: makeEvent<DrivesChanged_Serialize, DrivesChanged_Deserialize>("drives://changed"),
 };
 
 /* Types */
@@ -21,3 +32,110 @@ export type AppInfo = {
 	/**  CPU architecture, as reported by `std::env::consts::ARCH` (e.g. `aarch64`, `x86_64`). */
 	arch: string,
 };
+
+/**  A mounted drive the user can choose to analyse. */
+export type Drive = Drive_Serialize | Drive_Deserialize;
+
+/**  Where a drive lives, as shown in the card subtitle («SSD interno», «Unidad de red»…). */
+export type DriveKind = "internal" | "external" | "removable" | "network";
+
+/**  Storage medium, when the OS reports it. */
+export type DriveMedia = "ssd" | "hdd" | "unknown";
+
+/**
+ *  Space reported by the OS, in bytes. `used = total - available`, like Finder and Explorer.
+ * 
+ *  Byte counts cross IPC as plain `number`s (exact up to 2^53 bytes, 9 PB): TypeScript has no
+ *  `u64`, and `bigint` would leak into every size the UI formats (D3).
+ */
+export type DriveSpace = {
+	totalBytes: number,
+	usedBytes: number,
+	availableBytes: number,
+};
+
+/**  A mounted drive the user can choose to analyse. */
+export type Drive_Deserialize = {
+	/**  Stable while the drive stays mounted at the same place: the mount point (D4). */
+	id: string,
+	/**
+	 *  Volume name or label («Macintosh HD», «Windows»). `None` when the volume has none; the UI
+	 *  then shows a generic name («Disco local (D:)»), since that text depends on the language.
+	 */
+	label?: string | null,
+	/**  `/`, `/Volumes/Samsung T7`, `C:\`. */
+	mountPoint: string,
+	kind: DriveKind,
+	media: DriveMedia,
+	/**  Display name of the file system: `APFS`, `NTFS`, `exFAT`, `SMB`… */
+	fileSystem: string,
+	/**  The drive the OS booted from (listed first). */
+	isBoot: boolean,
+	/**  `None` when the drive did not report its space in time («No responde», D5). */
+	space?: DriveSpace | null,
+};
+
+/**  A mounted drive the user can choose to analyse. */
+export type Drive_Serialize = {
+	/**  Stable while the drive stays mounted at the same place: the mount point (D4). */
+	id: string,
+	/**
+	 *  Volume name or label («Macintosh HD», «Windows»). `None` when the volume has none; the UI
+	 *  then shows a generic name («Disco local (D:)»), since that text depends on the language.
+	 */
+	label: string | null,
+	/**  `/`, `/Volumes/Samsung T7`, `C:\`. */
+	mountPoint: string,
+	kind: DriveKind,
+	media: DriveMedia,
+	/**  Display name of the file system: `APFS`, `NTFS`, `exFAT`, `SMB`… */
+	fileSystem: string,
+	/**  The drive the OS booted from (listed first). */
+	isBoot: boolean,
+	/**  `None` when the drive did not report its space in time («No responde», D5). */
+	space: DriveSpace | null,
+};
+
+/**
+ *  The drive list changed: a drive was mounted or unmounted, or its space changed (RF-DRV-4).
+ *  Carries the whole new list.
+ */
+export type DrivesChanged = DrivesChanged_Serialize | DrivesChanged_Deserialize;
+
+/**
+ *  The drive list changed: a drive was mounted or unmounted, or its space changed (RF-DRV-4).
+ *  Carries the whole new list.
+ */
+export type DrivesChanged_Deserialize = Drive_Deserialize[];
+
+/**
+ *  The drive list changed: a drive was mounted or unmounted, or its space changed (RF-DRV-4).
+ *  Carries the whole new list.
+ */
+export type DrivesChanged_Serialize = Drive_Serialize[];
+
+/* Tauri Specta runtime */
+type EventEmit<T> = [T] extends [null] ? () => Promise<void> : (payload: T) => Promise<void>;
+
+type EventEmitTo<T> = [T] extends [null] ? (target: __TAURI_EVENT.EventTarget | string) => Promise<void> : (target: __TAURI_EVENT.EventTarget | string, payload: T) => Promise<void>;
+
+function makeEvent<TListen, TEmit = TListen>(name: string, serialize?: (payload: TEmit) => unknown, deserialize?: (payload: any) => TListen) {
+    const mapEvent = (cb: __TAURI_EVENT.EventCallback<TListen>) => (event: __TAURI_EVENT.Event<any>) => cb({ ...event, payload: deserialize ? deserialize(event.payload) : event.payload });
+    const mapPayload = (payload: TEmit) => serialize ? serialize(payload) : payload;
+
+    const base = {
+        listen: (cb: __TAURI_EVENT.EventCallback<TListen>) => __TAURI_EVENT.listen(name, mapEvent(cb)),
+        once: (cb: __TAURI_EVENT.EventCallback<TListen>) => __TAURI_EVENT.once(name, mapEvent(cb)),
+        emit: ((payload: TEmit) => __TAURI_EVENT.emit(name, mapPayload(payload)) as unknown) as EventEmit<TEmit>,
+        emitTo: ((to: __TAURI_EVENT.EventTarget | string, payload: TEmit) => __TAURI_EVENT.emitTo(to, name, mapPayload(payload)) as unknown) as EventEmitTo<TEmit>
+    };
+
+    const fn = (target: import("@tauri-apps/api/webview").Webview | import("@tauri-apps/api/window").Window) => ({
+        listen: (cb: __TAURI_EVENT.EventCallback<TListen>) => target.listen(name, mapEvent(cb)),
+        once: (cb: __TAURI_EVENT.EventCallback<TListen>) => target.once(name, mapEvent(cb)),
+        emit: ((payload: TEmit) => target.emit(name, mapPayload(payload)) as unknown) as EventEmit<TEmit>,
+        emitTo: ((to: __TAURI_EVENT.EventTarget | string, payload: TEmit) => target.emitTo(to, name, mapPayload(payload)) as unknown) as EventEmitTo<TEmit>
+    });
+
+    return Object.assign(fn, base);
+}
