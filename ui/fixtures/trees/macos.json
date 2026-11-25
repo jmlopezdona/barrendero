@@ -1,0 +1,285 @@
+{
+	"description": "Macintosh HD (macOS): árbol seedMac del canvas (Explorer.dc.html), con los tipos de las reglas de D1 (add-folder-views) y los totales del análisis normal",
+	"root": {
+		"name": "/",
+		"kind": "sys",
+		"children": [
+			{
+				"name": "Users",
+				"kind": "docs",
+				"children": [
+					{
+						"name": "jomalopez",
+						"children": [
+							{
+								"name": "Library",
+								"kind": "cache",
+								"children": [
+									{
+										"name": "Developer",
+										"kind": "dev",
+										"children": [
+											{
+												"name": "DerivedData",
+												"bytes": 41200000000,
+												"files": 112904,
+												"dirs": 19423
+											},
+											{
+												"name": "CoreSimulator",
+												"bytes": 33400000000,
+												"files": 91529,
+												"dirs": 15746
+											},
+											{
+												"loose": true,
+												"bytes": 4100000000,
+												"files": 11235
+											}
+										]
+									},
+									{
+										"name": "Application Support",
+										"children": [
+											{
+												"name": "Docker",
+												"bytes": 22600000000,
+												"files": 61932,
+												"dirs": 10654
+											},
+											{
+												"name": "Google",
+												"bytes": 7900000000,
+												"files": 21649,
+												"dirs": 3724
+											},
+											{
+												"name": "Slack",
+												"bytes": 3800000000,
+												"files": 10413,
+												"dirs": 1791
+											},
+											{
+												"loose": true,
+												"bytes": 10700000000,
+												"files": 29322
+											}
+										]
+									},
+									{
+										"name": "Containers",
+										"bytes": 38100000000,
+										"files": 104409,
+										"dirs": 17962
+									},
+									{
+										"name": "Caches",
+										"bytes": 29400000000,
+										"files": 80567,
+										"dirs": 13860
+									},
+									{
+										"loose": true,
+										"bytes": 9300000000,
+										"files": 25485
+									}
+								]
+							},
+							{
+								"name": "Development",
+								"kind": "dev",
+								"children": [
+									{
+										"name": "work",
+										"children": [
+											{
+												"name": "monorepo-api",
+												"bytes": 31500000000,
+												"files": 86322,
+												"dirs": 14850
+											},
+											{
+												"name": "mobile-app",
+												"bytes": 27200000000,
+												"files": 74538,
+												"dirs": 12823
+											},
+											{
+												"name": "datasets",
+												"bytes": 25800000000,
+												"files": 70702,
+												"dirs": 12163
+											}
+										]
+									},
+									{
+										"name": "personal",
+										"children": [
+											{
+												"name": "ml-experiments",
+												"bytes": 29900000000,
+												"files": 81937,
+												"dirs": 14096
+											},
+											{
+												"name": "web-portfolio",
+												"bytes": 12600000000,
+												"files": 34528,
+												"dirs": 5940
+											},
+											{
+												"name": "archivo-2022",
+												"bytes": 11300000000,
+												"files": 30966,
+												"dirs": 5327
+											},
+											{
+												"name": "utils",
+												"bytes": 4200000000,
+												"files": 11509,
+												"dirs": 1980
+											}
+										]
+									}
+								]
+							},
+							{
+								"name": "Movies",
+								"kind": "media",
+								"children": [
+									{
+										"name": "Final Cut Library",
+										"bytes": 71400000000,
+										"files": 195681,
+										"dirs": 33673
+									},
+									{
+										"name": "Grabaciones",
+										"bytes": 16400000000,
+										"files": 44942,
+										"dirs": 7731
+									},
+									{
+										"name": "export-final-4k.mov",
+										"file": true,
+										"bytes": 8400000000
+									}
+								]
+							},
+							{
+								"name": "Downloads",
+								"children": [
+									{
+										"name": "Instaladores",
+										"bytes": 19700000000,
+										"files": 53985,
+										"dirs": 9287
+									},
+									{
+										"name": "Comprimidos",
+										"bytes": 16200000000,
+										"files": 44394,
+										"dirs": 7637
+									},
+									{
+										"name": "entrevista-completa.mov",
+										"kind": "media",
+										"file": true,
+										"bytes": 12100000000
+									},
+									{
+										"loose": true,
+										"bytes": 300000000,
+										"files": 822
+									}
+								]
+							},
+							{
+								"name": "Pictures",
+								"kind": "media",
+								"children": [
+									{
+										"name": "Photos Library",
+										"bytes": 24100000000,
+										"files": 66043,
+										"dirs": 11361
+									},
+									{
+										"loose": true,
+										"bytes": 2300000000,
+										"files": 6302
+									}
+								]
+							},
+							{
+								"name": "Documents",
+								"bytes": 11800000000,
+								"files": 32336,
+								"dirs": 5563
+							}
+						]
+					},
+					{
+						"name": "Shared",
+						"bytes": 3900000000,
+						"files": 10687,
+						"dirs": 1838
+					}
+				]
+			},
+			{
+				"name": "Applications",
+				"kind": "apps",
+				"children": [
+					{
+						"name": "Xcode.app",
+						"bytes": 34200000000,
+						"files": 93721,
+						"dirs": 16123
+					},
+					{
+						"name": "Adobe",
+						"bytes": 21500000000,
+						"files": 58918,
+						"dirs": 10136
+					},
+					{
+						"name": "Logic Pro.app",
+						"bytes": 12800000000,
+						"files": 35077,
+						"dirs": 6034
+					},
+					{
+						"name": "Otras 84 apps",
+						"bytes": 29600000000,
+						"files": 81115,
+						"dirs": 13954
+					}
+				]
+			},
+			{
+				"name": "System",
+				"bytes": 63800000000,
+				"files": 174837,
+				"dirs": 30078
+			},
+			{
+				"name": "Library",
+				"bytes": 52300000000,
+				"files": 143322,
+				"dirs": 24656
+			},
+			{
+				"name": "private",
+				"bytes": 31700000000,
+				"files": 86870,
+				"dirs": 14944
+			},
+			{
+				"loose": true,
+				"bytes": 900000000,
+				"files": 2466
+			}
+		]
+	}
+}

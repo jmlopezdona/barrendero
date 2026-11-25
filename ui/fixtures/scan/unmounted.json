@@ -11,17 +11,20 @@
 		{
 			"path": "/Volumes/Samsung T7/Fotos",
 			"bytes": 212000000000,
-			"from": 0.0
+			"from": 0.0,
+			"kind": "docs"
 		},
 		{
 			"path": "/Volumes/Samsung T7/Vídeos/2025",
 			"bytes": 180400000000,
-			"from": 0.2
+			"from": 0.2,
+			"kind": "docs"
 		},
 		{
 			"path": "/Volumes/Samsung T7/Copias/MacBook",
 			"bytes": 96100000000,
-			"from": 0.3
+			"from": 0.3,
+			"kind": "docs"
 		}
 	],
 	"paths": [

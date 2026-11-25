@@ -1,9 +1,13 @@
 import type {
 	AppInfo_Serialize as AppInfo,
+	Crumb,
 	DriveKind,
 	DriveMedia,
 	DriveSpace,
+	Kind,
 	Language,
+	NodeDetail,
+	NodeId,
 	Drive_Serialize as Drive,
 	ScanEvent,
 	ScanFailed,
@@ -12,19 +16,28 @@ import type {
 	ScanFolder,
 	ScanProgress,
 	ScanStarted,
-	StartScanError
+	StartScanError,
+	TreeError,
+	TreeSummary,
+	View_Serialize as View,
+	ViewNode_Serialize as ViewNode
 } from './bindings.ts';
 
 /**
- * `AppInfo` and `Drive` are the shapes Rust serializes (`*_Serialize` in the generated bindings).
+ * `AppInfo`, `Drive`, `View` and `ViewNode` are the shapes Rust serializes (`*_Serialize` in the
+ * generated bindings).
  */
 export type {
 	AppInfo,
+	Crumb,
 	Drive,
 	DriveKind,
 	DriveMedia,
 	DriveSpace,
+	Kind,
 	Language,
+	NodeDetail,
+	NodeId,
 	ScanEvent,
 	ScanFailed,
 	ScanFailure,
@@ -32,7 +45,11 @@ export type {
 	ScanFolder,
 	ScanProgress,
 	ScanStarted,
-	StartScanError
+	StartScanError,
+	TreeError,
+	TreeSummary,
+	View,
+	ViewNode
 };
 
 /**
@@ -59,6 +76,18 @@ export interface Backend {
 	cancelScan(scanId: number): Promise<void>;
 	/** Releases the tree of a scan (and stops it, without keeping it, if it is still running). */
 	closeScan(scanId: number): Promise<void>;
+	/**
+	 * Totals of the tree of a finished scan. The three tree reads reject with a `TreeError` code
+	 * (`{ code: 'scanNotOpen' }`…) that the UI writes in its language.
+	 */
+	getTreeSummary(scanId: number): Promise<TreeSummary>;
+	/**
+	 * Visible blocks from `focus` down, `depth` levels (2 to 5), leaving out the ones narrower than
+	 * `minFraction` of the focus (at least 0.003). Flat, by level and then by `offset`.
+	 */
+	getView(scanId: number, focus: NodeId, depth: number, minFraction: number): Promise<View>;
+	/** Details of one folder or large file, with its full path. */
+	getNode(scanId: number, node: NodeId): Promise<NodeDetail>;
 }
 
 export type BackendKind = 'tauri' | 'mock';

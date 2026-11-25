@@ -11,8 +11,17 @@ import {
 	type Clock,
 	type ScanFixture
 } from './mock-scan.ts';
+import { treeError, treeFor, type MockTree } from './mock-tree.ts';
 import { pickLanguage } from '#lib/i18n/pick.ts';
-import type { AppInfo, Backend, Drive, Language, StartScanError } from './types.ts';
+import type {
+	AppInfo,
+	Backend,
+	Drive,
+	Language,
+	ScanFinished,
+	StartScanError,
+	TreeSummary
+} from './types.ts';
 
 /** Fixed data returned by the simulated backend. */
 export const MOCK_APP_INFO: AppInfo = {
@@ -61,6 +70,8 @@ export interface MockScanSettings {
 	at?: number | null;
 	/** How long «Cancelar» takes to end the scan, in ms (`&stop=`, to capture «Cancelando…»). */
 	stopDelayMs?: number | null;
+	/** A fixture of `ui/fixtures/trees/` for the finished scan (`?tree=`); by default `windows` for `C:\…` and `macos` otherwise. */
+	tree?: string | null;
 	clock?: Clock;
 }
 
@@ -79,10 +90,37 @@ function scanSettingsFromUrl(): MockScanSettings {
 	if (typeof location === 'undefined') return {};
 	const params = new URLSearchParams(location.search);
 	const number = (key: string) => (params.get(key) === null ? null : Number(params.get(key)));
-	return { scenario: params.get('scan'), at: number('at'), stopDelayMs: number('stop') };
+	return {
+		scenario: params.get('scan'),
+		at: number('at'),
+		stopDelayMs: number('stop'),
+		tree: params.get('tree')
+	};
 }
 
 const RUNNING: StartScanError = { code: 'alreadyRunning' };
+const SCAN_NOT_OPEN = treeError('scanNotOpen');
+
+/** The tree of the last finished simulated scan, until it is closed or replaced. */
+interface OpenTree {
+	scanId: number;
+	tree: MockTree;
+	finished: ScanFinished;
+}
+
+/**
+ * The summary of a simulated scan: the tree's totals, or the walked ones if it was stopped (the
+ * views still show the whole tree, D4). The unreadable folders are the ones the scan reported, or
+ * the tree's if it has more.
+ */
+function summaryOf(open: OpenTree): TreeSummary {
+	const { tree, finished } = open;
+	const summary = tree.summary(finished.complete);
+	const unreadable = Math.max(finished.unreadable, summary.unreadable);
+	if (finished.complete) return { ...summary, unreadable };
+	const { bytes, files, dirs } = finished;
+	return { ...summary, bytes, files, dirs, unreadable };
+}
 const DRIVE_GONE: StartScanError = { code: 'driveGone' };
 
 /**
@@ -124,7 +162,12 @@ export function createMockBackend(
 	const listeners = new Set<(drives: Drive[]) => void>();
 	let nextScanId = 0;
 	let scan: MockScan | null = null;
+	let open: OpenTree | null = null;
 	const clock = scanSettings.clock ?? realClock;
+	const openTree = (scanId: number) => {
+		if (open?.scanId !== scanId) throw SCAN_NOT_OPEN;
+		return open;
+	};
 
 	const controls: MockControls = {
 		setDrives(next) {
@@ -168,10 +211,14 @@ export function createMockBackend(
 			if (!drive.space || scanSettings.scenario === 'error') throw MOCK_SCAN_ERROR;
 			if ((scan && !scan.isEnded) || scanSettings.scenario === 'running') throw RUNNING;
 			nextScanId += 1;
+			const scanId = nextScanId;
 			scanDrive = driveId;
+			// A new scan releases the tree of the previous one.
+			open = null;
+			const root = drive.mountPoint;
 			scan = new MockScan({
-				scanId: nextScanId,
-				root: drive.mountPoint,
+				scanId,
+				root,
 				usedBytes: drive.space.usedBytes,
 				fixture: scanFixture(scanSettings.scenario, drive.mountPoint),
 				at: scanSettings.at,
@@ -179,7 +226,14 @@ export function createMockBackend(
 				stopDelayMs: scanSettings.stopDelayMs,
 				clock,
 				// Asynchronous, like a channel: the id is known before the first event.
-				emit: (event) => clock.after(0, () => onEvent(event))
+				emit: (event) =>
+					clock.after(0, () => {
+						// Like the real backend, the tree is there when the UI sees `finished`.
+						if (event.kind === 'finished' && scan?.scanId === scanId) {
+							open = { scanId, tree: treeFor(scanSettings.tree, root), finished: event };
+						}
+						onEvent(event);
+					})
 			});
 			const started = scan;
 			clock.after(0, () => started.start());
@@ -191,6 +245,16 @@ export function createMockBackend(
 		async closeScan(scanId) {
 			if (scan?.scanId === scanId && !scan.isEnded) scan.unmount();
 			if (scan?.scanId === scanId) scan = null;
+			if (open?.scanId === scanId) open = null;
+		},
+		async getTreeSummary(scanId) {
+			return summaryOf(openTree(scanId));
+		},
+		async getView(scanId, focus, depth, minFraction) {
+			return openTree(scanId).tree.view(focus, depth, minFraction);
+		},
+		async getNode(scanId, node) {
+			return openTree(scanId).tree.detail(node);
 		}
 	};
 }

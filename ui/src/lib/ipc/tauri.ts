@@ -15,6 +15,10 @@ export function createTauriBackend(): Backend {
 			return commands.startScan(driveId, channel);
 		},
 		cancelScan: (scanId) => commands.cancelScan(scanId),
-		closeScan: (scanId) => commands.closeScan(scanId)
+		closeScan: (scanId) => commands.closeScan(scanId),
+		getTreeSummary: (scanId) => commands.getTreeSummary(scanId),
+		getView: (scanId, focus, depth, minFraction) =>
+			commands.getView(scanId, focus, depth, minFraction),
+		getNode: (scanId, node) => commands.getNode(scanId, node)
 	};
 }

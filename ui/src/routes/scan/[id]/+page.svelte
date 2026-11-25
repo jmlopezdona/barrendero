@@ -77,7 +77,9 @@
 			path: folder.path,
 			label: displayPath(folder.path, home),
 			size: formatBytes(folder.bytes, language),
-			fraction: view.largest[0].bytes > 0 ? folder.bytes / view.largest[0].bytes : 0
+			fraction: view.largest[0].bytes > 0 ? folder.bytes / view.largest[0].bytes : 0,
+			// The colour of its content type, as in the Explorer (RF-SCN-3, RF-EXP-3).
+			color: `kind.${folder.kind}`
 		}))
 	);
 	const stats = $derived([
@@ -280,7 +282,7 @@
 									fullLabel={folder.path}
 									size={folder.size}
 									fraction={folder.fraction}
-									color="usage.used"
+									color={folder.color}
 								/>
 							</li>
 						{/each}

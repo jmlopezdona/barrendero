@@ -2,8 +2,7 @@
 
 Datos de ejemplo que usa el backend simulado (`src/lib/ipc/mock.ts`) para desarrollar y probar la UI en el navegador, sin Tauri.
 
-- Cada fixture debe coincidir con los tipos generados en `src/lib/ipc/bindings.ts`. Los JSON se importan con un _cast_ a `Drive[]`, y `mock.test.ts` comprueba que de verdad encajan (claves, valores de `kind` y `media`, `used + available = total`).
-- Los árboles de ejemplo (`*.json`) llegan con los changes que los usan (a partir de 1.4).
+- Cada fixture debe coincidir con los tipos generados en `src/lib/ipc/bindings.ts`. Los JSON se importan con un _cast_ (a `Drive[]`, `ScanFixture`, `TreeFixture`), y `mock.test.ts`, `mock-scan.test.ts` y `mock-tree.test.ts` comprueban que de verdad encajan (claves, valores de `kind` y `media`, `used + available = total`, totales de los análisis iguales a la raíz de su árbol).
 - Los fixtures que salgan de discos reales se anonimizan con `barrendero-cli dump --anonymize` antes de entrar en el repo.
 
 El backend simulado se usa automáticamente fuera de Tauri (`pnpm dev`, Playwright) y se puede forzar dentro de Tauri con `VITE_BACKEND=mock`.
@@ -27,7 +26,7 @@ Para simular que se conecta o se desconecta una unidad, en la consola del navega
 
 ## Análisis (`scan/`)
 
-Análisis simulados para la pantalla Analizando (`add-scan-progress`), con los datos de las mesas `docs/design-hifi/02*.png`. `src/lib/ipc/mock-scan.ts` reproduce cada uno como mensajes `ScanEvent` con el mismo contrato que el backend real: un `started`, avances que nunca retroceden (10 por segundo) y un único `finished` o `failed`. Cada fichero da los totales al terminar, la duración, las carpetas de «Lo más grande» con su tamaño final y en qué momento empiezan a crecer, las rutas que se van leyendo y las carpetas sin permiso.
+Análisis simulados para la pantalla Analizando (`add-scan-progress`), con los datos de las mesas `docs/design-hifi/02*.png`. `src/lib/ipc/mock-scan.ts` reproduce cada uno como mensajes `ScanEvent` con el mismo contrato que el backend real: un `started`, avances que nunca retroceden (10 por segundo) y un único `finished` o `failed`. Cada fichero da los totales al terminar, la duración, las carpetas de «Lo más grande» con su tamaño final, en qué momento empiezan a crecer y su tipo (`kind`, el que les dan las reglas de clasificación del núcleo), las rutas que se van leyendo y las carpetas sin permiso.
 
 Se elige con `?scan=<escenario>` en la URL; sin él, `windows` para una unidad `C:\…` y `normal` para las demás:
 
@@ -44,3 +43,21 @@ Se elige con `?scan=<escenario>` en la URL; sin él, `windows` para una unidad `
 `&at=<n>` congela el análisis en el n % del usado, para las capturas (`at=0`: solo el inicio). «Cancelar» tarda 400 ms en terminar, para poder ver el estado «Cancelando…»; `&stop=<ms>` cambia ese tiempo (las capturas usan uno largo).
 
 Desde la consola o Playwright: `window.__barrenderoMock.scan.advanceTo(62)`, `.finish()` y `.unmount()`. Quitar la unidad con `setDrives` también hace fallar el análisis como desmontada, igual que en la app real.
+
+## Árboles (`trees/`)
+
+Árboles analizados de ejemplo para el Explorador (`add-folder-views`). Cuando un análisis simulado termina o se para, el mock le asocia un árbol y responde con él a `getTreeSummary`, `getView` y `getNode` (`src/lib/ipc/mock-tree.ts`), con el mismo contrato que el backend real: vistas planas por nivel y posición, recorte por debajo de la fracción mínima (≥ 0,3 %), como mucho 1.400 bloques, «Otros ficheros» sin id ni nombre, y los mismos rechazos (`{ code: 'scanNotOpen' }`, `'noSuchNode'`, `'invalidDepth'`, `'invalidFraction'`, `'notAFolder'`). Mientras el análisis corre, o después de `closeScan` o de empezar otro, se rechaza con `scanNotOpen`.
+
+Se elige con `?tree=<nombre>` en la URL; sin él, `windows` para una unidad `C:\…` y `macos` para las demás:
+
+| Árbol        | Contenido                                                                                                                                                                          |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `macos`      | Macintosh HD: el árbol `seedMac` del canvas (`docs/design-hifi/sources/Explorer.dc.html`), con los totales del análisis `normal` (776,4 GB) y carpeta personal `/Users/jomalopez`  |
+| `windows`    | Windows (C:): el árbol `seedWin` del canvas, con los totales del análisis `windows` (428,9 GB)                                                                                     |
+| `edge-cases` | Unidad externa con un nombre de 200 caracteres, tildes, eñes y emoji, una carpeta con una sola hija, otra con 2.000 hijas pequeñas, un foco a 12 niveles y una carpeta sin permiso |
+
+Formato de cada entrada: `name`, `kind` (opcional, se hereda de la carpeta; obligatorio en la raíz), `file` (fichero grande), `unreadable`, `children` y, en las hojas, `bytes`, `files` y `dirs`. Una entrada `loose` (sin nombre) son los ficheros sueltos de su carpeta («Otros ficheros»). Una carpeta sin `children` representa una cuyo contenido no se detalla: sus bytes están en subcarpetas que no aparecen, así que tiene hijos (`hasChildren`) pero ninguno visible.
+
+- La raíz se llama como la ruta analizada (`/`, `C:\`), igual que en el núcleo; la UI la sustituye por el nombre de la unidad.
+- Los tipos son los de las reglas del núcleo (`crates/barrendero-core/src/kind/`), no los que el canvas pone a mano: `~/Library/Developer` es Desarrollo (en el canvas hereda Cachés), `Application Support/Docker` es Cachés (en el canvas, Desarrollo) y el `.iso` de Windows es Aplicaciones. 1.4b alinea el canvas del Explorador.
+- En un análisis parado, el resumen da los totales recorridos (`complete: false`) y las vistas siguen mostrando el árbol entero. Las carpetas sin permiso del resumen son las que informó el análisis (37 en `warnings`), o las del árbol si tiene más.

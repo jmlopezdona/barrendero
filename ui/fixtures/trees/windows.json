@@ -1,0 +1,231 @@
+{
+	"description": "Windows (C:) (Windows 11): árbol seedWin del canvas (Explorer.dc.html), con los tipos de las reglas de D1 (add-folder-views) y los totales del análisis windows",
+	"root": {
+		"name": "C:\\",
+		"kind": "sys",
+		"children": [
+			{
+				"name": "Users",
+				"kind": "docs",
+				"children": [
+					{
+						"name": "jomalopez",
+						"children": [
+							{
+								"name": "AppData",
+								"kind": "cache",
+								"children": [
+									{
+										"name": "Local",
+										"children": [
+											{
+												"name": "Docker",
+												"kind": "dev",
+												"bytes": 18300000000,
+												"files": 92422,
+												"dirs": 19256
+											},
+											{
+												"name": "Temp",
+												"bytes": 9800000000,
+												"files": 49493,
+												"dirs": 10311
+											},
+											{
+												"name": "Microsoft",
+												"bytes": 8700000000,
+												"files": 43938,
+												"dirs": 9154
+											},
+											{
+												"name": "Google",
+												"bytes": 6100000000,
+												"files": 30807,
+												"dirs": 6418
+											},
+											{
+												"loose": true,
+												"bytes": 2200000000,
+												"files": 11110
+											}
+										]
+									},
+									{
+										"name": "Roaming",
+										"children": [
+											{
+												"name": "npm-cache",
+												"kind": "dev",
+												"bytes": 4600000000,
+												"files": 23231,
+												"dirs": 4840
+											},
+											{
+												"name": "Code",
+												"bytes": 3100000000,
+												"files": 15656,
+												"dirs": 3261
+											},
+											{
+												"loose": true,
+												"bytes": 1900000000,
+												"files": 9595
+											}
+										]
+									}
+								]
+							},
+							{
+								"name": "source",
+								"kind": "dev",
+								"children": [
+									{
+										"name": "monorepo-api",
+										"bytes": 24300000000,
+										"files": 122724,
+										"dirs": 25569
+									},
+									{
+										"name": "mobile-app",
+										"bytes": 19800000000,
+										"files": 99997,
+										"dirs": 20834
+									},
+									{
+										"name": "datasets",
+										"bytes": 15600000000,
+										"files": 78786,
+										"dirs": 16415
+									}
+								]
+							},
+							{
+								"name": "Videos",
+								"kind": "media",
+								"children": [
+									{
+										"name": "Capturas",
+										"bytes": 22400000000,
+										"files": 113129,
+										"dirs": 23570
+									},
+									{
+										"name": "boda-final.mp4",
+										"file": true,
+										"bytes": 9600000000
+									}
+								]
+							},
+							{
+								"name": "Downloads",
+								"children": [
+									{
+										"name": "Instaladores",
+										"bytes": 12900000000,
+										"files": 65150,
+										"dirs": 13573
+									},
+									{
+										"name": "Comprimidos",
+										"bytes": 8600000000,
+										"files": 43433,
+										"dirs": 9049
+									},
+									{
+										"name": "ubuntu-24.04-desktop.iso",
+										"kind": "apps",
+										"file": true,
+										"bytes": 6100000000
+									},
+									{
+										"loose": true,
+										"bytes": 400000000,
+										"files": 2020
+									}
+								]
+							},
+							{
+								"name": ".nuget",
+								"kind": "dev",
+								"bytes": 6400000000,
+								"files": 32322,
+								"dirs": 6734
+							},
+							{
+								"name": "Documents",
+								"bytes": 9800000000,
+								"files": 49493,
+								"dirs": 10311
+							}
+						]
+					},
+					{
+						"name": "Public",
+						"bytes": 2100000000,
+						"files": 10605,
+						"dirs": 2209
+					}
+				]
+			},
+			{
+				"name": "SteamLibrary",
+				"kind": "media",
+				"children": [
+					{
+						"name": "Cyberpunk 2077",
+						"bytes": 71200000000,
+						"files": 359602,
+						"dirs": 74931
+					},
+					{
+						"name": "Baldur’s Gate 3",
+						"bytes": 22200000000,
+						"files": 112118,
+						"dirs": 23359
+					}
+				]
+			},
+			{
+				"name": "Program Files",
+				"kind": "apps",
+				"bytes": 43500000000,
+				"files": 219692,
+				"dirs": 45772
+			},
+			{
+				"name": "Program Files (x86)",
+				"kind": "apps",
+				"bytes": 14200000000,
+				"files": 71715,
+				"dirs": 14941
+			},
+			{
+				"name": "Windows",
+				"bytes": 42400000000,
+				"files": 214137,
+				"dirs": 44615
+			},
+			{
+				"name": "ProgramData",
+				"bytes": 12700000000,
+				"files": 64140,
+				"dirs": 13363
+			},
+			{
+				"name": "pagefile.sys",
+				"file": true,
+				"bytes": 16000000000
+			},
+			{
+				"name": "hiberfil.sys",
+				"file": true,
+				"bytes": 12800000000
+			},
+			{
+				"loose": true,
+				"bytes": 1200000000,
+				"files": 6060
+			}
+		]
+	}
+}

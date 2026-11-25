@@ -8,7 +8,9 @@ import {
 	type Clock,
 	type ScanFixture
 } from './mock-scan.ts';
-import type { ScanEvent, ScanFolder } from './types.ts';
+import type { Kind, ScanEvent, ScanFolder } from './types.ts';
+
+const KINDS: Kind[] = ['sys', 'docs', 'cache', 'dev', 'media', 'apps'];
 
 /** A clock that only moves when told to. */
 function manualClock() {
@@ -77,6 +79,7 @@ function assertFixture(fixture: ScanFixture) {
 		expect(folder.bytes).toBeGreaterThan(0);
 		expect(folder.from).toBeGreaterThanOrEqual(0);
 		expect(folder.from).toBeLessThan(1);
+		expect(KINDS).toContain(folder.kind);
 	}
 	expect(fixture.paths.length).toBeGreaterThan(0);
 }
@@ -97,6 +100,14 @@ describe('scan fixtures', () => {
 			'/Users/jomalopez/Library/Developer'
 		);
 		expect(end.largest).toHaveLength(6);
+		expect(end.largest.map((f) => f.kind)).toEqual([
+			'dev',
+			'media',
+			'sys',
+			'cache',
+			'dev',
+			'cache'
+		]);
 		expect(end.largest.every((f, i, all) => i === 0 || all[i - 1].bytes >= f.bytes)).toBe(true);
 	});
 });

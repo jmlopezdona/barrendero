@@ -6,17 +6,19 @@ import normal from '../../../fixtures/scan/normal.json' with { type: 'json' };
 import unmounted from '../../../fixtures/scan/unmounted.json' with { type: 'json' };
 import warnings from '../../../fixtures/scan/warnings.json' with { type: 'json' };
 import windows from '../../../fixtures/scan/windows.json' with { type: 'json' };
-import type { ScanEvent, ScanFolder, ScanProgress, StartScanError } from './types.ts';
+import type { Kind, ScanEvent, ScanFolder, ScanProgress, StartScanError } from './types.ts';
 
 /**
- * A folder of the «largest» list: its final size, and when (0–1 of the scan) it starts and stops
- * growing (`to`, 1 by default).
+ * A folder of the «largest» list: its final size, when (0–1 of the scan) it starts and stops
+ * growing (`to`, 1 by default), and its content type (from the rules of D1 of
+ * `add-folder-views`; the mock does not classify).
  */
 export interface FixtureFolder {
 	path: string;
 	bytes: number;
 	from: number;
 	to?: number;
+	kind: Kind;
 }
 
 export interface ScanFixture {
@@ -31,7 +33,11 @@ export interface ScanFixture {
 	unreadable: string[];
 }
 
-export const SCAN_FIXTURES: Record<string, ScanFixture> = { normal, warnings, windows, unmounted };
+/** JSON imports type `kind` as `string`: cast here, checked by `mock-scan.test.ts`. */
+export const SCAN_FIXTURES = { normal, warnings, windows, unmounted } as Record<
+	string,
+	ScanFixture
+>;
 
 /** Rejection of `startScan` in the `error` scenario. */
 export const MOCK_SCAN_ERROR: StartScanError = { code: 'driveUnresponsive' };
@@ -70,7 +76,7 @@ export function progressAt(fixture: ScanFixture, fraction: number, reported = 0)
 			const to = folder.to ?? 1;
 			const grown =
 				to <= folder.from ? 1 : Math.min(Math.max((f - folder.from) / (to - folder.from), 0), 1);
-			return { path: folder.path, bytes: Math.round(folder.bytes * grown) };
+			return { path: folder.path, bytes: Math.round(folder.bytes * grown), kind: folder.kind };
 		})
 		.filter((folder) => folder.bytes > 0)
 		.sort((a, b) => b.bytes - a.bytes)
