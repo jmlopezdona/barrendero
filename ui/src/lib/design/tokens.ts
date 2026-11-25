@@ -247,6 +247,9 @@ export const tokens = {
 		},
 		"spin": {
 			"duration": 1000
+		},
+		"toast": {
+			"duration": 5000
 		}
 	},
 	"stroke": {
@@ -263,7 +266,8 @@ export const tokens = {
 		"12": 12,
 		"14": 14,
 		"18": 18,
-		"22": 22
+		"22": 22,
+		"24": 24
 	},
 	"control": {
 		"check": 18,
@@ -276,6 +280,12 @@ export const tokens = {
 	"bar": {
 		"sm": 10,
 		"md": 14
+	},
+	"tile": {
+		"md": 44
+	},
+	"card": {
+		"drive-min": 340
 	}
 } as const;
 
@@ -369,6 +379,7 @@ export const descriptions: Readonly<Record<string, string>> = {
 	"motion.fast.duration": "Hover y foco",
 	"motion.shimmer.duration": "Brillo de la barra de progreso",
 	"motion.spin.duration": "Giro del indicador de carga de los botones",
+	"motion.toast.duration": "Tiempo visible del aviso de unidad conectada o desconectada",
 	"stroke.1": "Bordes",
 	"stroke.2": "Anillo de foco, borde interior de fichero",
 	"stroke.3": "Bloque seleccionado, separación entre bloques",
@@ -379,12 +390,15 @@ export const descriptions: Readonly<Record<string, string>> = {
 	"icon.14": "Botón de icono, separador de la ruta",
 	"icon.18": "Toast",
 	"icon.22": "Aviso",
+	"icon.24": "Logo de la cabecera",
 	"control.check": "Lado de casillas y radios",
 	"control.chip-remove": "Botón de quitar de un chip",
 	"dialog.sm": "Diálogo de vaciar Papelera",
 	"dialog.md": "Diálogo de confirmar borrado",
 	"bar.sm": "Barra simple de la unidad",
-	"bar.md": "Barra apilada y de progreso"
+	"bar.md": "Barra apilada y de progreso",
+	"tile.md": "Recuadro del icono de la tarjeta de unidad y del logo",
+	"card.drive-min": "Ancho mínimo de la tarjeta de unidad en la rejilla"
 };
 
 /** Duration of size transitions in ms: 0 when the system asks to reduce motion. */

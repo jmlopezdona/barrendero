@@ -1,24 +1,29 @@
 <!--
-  Toast (add-base-components): `success` on the light inverse surface, `error` on the danger
-  surface. Success is announced politely (role="status"), errors as alerts (role="alert"); the
+  Toast (add-base-components): `success` and `info` on the light inverse surface, `error` on the
+  danger surface. Success and info are announced politely (role="status"), errors as alerts (role="alert"); the
   focus never moves. Positioning, queueing and timing belong to the screen that shows it.
 -->
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import type { Component, Snippet } from 'svelte';
 	import Check from '@lucide/svelte/icons/check';
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
+	import Info from '@lucide/svelte/icons/info';
 	import Icon from './Icon.svelte';
 
 	type Props = {
-		variant?: 'success' | 'error';
+		/** `info` (add-drive-listing): neutral notice, e.g. a drive was connected or disconnected. */
+		variant?: 'success' | 'info' | 'error';
 		title: string;
+		/** Replaces the variant's icon (a check, an «i» or an alert). */
+		icon?: Component<{ size?: number; strokeWidth?: number; class?: string }>;
 		/** Secondary line, already formatted. */
 		children?: Snippet;
 		/** Buttons: use tone="inverse" on success and tone="danger" on error. */
 		actions?: Snippet;
 	};
 
-	let { variant = 'success', title, children, actions }: Props = $props();
+	let { variant = 'success', title, icon, children, actions }: Props = $props();
+	const defaultIcon = { success: Check, info: Info, error: CircleAlert };
 </script>
 
 <div
@@ -27,7 +32,7 @@
 	class:with-actions={actions}
 	role={variant === 'error' ? 'alert' : 'status'}
 >
-	<span class="icon"><Icon icon={variant === 'error' ? CircleAlert : Check} size="18" /></span>
+	<span class="icon"><Icon icon={icon ?? defaultIcon[variant]} size="18" /></span>
 	<span class="text">
 		<strong>{title}</strong>
 		{#if children}<span class="detail">{@render children()}</span>{/if}
@@ -66,6 +71,10 @@
 
 	.toast[data-variant='error'] .icon {
 		color: var(--bz-danger);
+	}
+
+	.toast[data-variant='info'] .icon {
+		color: var(--bz-text-inverse-muted);
 	}
 
 	.text {

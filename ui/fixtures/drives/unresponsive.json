@@ -1,0 +1,40 @@
+[
+	{
+		"id": "/",
+		"label": "Macintosh HD",
+		"mountPoint": "/",
+		"kind": "internal",
+		"media": "ssd",
+		"fileSystem": "APFS",
+		"isBoot": true,
+		"space": {
+			"totalBytes": 994700000000,
+			"usedBytes": 782300000000,
+			"availableBytes": 212400000000
+		}
+	},
+	{
+		"id": "/Volumes/Samsung T7",
+		"label": "Samsung T7",
+		"mountPoint": "/Volumes/Samsung T7",
+		"kind": "external",
+		"media": "ssd",
+		"fileSystem": "exFAT",
+		"isBoot": false,
+		"space": {
+			"totalBytes": 1000200000000,
+			"usedBytes": 640500000000,
+			"availableBytes": 359700000000
+		}
+	},
+	{
+		"id": "/Volumes/Backups",
+		"label": "Backups",
+		"mountPoint": "/Volumes/Backups",
+		"kind": "network",
+		"media": "unknown",
+		"fileSystem": "SMB",
+		"isBoot": false,
+		"space": null
+	}
+]

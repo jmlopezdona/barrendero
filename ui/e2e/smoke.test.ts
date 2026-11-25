@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
 
-test('the provisional screen shows the app name and the mock version', async ({ page }) => {
+test('the app opens on the Drives screen with the mock backend', async ({ page }) => {
 	await page.goto('/');
-	await expect(page.getByRole('heading', { name: 'Barrendero' })).toBeVisible();
-	await expect(page.getByTestId('app-info')).toHaveText('v0.0.0-mock · mock/web');
+	await expect(page.getByRole('heading', { name: 'Barrendero', level: 1 })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Unidades', level: 2 })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Analizar Macintosh HD' })).toBeVisible();
 });

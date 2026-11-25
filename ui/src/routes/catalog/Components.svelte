@@ -5,6 +5,7 @@
 -->
 <script lang="ts">
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import HardDrive from '@lucide/svelte/icons/hard-drive';
 	import Lock from '@lucide/svelte/icons/lock';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import X from '@lucide/svelte/icons/x';
@@ -17,9 +18,11 @@
 		Checkbox,
 		Chip,
 		Dialog,
+		DriveCard,
 		IconButton,
 		ProgressBar,
 		RadioGroup,
+		Skeleton,
 		StatTile,
 		Toast,
 		UsageBar
@@ -206,6 +209,9 @@
 					{/snippet}
 				</Toast>
 				<Toast title="Papelera vaciada: 115 GB liberados">Ahora tienes 327 GB libres.</Toast>
+				<Toast variant="info" icon={HardDrive} title="Se ha desconectado «Samsung T7»">
+					Ya no aparece en la lista de unidades.
+				</Toast>
 				<Toast variant="error" title="Borrado parcial: 2 elementos no se pudieron borrar">
 					Se liberaron 96 GB de 108 GB. Hay ficheros en uso.
 					{#snippet actions()}
@@ -225,6 +231,95 @@
 			<div class="row">
 				<Button variant="primary" onclick={() => (confirmOpen = true)}>Confirmar borrado</Button>
 				<Button onclick={() => (emptyOpen = true)}>Vaciar Papelera…</Button>
+			</div>
+		</article>
+		<article class="card wide" data-testid="drive-cards">
+			<h3>DriveCard · Skeleton</h3>
+			<div class="drive-grid">
+				<DriveCard
+					data-testid="drive-unanalysed"
+					name="Samsung T7"
+					subtitle="SSD externo · exFAT"
+					status="Sin analizar"
+					usage={{ total: 1000.2 * GB, used: 640.5 * GB }}
+					percent="64 %"
+					usedOfTotal="641 GB / 1,0 TB"
+					freeLabel="360 GB libres"
+					barLabel="64 % usado: 641 GB de 1,0 TB, 360 GB libres"
+				>
+					{#snippet actions()}
+						<Button
+							variant="primary"
+							aria-label="Analizar Samsung T7"
+							onclick={() => record('Analizar Samsung T7')}
+						>
+							Analizar
+						</Button>
+					{/snippet}
+				</DriveCard>
+				<DriveCard
+					data-testid="drive-analysed"
+					name="Macintosh HD"
+					subtitle="SSD interno · APFS"
+					status="Analizado hace 2 días"
+					usage={{ total: 994.7 * GB, used: 782.3 * GB }}
+					percent="79 %"
+					usedOfTotal="782 GB / 995 GB"
+					freeLabel="212 GB libres"
+					barLabel="79 % usado: 782 GB de 995 GB, 212 GB libres"
+				>
+					{#snippet actions()}
+						<Button variant="primary" onclick={() => record('Analizar Macintosh HD')}>
+							Analizar
+						</Button>
+						<Button onclick={() => record('Ver último análisis')}>Ver último análisis</Button>
+					{/snippet}
+				</DriveCard>
+				<DriveCard
+					data-testid="drive-warning"
+					name="Windows (C:)"
+					subtitle="SSD interno · NTFS"
+					status="Sin analizar"
+					usage={{ total: 476.3 * GB, used: 431.8 * GB }}
+					percent="91 %"
+					usedOfTotal="432 GB / 476 GB"
+					freeLabel="44,5 GB libres"
+					barLabel="91 % usado: 432 GB de 476 GB, 44,5 GB libres"
+					warning
+				>
+					{#snippet actions()}
+						<Button variant="primary" onclick={() => record('Analizar Windows (C:)')}>
+							Analizar
+						</Button>
+					{/snippet}
+				</DriveCard>
+				<DriveCard
+					data-testid="drive-unresponsive"
+					name="Backups"
+					subtitle="Unidad de red · SMB"
+					status="Sin analizar"
+				>
+					{#snippet actions()}
+						<Button variant="primary" disabled>Analizar</Button>
+					{/snippet}
+				</DriveCard>
+				<DriveCard
+					data-testid="drive-long-name"
+					name="Copia de seguridad del proyecto de fotografía de 2024 (disco grande)"
+					subtitle="Disco duro externo · APFS"
+					status="Sin analizar"
+					usage={{ total: 4000 * GB, used: 3700 * GB }}
+					percent="93 %"
+					usedOfTotal="3,7 TB / 4,0 TB"
+					freeLabel="300 GB libres"
+					barLabel="93 % usado: 3,7 TB de 4,0 TB, 300 GB libres"
+					warning
+				/>
+				<Skeleton data-testid="skeleton-card" />
+			</div>
+			<div class="skeleton-rows" data-testid="skeleton-rows">
+				<Skeleton variant="row" />
+				<Skeleton variant="row" />
 			</div>
 		</article>
 	</div>
@@ -349,6 +444,17 @@
 
 	.card.wide {
 		grid-column: 1 / -1;
+	}
+
+	.drive-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(var(--bz-card-drive-min), 1fr));
+		gap: var(--bz-space-16);
+	}
+
+	.skeleton-rows {
+		display: flex;
+		flex-direction: column;
 	}
 
 	h3 {

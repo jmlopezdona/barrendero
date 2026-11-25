@@ -138,8 +138,12 @@ test.describe('bars', () => {
 	});
 
 	test('the simple bar warns above 85 %', async ({ page }) => {
-		const normal = page.getByRole('img', { name: '64 % usado' }).locator('[data-segment]');
-		const warning = page.getByRole('img', { name: '91 % usado' }).locator('[data-segment]');
+		const normal = page
+			.getByRole('img', { name: '64 % usado', exact: true })
+			.locator('[data-segment]');
+		const warning = page
+			.getByRole('img', { name: '91 % usado', exact: true })
+			.locator('[data-segment]');
 		await expect(normal).toHaveCSS('background-color', 'rgb(91, 155, 248)');
 		await expect(warning).toHaveCSS('background-color', 'rgb(240, 138, 60)');
 	});
@@ -186,8 +190,11 @@ test('the permissions banner is a named region with a keyboard action', async ({
 
 test('toasts are announced as status or alert', async ({ page }) => {
 	const toasts = page.getByTestId('toasts');
-	await expect(toasts.getByRole('status')).toHaveCount(2);
+	await expect(toasts.getByRole('status')).toHaveCount(3);
 	await expect(toasts.getByRole('alert')).toHaveText(/Borrado parcial/);
+	// The info variant (add-drive-listing) takes a custom icon in the muted inverse colour.
+	const info = toasts.getByRole('status').filter({ hasText: 'Se ha desconectado' });
+	await expect(info.locator('.icon')).toHaveCSS('color', 'rgb(58, 63, 73)');
 	await expect(
 		toasts.getByRole('status').filter({ hasText: 'Movido a la Papelera' }).getByRole('button')
 	).toHaveText(['Deshacer', 'Vaciar Papelera…']);
@@ -282,5 +289,95 @@ test.describe('visual references', () => {
 		await page.getByRole('button', { name: 'Vaciar Papelera…' }).last().click();
 		await expect(page.getByRole('dialog')).toBeVisible();
 		await expect(page).toHaveScreenshot('dialog-empty-trash.png', { animations: 'disabled' });
+	});
+});
+
+test.describe('DriveCard (add-drive-listing)', () => {
+	const card = (page: Page, id: string) => page.getByTestId(id);
+
+	test('shows name, type, usage, free space and status', async ({ page }) => {
+		const t7 = card(page, 'drive-unanalysed');
+		await expect(t7.getByRole('heading', { name: 'Samsung T7' })).toBeVisible();
+		await expect(t7).toContainText('SSD externo · exFAT');
+		await expect(t7).toContainText('64 %');
+		await expect(t7).toContainText('641 GB / 1,0 TB');
+		await expect(t7).toContainText('360 GB libres');
+		await expect(t7).toContainText('Sin analizar');
+		await expect(t7.getByRole('img')).toHaveAccessibleName(
+			'64 % usado: 641 GB de 1,0 TB, 360 GB libres'
+		);
+		await t7.getByRole('button', { name: 'Analizar Samsung T7' }).click();
+		await expect(lastAction(page)).toHaveText('Analizar Samsung T7');
+	});
+
+	test('the analysed variant has a second action', async ({ page }) => {
+		const hd = card(page, 'drive-analysed');
+		await expect(hd).toContainText('Analizado hace 2 días');
+		await hd.getByRole('button', { name: 'Ver último análisis' }).click();
+		await expect(lastAction(page)).toHaveText('Ver último análisis');
+	});
+
+	test('low space uses the warning colours', async ({ page }) => {
+		const c = card(page, 'drive-warning');
+		const color = (selector: string) =>
+			c.locator(selector).evaluate((el) => getComputedStyle(el).color);
+		const fill = await c
+			.locator('[data-segment="used"]')
+			.evaluate((el) => getComputedStyle(el).backgroundColor);
+		expect(fill).toBe('rgb(240, 138, 60)'); // usage.warning-fill
+		expect(await color('.free')).toBe('rgb(246, 166, 106)'); // usage.warning
+	});
+
+	test('an unresponsive drive shows «No responde» and cannot be analysed', async ({ page }) => {
+		const backups = card(page, 'drive-unresponsive');
+		await expect(backups).toContainText('No responde');
+		await expect(backups).toContainText('Sin datos de espacio');
+		await expect(backups.getByRole('img')).toHaveCount(0);
+		await expect(backups.getByRole('button', { name: 'Analizar' })).toBeDisabled();
+	});
+
+	test('a long name is cut with an ellipsis but stays whole for screen readers', async ({
+		page
+	}) => {
+		const c = card(page, 'drive-long-name');
+		const name = 'Copia de seguridad del proyecto de fotografía de 2024 (disco grande)';
+		const heading = c.getByRole('heading', { name });
+		await expect(heading).toBeVisible();
+		await expect(c).toHaveAccessibleName(name);
+		const fits = await heading.evaluate((el) => el.scrollWidth <= el.clientWidth);
+		expect(fits).toBe(false);
+		const overflow = await c.evaluate((el) => el.scrollWidth <= el.clientWidth);
+		expect(overflow).toBe(true);
+		expect(await heading.evaluate((el) => getComputedStyle(el).textOverflow)).toBe('ellipsis');
+	});
+});
+
+test.describe('Skeleton (add-drive-listing)', () => {
+	test('is hidden from screen readers', async ({ page }) => {
+		const skeleton = page.getByTestId('skeleton-card');
+		await expect(skeleton).toBeVisible();
+		await expect(skeleton).toHaveAttribute('aria-hidden', 'true');
+		const snapshot = await page.getByTestId('drive-cards').ariaSnapshot();
+		expect(snapshot).not.toContain('skeleton');
+	});
+
+	test('shines, and stops with reduced motion', async ({ page }) => {
+		const block = page.getByTestId('skeleton-card').locator('.block').first();
+		expect(await block.evaluate((el) => getComputedStyle(el).animationName)).not.toBe('none');
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		expect(await block.evaluate((el) => getComputedStyle(el).animationName)).toBe('none');
+		expect(await block.evaluate((el) => getComputedStyle(el).backgroundImage)).toBe('none');
+	});
+
+	test('has card and row variants', async ({ page }) => {
+		await expect(page.getByTestId('skeleton-rows').locator('[data-variant="row"]')).toHaveCount(2);
+		await expect(page.getByTestId('skeleton-card')).toHaveAttribute('data-variant', 'card');
+	});
+});
+
+test('drive cards and skeletons match the visual reference', async ({ page }) => {
+	await page.evaluate(() => document.fonts.ready);
+	await expect(page.getByTestId('drive-cards')).toHaveScreenshot('drive-cards.png', {
+		animations: 'disabled'
 	});
 });

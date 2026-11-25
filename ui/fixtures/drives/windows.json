@@ -1,0 +1,44 @@
+[
+	{
+		"id": "C:\\",
+		"label": "Windows",
+		"mountPoint": "C:\\",
+		"kind": "internal",
+		"media": "ssd",
+		"fileSystem": "NTFS",
+		"isBoot": true,
+		"space": {
+			"totalBytes": 476300000000,
+			"usedBytes": 431800000000,
+			"availableBytes": 44500000000
+		}
+	},
+	{
+		"id": "D:\\",
+		"label": "Datos",
+		"mountPoint": "D:\\",
+		"kind": "internal",
+		"media": "hdd",
+		"fileSystem": "NTFS",
+		"isBoot": false,
+		"space": {
+			"totalBytes": 1863000000000,
+			"usedBytes": 1104000000000,
+			"availableBytes": 759000000000
+		}
+	},
+	{
+		"id": "E:\\",
+		"label": "USB",
+		"mountPoint": "E:\\",
+		"kind": "removable",
+		"media": "unknown",
+		"fileSystem": "FAT32",
+		"isBoot": false,
+		"space": {
+			"totalBytes": 57600000000,
+			"usedBytes": 12100000000,
+			"availableBytes": 45500000000
+		}
+	}
+]

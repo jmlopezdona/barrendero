@@ -1,0 +1,58 @@
+[
+	{
+		"id": "/",
+		"label": "Macintosh HD",
+		"mountPoint": "/",
+		"kind": "internal",
+		"media": "ssd",
+		"fileSystem": "APFS",
+		"isBoot": true,
+		"space": {
+			"totalBytes": 994700000000,
+			"usedBytes": 782300000000,
+			"availableBytes": 212400000000
+		}
+	},
+	{
+		"id": "/Volumes/Copia de seguridad del proyecto de fotografía de 2024 (disco grande)",
+		"label": "Copia de seguridad del proyecto de fotografía de 2024 (disco grande)",
+		"mountPoint": "/Volumes/Copia de seguridad del proyecto de fotografía de 2024 (disco grande)",
+		"kind": "external",
+		"media": "hdd",
+		"fileSystem": "APFS",
+		"isBoot": false,
+		"space": {
+			"totalBytes": 4000000000000,
+			"usedBytes": 3700000000000,
+			"availableBytes": 300000000000
+		}
+	},
+	{
+		"id": "/Volumes/Ñandú · Música",
+		"label": "Ñandú · Música",
+		"mountPoint": "/Volumes/Ñandú · Música",
+		"kind": "removable",
+		"media": "unknown",
+		"fileSystem": "FAT",
+		"isBoot": false,
+		"space": {
+			"totalBytes": 512000000,
+			"usedBytes": 100000000,
+			"availableBytes": 412000000
+		}
+	},
+	{
+		"id": "G:\\",
+		"label": null,
+		"mountPoint": "G:\\",
+		"kind": "internal",
+		"media": "unknown",
+		"fileSystem": "NTFS",
+		"isBoot": false,
+		"space": {
+			"totalBytes": 500000000000,
+			"usedBytes": 100000000000,
+			"availableBytes": 400000000000
+		}
+	}
+]

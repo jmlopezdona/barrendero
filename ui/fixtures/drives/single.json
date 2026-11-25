@@ -1,0 +1,16 @@
+[
+	{
+		"id": "/",
+		"label": "Macintosh HD",
+		"mountPoint": "/",
+		"kind": "internal",
+		"media": "ssd",
+		"fileSystem": "APFS",
+		"isBoot": true,
+		"space": {
+			"totalBytes": 994700000000,
+			"usedBytes": 782300000000,
+			"availableBytes": 212400000000
+		}
+	}
+]
