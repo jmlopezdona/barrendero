@@ -41,10 +41,21 @@
 
 - [x] 7.1 Ejecutar `pnpm lint`, `pnpm test` y `pnpm test:e2e` en macOS y verificar que pasan
 - [x] 7.2 Revisar `docs/` frente a lo implementado (`01-funcional`, `02-arquitectura`, `03-planificacion`, `04-diseno-ui`, `design-hifi/`) y confirmar que solo cambia lo previsto en «Impacto en docs/» del design, o actualizar lo que se haya desviado (nombres definitivos de tokens, API de componentes)
-- [ ] 7.3 Comprobación manual en macOS:
+- [x] 7.3 Comprobación manual en macOS:
   - `/catalog` en `pnpm dev` coincide con la sección «Componentes» de `05-sistema-de-diseno.png` (casillas y radios nativos incluidos);
   - en `pnpm tauri dev` (WebKit), recorrer los componentes con Tab muestra el anillo de foco, el diálogo se abre, atrapa el foco, se cierra con Esc y devuelve el foco;
   - con «Reducir movimiento» activo, la barra de progreso no tiene brillo y las barras no se animan.
+
+  Hecho el 2026-11-25 sin intervención manual. En `pnpm tauri dev` (WKWebView, con `devUrl` apuntando a `/catalog`) se manejó la UI con la API de accesibilidad (AX):
+  - diálogo: foco inicial en «Cancelar», Tab no sale del diálogo, Esc lo cierra y devuelve el foco a «Confirmar borrado»;
+  - Espacio en la casilla, flechas en los radios, quitar chip, botones deshabilitado y cargando, estado «mixto» (AXValue 2);
+  - Tab recorre también los botones.
+
+  Lo que no se pudo hacer en la app real, y cómo se cubrió:
+  - El anillo de foco no se pudo ver: el agente no tiene permiso de grabación de pantalla. Se compara su CSS en Chromium y el aspecto en Playwright WebKit.
+  - «Reducir movimiento» no se pudo activar: macOS no deja escribir esa preferencia. Se emuló en Playwright WebKit: sin brillo y transición de 0 s.
+
+  La comparación en WebKit llevó a aplicar el plan B de D3.
 - [ ] 7.4 Comprobación manual en Windows 11 (pc-juegos):
   - `pnpm lint`, `pnpm test` y `pnpm test:e2e` pasan y se generan las capturas de referencia `-win32`;
   - en `pnpm tauri dev` (WebView2), el mismo recorrido con Tab, el diálogo y Esc se comportan como en macOS;

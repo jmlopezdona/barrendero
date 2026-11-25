@@ -50,14 +50,14 @@ Se añaden a `tokens.json` (luego `pnpm tokens`, aparecen en `/catalog`, y `docs
 
 Los nombres son provisionales hasta implementar; los definitivos se reflejan en §2.4. Los tokens de tamaño se exportan sin el prefijo `size` (`--bz-icon-14`, `--bz-control-check`, `--bz-dialog-md`, `--bz-bar-sm`) y se muestran en `/catalog` en «Tamaños de componentes». Par de contraste nuevo en `contrast.test.ts`: `text.inverse-muted` sobre `bg.inverse` (los de badges y `accent.text` sobre `accent.chip` ya existían).
 
-### D3 · Casillas y radios nativos con `accent-color`
+### D3 · Casillas y radios nativos (`accent-color` → dibujados con `appearance: none`)
 
 `Checkbox` envuelve un `<input type="checkbox">` real dentro de su `<label>`, con `accent-color: var(--bz-accent)` y el tamaño `size.control.check`. `indeterminate` se fija como propiedad del DOM con un `$effect`, así que el navegador anuncia «mixta». `RadioGroup` usa `<fieldset>` + `<legend>` (o `aria-label`) con `<input type="radio">` nativos y la opción de peligro usa `accent-color: var(--bz-danger)`.
 
 - **Por qué**: es lo que hace el canvas, y el teclado (Espacio, flechas dentro del grupo) y la accesibilidad vienen del navegador en WebKit y WebView2.
 - **Riesgo**: el aspecto de un control nativo con `accent-color` difiere un poco entre WebKit y Chromium (ver riesgos). Si la diferencia en macOS no es aceptable frente a la captura, se pasa a un control dibujado con `appearance: none` y los mismos tokens, manteniendo el `<input>` nativo.
 - **Alternativa descartada**: `role="checkbox"` sobre un `<div>`. Obliga a reimplementar teclado y formularios.
-- **Desviación aceptada al implementar**: con `color-scheme: dark` (0.2, siempre activo), el webview pinta la casilla y el radio sin marcar con su variante oscura, no en blanco como en `05-sistema-de-diseno.png`, que se pintó sin `color-scheme`. Lo marcado (relleno `accent`, check oscuro) coincide. Se mantiene la variante oscura porque es la coherente con el tema y con los controles nativos que fija la spec «Tema oscuro siempre activo». El canvas se actualizó en consecuencia (versión 10: `color-scheme:dark` en `DesignSystem`, `Explorer` y `Sugerencias`, ver D9).
+- **Resultado al implementar: se aplicó el plan B.** En WebKit (Playwright WebKit sobre macOS), `accent-color` sale teñido: casilla marcada en dorado apagado con check blanco y radio distinto, lejos de `#F5B544` con check oscuro. Casilla y radio se dibujan con `appearance: none` y tokens, sobre el `<input>` nativo, que conserva teclado, formularios y el estado «mixto». Sin marcar: `bg.raised` con borde `border.hover`; marcada o indeterminada: `accent` con check o guion en `text.inverse`; radio marcado: anillo y punto en `accent` (o `danger`); deshabilitada: `bg.surface` con borde `border.default`. Se ve igual en WebKit y en Chromium/WebView2. El canvas se actualizó a `color-scheme: dark` (versión 10, D9) para que el estado sin marcar también sea oscuro.
 
 ### D4 · Barras: lógica pura + CSS
 
@@ -109,7 +109,7 @@ La UI debe coincidir con `05-sistema-de-diseno.png` (componentes) y con el diál
 **Resultado de la implementación** (comparado con `05-sistema-de-diseno.png`, `03.3-confirmar.png` y `03.5-vaciar-papelera.png`):
 
 - Iconos con trazo 2 en todos los casos (el canvas usa 2,2–2,6 en algunas cruces, el check y el candado): la diferencia no se aprecia a tamaño real, así que no se añade `stroke.icon-bold`.
-- Casillas y radios sin marcar en su variante oscura nativa (ver D3), no en blanco como en las capturas. Con el permiso del usuario se actualizó el canvas (versión 10): `body{…;color-scheme:dark}` en `DesignSystem.dc.html`, `Explorer.dc.html` y `Sugerencias.dc.html`, copiados también a `docs/design-hifi/sources/`. Afecta a todas las capturas con casillas o radios (`03-explorador.png`, `03.1`–`03.8`, `04-sugerencias-*.png` y `05-sistema-de-diseno.png`), que hay que reexportar desde el editor del canvas.
+- Casillas y radios dibujados con tokens (D3, plan B); sin marcar se ven oscuros, no blancos como en las capturas antiguas. Con el permiso del usuario se actualizó el canvas (versión 10): `body{…;color-scheme:dark}` en `DesignSystem.dc.html`, `Explorer.dc.html` y `Sugerencias.dc.html`, copiados también a `docs/design-hifi/sources/`. Afecta a todas las capturas con casillas o radios (`03-explorador.png`, `03.1`–`03.8`, `04-sugerencias-*.png` y `05-sistema-de-diseno.png`), que hay que reexportar desde el editor del canvas.
 - Hover de los botones: el canvas no lo define; se usan `accent.hover`, `border.hover`, `bg.row-hover` y `brightness(1.12)` (como los segmentos del icicle). Documentado en `docs/04-diseno-ui.md` §2.6.
 - Tokens añadidos al implementar, además de los de D2: `icon.11` (candado de la badge), `space.26` (relleno del diálogo) y `motion.spin` (indicador de carga del botón, que el canvas no tiene).
 

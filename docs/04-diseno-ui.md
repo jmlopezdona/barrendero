@@ -148,7 +148,7 @@ Los componentes base viven en `ui/src/lib/components/` (se importan desde `#lib/
 |---|---|---|---|
 | `Button` | primary, secondary, ghost, danger · `tone` según la superficie (accent, danger, inverse) · `size` default / dense · hover, focus, disabled, loading (`aria-busy`, mantiene el ancho) | Todas | ✅ 0.3 |
 | `IconButton` | ghost, outline · `label` obligatoria (es el `aria-label`) | Explorador, toast | ✅ 0.3 |
-| `Checkbox`, `RadioGroup` | casilla nativa con `accent-color`: normal, marcada, indeterminada, deshabilitada · grupo nativo con flechas, opción `danger`, apariencia `plain` o `card` (diálogo de borrado) | Explorador, Sugerencias, diálogo | ✅ 0.3 |
+| `Checkbox`, `RadioGroup` | `<input>` nativo dibujado con tokens: normal, marcada, indeterminada, deshabilitada · grupo nativo con flechas, opción `danger`, apariencia `plain` o `card` (diálogo de borrado) | Explorador, Sugerencias, diálogo | ✅ 0.3 |
 | `UsageBar` | simple (unidad, aviso > 85 % con `usage.warning-fill`) · apilada usado / en Papelera / marcado / libre · `role="img"` con resumen | Unidades, Explorador | ✅ 0.3 |
 | `ProgressBar` | determinada con brillo animado (`motion.shimmer`), sin brillo con «reducir movimiento» | Analizando | ✅ 0.3 |
 | `Badge` | seguro, revisar, neutral (protegida, fichero) · pequeña (IA) · icono opcional | Sugerencias, Explorador | ✅ 0.3 |
@@ -172,7 +172,7 @@ Los componentes base viven en `ui/src/lib/components/` (se importan desde `#lib/
 
 Notas de implementación:
 
-- Las casillas y los radios son controles nativos. Con `color-scheme: dark` (siempre activo) se pintan en su variante oscura cuando no están marcados; lo marcado se pinta con `accent` (o `danger`). El canvas usa también `color-scheme: dark` desde su versión 10.
+- Las casillas y los radios son `<input>` nativos (teclado, formularios y estado «mixto» del webview) dibujados con `appearance: none` y tokens, porque WebKit tiñe `accent-color` y no coincidía con el diseño. Sin marcar: `bg.raised` con borde `border.hover`; marcada o indeterminada: `accent` con check o guion en `text.inverse`; radio marcado: anillo y punto en `accent` (o `danger`). El canvas usa `color-scheme: dark` desde su versión 10.
 - Hover de los botones (el canvas no lo define): principal → `accent.hover`; secundario → `border.hover`; fantasma → `bg.row-hover`; peligro → `brightness(1.12)`, como los segmentos del icicle.
 
 ### 2.7 Accesibilidad

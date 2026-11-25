@@ -1,6 +1,6 @@
 <!--
   Group of exclusive options (add-base-components, D3): a fieldset with native radios, so the
-  arrow keys move the selection. An option with `variant: 'danger'` is drawn with `danger`
+  arrow keys move the selection; drawn with `appearance: none` and tokens, like Checkbox. An option with `variant: 'danger'` is drawn with `danger`
   (e.g. «Eliminar definitivamente»).
 -->
 <script lang="ts" generics="T extends string">
@@ -128,16 +128,33 @@
 	}
 
 	input {
+		--mark: var(--bz-accent);
 		flex: none;
 		width: var(--bz-control-check);
 		height: var(--bz-control-check);
 		margin: 0;
-		accent-color: var(--bz-accent);
+		appearance: none;
+		border: var(--bz-stroke-1) solid var(--bz-border-hover);
+		border-radius: var(--bz-radius-full);
+		background: var(--bz-bg-raised);
 		cursor: inherit;
+		transition-property: background-color, border-color;
+		transition-duration: var(--bz-motion-fast-duration);
 	}
 
 	.option[data-variant='danger'] input {
-		accent-color: var(--bz-danger);
+		--mark: var(--bz-danger);
+	}
+
+	/* Checked: a ring and a centred dot in the mark colour. */
+	input:checked {
+		border: var(--bz-stroke-2) solid var(--mark);
+		background: radial-gradient(circle, var(--mark) 0 40%, transparent 45%);
+	}
+
+	input:disabled {
+		border-color: var(--bz-border);
+		background: var(--bz-bg-surface);
 	}
 
 	/* Card appearance: the checked option takes the accent (or danger) border. */
