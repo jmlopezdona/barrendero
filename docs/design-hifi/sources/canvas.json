@@ -509,6 +509,96 @@
       "expand": "fill",
       "is_interactive": true,
       "page": "estados"
+    },
+    "ExplorerCarritoVacio.dc.html": {
+      "x": 0,
+      "y": 18880,
+      "w": 1440,
+      "h": 1060,
+      "title": "3.33 · Explorador en 2.2 sin marcadas: barra «Para borrar» vacía con la ayuda, casillas de las protegidas deshabilitadas",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "estados"
+    },
+    "ExplorerCarrito.dc.html": {
+      "x": 1520,
+      "y": 18880,
+      "w": 1440,
+      "h": 1060,
+      "title": "3.34 · Carpetas marcadas en 2.2: rayado, tachado, barra de la unidad y barra «Para borrar»",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "estados"
+    },
+    "ExplorerCarritoMenu.dc.html": {
+      "x": 0,
+      "y": 20060,
+      "w": 1440,
+      "h": 1060,
+      "title": "3.35 · Menú de un bloque con «Marcar para borrar»",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "estados"
+    },
+    "ExplorerCarritoProtegida.dc.html": {
+      "x": 1520,
+      "y": 20060,
+      "w": 1440,
+      "h": 1060,
+      "title": "3.36 · Menú de una protegida: «Marcar para borrar» deshabilitado con el motivo",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "estados"
+    },
+    "ExplorerCarritoDentro.dc.html": {
+      "x": 0,
+      "y": 21240,
+      "w": 1440,
+      "h": 1060,
+      "title": "3.37 · Dentro de una carpeta marcada",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "estados"
+    },
+    "ExplorerCarritoWindows.dc.html": {
+      "x": 1520,
+      "y": 21240,
+      "w": 1440,
+      "h": 1060,
+      "title": "3.38 · Windows 11 en 2.2",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "estados"
+    },
+    "ExplorerCarritoMenuFila.dc.html": {
+      "x": 0,
+      "y": 22420,
+      "w": 1440,
+      "h": 1060,
+      "title": "3.39 · Windows 11: menú de una fila protegida abierto con el teclado",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "estados"
+    },
+    "ExplorerCarritoMuchas.dc.html": {
+      "x": 1520,
+      "y": 22420,
+      "w": 1440,
+      "h": 1060,
+      "title": "3.40 · 17 marcadas: chips en una línea y «+12»",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "estados"
+    },
+    "ExplorerCarritoAbierta.dc.html": {
+      "x": 0,
+      "y": 23600,
+      "w": 1440,
+      "h": 1060,
+      "title": "3.41 · 17 marcadas: barra desplegada con «Ver menos»",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "estados"
     }
   },
   "order": [
@@ -559,7 +649,16 @@
     "ExplorerProtegida.dc.html",
     "ExplorerPersonal.dc.html",
     "ExplorerWindows21.dc.html",
-    "ExplorerPersonalWindows.dc.html"
+    "ExplorerPersonalWindows.dc.html",
+    "ExplorerCarritoVacio.dc.html",
+    "ExplorerCarrito.dc.html",
+    "ExplorerCarritoMenu.dc.html",
+    "ExplorerCarritoProtegida.dc.html",
+    "ExplorerCarritoDentro.dc.html",
+    "ExplorerCarritoWindows.dc.html",
+    "ExplorerCarritoMenuFila.dc.html",
+    "ExplorerCarritoMuchas.dc.html",
+    "ExplorerCarritoAbierta.dc.html"
   ],
   "notes": {
     "flow": {
@@ -573,7 +672,7 @@
     "estados": {
       "x": 0,
       "y": -300,
-      "text": "Explorador — estados (3.1–3.8: borrado, hito 2 · 3.9–3.18: Explorador de 1.4b · 3.19–3.27: panel y menú de 1.5 · 3.28–3.32: rutas protegidas de 2.1)",
+      "text": "Explorador — estados (3.1–3.8: borrado, hito 2 · 3.9–3.18: Explorador de 1.4b · 3.19–3.27: panel y menú de 1.5 · 3.28–3.32: rutas protegidas de 2.1 · 3.33–3.41: marcar para borrar de 2.2)",
       "kind": "title1",
       "maxW": 2960,
       "page": "estados"

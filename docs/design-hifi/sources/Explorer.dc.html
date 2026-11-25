@@ -106,7 +106,7 @@ a{color:#F5B544}a:hover{color:#FFD27A}
         <span style="font-size: 14px; color: #9AA0A6;">libres de {{totalLabel}}</span>
       </div>
       <sc-if value="{{hasMarked}}" hint-placeholder-val="{{ false }}">
-        <span style="font-size: 14px; color: #F5B544; font-weight: 500;">→ hasta {{freeAfterLabel}} libres al borrar lo marcado y vaciar la {{P.trash}}</span>
+        <span style="font-size: 14px; color: #F5B544; font-weight: 500;">→ hasta {{freeAfterLabel}} libres al borrar lo marcado{{freeAfterTrash}}</span>
       </sc-if>
     </div>
     <div role="img" aria-label="{{barAria}}" style="height: 14px; border-radius: 8px; background: #262A31; overflow: hidden; display: flex;">
@@ -119,6 +119,8 @@ a{color:#F5B544}a:hover{color:#FFD27A}
         <span style="display: flex; align-items: center; gap: 6px;"><span style="width: 10px; height: 10px; border-radius: 3px; background: #5B9BF8;"></span>En uso {{usedLabel}}</span>
         <sc-if value="{{full}}" hint-placeholder-val="{{ true }}">
         <span style="display: flex; align-items: center; gap: 6px;"><span style="width: 10px; height: 10px; border-radius: 3px; background: repeating-linear-gradient(135deg, #6B717A 0 2px, #4A4F59 2px 4px);"></span>En {{P.trash}} {{trashLabel}}</span>
+        </sc-if>
+        <sc-if value="{{cartOn}}" hint-placeholder-val="{{ true }}">
         <span style="display: flex; align-items: center; gap: 6px;"><span style="width: 10px; height: 10px; border-radius: 3px; background: #F5B544;"></span>Marcado {{markedLabel}}</span>
         </sc-if>
         <span style="display: flex; align-items: center; gap: 6px;"><span style="width: 10px; height: 10px; border-radius: 3px; background: #262A31; border: 1px solid #4A4F59; box-sizing: border-box;"></span>Libre {{freeLabel}}</span>
@@ -229,8 +231,11 @@ a{color:#F5B544}a:hover{color:#FFD27A}
           <sc-for list="{{items}}" as="it" hint-placeholder-count="6">
             <li class="bz-row" role="option" aria-selected="{{it.selected}}" onClick="{{it.select}}" onContextMenu="{{it.menu}}" style="display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 10px; border-radius: 8px; min-height: 44px; flex: 0 0 auto; background: {{it.bg}}; box-shadow: {{it.ring}}; cursor: pointer;">
               <span style="display: flex; align-items: center; gap: 10px; flex: 1 1 auto; min-width: 0; cursor: pointer;">
-                <sc-if value="{{full}}" hint-placeholder-val="{{ true }}">
+                <sc-if value="{{it.hasBox}}" hint-placeholder-val="{{ true }}">
                 <input type="checkbox" checked="{{it.checked}}" disabled="{{it.disabled}}" onChange="{{it.toggle}}" onClick="{{it.stop}}" aria-label="{{it.cbAria}}" style="width: 18px; height: 18px; accent-color: #F5B544; flex: 0 0 auto;">
+                </sc-if>
+                <sc-if value="{{it.noBox}}" hint-placeholder-val="{{ false }}">
+                <span aria-hidden="true" style="width: 18px; height: 18px; margin: 3px 3px 3px 4px; flex: 0 0 auto;"></span>
                 </sc-if>
                 <span style="display: flex; flex-direction: column; gap: 4px; flex: 1 1 auto; min-width: 0;">
                   <span style="display: flex; justify-content: space-between; gap: 8px; font-size: 14px;">
@@ -273,36 +278,42 @@ a{color:#F5B544}a:hover{color:#FFD27A}
       </div>
       </sc-if>
 
-      <sc-if value="{{full}}" hint-placeholder-val="{{ true }}">
-      <div style="display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 14px; background: #1E1A12; border: 1px solid #4A3B1C;">
-        <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px;">
-          <h3 style="margin: 0; font-size: 15px; font-weight: 600; color: #F7E3B8;">Para borrar</h3>
-          <span style="font-size: 20px; font-weight: 700; font-family: 'JetBrains Mono', monospace; color: #F5B544;">{{markedLabel}}</span>
-        </div>
-        <sc-if value="{{hasMarked}}" hint-placeholder-val="{{ false }}">
-          <ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px;">
-            <sc-for list="{{cart}}" as="m" hint-placeholder-count="2">
-              <li style="display: flex; align-items: center; gap: 4px; padding: 0 4px 0 10px; border-radius: 999px; background: #2E2615; font-size: 13px; color: #F7E3B8; min-height: 32px;">
-                {{m.name}} · {{m.size}}
-                <button type="button" onClick="{{m.remove}}" aria-label="{{m.removeAria}}" style="width: 28px; height: 28px; border: none; border-radius: 999px; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center;">
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#C9BFA8" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>
-                </button>
-              </li>
-            </sc-for>
-          </ul>
-        </sc-if>
-        <sc-if value="{{noMarked}}" hint-placeholder-val="{{ true }}">
-          <p style="margin: 0; font-size: 13px; color: #C9BFA8; line-height: 1.45;">Marca carpetas o ficheros grandes (lista, clic derecho o Espacio) para ver cuánto espacio recuperarías antes de borrar nada.</p>
-        </sc-if>
-        <button type="button" onClick="{{openConfirm}}" disabled="{{noMarked}}" style="min-height: 44px; border-radius: 10px; border: none; background: {{cta.bg}}; color: {{cta.color}}; font: 600 14px Inter, sans-serif; cursor: {{cta.cursor}};">Revisar y borrar…</button>
-      </div>
-      </sc-if>
     </aside>
   </div>
+
+  <sc-if value="{{cartOn}}" hint-placeholder-val="{{ true }}">
+  <section aria-label="Para borrar" style="position: absolute; left: 32px; right: 32px; bottom: 24px; z-index: 9; display: flex; align-items: {{bar.align}}; gap: 16px; padding: 12px 12px 12px 20px; border-radius: 14px; background: #1E1A12; border: 1px solid #4A3B1C;">
+    <div style="display: flex; align-items: baseline; gap: 10px; flex: 0 0 auto; min-height: 44px; align-self: {{bar.align}};">
+      <h2 style="margin: 0; align-self: center; font-size: 15px; font-weight: 600; color: #F7E3B8;">Para borrar</h2>
+      <span style="align-self: center; font-size: 20px; font-weight: 700; font-family: 'JetBrains Mono', monospace; color: #F5B544;">{{markedLabel}}</span>
+    </div>
+    <sc-if value="{{noMarked}}" hint-placeholder-val="{{ false }}">
+      <p style="flex: 1 1 auto; min-width: 0; margin: 0; font-size: 13px; line-height: 1.5; color: #C9BFA8;">Marca carpetas o ficheros grandes (casilla, clic derecho o Espacio) para ver cuánto espacio recuperarías antes de borrar nada.</p>
+    </sc-if>
+    <sc-if value="{{hasMarked}}" hint-placeholder-val="{{ true }}">
+    <ul aria-label="Marcadas para borrar" style="flex: 1 1 auto; min-width: 0; margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: {{bar.wrap}}; align-items: center; align-content: flex-start; gap: 6px; overflow: {{bar.overflow}}; max-height: {{bar.max}};">
+      <sc-for list="{{bar.chips}}" as="m" hint-placeholder-count="2">
+        <li style="display: flex; align-items: center; gap: 4px; padding: 0 4px 0 10px; border-radius: 999px; background: #2E2615; font-size: 13px; color: #F7E3B8; min-height: 32px; max-width: 280px; flex: 0 0 auto;">
+          <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="{{m.name}}">{{m.name}} · {{m.size}}</span>
+          <button type="button" onClick="{{m.remove}}" aria-label="{{m.removeAria}}" style="width: 28px; height: 28px; flex: 0 0 auto; border: none; border-radius: 999px; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center;">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#C9BFA8" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>
+          </button>
+        </li>
+      </sc-for>
+      <sc-if value="{{bar.more}}" hint-placeholder-val="{{ false }}">
+        <li style="display: flex; flex: 0 0 auto;">
+          <button type="button" onClick="{{bar.toggle}}" aria-expanded="{{bar.expanded}}" aria-label="{{bar.moreAria}}" style="min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid #4A3B1C; background: transparent; color: #F7E3B8; font: 600 13px Inter, sans-serif; cursor: pointer;">{{bar.moreLabel}}</button>
+        </li>
+      </sc-if>
+    </ul>
+    </sc-if>
+    <button type="button" onClick="{{openConfirm}}" disabled="{{ctaDisabled}}" style="flex: 0 0 auto; align-self: {{bar.align}}; min-height: 44px; padding: 0 20px; border-radius: 10px; border: none; background: {{cta.bg}}; color: {{cta.color}}; font: 600 14px Inter, sans-serif; cursor: {{cta.cursor}};">Revisar y borrar…</button>
+  </section>
+  </sc-if>
   </sc-if>
 
   <sc-if value="{{toast.show}}" hint-placeholder-val="{{ false }}">
-    <div role="status" style="position: absolute; left: 32px; bottom: 24px; display: flex; align-items: center; gap: 14px; padding: 12px 12px 12px 18px; border-radius: 12px; background: #E8EAED; color: #111317; box-shadow: 0 12px 32px rgba(0,0,0,.45); font-size: 14px; max-width: calc(100% - 64px); flex-wrap: wrap; z-index: 10;">
+    <div role="status" style="position: absolute; left: 32px; bottom: {{toastBottom}}px; display: flex; align-items: center; gap: 14px; padding: 12px 12px 12px 18px; border-radius: 12px; background: #E8EAED; color: #111317; box-shadow: 0 12px 32px rgba(0,0,0,.45); font-size: 14px; max-width: calc(100% - 64px); flex-wrap: wrap; z-index: 10;">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1F7A55" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg>
       <span style="display: flex; flex-direction: column; gap: 2px;"><strong>{{toast.title}}</strong><span style="font-size: 13px; color: #3A3F49;">{{toast.sub}}</span></span>
       <sc-if value="{{toast.canUndo}}" hint-placeholder-val="{{ true }}">
@@ -318,7 +329,7 @@ a{color:#F5B544}a:hover{color:#FFD27A}
   </sc-if>
 
   <sc-if value="{{toastError.show}}" hint-placeholder-val="{{ false }}">
-    <div role="alert" style="position: absolute; left: 32px; bottom: 24px; display: flex; align-items: center; gap: 14px; padding: 12px 12px 12px 18px; border-radius: 12px; background: #3A1D1B; border: 1px solid #6B2F2A; color: #FBD5D1; box-shadow: 0 12px 32px rgba(0,0,0,.45); font-size: 14px; max-width: calc(100% - 64px); flex-wrap: wrap; z-index: 10;">
+    <div role="alert" style="position: absolute; left: 32px; bottom: {{toastBottom}}px; display: flex; align-items: center; gap: 14px; padding: 12px 12px 12px 18px; border-radius: 12px; background: #3A1D1B; border: 1px solid #6B2F2A; color: #FBD5D1; box-shadow: 0 12px 32px rgba(0,0,0,.45); font-size: 14px; max-width: calc(100% - 64px); flex-wrap: wrap; z-index: 10;">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F07167" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v6"></path><path d="M12 16h.01"></path></svg>
       <span style="display: flex; flex-direction: column; gap: 2px;"><strong>{{toastError.title}}</strong><span style="font-size: 13px; color: #E3A9A2;">{{toastError.sub}}</span></span>
       <button type="button" onClick="{{closeToast}}" aria-label="Cerrar aviso" style="width: 36px; height: 36px; border: none; border-radius: 8px; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center;">
@@ -335,7 +346,7 @@ a{color:#F5B544}a:hover{color:#FFD27A}
         <span style="font-size: 12px; font-family: 'JetBrains Mono', monospace; color: #9AA0A6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{menu.path}}</span>
       </div>
       <div role="separator" style="height: 1px; background: #3A3F49; margin: 0 4px 4px;"></div>
-      <sc-if value="{{full}}" hint-placeholder-val="{{ true }}">
+      <sc-if value="{{cartOn}}" hint-placeholder-val="{{ true }}">
       <button type="button" role="menuitem" class="bz-mi" onClick="{{menu.mark}}" disabled="{{menu.markDisabled}}" style="min-height: 40px; padding: 0 10px; display: flex; align-items: center; gap: 10px; border: none; border-radius: 8px; background: transparent; color: {{menu.markColor}}; font: 500 14px Inter, sans-serif; text-align: left; cursor: pointer;">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"></rect><path d="m8 12 3 3 5-6"></path></svg>
         <span style="flex: 1 1 auto;">{{menu.markLabel}}</span>
@@ -427,7 +438,7 @@ a{color:#F5B544}a:hover{color:#FFD27A}
   </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"platform":{"editor":"enum","options":["macOS","Windows"],"default":"macOS","section":"Vista"},"scenario":{"editor":"enum","options":["inicial","marcadas","menu","confirmar","papelera","vaciar","definitivo","ficheros","nombres","profundo","un-hijo","miles","tooltip","cargando","parcial","sin-analisis","menu-fila","miles-fila","copiada","ya-no-esta","vacia","protegida","personal"],"default":"inicial","section":"Vista"},"alcance":{"editor":"enum","options":["completo","1.4b","1.5","2.1"],"default":"completo","section":"Vista"},"depth":{"editor":"range","min":2,"max":5,"step":1,"default":4,"section":"Icicle"},"ai":{"editor":"boolean","default":false,"section":"Vista"},"$preview":{"width":1440,"height":1060}}'>
+<script type="text/x-dc" data-dc-script data-props='{"platform":{"editor":"enum","options":["macOS","Windows"],"default":"macOS","section":"Vista"},"scenario":{"editor":"enum","options":["inicial","marcadas","menu","confirmar","papelera","vaciar","definitivo","ficheros","nombres","profundo","un-hijo","miles","tooltip","cargando","parcial","sin-analisis","menu-fila","miles-fila","copiada","ya-no-esta","vacia","protegida","personal","menu-protegida","dentro","muchas","muchas-abierta"],"default":"inicial","section":"Vista"},"alcance":{"editor":"enum","options":["completo","1.4b","1.5","2.1","2.2"],"default":"completo","section":"Vista"},"depth":{"editor":"range","min":2,"max":5,"step":1,"default":4,"section":"Icicle"},"ai":{"editor":"boolean","default":false,"section":"Vista"},"$preview":{"width":1440,"height":1060}}'>
 class Component extends DCLogic {
   constructor(props) {
     super(props);
@@ -435,8 +446,8 @@ class Component extends DCLogic {
     this.edge = ['nombres', 'profundo', 'un-hijo', 'miles', 'miles-fila', 'vacia'].includes(props.scenario);
     const base = { tree: this.edge ? this.seedEdge() : win ? this.seedWin() : this.seedMac(), focus: 'root', sel: 'root', marked: {}, confirming: false, emptying: false, mode: 'trash', toast: null, hist: null, trash: this.edge ? 0 : win ? 4.1 : 6.8, ours: 0, menu: null };
     this.state = this.scenario(base, props.scenario ?? 'inicial', win);
-    // Before the deletion milestone nothing can be marked.
-    if ((props.alcance ?? 'completo') !== 'completo') this.state.marked = {};
+    // Before the deletion cart (2.2) nothing can be marked.
+    if (!['completo', '2.2'].includes(props.alcance ?? 'completo')) this.state.marked = {};
   }
   scenario(st, sc, win) {
     const focus = win ? 'local' : 'lib';
@@ -448,6 +459,17 @@ class Component extends DCLogic {
     if (sc === 'vacia') return { ...st, focus: 'vacia', sel: 'vacia' };
     if (sc === 'protegida') return { ...st, sel: win ? 'windows' : 'system' };
     if (sc === 'personal') return { ...st, focus: 'me', sel: 'me' };
+    // add-deletion-cart: the menu of a protected folder, and the inside of a marked one.
+    if (sc === 'menu-protegida') return { ...st, sel: win ? 'windows' : 'system', menu: { id: win ? 'windows' : 'system', x: win ? 700 : 740, y: 420 } };
+    if (sc === 'muchas' || sc === 'muchas-abierta') {
+      const many = win
+        ? ['wdocker', 'temp', 'msft', 'wgoogle', 'npmc', 'code', 'wmono', 'wmob', 'wdata', 'caps', 'boda', 'winst', 'wzips', 'iso', 'nuget', 'game1', 'game2']
+        : ['containers', 'caches', 'docker', 'google', 'slack', 'monorepo', 'mobile', 'datasets', 'ml', 'web', 'old', 'utils', 'rec', 'inst', 'zips', 'mov', 'photos'];
+      const marked = {};
+      many.forEach((id) => { marked[id] = true; });
+      return { ...st, focus, sel: focus, marked, cartOpen: sc === 'muchas-abierta' };
+    }
+    if (sc === 'dentro') return { ...st, focus: win ? 'source' : 'dev', sel: win ? 'wmono' : 'derived', marked: win ? { source: true } : { dev: true } };
     if (sc === 'copiada') return { ...st, focus, sel: win ? 'temp' : 'derived', toast: { kind: 'copied', amount: 0, path: win ? 'C:\\Users\\jomalopez\\AppData\\Local\\Temp' : '/Users/jomalopez/Library/Developer/DerivedData' } };
     if (sc === 'ya-no-esta') return { ...st, focus, sel: win ? 'msft' : 'containers', toast: { kind: 'gone', name: win ? 'Microsoft' : 'Containers' } };
     if (sc === 'inicial' || sc === 'parcial' || sc === 'cargando' || sc === 'sin-analisis') return st;
@@ -663,7 +685,10 @@ class Component extends DCLogic {
     // From 1.5 on the right column has the list of children; marking arrives with 2.2.
     const panel = alcance !== '1.4b';
     // Padlocks arrive with 2.1 (add-protected-paths).
-    const lock = full || alcance === '2.1';
+    const lock = full || alcance === '2.1' || alcance === '2.2';
+    // Marking, the «Para borrar» panel and the «Marcado» segment arrive with 2.2 (add-deletion-cart);
+    // in 2.2 «Revisar y borrar…» stays disabled until the confirmation dialog (2.3).
+    const cartOn = full || alcance === '2.2';
     const loading = sc === 'cargando', noScan = sc === 'sin-analisis', ready = !loading && !noScan;
     const KC = { sys: '#8A919C', docs: '#E879A6', cache: '#F08A3C', dev: '#5B9BF8', media: '#A78BFA', apps: '#34C3B0' };
     const KN = { sys: 'Sistema', docs: 'Documentos', cache: 'Cachés', dev: 'Desarrollo', media: 'Multimedia', apps: 'Aplicaciones' };
@@ -706,7 +731,7 @@ class Component extends DCLogic {
         filter: st.tip === n.id ? 'brightness(1.12)' : 'none',
         showLabel: w > 6.5,
         pad: w > 3 ? '8px 10px' : '0',
-        aria: (n.file ? 'Fichero ' : '') + n.n + ', ' + this.fmt(n._s) + (m ? ', marcado para borrar' : '') + (n._p ? (n.file ? ', protegido' : ', protegida') : ''),
+        aria: (n.file ? 'Fichero ' : '') + n.n + ', ' + this.fmt(n._s) + (n._p ? (n.file ? ', protegido' : ', protegida') : '') + (m ? (n.file ? ', marcado' : ', marcada') : ''),
         click: () => {
           if (d === 0) { const up = parent[n.id]; this.setState({ focus: up || n.id, sel: up || n.id, menu: null }); }
           else if (n.c && n.c.length) this.setState({ focus: n.id, sel: n.id, menu: null });
@@ -714,7 +739,7 @@ class Component extends DCLogic {
         },
         menu: openMenu(n),
         key: (e) => {
-          if (e.key === ' ') { e.preventDefault(); this.toggle(n.id, map, parent); }
+          if (e.key === ' ') { e.preventDefault(); if (cartOn) this.toggle(n.id, map, parent); }
           else if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); openMenu(n)(e); }
           else if (e.key === 'Backspace') { e.preventDefault(); const up = parent[focus.id]; if (up) this.setState({ focus: up, sel: up }); }
         }
@@ -783,6 +808,9 @@ class Component extends DCLogic {
           else if (!full) this.setState({ sel: ch.id, menu: null });
         },
         stop: (e) => { if (e && e.stopPropagation) e.stopPropagation(); },
+        // «Otros ficheros» is not one item on the disk: no checkbox, but its place is kept.
+        hasBox: cartOn && !ch.loose,
+        noBox: cartOn && !!ch.loose,
         isFolder: !ch.file && !ch.loose,
         noIcon: !!ch.loose,
         opacity: ch.loose ? '0.6' : '1',
@@ -804,6 +832,24 @@ class Component extends DCLogic {
       remove: () => this.toggle(id, map, parent)
     }));
 
+    // One line of chips; the rest behind «+N» (add-deletion-cart). Widths estimated from the text:
+    // 1440 px board − padding, title and total, button and the «+N» chip.
+    const chipW = (m) => Math.min(280, 46 + (m.name.length + m.size.length + 3) * 6.8);
+    let room = 1440 - 64 - 32 - 190 - 180 - 32 - 70, fit = 0;
+    for (const m of cart) { const w = chipW(m) + 6; if (room - w < 0) break; room -= w; fit++; }
+    const open = !!st.cartOpen && fit < cart.length;
+    const bar = {
+      chips: open ? cart : cart.slice(0, fit),
+      more: fit < cart.length,
+      expanded: open ? 'true' : 'false',
+      moreLabel: open ? 'Ver menos' : '+' + (cart.length - fit),
+      moreAria: open ? 'Ver menos' : 'Ver las ' + (cart.length - fit) + ' restantes',
+      toggle: () => this.setState({ cartOpen: !open }),
+      wrap: open ? 'wrap' : 'nowrap',
+      overflow: open ? 'auto' : 'hidden',
+      max: open ? '148px' : '44px',
+      align: open ? 'flex-start' : 'center'
+    };
     const free = P.total - tree._s - st.trash;
     const used = full ? tree._s : P.total - free;
     const has = cartIds.length > 0;
@@ -842,10 +888,10 @@ class Component extends DCLogic {
 
     return {
       P,
-      full, ready, loading, noScan, liteReady: ready && !full,
+      full, cartOn, ready, loading, noScan, liteReady: ready && !full,
       partial: ready && sc === 'parcial',
       tip,
-      hint: full ? 'Clic: entrar · clic derecho: acciones · Espacio: marcar' : panel ? 'Clic: entrar · clic derecho: acciones · Retroceso: subir' : 'Clic: entrar · flechas: moverse · Retroceso: subir',
+      hint: cartOn ? 'Clic: entrar · clic derecho: acciones · Espacio: marcar' : panel ? 'Clic: entrar · clic derecho: acciones · Retroceso: subir' : 'Clic: entrar · flechas: moverse · Retroceso: subir',
       ai: !!this.props.ai,
       aiMenu: full && !!this.props.ai,
       panel,
@@ -880,22 +926,27 @@ class Component extends DCLogic {
       usedLabel: this.fmt(used),
       totalLabel: this.fmt(P.total),
       freeLabel: this.fmt(free),
-      freeAfterLabel: this.fmt(free + markedG + st.trash),
+      freeAfterLabel: this.fmt(free + markedG + (full ? st.trash : 0)),
+      freeAfterTrash: full ? ' y vaciar la ' + P.trash : '',
       markedLabel: this.fmt(markedG),
       trashLabel: this.fmt(st.trash),
       oursLabel: this.fmt(st.ours),
       othersLabel: this.fmt(st.trash - st.ours),
       hasTrash: full && st.trash > 0.0001,
       barAria: 'En uso ' + this.fmt(used) + ', en ' + P.trash + ' ' + this.fmt(st.trash) + ', marcado ' + this.fmt(markedG) + ', libre ' + this.fmt(free),
-      hasMarked: has,
+      hasMarked: has && cartOn,
       noMarked: !has,
       cart,
       cartCount: cart.length,
-      cta: has ? { bg: '#F5B544', color: '#111317', cursor: 'pointer' } : { bg: '#3A3326', color: '#9C8F74', cursor: 'not-allowed' },
+      bar,
+      // The bar is always there (add-deletion-cart, canvas version 24): toasts go above it.
+      toastBottom: cartOn ? (open ? 24 + 174 + 12 : 24 + 70 + 12) : 24,
+      ctaDisabled: !has || !full,
+      cta: has && full ? { bg: '#F5B544', color: '#111317', cursor: 'pointer' } : { bg: '#3A3326', color: '#9C8F74', cursor: 'not-allowed' },
       menu,
       closeMenu: () => this.setState({ menu: null }),
       closeMenuCtx: (e) => { if (e && e.preventDefault) e.preventDefault(); this.setState({ menu: null }); },
-      openConfirm: () => this.setState({ confirming: true, menu: null }),
+      openConfirm: () => { if (full) this.setState({ confirming: true, menu: null }); },
       closeConfirm: () => this.setState({ confirming: false }),
       confirming: st.confirming,
       isTrash, isPerm: !isTrash,
