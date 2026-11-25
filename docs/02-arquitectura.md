@@ -32,7 +32,7 @@ flowchart LR
 
   subgraph Core["barrendero-core · Rust puro"]
     Drives["drives"]
-    Scanner["scanner<br/>jwalk / MFT"]
+    Scanner["scanner<br/>rayon / MFT"]
     Tree["tree (arena)"]
     Del["delete<br/>papelera / definitivo"]
     Prot["protected"]
@@ -54,7 +54,7 @@ flowchart LR
 
 **Regla de dependencias**: `barrendero-core` no conoce Tauri ni la UI. Se puede probar con `cargo test` y reutilizar desde una CLI de depuración.
 
-**`unsafe`**: el workspace lo niega (`unsafe_code = "deny"`). Solo los enlaces con el SO de `crates/barrendero-core/src/drives/sys/` lo permiten (`#![allow(unsafe_code)]`), y cada bloque explica por qué es correcto con un comentario `// SAFETY:` (lo exige `clippy::undocumented_unsafe_blocks` con `-D warnings`).
+**`unsafe`**: el workspace lo niega (`unsafe_code = "deny"`). Solo los enlaces con el SO de `crates/barrendero-core/src/drives/sys/` y `crates/barrendero-core/src/scanner/sys/` lo permiten (`#![allow(unsafe_code)]` en el fichero que lo necesita; hoy, los de macOS y Windows de `drives/sys/` y el de Windows de `scanner/sys/`). Esos módulos solo traducen lo que dice el SO; la lógica vive fuera y se prueba con datos sintéticos, y cada bloque explica por qué es correcto con un comentario `// SAFETY:` (lo exige `clippy::undocumented_unsafe_blocks` con `-D warnings`).
 
 ## 3. Estructura del repositorio
 
@@ -67,8 +67,8 @@ barrendero/
 ├── pnpm-workspace.yaml        # paquete ui
 ├── .github/workflows/ci.yml   # CI macos-14 + windows-latest (desactivada: solo manual)
 ├── crates/
-│   ├── barrendero-core/       # lógica: drives (drives/sys/ = único código unsafe), scanner, tree, delete, rules…
-│   └── barrendero-cli/        # CLI de depuración y benchmarks (drives; más adelante scan, dump, bench)
+│   ├── barrendero-core/       # lógica: drives, scanner, tree, delete, rules… (unsafe solo en drives/sys/ y scanner/sys/)
+│   └── barrendero-cli/        # CLI de depuración y benchmarks (drives, scan, bench; más adelante dump)
 ├── src-tauri/                 # app Tauri: comandos, eventos, permisos, empaquetado
 │   ├── tauri.conf.json        # ventana, CSP, comandos de build
 │   └── capabilities/          # permisos de Tauri (solo core:default)
@@ -102,7 +102,7 @@ barrendero/
 
 Lista las unidades con el espacio que informa el SO, sin analizar nada (`list_drives()`). Tres capas:
 
-- **`drives/sys/`**: la única parte que habla con el SO y el único código `unsafe` del núcleo. Traduce la tabla de montaje y las propiedades de cada volumen a `MountEntry` / `VolumeDetails` sin decidir nada.
+- **`drives/sys/`**: la única parte de `drives` que habla con el SO y la que concentra su código `unsafe`. Traduce la tabla de montaje y las propiedades de cada volumen a `MountEntry` / `VolumeDetails` sin decidir nada.
   - **macOS**:
     - Tabla de montaje con `getfsstat(MNT_NOWAIT)`, que no toca los volúmenes y da el tipo, `MNT_LOCAL` (red), `MNT_ROOTFS` (arranque) y `MNT_DONTBROWSE`. `MNT_DONTBROWSE` oculta los volúmenes de sistema de APFS (`Data`, `VM`, `Preboot`, `Update`…); `volumeIsBrowsable` no sirve porque considera navegable `Data`. `devfs` y `autofs` se descartan por tipo.
     - Detalles con `NSURL.resourceValuesForKeys` (`objc2-foundation`): nombre, extraíble, interno, total y libre «para uso importante». Este libre es el que muestra Finder: incluye el espacio purgable, así que es mayor que el de `df`.
@@ -115,56 +115,73 @@ Lista las unidades con el espacio que informa el SO, sin analizar nada (`list_dr
 
 ### 4.2 `tree` — modelo de datos
 
-Árbol **en arena** (vectores planos, índices `u32`) para reducir memoria y evitar punteros:
+Árbol **en arena** (vectores planos, índices `u32`) para reducir memoria y evitar punteros (`crates/barrendero-core/src/tree.rs`):
 
 ```rust
 pub struct NodeId(u32);
 
-pub struct Node {
-    parent: Option<NodeId>,
-    first_child: Option<NodeId>,
-    next_sibling: Option<NodeId>,
-    name: NameRef,          // offset + longitud en un buffer de nombres compartido
-    own_bytes: u64,         // ficheros sueltos de esta carpeta ("Otros ficheros")
-    total_bytes: u64,       // agregado (own + hijos)
-    files: u32,
-    dirs: u32,
-    kind: Kind,             // Sistema, Documentos, Cachés, Desarrollo, Multimedia, Apps
-    flags: Flags,           // FILE, PROTECTED, UNREADABLE, DELETED, TRASHED, SYMLINK…
+struct Node {               // 40 bytes
+    parent: u32,            // u32::MAX en la raíz
+    first_child: u32,       // hijos en lista enlazada, ordenados de mayor a menor
+    next_sibling: u32,
+    name_start: u32,        // offset en el buffer de nombres compartido
+    name_len: u16,
+    flags: Flags,           // FILE, UNREADABLE, LOSSY_NAME (más adelante PROTECTED, DELETED, TRASHED…)
+    files: u32,             // ficheros del subárbol (un fichero grande cuenta como uno)
+    dirs: u32,              // carpetas del subárbol, sin contar esta
+    total_bytes: u64,       // tamaño en disco del subárbol
 }
 
 pub struct Tree {
     nodes: Vec<Node>,
-    names: String,
-    root: NodeId,
+    names: String,          // nombres en UTF-8 (con LOSSY_NAME si no eran Unicode válido)
+    root_path: PathBuf,     // la raíz se llama como la ruta analizada completa
+    unreadable: Vec<NodeId>,
+    complete: bool,         // false si se canceló el análisis
     generation: u64,        // sube con cada cambio, la UI lo usa para invalidar
 }
 ```
 
-- ~48 bytes por carpeta + nombre ⇒ ~350 MB para 5 M de carpetas (RNF-3). Hay nodos para **carpetas** y para **ficheros grandes** (≥ umbral, 1 GB por defecto; flag `FILE`, sin hijos). El resto de ficheros se suma en `own_bytes` («Otros ficheros»). Incluso un disco lleno de ficheros grandes añade solo unos miles de nodos.
-- **Restar tras borrar** (RF-DEL-4): `subtract(node)` recorre los antepasados restando `total_bytes`, `files` y `dirs`, y marca el nodo `DELETED`. O(profundidad).
-- **Vistas recortadas** para la UI: `view(focus, depth, min_fraction)` devuelve solo los nodos visibles (ancho > ~0,3 % del foco), normalmente < 2.000 aunque el árbol tenga millones.
-- **Clasificación `kind`**: por reglas de ruta (`~/Library/Caches` → Cachés, `~/Movies` → Multimedia, `*.app` → Aplicaciones…) heredadas a los hijos salvo que una regla diga otra cosa.
+- Hay nodos para **carpetas** y para **ficheros grandes** (≥ umbral, 1 GB por defecto; flag `FILE`, sin hijos). El resto de ficheros se suma en la carpeta («Otros ficheros»). Incluso un disco lleno de ficheros grandes añade solo unos miles de nodos.
+- **«Otros ficheros» no se guarda**: `Tree::node()` lo deriva como `total − Σ hijos` (bytes y nº de ficheros). Así `Node` mide 40 bytes en lugar de 48 y la invariante «total = propios + Σ hijos» se cumple por construcción.
+- **Invariante de orden**: un hijo siempre tiene un índice mayor que su padre, porque se inserta después de él. `TreeBuilder::finish()` suma cada nodo en su padre en **una sola pasada en orden inverso** (O(n)) y después ordena los hijos de cada carpeta por tamaño descendente (empates por nombre).
+- **Memoria**: 40 bytes por nodo + el nombre (~15 bytes de media) ⇒ ~275 MB para 5 M de nodos (RNF-3: < 600 MB). `Tree::heap_bytes()` devuelve la capacidad reservada de los vectores y es lo que mide `barrendero-cli bench tree`.
+- Lectura: `root()`, `node(id)` (`NodeInfo` con nombre, padre, banderas, total, propios, ficheros y carpetas), `children(id)`, `path(id)` (subiendo por los padres), `unreadable()`, `is_complete()`.
+- **Restar tras borrar** (RF-DEL-4, hito 2): `subtract(node)` recorrerá los antepasados restando `total_bytes`, `files` y `dirs`, y marcará el nodo `DELETED`. O(profundidad).
+- **Vistas recortadas** para la UI (1.4): `view(focus, depth, min_fraction)` devolverá solo los nodos visibles (ancho > ~0,3 % del foco), normalmente < 2.000 aunque el árbol tenga millones.
+- **Clasificación `kind`** (1.4): por reglas de ruta (`~/Library/Caches` → Cachés, `~/Movies` → Multimedia, `*.app` → Aplicaciones…) heredadas a los hijos salvo que una regla diga otra cosa. Todavía no está en `Node`.
 
 ### 4.3 `scanner`
 
-- **Recorrido paralelo** con `jwalk` (rayon). Cada hilo construye subárboles locales que se fusionan en la arena, evitando un bloqueo global.
-- **Tamaño en disco**:
-  - Unix: `st_blocks * 512`.
-  - Windows: `GetCompressedFileSizeW` (cubre comprimidos y *sparse*); en modo rápido, los atributos de la MFT.
-- **No cruzar volúmenes** (RF-SCN-5): comparar `st_dev` con el de la raíz. En macOS el análisis de `Macintosh HD` empieza en `/` y entra en el volumen de datos por los firmlinks (`/Users`, `/Applications`…), pero **omite `/System/Volumes/Data`** para no duplicar.
-- **Hardlinks** (RF-SCN-6): `HashSet<(dev, inode)>` solo para ficheros con `nlink > 1`. En Windows, `nNumberOfLinks` + `FileIndex`.
-- **Ficheros grandes** (RF-SCN-9): al recorrer, un fichero con tamaño en disco ≥ `ScanOptions.large_file_threshold` crea un nodo `FILE`; si no, se suma a `own_bytes`. Cambiar el umbral requiere reanalizar (o se aplica en el siguiente análisis).
-- **Errores**: permisos denegados → flag `UNREADABLE` y aviso; nunca se aborta.
-- **Progreso** (RF-SCN-2): `bytes_vistos / bytes_usados_según_SO`, emitido como máximo 10 veces por segundo por un `tauri::ipc::Channel`, junto con contadores, ruta actual y top-N provisional.
-- **Cancelación**: `AtomicBool` comprobado por los hilos del recorrido.
-- **Modo rápido NTFS** (RF-SCN-8, fase posterior): leer la MFT con `FSCTL_ENUM_USN_DATA` / lectura directa del volumen (requiere administrador). Detrás del trait `Scanner` para poder intercambiarlo:
+`crates/barrendero-core/src/scanner/`. API: `scan(root, &ScanOptions, &dyn ProgressSink, &AtomicBool) -> Result<Tree, ScanError>`, sobre el trait `Scanner` para poder cambiar de recorrido:
 
 ```rust
 pub trait Scanner {
-    fn scan(&self, root: &Path, opts: ScanOptions, sink: &dyn ProgressSink, cancel: &AtomicBool) -> Result<Tree>;
+    fn scan(&self, root: &Path, options: &ScanOptions, sink: &dyn ProgressSink, cancel: &AtomicBool)
+        -> Result<Tree, ScanError>;
 }
+
+pub trait DirSource: Send + Sync {          // scanner/sys/: OsDirSource; en pruebas, un falso
+    fn dir_volume(&self, path: &Path) -> io::Result<u64>;
+    fn read_dir(&self, path: &Path, entries: &mut Vec<RawEntry>) -> io::Result<()>;
+}
+// RawEntry { name, kind: Dir | File | Link | Other, disk_bytes, volume: Option<u64>, file_id: Option<u128> }
 ```
+
+- **Recorrido paralelo** propio sobre `rayon` (`WalkScanner`), no `jwalk`: un trabajo por carpeta en el *pool* (`rayon::scope` + `spawn`). Cada trabajo lee su carpeta con `DirSource::read_dir` (una llamada al SO por carpeta, nunca recursiva), decide qué es cada entrada y registra en el árbol, con un `Mutex<TreeBuilder>` que se toma **una vez por carpeta**, sus subcarpetas, sus ficheros grandes y la suma de sus ficheros sueltos. `jwalk` se descartó porque lee con `std::fs::read_dir`, que en Windows no da el tamaño asignado. Con `DirSource`, todo lo que no es «leer un directorio» (volúmenes, firmlinks, enlaces, umbral, agregados) es código puro probado con un sistema de ficheros falso en cualquier máquina.
+- **Lectura por SO** (`scanner/sys/`):
+  - **macOS**: `std::fs::read_dir` + `lstat` por entrada (`DirEntry::metadata`), sin `unsafe`. Tamaño en disco `st_blocks * 512`, volumen `st_dev`, identidad `(st_dev, st_ino)` solo si `st_nlink > 1`. `getattrlistbulk` no hace falta: `lstat` da ~160 k ficheros/s en el MacBook.
+  - **Windows**: la carpeta se abre una vez (`CreateFileW` con `FILE_LIST_DIRECTORY` y `FILE_FLAG_BACKUP_SEMANTICS`) y se lee por lotes de 64 KB con `GetFileInformationByHandleEx(FileIdExtdDirectoryInfo)`, que da por entrada el `AllocationSize`, los atributos, la etiqueta de *reparse* y el `FileId` de 128 bits sin abrir los ficheros. El `AllocationSize` coincide con `GetCompressedFileSizeW` (comprimidos y dispersos incluidos). En FAT32 / exFAT, que no tienen `FileId`, se usa `FileFullDirectoryInfo`. Rutas con prefijo `\\?\` para superar los 260 caracteres.
+- **Tamaño en disco**, nunca el lógico. Los ficheros de iCloud u OneDrive que no están descargados ocupan 0 y no necesitan un caso especial.
+- **No cruzar volúmenes** (RF-SCN-5): solo se entra en carpetas del volumen de la raíz; las de otro volumen (`/Volumes/*`, `/dev`) se omiten. Los enlaces simbólicos, las uniones y los puntos de montaje (`Link`) no se siguen ni son nodos; en Windows, los otros volúmenes solo se alcanzan por puntos de montaje, así que basta con no seguir los *reparse points* de carpeta, salvo los de la nube (`IO_REPARSE_TAG_CLOUD*`, OneDrive), que se recorren.
+- **Firmlinks**: el análisis de `Macintosh HD` empieza en `/` y entra en el volumen de datos por los firmlinks (`/Users`, `/Applications`, `/private`…), pero **omite `/System/Volumes/Data` por ruta**, porque en macOS 15 `/` y `/System/Volumes/Data` informan el mismo `st_dev`. El resto de `/System/Volumes/*` (`VM`, `Preboot`…) son otros volúmenes y quedan fuera, así que el total puede quedar algo por debajo del usado que informa el SO (379,4 frente a 380,3 GB en el MacBook).
+- **Hardlinks** (RF-SCN-6): `Mutex<HashSet<u128>>` con las identidades ya contadas; el primer enlace que se encuentra cuenta el fichero y los demás se ignoran. En macOS solo entran los ficheros con `st_nlink > 1`. En Windows la enumeración no da el nº de enlaces, así que entran **todos los ficheros con datos** (4 M de identidades en `C:\`, del orden de 100 MB durante el análisis, que se liberan al terminar); sin esto, `WinSxS` haría que `C:\` sumase más que su usado.
+- **Ficheros grandes** (RF-SCN-9): un fichero con tamaño en disco ≥ `ScanOptions.large_file_threshold` (por defecto `DEFAULT_LARGE_FILE_THRESHOLD`, 10⁹ bytes) crea un nodo `FILE`; si no, se suma a los ficheros sueltos de su carpeta. Cambiar el umbral requiere reanalizar.
+- **Errores**: `ScanError` (`NotFound`, `NotADirectory`, `Unreadable`) solo para la raíz. Por debajo, permiso denegado (o cualquier otro error) → flag `UNREADABLE` y `Tree::unreadable()`; una carpeta que desaparece durante el análisis se omite. Nunca se aborta.
+- **Progreso** (RF-SCN-2): contadores atómicos (bytes, ficheros, carpetas) y la última carpeta leída. Un hilo aparte llama a `ProgressSink::progress(&Progress)` cada 100 ms y una última vez al terminar (`done: true`) con los totales del árbol. 1.3 lo envolverá en un `tauri::ipc::Channel` y añadirá el porcentaje sobre el usado del SO y el top-N provisional.
+- **Cancelación**: `AtomicBool` comprobado antes de leer cada carpeta; las pendientes no se leen y el árbol parcial se agrega igual, con `Tree::is_complete() == false`. Termina en lo que tardan las lecturas en curso.
+- **Rendimiento medido** (`barrendero-cli scan` en `--release`, 2026-11-25): MacBook `/` 4,48 M de ficheros en 31,9 s; pc-juegos `C:\` 4,3 M de ficheros en 45 s con la caché fría y 6,5 s en caliente.
+- **Modo rápido NTFS** (RF-SCN-8, 4.3): leer la MFT con `FSCTL_ENUM_USN_DATA` / lectura directa del volumen (requiere administrador), como otra implementación de `Scanner`.
 
 ### 4.4 `protected`
 
@@ -291,16 +308,25 @@ Los tipos se generan para TypeScript con `specta` + `tauri-specta` (versiones RC
 
 | Nivel | Herramienta | Qué cubre |
 |---|---|---|
-| Core unitario | `cargo test` + `tempfile` | Tamaños agregados, hardlinks, no cruzar volúmenes, protegidas, restar tras borrar; unidades: filtrado, clasificación, orden y límite de tiempo con fuentes falsas |
-| Core integración | `cargo test` (`crates/*/tests/`) | `list_drives()` y `barrendero-cli drives` contra las unidades reales de la máquina (solo lectura) |
-| Core propiedades | `proptest` | «total = own + Σ hijos» tras cualquier secuencia de borrados |
-| Rendimiento | `barrendero-cli bench` + `criterion` | RNF-1 a RNF-4 sobre árboles sintéticos de 1–5 M |
+| Core unitario | `cargo test` | Árbol: agregados, orden de hijos, rutas, banderas. Análisis con un `DirSource` falso que simula ambos SO: agregados, umbral de ficheros grandes, volúmenes, firmlinks, enlaces, hardlinks (incluido `WinSxS`), carpetas sin permiso, avance y cancelación. Unidades: filtrado, clasificación, orden y límite de tiempo con fuentes falsas. Más adelante: protegidas, restar tras borrar |
+| Core integración | `cargo test` (`crates/*/tests/`) + `tempfile` | `list_drives()` y `barrendero-cli drives` contra las unidades reales de la máquina (solo lectura). `scan()` contra carpetas temporales reales: tamaño en disco, fichero disperso (macOS), hardlinks, enlace simbólico, carpeta sin permiso (macOS), nombre no Unicode (Windows), contenido y fechas intactos; y contra la carpeta del propio crate (solo lectura). `barrendero-cli scan` y `bench tree`. Fichero comprimido NTFS con `compact /c`: `#[ignore]`, a mano en Windows (`-- --ignored`) |
+| Core propiedades | `proptest` | Árboles y sistemas de ficheros aleatorios: cada nodo suma exactamente lo insertado bajo él, «total = propios + Σ hijos» y cada fichero con hardlinks contado una vez. En el hito 2, también tras cualquier secuencia de borrados |
+| Rendimiento | `barrendero-cli bench` (a mano, en `--release`) | `bench scan`: árbol sintético de 1 M de ficheros en un directorio temporal, que se borra al terminar (RNF-1). `bench tree`: árbol de 5 M de nodos en memoria (RNF-3). `criterion` se añadirá cuando haya funciones calientes que medir (vistas en 1.4, `subtract` en el hito 2) |
 | UI unitario | `vitest` | Layout del icicle, cálculo de marcadas, reducers de estado, segmentos de la barra de uso; `no-hardcoded-values.test.ts` falla si un componente lleva un color, una longitud en px o una duración escritos a mano |
 | UI componentes | Playwright sobre `/catalog` (`vite dev`) | Teclado, foco, `aria-*`, diálogo modal, «reducir movimiento» y capturas de la sección «Componentes». En un navegador real y no en jsdom, que no implementa `showModal()` ni `inert` |
 | UI visual | Playwright sobre Vite + mock | Capturas por pantalla y estado (regresión visual) |
 | Manual por SO | Checklist en cada change | Comprobación real en el MacBook y en el PC con Windows 11 |
 
 > El *WebDriver* de Tauri no funciona en macOS, por eso las pruebas automáticas de UI se hacen en el navegador con el backend simulado.
+
+**Resultados de `bench`** (2026-11-25, `--release`):
+
+| Máquina | `bench scan` (1 M de ficheros, mediana de 3) | `bench tree` (5 M de nodos) |
+|---|---|---|
+| MacBook (Apple Silicon, APFS) | 4,2 s (238 k ficheros/s) | 280 MB (56 bytes por nodo) |
+| pc-juegos (Windows 11, NTFS en NVMe) | 0,55 s (1,8 M ficheros/s) | 280 MB (56 bytes por nodo) |
+
+`bench scan` analiza un árbol recién creado (caché caliente); con la caché fría, el análisis real de `C:\` iba a ~95 k ficheros/s (§4.3), también dentro de RNF-1.
 
 ## 8. Construcción y distribución
 
@@ -316,6 +342,6 @@ Los tipos se generan para TypeScript con `specta` + `tauri-specta` (versiones RC
 | Deshacer desde la Papelera en macOS | Alto | Envolver `trashItem` vía `objc2` y guardar la URL resultante; si falla, Deshacer no se ofrece |
 | Firmlinks y volúmenes APFS mal contados | Medio | Tests con la estructura real de `/`; comparar el total con `df` |
 | Memoria con discos de muchos millones de ficheros | Medio | Arena compacta, nombres en buffer único, benchmark temprano |
-| Rendimiento de `jwalk` en Windows (sin MFT) | Medio | Medir pronto; MFT como change posterior |
-| Lectura de la MFT exige administrador | Bajo | Siempre opcional, con `jwalk` como alternativa |
+| Rendimiento del recorrido en Windows (sin MFT) | Medio | Medido en 1.2: ~95 k ficheros/s con la caché fría (RNF-1 cumplido); MFT como change posterior |
+| Lectura de la MFT exige administrador | Bajo | Siempre opcional, con el recorrido normal como alternativa |
 | Vaciar la Papelera en macOS sin permisos | Medio | Con Acceso total al disco se borra directamente; sin él, AppleScript a Finder (permiso de Automatización) o abrir la Papelera para que el usuario la vacíe |

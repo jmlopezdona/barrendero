@@ -49,7 +49,7 @@ Las reglas por artefacto de `openspec/config.yaml` son obligatorias: citar `RF-*
 ## Arquitectura: reglas que no se rompen
 
 - `crates/barrendero-core` es Rust puro: **no depende de Tauri ni de la UI**. Toda la lógica va ahí y se prueba con `cargo test`.
-- `unsafe` está prohibido (`unsafe_code = "deny"`) salvo en los enlaces con el SO de `crates/barrendero-core/src/drives/sys/`, que lo permiten con `#![allow(unsafe_code)]`. Cada bloque `unsafe` lleva un comentario `// SAFETY:` (lo exige clippy). La lógica no va ahí: `sys/` solo traduce lo que dice el SO, y las reglas viven en código puro probado con datos sintéticos.
+- `unsafe` está prohibido (`unsafe_code = "deny"`) salvo en los enlaces con el SO de `crates/barrendero-core/src/drives/sys/` y `crates/barrendero-core/src/scanner/sys/`, que lo permiten con `#![allow(unsafe_code)]` en el fichero que lo necesita. Cada bloque `unsafe` lleva un comentario `// SAFETY:` (lo exige clippy). La lógica no va ahí: `sys/` solo traduce lo que dice el SO, y las reglas viven en código puro probado con datos sintéticos.
 - `src-tauri` solo expone comandos y eventos, gestiona permisos y empaqueta.
 - El árbol de carpetas vive en Rust (arena con índices `u32`). La UI nunca recibe el árbol entero, sino vistas recortadas (`get_view`).
 - Tras borrar se restan tamaños a los antepasados (O(profundidad)); **nunca se reanaliza el disco** para actualizar la vista.
@@ -95,6 +95,9 @@ pnpm tokens                       # regenera tokens.css y tokens.ts desde ui/src
 pnpm tauri build --debug --no-bundle   # compilación de depuración sin instaladores
 cargo run -p barrendero-cli -- version # CLI de depuración
 cargo run -p barrendero-cli -- drives  # unidades con su espacio (--raw: tabla de montaje completa)
+cargo run --release -p barrendero-cli -- scan <ruta>  # análisis de solo lectura (--threshold, --top, --depth; Ctrl+C cancela)
+cargo run --release -p barrendero-cli -- bench scan   # RNF-1: 1 M de ficheros en un directorio temporal que se borra al terminar
+cargo run --release -p barrendero-cli -- bench tree   # RNF-3: memoria del árbol con 5 M de nodos
 
 openspec list                     # changes en curso
 openspec validate <id> --strict   # validar un change

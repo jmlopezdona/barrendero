@@ -15,7 +15,7 @@ App de escritorio para **macOS** y **Windows 11** que muestra, de arriba abajo, 
 
 ## Estado
 
-🚧 **MVP de solo lectura en curso.** La app abre en la pantalla **Unidades**, con el espacio de cada disco tal como lo informa el sistema; «Analizar» lleva por ahora a una pantalla provisional.
+🚧 **MVP de solo lectura en curso.** La app abre en la pantalla **Unidades**, con el espacio de cada disco tal como lo informa el sistema; «Analizar» lleva por ahora a una pantalla provisional. El motor de análisis ya funciona en el núcleo y se puede probar desde la CLI (`barrendero-cli scan`); la pantalla Analizando llega con 1.3.
 
 | Fase | Estado |
 |---|---|
@@ -23,7 +23,7 @@ App de escritorio para **macOS** y **Windows 11** que muestra, de arriba abajo, 
 | Diseño de alta fidelidad del flujo principal y sistema de diseño | ✅ [docs/design-hifi/](docs/design-hifi/README.md) |
 | OpenSpec configurado | ✅ [openspec/](openspec/config.yaml) |
 | Hito 0 · Esqueleto del proyecto | ✅ Hecho (0.1 `setup-project-skeleton` · 0.2 `add-design-tokens` · 0.3 `add-base-components`: componentes base en `/catalog`) |
-| Hito 1 · MVP de solo lectura | 🚧 1.1 ✅ `add-drive-listing` (pantalla Unidades; pendiente probar con USB y unidades de red reales) · siguiente: 1.2 `add-scan-engine` |
+| Hito 1 · MVP de solo lectura | 🚧 1.1 ✅ `add-drive-listing` (pantalla Unidades; pendiente probar con USB y unidades de red reales) · 1.2 ✅ `add-scan-engine` (motor de análisis en el núcleo y la CLI) · siguiente: 1.3 `add-scan-progress` |
 | Hito 2 · Borrado seguro (v0.1) | — |
 
 Plan completo en [docs/03-planificacion.md](docs/03-planificacion.md).
@@ -110,6 +110,9 @@ pnpm bindings                        # regenera los tipos IPC (ui/src/lib/ipc/bi
 pnpm tokens                          # regenera tokens.css y tokens.ts desde ui/src/lib/design/tokens.json
 cargo run -p barrendero-cli -- version   # CLI de depuración
 cargo run -p barrendero-cli -- drives    # unidades con su espacio (--raw: tabla de montaje completa)
+cargo run --release -p barrendero-cli -- scan <ruta>   # analiza una carpeta (solo lectura): total, carpetas y ficheros más grandes, sin permiso; Ctrl+C cancela
+cargo run --release -p barrendero-cli -- bench scan    # 1 M de ficheros en un directorio temporal (RNF-1)
+cargo run --release -p barrendero-cli -- bench tree    # memoria del árbol con 5 M de nodos (RNF-3)
 ```
 
 - Catálogo del sistema de diseño: con `pnpm dev`, en http://localhost:5173/catalog (no existe en la app compilada). Muestra los tokens y, en la sección «Componentes», los componentes base de `ui/src/lib/components/` con todas sus variantes. Un valor visual nuevo se añade a `tokens.json`, se regenera con `pnpm tokens` y aparece en el catálogo.

@@ -62,11 +62,11 @@ Cada capacidad corresponde a una **spec de OpenSpec** (`openspec/specs/<capacida
 - **RF-SCN-2** Mostrar progreso real calculado sobre el espacio usado que reporta el sistema, más ficheros/s, tiempo y ruta actual.
 - **RF-SCN-3** Mostrar en vivo las carpetas más grandes encontradas.
 - **RF-SCN-4** Permitir cancelar y permitir abrir el explorador con resultados parciales.
-- **RF-SCN-5** No cruzar a otros volúmenes montados; en macOS, no contar dos veces los firmlinks de APFS.
+- **RF-SCN-5** No cruzar a otros volúmenes montados ni seguir enlaces simbólicos, uniones (*junctions*) ni puntos de montaje; en macOS, no contar dos veces los firmlinks de APFS. Los demás volúmenes del contenedor APFS (`VM`, `Preboot`…) no se analizan, así que el total analizado puede quedar algo por debajo del usado que informa el sistema.
 - **RF-SCN-6** Contar una sola vez los ficheros con varios enlaces duros (hardlinks).
 - **RF-SCN-7** Registrar las carpetas sin permiso de lectura, mostrarlas como aviso y no abortar el análisis.
 - **RF-SCN-8** (Windows, opcional) Análisis rápido leyendo la MFT de NTFS cuando la app tiene permisos de administrador.
-- **RF-SCN-9** Los ficheros que superan el umbral (1 GB por defecto, configurable en Ajustes) se registran como nodos propios; el resto se suma en «Otros ficheros» de su carpeta.
+- **RF-SCN-9** Los ficheros cuyo tamaño en disco es igual o mayor que el umbral (1 GB = 10⁹ bytes por defecto, configurable en Ajustes) se registran como nodos propios; el resto se suma en «Otros ficheros» de su carpeta.
 
 ### 4.3 `folder-explorer` — Explorador
 

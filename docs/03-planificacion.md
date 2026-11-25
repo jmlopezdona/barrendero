@@ -99,8 +99,8 @@ Los identificadores de change siguen la convención `verbo-objeto` en kebab-case
 | # | Change | Capacidad | Cubre | Tamaño |
 |---|---|---|---|---|
 | 1.1 ✅ | `add-drive-listing` | `drive-listing` | RF-DRV-1..4 · mesas de estados de Unidades en el canvas, unidades por API nativa (`list_drives`, `drives://changed`, `barrendero-cli drives`), pantalla Unidades, componentes `DriveCard` y `Skeleton`, ruta provisional de análisis | M |
-| 1.2 | `add-scan-engine` | `disk-scan` | RF-SCN-1, 5, 6, 7, 9 · árbol en arena con ficheros grandes, `barrendero-cli scan` y bench | L |
-| 1.3 | `add-scan-progress` | `disk-scan` | RF-SCN-2..4 · pantalla Analizando, cancelar, parciales | M |
+| 1.2 ✅ | `add-scan-engine` | `disk-scan` | RF-SCN-1, 5, 6, 7, 9 · árbol en arena con ficheros grandes, recorrido paralelo con lectura por SO, avance y cancelación en el núcleo, `barrendero-cli scan` y `bench` (RNF-1, RNF-3). Sin IPC ni UI | M-L |
+| 1.3 | `add-scan-progress` | `disk-scan` | RF-SCN-2..4 · comandos `start_scan` / `cancel_scan` con el canal de avance, pantalla Analizando, cancelar, parciales | M |
 | 1.4 | `add-icicle-explorer` | `folder-explorer` | RF-EXP-1..3, 5, 10 · `get_view`, icicle Canvas, foco, breadcrumbs, leyenda (`Legend`), `Tooltip`, bloques de fichero | L |
 | 1.5 | `add-folder-panel` | `folder-explorer` | RF-EXP-4, 6, 7, 9 · panel de detalle, lista de hijos (`FolderRow`), menú contextual (`ContextMenu`: Mostrar en Finder/Explorador, Copiar ruta), teclado | M |
 
@@ -123,7 +123,7 @@ Los identificadores de change siguen la convención `verbo-objeto` en kebab-case
 | # | Change | Capacidad | Cubre | Tamaño |
 |---|---|---|---|---|
 | 3.1 | `add-release-pipeline` | — (`--skip-specs`) | Builds `.dmg` / `.msi` en CI, firma, updater | M |
-| 3.2 | `add-permissions-onboarding` | `permissions` | RF-PER-1, 2 · aviso en Unidades, abrir Ajustes, relanzar elevado | S |
+| 3.2 | `add-permissions-onboarding` | `permissions` | RF-PER-1, 2 · aviso en Unidades, abrir Ajustes, relanzar elevado; distinguir las carpetas sin permiso por privacidad (`EPERM`, se resuelven con «Acceso total al disco») de las de otros usuarios o del sistema (`EACCES`, no) y comprobar en el MacBook que las primeras desaparecen (pendiente de 1.2) | S |
 | 3.3 | `add-scan-cache` | `scan-cache` | RF-CCH-1, 2, RF-DRV-5 · «Ver último análisis» | M |
 | 3.4 | `add-fs-sync` | `fs-sync` | RF-SYN-1, 2 · vigilancia de cambios externos | M |
 | 3.5 | `add-i18n-english` | — | RNF-9 | S |
@@ -205,3 +205,7 @@ openspec/specs/
      - macOS: un disco USB real (¿«SSD externo» o «Extraíble»?) y una unidad SMB, también con el servidor apagado («No responde»). Tab y «Analizar» → «Volver a Unidades» en la app (WKWebView).
      - Windows 11: un USB real, una unidad de red mapeada, un lector de tarjetas sin tarjeta (no debe aparecer) y ver en pantalla el aviso de desconexión.
      - Lo simulado y lo comprobado está en `openspec/changes/archive/2026-11-25-add-drive-listing/tasks.md` (7.4 y 7.5).
+8. ~~1.2 `add-scan-engine`~~ → hecho y archivado el 2026-11-25 (motor de análisis en el núcleo y `barrendero-cli scan` / `bench`; spec `disk-scan` nueva). RNF-1 y RNF-3 medidos en las dos máquinas. Siguiente: `/openspec-propose add-scan-progress` (1.3).
+   - **Pendiente de comprobar a mano** (se archivó con la decisión del usuario; lo comprobado está en `openspec/changes/archive/2026-11-25-add-scan-engine/tasks.md`, 5.4 y 5.5):
+     - macOS: que las carpetas sin permiso por privacidad (`EPERM`, 193 en el MacBook) desaparecen al conceder «Acceso total al disco» a la terminal (hay que cerrar todas las terminales); se hará en 3.2. Un disco externo: `scan /Volumes/<disco>` y que `scan /` no lo cuenta.
+     - Windows 11: comparar `C:\Windows` con «Propiedades» del Explorador; ficheros de OneDrive solo en la nube (cuentan 0); una unidad montada en una carpeta vacía (no se cuenta); Ctrl+C a mitad en una consola (termina en < 1 s con el parcial); un enlace simbólico de carpeta sin elevar.
