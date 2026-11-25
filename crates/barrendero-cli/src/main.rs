@@ -41,7 +41,7 @@ enum Command {
         #[arg(long, default_value_t = 2)]
         depth: usize,
     },
-    /// Measure the scan (RNF-1) and the memory of the tree (RNF-3).
+    /// Measure the scan (RNF-1), the memory of the tree (RNF-3) and the views (RNF-2).
     #[command(subcommand)]
     Bench(bench::Bench),
 }

@@ -1,9 +1,11 @@
 //! Barrendero core: pure Rust logic with no dependency on Tauri or the UI.
 
 pub mod drives;
+pub mod kind;
 pub mod language;
 pub mod scanner;
 pub mod tree;
+pub mod view;
 
 use serde::{Deserialize, Serialize};
 

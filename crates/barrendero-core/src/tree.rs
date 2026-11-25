@@ -8,10 +8,14 @@ use std::ffi::OsStr;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
+use serde::{Deserialize, Serialize};
+
 const NONE: u32 = u32::MAX;
 
-/// Index of a node in its [`Tree`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+/// Index of a node in its [`Tree`]. Travels to the UI as a plain number.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(transparent)]
 pub struct NodeId(u32);
 
 impl NodeId {
@@ -71,8 +75,9 @@ impl fmt::Debug for Flags {
     }
 }
 
-/// One folder or large file. 40 bytes: the loose files of a folder («Otros ficheros») are not
-/// stored but derived as `total − Σ children` (see [`Tree::node`]).
+/// One folder or large file. 40 bytes: the size of the loose files of a folder («Otros
+/// ficheros») is kept apart, in [`Tree::own_bytes`], and their count is derived as
+/// `files − Σ children` (see [`Tree::node`]).
 #[derive(Debug, Clone)]
 struct Node {
     parent: u32,
@@ -111,6 +116,10 @@ pub struct NodeInfo<'a> {
 #[derive(Debug, Clone)]
 pub struct Tree {
     nodes: Vec<Node>,
+    /// Size on disk of the loose files of each node («Otros ficheros»; a large file's own size),
+    /// so that a view does not walk every child of a huge folder (plan B of design D5 of
+    /// `add-folder-views`). Filled by [`TreeBuilder::finish`].
+    own_bytes: Vec<u64>,
     names: String,
     root_path: PathBuf,
     unreadable: Vec<NodeId>,
@@ -162,6 +171,24 @@ impl Tree {
         &self.names[start..start + usize::from(node.name_len)]
     }
 
+    /// Whether `id` is a node of this tree.
+    pub fn contains(&self, id: NodeId) -> bool {
+        id.index() < self.nodes.len()
+    }
+
+    /// Size on disk of the subtree of `id`, without going through its children.
+    pub fn total_bytes(&self, id: NodeId) -> u64 {
+        self.raw(id).total_bytes
+    }
+
+    pub fn flags(&self, id: NodeId) -> Flags {
+        self.raw(id).flags
+    }
+
+    pub fn parent(&self, id: NodeId) -> Option<NodeId> {
+        NodeId::opt(self.raw(id).parent)
+    }
+
     /// Children of a node, largest first (ties by name).
     pub fn children(&self, id: NodeId) -> Children<'_> {
         Children {
@@ -170,20 +197,24 @@ impl Tree {
         }
     }
 
+    /// Size on disk of the loose files of `id` («Otros ficheros»), without going through its
+    /// children. For a large file, its own size.
+    pub fn own_bytes(&self, id: NodeId) -> u64 {
+        self.own_bytes[id.index()]
+    }
+
     pub fn node(&self, id: NodeId) -> NodeInfo<'_> {
         let node = self.raw(id);
-        let (child_bytes, child_files) = self
+        let child_files = self
             .children(id)
-            .map(|child| self.raw(child))
-            .fold((0, 0), |(bytes, files), child| {
-                (bytes + child.total_bytes, files + child.files)
-            });
+            .map(|child| self.raw(child).files)
+            .sum::<u32>();
         NodeInfo {
             name: self.name(id),
             parent: NodeId::opt(node.parent),
             flags: node.flags,
             total_bytes: node.total_bytes,
-            own_bytes: node.total_bytes - child_bytes,
+            own_bytes: self.own_bytes(id),
             files: node.files,
             own_files: node.files - child_files,
             dirs: node.dirs,
@@ -206,6 +237,7 @@ impl Tree {
     /// Memory reserved by the tree (nodes, names and lists), for RNF-3.
     pub fn heap_bytes(&self) -> usize {
         self.nodes.capacity() * size_of::<Node>()
+            + self.own_bytes.capacity() * size_of::<u64>()
             + self.names.capacity()
             + self.unreadable.capacity() * size_of::<NodeId>()
     }
@@ -240,6 +272,7 @@ impl TreeBuilder {
         let mut builder = Self {
             tree: Tree {
                 nodes: Vec::new(),
+                own_bytes: Vec::new(),
                 names: String::new(),
                 root_path: root_path.to_path_buf(),
                 unreadable: Vec::new(),
@@ -335,6 +368,8 @@ impl TreeBuilder {
     /// Adds every node into its parent and sorts the children, largest first. `complete` is
     /// `false` for a cancelled scan.
     pub fn finish(mut self, complete: bool) -> Tree {
+        // Before adding the children, each total is the node's own loose files.
+        self.tree.own_bytes = self.tree.nodes.iter().map(|n| n.total_bytes).collect();
         let nodes = &mut self.tree.nodes;
         // Children always come after their parent: a reverse pass sees every subtree whole
         // before adding it to its parent.
@@ -392,6 +427,7 @@ impl TreeBuilder {
 impl Tree {
     fn shrink(&mut self) {
         self.nodes.shrink_to_fit();
+        self.own_bytes.shrink_to_fit();
         self.names.shrink_to_fit();
         self.unreadable.shrink_to_fit();
     }
@@ -511,7 +547,9 @@ mod tests {
     #[test]
     fn heap_bytes_counts_nodes_and_names() {
         let (tree, _) = sample();
-        assert!(tree.heap_bytes() >= tree.len() * 40 + "/tmp/proyectosrcbuildoutvideo.mov".len());
+        assert!(
+            tree.heap_bytes() >= tree.len() * (40 + 8) + "/tmp/proyectosrcbuildoutvideo.mov".len()
+        );
     }
 
     mod properties {

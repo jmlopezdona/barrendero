@@ -1,4 +1,5 @@
-//! `barrendero-cli bench`: measures the scan (RNF-1) and the memory of the tree (RNF-3).
+//! `barrendero-cli bench`: measures the scan (RNF-1), the memory of the tree (RNF-3) and the
+//! time to compute a view (RNF-2).
 //!
 //! `bench scan` is the only code of the CLI that writes to disk, and only inside the temporary
 //! folder it creates (removed at the end).
@@ -9,8 +10,10 @@ use std::process::ExitCode;
 use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
 
+use barrendero_core::kind::{Classifier, Os};
 use barrendero_core::scanner::{self, NoProgress, ScanOptions};
-use barrendero_core::tree::{NodeId, TreeBuilder};
+use barrendero_core::tree::{NodeId, Tree, TreeBuilder};
+use barrendero_core::view::{self, MAX_BLOCKS, MIN_FRACTION, ViewRequest};
 use clap::Subcommand;
 use rayon::prelude::*;
 
@@ -28,7 +31,20 @@ pub enum Bench {
         #[arg(long, default_value_t = 5_000_000)]
         nodes: usize,
     },
+    /// Build the tree of `bench tree` plus one folder with `big` children and print the median
+    /// of 50 views of 5 levels at the root, at mid depth and on that folder (RNF-2: less than
+    /// 16 ms each).
+    View {
+        #[arg(long, default_value_t = 5_000_000)]
+        nodes: usize,
+        #[arg(long, default_value_t = 1_000_000)]
+        big: usize,
+    },
 }
+
+/// Views measured per focus in `bench view`, and the time each one must stay under.
+const VIEW_RUNS: usize = 50;
+const VIEW_TARGET: Duration = Duration::from_millis(16);
 
 /// Files per folder and subfolders per folder in the synthetic tree of `bench scan`.
 const FILES_PER_DIR: usize = 50;
@@ -46,6 +62,13 @@ pub fn run(bench: &Bench) -> ExitCode {
         Bench::Tree { nodes } => {
             bench_tree(*nodes);
             ExitCode::SUCCESS
+        }
+        Bench::View { nodes, big } => {
+            if bench_view(*nodes, *big) {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            }
         }
     }
 }
@@ -142,15 +165,16 @@ impl Lcg {
     }
 }
 
-#[allow(clippy::cast_precision_loss, clippy::cast_possible_truncation)]
-fn bench_tree(nodes: usize) {
-    let start = Instant::now();
+/// The synthetic tree of `bench tree`: `nodes` nodes, breadth first with ~10 children per
+/// folder, names of 8–24 characters, one large file in a thousand. With `big > 0`, one more
+/// folder under the root with `big` small folders in it.
+#[allow(clippy::cast_possible_truncation)]
+fn synthetic_tree(nodes: usize, big: usize) -> TreeBuilder {
     let mut rng = Lcg(42);
     let mut builder = TreeBuilder::new(Path::new("/bench"));
     let mut dirs = vec![builder.root()];
     let mut name = String::new();
     for i in 1..nodes {
-        // Breadth first with ~10 children per folder, names of 8–24 characters.
         let parent = dirs[(i - 1) / FAN_OUT];
         name.clear();
         for _ in 0..8 + rng.next(17) {
@@ -168,6 +192,20 @@ fn bench_tree(nodes: usize) {
             dirs.push(id);
         }
     }
+    if big > 0 {
+        let folder = builder.add_dir(builder.root(), &OsString::from("big"));
+        for i in 0..big {
+            let id = builder.add_dir(folder, &OsString::from(format!("entry{i}")));
+            builder.add_loose(id, rng.next(1 << 24), 1);
+        }
+    }
+    builder
+}
+
+#[allow(clippy::cast_precision_loss)]
+fn bench_tree(nodes: usize) {
+    let start = Instant::now();
+    let builder = synthetic_tree(nodes, 0);
     let built = start.elapsed();
     let start = Instant::now();
     let tree = builder.finish(true);
@@ -193,4 +231,61 @@ fn bench_tree(nodes: usize) {
             "FAILED"
         }
     );
+}
+
+/// Median time of [`VIEW_RUNS`] views of 5 levels on `focus`, and the blocks of the view.
+fn median_view(tree: &Tree, classifier: &Classifier, focus: NodeId) -> (Duration, usize) {
+    let request = ViewRequest {
+        focus,
+        depth: view::MAX_DEPTH,
+        min_fraction: MIN_FRACTION,
+    };
+    let mut times = Vec::with_capacity(VIEW_RUNS);
+    let mut blocks = 0;
+    for _ in 0..VIEW_RUNS {
+        let start = Instant::now();
+        let result = view::view(tree, classifier, &request).expect("a folder of the tree");
+        times.push(start.elapsed());
+        blocks = result.nodes.len();
+    }
+    times.sort();
+    (times[VIEW_RUNS / 2], blocks)
+}
+
+fn bench_view(nodes: usize, big: usize) -> bool {
+    let start = Instant::now();
+    let tree = synthetic_tree(nodes, big).finish(true);
+    println!(
+        "{} nodes (one folder with {big} children) built in {:.2} s",
+        tree.len(),
+        start.elapsed().as_secs_f64()
+    );
+    let classifier = Classifier::new(Os::current(), None, true);
+    let root = tree.root();
+    // Mid depth: three levels down, always through the largest folder.
+    let mut middle = root;
+    for _ in 0..3 {
+        if let Some(child) = tree
+            .children(middle)
+            .find(|&c| tree.children(c).next().is_some())
+        {
+            middle = child;
+        }
+    }
+    let big_folder = tree.children(root).find(|&c| tree.name(c) == "big");
+
+    let mut ok = true;
+    let mut targets = vec![("root", root), ("mid depth", middle)];
+    targets.extend(big_folder.map(|id| ("big folder", id)));
+    for (label, focus) in targets {
+        let (median, blocks) = median_view(&tree, &classifier, focus);
+        let passed = median < VIEW_TARGET && blocks <= MAX_BLOCKS;
+        ok &= passed;
+        println!(
+            "View at {label}: median {:.3} ms, {blocks} blocks; RNF-2 (< 16 ms, ≤ {MAX_BLOCKS} blocks): {}",
+            median.as_secs_f64() * 1e3,
+            if passed { "OK" } else { "FAILED" }
+        );
+    }
+    ok
 }

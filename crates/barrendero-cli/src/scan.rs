@@ -6,7 +6,8 @@ use std::process::ExitCode;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
-use barrendero_core::drives;
+use barrendero_core::drives::{self, Drive};
+use barrendero_core::kind::{Classifier, KindCtx};
 use barrendero_core::scanner::{self, Progress, ScanOptions};
 use barrendero_core::tree::{Flags, NodeId, Tree};
 
@@ -54,8 +55,15 @@ pub fn run(path: &Path, threshold: u64, top: usize, depth: usize) -> ExitCode {
 
     match result {
         Ok(tree) => {
-            print_summary(&tree, path, elapsed, threshold);
-            print_largest(&tree, tree.root(), top, depth, 1);
+            let drive = drives::list_drives()
+                .ok()
+                .and_then(|list| list.into_iter().find(|d| Path::new(&d.mount_point) == path));
+            let is_boot = drive.as_ref().is_some_and(|d| d.is_boot);
+            let classifier = Classifier::for_scan(path, is_boot);
+            let root = classifier.root(path);
+            print_summary(&tree, path, elapsed, threshold, drive.as_ref());
+            println!("Kind of the root: {}", root.kind().code());
+            print_largest(&tree, &classifier, tree.root(), root, top, depth, 1);
             print_large_files(&tree, threshold);
             print_unreadable(&tree);
             ExitCode::SUCCESS
@@ -68,7 +76,7 @@ pub fn run(path: &Path, threshold: u64, top: usize, depth: usize) -> ExitCode {
 }
 
 #[allow(clippy::cast_precision_loss)]
-fn print_summary(tree: &Tree, path: &Path, elapsed: f64, threshold: u64) {
+fn print_summary(tree: &Tree, path: &Path, elapsed: f64, threshold: u64, drive: Option<&Drive>) {
     let root = tree.node(tree.root());
     println!("Scanned {}", path.display());
     if !tree.is_complete() {
@@ -87,8 +95,7 @@ fn print_summary(tree: &Tree, path: &Path, elapsed: f64, threshold: u64) {
         f64::from(root.files) / elapsed.max(1e-9),
         tree.heap_bytes() as f64 / 1e6
     );
-    if let Ok(list) = drives::list_drives()
-        && let Some(drive) = list.iter().find(|d| Path::new(&d.mount_point) == path)
+    if let Some(drive) = drive
         && let Some(space) = drive.space
     {
         println!(
@@ -99,8 +106,16 @@ fn print_summary(tree: &Tree, path: &Path, elapsed: f64, threshold: u64) {
     }
 }
 
-/// The largest folders and large files, `top` per level, `depth` levels down.
-fn print_largest(tree: &Tree, id: NodeId, top: usize, depth: usize, level: usize) {
+/// The largest folders and large files, `top` per level, `depth` levels down, with their kind.
+fn print_largest(
+    tree: &Tree,
+    classifier: &Classifier,
+    id: NodeId,
+    ctx: KindCtx,
+    top: usize,
+    depth: usize,
+    level: usize,
+) {
     if level > depth {
         return;
     }
@@ -109,6 +124,7 @@ fn print_largest(tree: &Tree, id: NodeId, top: usize, depth: usize, level: usize
     }
     for child in tree.children(id).take(top) {
         let info = tree.node(child);
+        let child_ctx = classifier.child(&ctx, info.name, info.flags.contains(Flags::FILE));
         let marker = if info.flags.contains(Flags::FILE) {
             " (file)"
         } else if info.flags.contains(Flags::UNREADABLE) {
@@ -117,12 +133,13 @@ fn print_largest(tree: &Tree, id: NodeId, top: usize, depth: usize, level: usize
             ""
         };
         println!(
-            "{}{:>10}  {}{marker}",
+            "{}{:>10}  {:<5}  {}{marker}",
             "  ".repeat(level),
             gb(info.total_bytes),
+            child_ctx.kind().code(),
             info.name
         );
-        print_largest(tree, child, top, depth, level + 1);
+        print_largest(tree, classifier, child, child_ctx, top, depth, level + 1);
     }
 }
 
