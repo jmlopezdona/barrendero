@@ -128,7 +128,7 @@ La prueba de cobertura (`design-coverage.test.ts`) extrae todos los hexadecimale
 
 `ui/src/app.html` lleva además `<meta name="color-scheme" content="dark">`, para que el fondo y los controles sean oscuros antes de que cargue el CSS.
 
-El tema oscuro se aplica siempre y no se lee `prefers-color-scheme`. En `src-tauri/tauri.conf.json`, `backgroundColor` sigue siendo un valor literal, porque Tauri no puede leer los tokens. Una prueba de vitest comprueba que coincide con `bg.canvas` para que no se desincronicen.
+El tema oscuro se aplica siempre y no se lee `prefers-color-scheme`. La ventana de Tauri fija además `"theme": "Dark"`, para que la barra de título nativa de Windows y la apariencia de la ventana en macOS tampoco sigan el modo claro del sistema (se vio en la comprobación en Windows 11 con el modo de aplicaciones en «Claro»). En `src-tauri/tauri.conf.json`, `backgroundColor` sigue siendo un valor literal, porque Tauri no puede leer los tokens. Una prueba de vitest comprueba que coincide con `bg.canvas` para que no se desincronicen.
 
 ### D7 · Catálogo `/catalog` solo en desarrollo
 
@@ -145,7 +145,7 @@ Playwright guarda capturas del catálogo como referencia de regresión visual. S
 | `tokens.test.ts` | vitest | `tokens.css` y `tokens.ts` coinciden con lo generado; no hay alias rotos ni circulares; ningún primitivo en el CSS |
 | `design-coverage.test.ts` | vitest | Todo color y sombra del canvas validado tiene token (D3) |
 | `contrast.test.ts` | vitest | Pares texto/fondo declarados ≥ 4,5:1 (lista explícita en el propio test) |
-| `tauri-config.test.ts` | vitest | `backgroundColor` de `tauri.conf.json` = `bg.canvas` |
+| `tauri-config.test.ts` | vitest | `backgroundColor` de `tauri.conf.json` = `bg.canvas` y `theme` = `Dark` |
 | `motion.test.ts` | vitest | `resizeDuration()` devuelve 0 con reducir movimiento y 450 sin él |
 | `catalog.test.ts` | Playwright (dev) | El catálogo muestra los tokens; captura de regresión; ninguna petición a otro origen; `document.fonts.check` para Inter y JetBrains Mono; `/catalog` da 404 en `vite preview` |
 | Humo existente | Playwright (preview) | La pantalla provisional sigue mostrando nombre y versión |
