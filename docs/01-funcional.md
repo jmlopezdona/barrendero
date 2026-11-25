@@ -149,7 +149,7 @@ Unidades ──Analizar──▶ Analizando ──(fin o "parciales")──▶ E
 | RNF-6 Privacidad | Sin telemetría. Nada sale del equipo salvo con `ai-explain` activado por el usuario |
 | RNF-7 Accesibilidad | Contraste AA, foco visible, todo operable por teclado, alternativa en lista al gráfico, respeta «reducir movimiento» |
 | RNF-8 Plataformas | macOS 13+ (Apple Silicon e Intel), Windows 11 x64 y ARM64 |
-| RNF-9 Idioma | Español por defecto, inglés como segundo idioma |
+| RNF-9 Idioma | Interfaz en español y en inglés. Al arrancar se usa el primer idioma preferido del sistema que sea español o inglés (cualquier variante regional); si no hay ninguno, inglés. Elección manual en Ajustes (3.5 `add-language-setting`) |
 | RNF-10 Distribución | Instalador `.dmg` firmado y notarizado; `.msi` / `.exe` para Windows |
 
 ## 7. Decisiones de producto (cerradas el 2026-11-24)
@@ -160,5 +160,6 @@ Unidades ──Analizar──▶ Analizando ──(fin o "parciales")──▶ E
 | 2 | ¿Borrar directamente desde el icicle? | Menú contextual que **marca** (más Espacio); el borrado siempre pasa por la confirmación | RF-EXP-9, RF-DEL-1 |
 | 3 | ¿Cómo tratar la Papelera? | Papelera por defecto; segmento «En Papelera» en la barra y opción *Vaciar Papelera…* en el aviso | RF-DEL-9, RF-DEL-10 |
 | 4 | ¿Ficheros grandes? | Ficheros ≥ 1 GB (configurable) como bloques propios marcables; el resto en «Otros ficheros» | RF-SCN-9, RF-EXP-10 |
+| 5 | ¿En qué idioma arranca la app? (2026-11-25) | En el del sistema si es español o inglés; si no, en inglés. El usuario podrá cambiarlo en Ajustes | RNF-9 |
 
 No quedan preguntas abiertas.

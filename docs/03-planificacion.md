@@ -101,6 +101,7 @@ Los identificadores de change siguen la convención `verbo-objeto` en kebab-case
 | 1.1 ✅ | `add-drive-listing` | `drive-listing` | RF-DRV-1..4 · mesas de estados de Unidades en el canvas, unidades por API nativa (`list_drives`, `drives://changed`, `barrendero-cli drives`), pantalla Unidades, componentes `DriveCard` y `Skeleton`, ruta provisional de análisis | M |
 | 1.2 ✅ | `add-scan-engine` | `disk-scan` | RF-SCN-1, 5, 6, 7, 9 · árbol en arena con ficheros grandes, recorrido paralelo con lectura por SO, avance y cancelación en el núcleo, `barrendero-cli scan` y `bench` (RNF-1, RNF-3). Sin IPC ni UI | M-L |
 | 1.3 ✅ | `add-scan-progress` | `disk-scan`, `design-system` | RF-SCN-2..4, 7 · carpetas más grandes en vivo en el núcleo; comandos `start_scan` / `cancel_scan` / `close_scan` con el canal `ScanEvent`, un análisis a la vez, unidad desmontada; pantalla Analizando (mesas 2–2.6), cancelar, parciales y resultados provisionales (`/explore/[scanId]`); `PathBox`, `SizeRow`, `Notice` | M |
+| 1.3b ✅ | `add-i18n-foundation` | `localization`, `disk-scan`, `drive-listing` | RNF-9 · adelantado del hito 3 por decisión del usuario: diccionarios es/en tipados, idioma del sistema (`get_language`, inglés si no es ninguno de los dos), errores de `start_scan` como códigos, textos actuales extraídos, prueba de textos literales y recorridos e2e en inglés. Desde aquí, toda pantalla nueva nace en los dos idiomas | M |
 | 1.4 | `add-icicle-explorer` | `folder-explorer` | RF-EXP-1..3, 5, 10 · `get_view`, icicle Canvas, foco, breadcrumbs, leyenda (`Legend`), `Tooltip`, bloques de fichero. Además: sustituir la pantalla provisional `/explore/[scanId]` de 1.3 y pintar las barras de «Lo más grande» de Analizando con `kind.*` (reexportar la mesa 2) | L |
 | 1.5 | `add-folder-panel` | `folder-explorer` | RF-EXP-4, 6, 7, 9 · panel de detalle, lista de hijos (`FolderRow`), menú contextual (`ContextMenu`: Mostrar en Finder/Explorador, Copiar ruta), teclado | M |
 
@@ -126,7 +127,7 @@ Los identificadores de change siguen la convención `verbo-objeto` en kebab-case
 | 3.2 | `add-permissions-onboarding` | `permissions` | RF-PER-1, 2 · aviso en Unidades, abrir Ajustes, relanzar elevado; distinguir las carpetas sin permiso por privacidad (`EPERM`, se resuelven con «Acceso total al disco») de las de otros usuarios o del sistema (`EACCES`, no) y comprobar en el MacBook que las primeras desaparecen (pendiente de 1.2) | S |
 | 3.3 | `add-scan-cache` | `scan-cache` | RF-CCH-1, 2, RF-DRV-5 · «Ver último análisis» | M |
 | 3.4 | `add-fs-sync` | `fs-sync` | RF-SYN-1, 2 · vigilancia de cambios externos | M |
-| 3.5 | `add-i18n-english` | — | RNF-9 | S |
+| 3.5 | `add-language-setting` | `localization` | RNF-9 · elegir el idioma en Ajustes y recordarlo; menú nativo de macOS traducido. La base (diccionarios, idioma del sistema) se hizo en 1.3b. Depende del diseño de Ajustes | S |
 | 3.6 | `add-light-theme` | `design-system` | Tema claro con las mismas claves que el oscuro y seguir la preferencia de apariencia del sistema. Depende de 0.3 y del diseño del tema claro en el canvas | S |
 
 ### Hito 4 · Valor añadido
@@ -148,7 +149,9 @@ flowchart LR
   C --> D
   E --> F[1.3 progreso]
   D --> F
-  F --> G[1.4 icicle]
+  F --> V[1.3b idioma]
+  V --> G[1.4 icicle]
+  V --> W[3.5 elegir idioma]
   G --> H[1.5 panel]
   H --> I[2.1 protegidas] --> J[2.2 marcar] --> K[2.3 borrar] --> L[2.4 deshacer]
   K --> T[2.5 vaciar Papelera]
@@ -180,7 +183,8 @@ openspec/specs/
 ├── scan-cache/
 ├── fs-sync/
 ├── cleanup-suggestions/
-└── ai-explain/
+├── ai-explain/
+└── localization/
 ```
 
 ## 4. Riesgos de planificación
@@ -213,3 +217,6 @@ openspec/specs/
    - **Pendiente con hardware real o a mano** (se archivó con la decisión del usuario; lo comprobado está en `openspec/changes/archive/2026-11-25-add-scan-progress/tasks.md`, 7.4 y 7.5):
      - macOS y Windows 11: desconectar un disco externo lento (USB HDD) a mitad de análisis y ver «Se ha desconectado…» en < 7 s. Con una imagen de disco el análisis termina antes de poder desmontarla; el caso solo lo cubren las pruebas automáticas.
      - macOS y Windows 11: Tab con anillo de foco y anuncios de VoiceOver / Narrador en la app real (probados en Playwright, no en WKWebView ni WebView2).
+10. ~~1.3b `add-i18n-foundation`~~ → hecho y archivado el 2026-11-25 (la app en español y en inglés según el idioma del sistema, inglés si no es ninguno de los dos; spec `localization` nueva y `disk-scan` y `drive-listing` modificadas). Siguiente: actualizar 1.4a `add-folder-views` (propuesto antes de este change) con `/openspec-update-change add-folder-views` para que sus textos (nombres de tipo, estados) vayan al diccionario en los dos idiomas, y después implementarlo.
+   - **Pendiente a mano** (se archivó con la decisión del usuario; lo comprobado está en `openspec/changes/archive/2026-11-25-add-i18n-foundation/tasks.md`, 6.2 y 6.3):
+     - Windows 11: comprobar que la app sigue al idioma de la interfaz y no al formato regional, con los dos en idiomas distintos (en pc-juegos ambos son `es-ES`). Por código, `sys-locale` usa `GetUserPreferredUILanguages`.

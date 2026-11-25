@@ -27,10 +27,14 @@ context: |
 
   # Capacidades (nombres de spec)
   design-system, drive-listing, disk-scan, folder-explorer, protected-paths,
-  folder-deletion, permissions, scan-cache, fs-sync, cleanup-suggestions, ai-explain.
+  folder-deletion, permissions, scan-cache, fs-sync, cleanup-suggestions, ai-explain,
+  localization.
 
   # Convenciones
-  - Nombres de carpetas y ficheros de código en inglés; documentación y textos de UI en español.
+  - Nombres de carpetas y ficheros de código en inglés; documentación en español.
+  - Textos de UI en español y en inglés: todo texto nuevo va a los dos diccionarios de
+    ui/src/lib/i18n/messages/ (nunca escrito a mano en pantallas ni componentes), con el glosario
+    de docs/04-diseno-ui.md §2.9. El backend envía códigos, no textos.
   - Ids de change: verbo-objeto en kebab-case, los de docs/03-planificacion.md (p. ej. add-drive-listing).
   - Los colores, tamaños y duraciones salen de tokens (ui/src/lib/design/tokens.json); nunca valores a mano.
   - Ningún borrado sin confirmación explícita; las rutas protegidas se comprueban SIEMPRE en el backend.

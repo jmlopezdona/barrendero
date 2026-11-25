@@ -67,10 +67,11 @@ barrendero/
 ├── pnpm-workspace.yaml        # paquete ui
 ├── .github/workflows/ci.yml   # CI macos-14 + windows-latest (desactivada: solo manual)
 ├── crates/
-│   ├── barrendero-core/       # lógica: drives, scanner, tree, delete, rules… (unsafe solo en drives/sys/ y scanner/sys/)
+│   ├── barrendero-core/       # lógica: drives, scanner, tree, language, delete, rules… (unsafe solo en drives/sys/ y scanner/sys/)
 │   └── barrendero-cli/        # CLI de depuración y benchmarks (drives, scan, bench; más adelante dump)
 ├── src-tauri/                 # app Tauri: comandos, eventos, permisos, empaquetado
 │   ├── tauri.conf.json        # ventana, CSP, comandos de build
+│   ├── Info.plist             # se fusiona con el del .app: localizaciones es/en (macOS)
 │   └── capabilities/          # permisos de Tauri (solo core:default)
 ├── ui/                        # SvelteKit (SPA) + Vite; configuración de Kit en vite.config.ts
 │   ├── scripts/
@@ -84,7 +85,8 @@ barrendero/
 │   │   ├── index.ts           # punto de entrada: #lib/components/index.ts
 │   │   └── usage.ts           # lógica pura de la barra de uso (con usage.test.ts)
 │   ├── src/lib/viz/           # icicle (y treemap)
-│   ├── src/lib/format/        # tamaños y porcentajes («41,2 GB», «79 %») con size.test.ts
+│   ├── src/lib/format/        # tamaños, porcentajes y cifras por idioma («41,2 GB» / «41.2 GB», «79 %» / «79%»)
+│   ├── src/lib/i18n/          # idioma activo (index.svelte.ts), diccionarios messages/es.ts y en.ts, regla del mock (pick.ts)
 │   ├── src/lib/drives/        # textos y modelo de la tarjeta de unidad, avisos de conexión (puros)
 │   ├── src/lib/scan/          # pantalla Analizando: estado a partir de ScanEvent, velocidad y estimación, rutas, anuncios (puros)
 │   ├── src/lib/ipc/           # interfaz Backend, tauri.ts, mock.ts (y mock-scan.ts: análisis simulado)
@@ -253,8 +255,9 @@ group = "Desarrollo"
 | Comando | Entrada | Salida |
 |---|---|---|
 | `app_info` | — | `AppInfo` (nombre, versión, SO, arquitectura y `homeDir`, la carpeta personal, para abreviar rutas como `~/…` en macOS) |
+| `get_language` | — | `Language` (`"es"` o `"en"`): el primer idioma preferido del SO que sea español o inglés; si no, inglés (RNF-9). En depuración, `BARRENDERO_LANG=es\|en` lo fuerza |
 | `list_drives` | — | `Drive[]` (`id` = punto de montaje, `label`, `kind`, `media`, `fileSystem`, `isBoot`, `space` o `null` si no responde en 2 s). Si el SO no puede listar las unidades, la promesa se rechaza con el mensaje |
-| `start_scan` | `drive_id`, `on_event: Channel<ScanEvent>` | `scan_id` (número). Se rechaza con «La unidad ya no está conectada», «La unidad no responde» o «Ya hay un análisis en curso» |
+| `start_scan` | `drive_id`, `on_event: Channel<ScanEvent>` | `scan_id` (número). Se rechaza con un `StartScanError`, un código que la UI traduce: `{ code: "driveGone" }`, `"driveUnresponsive"`, `"alreadyRunning"` o `"drivesUnavailable"` con `detail` (el mensaje técnico del SO, sin traducir) |
 | `cancel_scan` | `scan_id` | — (el análisis termina con `finished`, `complete: false`, y conserva el árbol parcial) |
 | `close_scan` | `scan_id` | — (libera el árbol; si aún corre, lo para sin conservarlo) |
 | `open_cached_scan` | `drive_id` | `TreeMeta \| null` |
@@ -277,7 +280,7 @@ Eventos: `tree://changed`, `drives://changed`, `scan://stale`.
 - **Unidad desmontada**: el hilo que sondea las unidades cada 5 s comprueba también si la del análisis en curso sigue en la lista; si no, lo para, descarta el árbol y el canal recibe `failed` con `unmounted` (< 7 s: 5 s de intervalo + 2 s de límite del sondeo). Durante el análisis no se consulta la raíz, porque en una unidad de red caída podría bloquearse; solo al terminar el recorrido se comprueba que la raíz sigue existiendo, porque al arrancar una unidad sus carpetas desaparecen y el recorrido puede acabar antes de la siguiente vuelta del sondeo.
 - `drives://changed` lleva la lista completa (`Drive[]`). Lo emite un hilo de `src-tauri` que sondea `list_drives()` cada 5 s, la primera vez siempre y después solo si la lista cambia (altas, bajas o espacio). Se declara con `tauri_specta::Event` (`#[tauri_specta(event_name = "drives://changed")]`), así que está en `bindings.ts` como `events.drivesChanged`.
 - **Tamaños en bytes**: viajan como `number` (exacto hasta 2⁵³ bytes, 9 PB). Los campos `u64` llevan `#[specta(type = specta_typescript::Number)]`, porque `u64` se exportaría como `bigint` y `f64` como `number | null`.
-- Un comando que devuelve `Result<T, String>` se genera como una promesa de `T` que se rechaza con el mensaje de error.
+- Un comando que devuelve `Result<T, E>` se genera como una promesa de `T` que se rechaza con `E`. Los errores que la UI explica al usuario son códigos tipados (`StartScanError`), nunca textos en un idioma; `String` solo para detalles técnicos del SO (`list_drives`).
 
 Los tipos se generan para TypeScript con `specta` + `tauri-specta` (versiones RC fijadas con `=`), así el cliente de la UI está tipado y no se desincroniza:
 
@@ -312,20 +315,26 @@ Los tipos se generan para TypeScript con `specta` + `tauri-specta` (versiones RC
 - **Componentes base** (`lib/components`): presentacionales, sin IPC ni estado de dominio. Reciben textos ya formateados y avisan con callbacks; las pantallas componen sobre ellos y ponen los datos. Solo usan tokens (`var(--bz-*)`), algo que comprueba `no-hardcoded-values.test.ts`. Iconos con `@lucide/svelte` a través de `Icon`.
 - **Backend simulado**: `lib/ipc` define la interfaz `Backend` con dos implementaciones, `tauri.ts` (sobre `bindings.ts`) y `mock.ts` (datos de `fixtures/`: unidades con `?drives=` y análisis simulados con `?scan=`, `&at=` y `&stop=`, que cumplen el mismo contrato de `ScanEvent` que el backend real; ver `ui/fixtures/README.md`). Se usa Tauri si existe `window.__TAURI_INTERNALS__`; si no, el mock. `VITE_BACKEND=mock` fuerza el mock incluso dentro de Tauri. Permite desarrollar y probar la UI en el navegador sin Tauri (ver [04-diseno-ui.md](04-diseno-ui.md)).
 - **SvelteKit 3**: la configuración de Kit va en `vite.config.ts` (`sveltekit({ adapter })`, no hay `svelte.config.js`); el alias de `src/lib` es `#lib` (campo `imports` de `ui/package.json`) y los imports usan extensión explícita (`#lib/ipc/index.ts`).
-- **i18n**: `paraglide-js` o diccionarios simples; es / en.
+- **Idioma** (`lib/i18n`, `add-i18n-foundation`; RNF-9):
+  - **Diccionarios tipados**, sin librería: `messages/es.ts` define la forma (`Messages`) y `messages/en.ts` tiene que tener las mismas claves y firmas, o no compila. Los valores son textos o funciones que reciben datos ya formateados (o un número si hay plural). Tono y glosario en [04-diseno-ui.md](04-diseno-ui.md) §2.9.
+  - **Idioma activo** en `index.svelte.ts` (`$state`): las pantallas leen `i18n.t` e `i18n.language`, así que cambiar de idioma (3.5) repinta sin recargar. `setLanguage` también pone `lang` en `<html>` para el lector de pantalla. `routes/+layout.ts` lo fija en su `load` con `backend.getLanguage()` antes de pintar la primera pantalla.
+  - **Elección**: en la app, el comando `get_language` lee los idiomas preferidos del SO (`sys-locale`: `CFLocaleCopyPreferredLanguages` en macOS, `GetUserPreferredUILanguages` en Windows) y aplica `barrendero_core::language::pick_language`. No se usa `navigator.language`, porque en WKWebView da los idiomas que declara el bundle y no los del sistema. En el mock, `?lang=es|en` o, si no, `navigator.languages` con la misma regla (`pick.ts`, probada con los mismos casos que la de Rust).
+  - **Lógica pura** (`lib/drives`, `lib/scan`): recibe el diccionario (`t`) y el idioma como argumentos; no importa el estado global. Las funciones de formato exigen el idioma.
+  - **Componentes base**: no tienen textos propios; los reciben como propiedades. `no-literal-text.test.ts` falla si una pantalla (salvo `/catalog`) o un componente escribe un texto o un nombre accesible a mano.
+  - **macOS**: `src-tauri/Info.plist` declara las localizaciones `es` y `en`, para que el sistema muestre en el idioma de la app los paneles y alertas que pone él. El menú de la app que crea Tauri sigue en inglés hasta 3.5.
 
 ## 7. Pruebas
 
 | Nivel | Herramienta | Qué cubre |
 |---|---|---|
-| Core unitario | `cargo test` | Árbol: agregados, orden de hijos, rutas, banderas. Análisis con un `DirSource` falso que simula ambos SO: agregados, umbral de ficheros grandes, volúmenes, firmlinks, enlaces, hardlinks (incluido `WinSxS`), carpetas sin permiso, avance (tiempo, carpetas más grandes que no encogen y coinciden con el árbol al final, cada carpeta sin permiso una sola vez) y cancelación. Selección de las carpetas más grandes (subcarpeta en lugar de su carpeta, orden, empates). Unidades: filtrado, clasificación, orden y límite de tiempo con fuentes falsas. Más adelante: protegidas, restar tras borrar |
-| App | `cargo test -p barrendero` | Sesión de análisis (`scan.rs`): un análisis a la vez, cancelar uno terminado, cerrar, unidad que no está o no responde, unidad desmontada; y el análisis de una carpeta `tempfile` por la misma función que el comando, con un canal de prueba (`started`, avance monótono, un único mensaje final con los totales). `bindings_are_up_to_date` |
+| Core unitario | `cargo test` | Árbol: agregados, orden de hijos, rutas, banderas. Análisis con un `DirSource` falso que simula ambos SO: agregados, umbral de ficheros grandes, volúmenes, firmlinks, enlaces, hardlinks (incluido `WinSxS`), carpetas sin permiso, avance (tiempo, carpetas más grandes que no encogen y coinciden con el árbol al final, cada carpeta sin permiso una sola vez) y cancelación. Selección de las carpetas más grandes (subcarpeta en lugar de su carpeta, orden, empates). Idioma: elección a partir de listas sintéticas de idiomas preferidos (variantes regionales, primero disponible, inglés por defecto). Unidades: filtrado, clasificación, orden y límite de tiempo con fuentes falsas. Más adelante: protegidas, restar tras borrar |
+| App | `cargo test -p barrendero` | Sesión de análisis (`scan.rs`): un análisis a la vez, cancelar uno terminado, cerrar, unidad que no está o no responde (como códigos `StartScanError`), unidad desmontada; y el análisis de una carpeta `tempfile` por la misma función que el comando, con un canal de prueba (`started`, avance monótono, un único mensaje final con los totales). `BARRENDERO_LANG` en depuración. `bindings_are_up_to_date` |
 | Core integración | `cargo test` (`crates/*/tests/`) + `tempfile` | `list_drives()` y `barrendero-cli drives` contra las unidades reales de la máquina (solo lectura). `scan()` contra carpetas temporales reales: tamaño en disco, fichero disperso (macOS), hardlinks, enlace simbólico, carpeta sin permiso (macOS), nombre no Unicode (Windows), contenido y fechas intactos; y contra la carpeta del propio crate (solo lectura). `barrendero-cli scan` y `bench tree`. Fichero comprimido NTFS con `compact /c`: `#[ignore]`, a mano en Windows (`-- --ignored`) |
 | Core propiedades | `proptest` | Árboles y sistemas de ficheros aleatorios: cada nodo suma exactamente lo insertado bajo él, «total = propios + Σ hijos» y cada fichero con hardlinks contado una vez. En el hito 2, también tras cualquier secuencia de borrados |
 | Rendimiento | `barrendero-cli bench` (a mano, en `--release`) | `bench scan`: árbol sintético de 1 M de ficheros en un directorio temporal, que se borra al terminar (RNF-1). `bench tree`: árbol de 5 M de nodos en memoria (RNF-3). `criterion` se añadirá cuando haya funciones calientes que medir (vistas en 1.4, `subtract` en el hito 2) |
-| UI unitario | `vitest` | Layout del icicle, cálculo de marcadas, reducers de estado, segmentos de la barra de uso; `no-hardcoded-values.test.ts` falla si un componente lleva un color, una longitud en px o una duración escritos a mano |
+| UI unitario | `vitest` | Layout del icicle, cálculo de marcadas, reducers de estado, segmentos de la barra de uso; textos y formatos en los dos idiomas; diccionarios con las mismas claves; `no-hardcoded-values.test.ts` falla si un componente lleva un color, una longitud en px o una duración escritos a mano, y `no-literal-text.test.ts`, si una pantalla o un componente lleva un texto escrito a mano |
 | UI componentes | Playwright sobre `/catalog` (`vite dev`) | Teclado, foco, `aria-*`, diálogo modal, «reducir movimiento» y capturas de la sección «Componentes». En un navegador real y no en jsdom, que no implementa `showModal()` ni `inert` |
-| UI visual | Playwright sobre Vite + mock | Capturas por pantalla y estado (regresión visual) |
+| UI visual | Playwright sobre Vite + mock | Capturas por pantalla y estado (regresión visual), con el navegador en `es-ES`. `e2e/i18n.test.ts` recorre Unidades, Analizando y resultados en inglés (`?lang=en`): textos, `lang`, que no quede español y que nada desborde; y un navegador en alemán sale en inglés |
 | Manual por SO | Checklist en cada change | Comprobación real en el MacBook y en el PC con Windows 11 |
 
 > El *WebDriver* de Tauri no funciona en macOS, por eso las pruebas automáticas de UI se hacen en el navegador con el backend simulado.

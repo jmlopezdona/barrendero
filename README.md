@@ -15,7 +15,7 @@ App de escritorio para **macOS** y **Windows 11** que muestra, de arriba abajo, 
 
 ## Estado
 
-🚧 **MVP de solo lectura en curso.** La app abre en la pantalla **Unidades**, con el espacio de cada disco tal como lo informa el sistema. «Analizar» abre la pantalla **Analizando**: progreso sobre el usado, cifras, las carpetas más grandes en vivo, avisos de carpetas sin permiso, «Cancelar» y «Explorar resultados parciales». Al terminar, los resultados se abren en una pantalla provisional con el resumen; el explorador (icicle) llega con 1.4.
+🚧 **MVP de solo lectura en curso.** La app abre en la pantalla **Unidades**, con el espacio de cada disco tal como lo informa el sistema. «Analizar» abre la pantalla **Analizando**: progreso sobre el usado, cifras, las carpetas más grandes en vivo, avisos de carpetas sin permiso, «Cancelar» y «Explorar resultados parciales». Al terminar, los resultados se abren en una pantalla provisional con el resumen; el explorador (icicle) llega con 1.4. La interfaz está en español y en inglés, según el idioma del sistema (en inglés si no es ninguno de los dos).
 
 | Fase | Estado |
 |---|---|
@@ -23,7 +23,7 @@ App de escritorio para **macOS** y **Windows 11** que muestra, de arriba abajo, 
 | Diseño de alta fidelidad del flujo principal y sistema de diseño | ✅ [docs/design-hifi/](docs/design-hifi/README.md) |
 | OpenSpec configurado | ✅ [openspec/](openspec/config.yaml) |
 | Hito 0 · Esqueleto del proyecto | ✅ Hecho (0.1 `setup-project-skeleton` · 0.2 `add-design-tokens` · 0.3 `add-base-components`: componentes base en `/catalog`) |
-| Hito 1 · MVP de solo lectura | 🚧 1.1 ✅ `add-drive-listing` (pantalla Unidades; pendiente probar con USB y unidades de red reales) · 1.2 ✅ `add-scan-engine` (motor de análisis en el núcleo y la CLI) · 1.3 ✅ `add-scan-progress` (pantalla Analizando y resultados provisionales) · siguiente: 1.4 `add-icicle-explorer` |
+| Hito 1 · MVP de solo lectura | 🚧 1.1 ✅ `add-drive-listing` (pantalla Unidades; pendiente probar con USB y unidades de red reales) · 1.2 ✅ `add-scan-engine` (motor de análisis en el núcleo y la CLI) · 1.3 ✅ `add-scan-progress` (pantalla Analizando y resultados provisionales) · 1.3b ✅ `add-i18n-foundation` (español e inglés) · siguiente: 1.4a `add-folder-views` |
 | Hito 2 · Borrado seguro (v0.1) | — |
 
 Plan completo en [docs/03-planificacion.md](docs/03-planificacion.md).
@@ -103,6 +103,7 @@ pnpm --filter ui exec playwright install chromium   # una vez, para las pruebas 
 
 pnpm dev                             # UI en el navegador con backend simulado → http://localhost:5173
 pnpm tauri dev                       # app de escritorio real
+BARRENDERO_LANG=en pnpm tauri dev    # app real en inglés (solo depuración; es|en)
 pnpm lint                            # formato y lint de Rust y de la UI
 pnpm test                            # pruebas de Rust y de la UI (vitest)
 pnpm test:e2e                        # pruebas e2e con Playwright contra el backend simulado
@@ -116,7 +117,8 @@ cargo run --release -p barrendero-cli -- bench tree    # memoria del árbol con 
 ```
 
 - Catálogo del sistema de diseño: con `pnpm dev`, en http://localhost:5173/catalog (no existe en la app compilada). Muestra los tokens y, en la sección «Componentes», los componentes base de `ui/src/lib/components/` con todas sus variantes. Un valor visual nuevo se añade a `tokens.json`, se regenera con `pnpm tokens` y aparece en el catálogo.
-- Escenarios del backend simulado en `pnpm dev`: `?drives=` para las unidades y, en la pantalla Analizando, `?scan=` (`normal`, `warnings`, `windows`, `unmounted`, `error`, `instant`), `&at=<porcentaje>` para congelarlo y `&stop=<ms>` para el tiempo que tarda «Cancelar». Por ejemplo, http://localhost:5173/scan/%2F?scan=warnings&at=62. Detalle en `ui/fixtures/README.md`.
+- Idioma: `?lang=es` o `?lang=en` en la URL del backend simulado (sin él, el idioma del navegador; inglés si no es ninguno de los dos). En la app de depuración, `BARRENDERO_LANG=en` (PowerShell: `$env:BARRENDERO_LANG="en"; pnpm tauri dev`).
+- Escenarios del backend simulado en `pnpm dev`: `?drives=` para las unidades y, en la pantalla Analizando, `?scan=` (`normal`, `warnings`, `windows`, `unmounted`, `error`, `running`, `instant`), `&at=<porcentaje>` para congelarlo y `&stop=<ms>` para el tiempo que tarda «Cancelar». Por ejemplo, http://localhost:5173/scan/%2F?scan=warnings&at=62. Detalle en `ui/fixtures/README.md`.
 - Para usar el backend simulado dentro de la app: `VITE_BACKEND=mock pnpm tauri dev` (PowerShell: `$env:VITE_BACKEND="mock"; pnpm tauri dev`).
 - Cada change ejecuta en local `pnpm lint`, `pnpm test` y `pnpm test:e2e` en macOS y Windows. La CI de GitHub Actions (`.github/workflows/ci.yml`) está definida pero **desactivada**: solo se lanza a mano. Los instaladores llegan con el change `add-release-pipeline`.
 

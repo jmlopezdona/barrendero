@@ -42,9 +42,10 @@ Las reglas por artefacto de `openspec/config.yaml` son obligatorias: citar `RF-*
 
 ## Idioma y nombres
 
-- **Español** para documentación, artefactos de OpenSpec, textos de la UI y mensajes al usuario. Cuida tildes y signos (¿ ¡ « »).
+- **Español** para documentación, artefactos de OpenSpec y mensajes al usuario. Cuida tildes y signos (¿ ¡ « »).
+- **Textos de la UI en español y en inglés** (RNF-9): cada texto nuevo va a `ui/src/lib/i18n/messages/es.ts` y a `en.ts` (si falta en uno, no compila), siguiendo el tono y el glosario de `docs/04-diseno-ui.md` §2.9. La app arranca en el idioma del sistema, o en inglés si no es ninguno de los dos.
 - **Inglés** para nombres de carpetas y ficheros de código, identificadores, comentarios de código y mensajes de commit. Los encabezados estructurales de OpenSpec y las palabras SHALL/MUST también van en inglés.
-- Formato numérico de la UI: `41,2 GB` en español, `41.2 GB` en inglés; GB decimales.
+- Formato numérico de la UI: `41,2 GB` en español, `41.2 GB` en inglés; GB decimales. Las funciones de `ui/src/lib/format/` exigen el idioma.
 
 ## Arquitectura: reglas que no se rompen
 
@@ -54,6 +55,7 @@ Las reglas por artefacto de `openspec/config.yaml` son obligatorias: citar `RF-*
 - El árbol de carpetas vive en Rust (arena con índices `u32`). La UI nunca recibe el árbol entero, sino vistas recortadas (`get_view`).
 - Tras borrar se restan tamaños a los antepasados (O(profundidad)); **nunca se reanaliza el disco** para actualizar la vista.
 - Los tipos de IPC se generan con `specta` / `tauri-specta`; no escribas a mano tipos TypeScript que dupliquen los de Rust.
+- En la UI, ningún texto escrito a mano en pantallas ni componentes: las pantallas leen `i18n.t` (`#lib/i18n/index.svelte.ts`), la lógica pura recibe el diccionario como argumento y los componentes base reciben sus textos como propiedades. Lo comprueba `no-literal-text.test.ts`. El backend no envía textos para el usuario, sino códigos tipados (como `StartScanError`) que la UI traduce.
 - En la UI, ningún color, tamaño ni duración escritos a mano: todo sale de `ui/src/lib/design/tokens.json`. Un valor nuevo se añade primero a los tokens y al catálogo `/catalog`. En `ui/src/lib/components/` lo comprueba `no-hardcoded-values.test.ts`.
 - Los componentes base viven en `ui/src/lib/components/` (se importan desde `#lib/components/index.ts`), son presentacionales (sin IPC; textos ya formateados, acciones con callbacks) y **entran en `/catalog` antes de usarse en una pantalla**, con sus pruebas en `ui/e2e/components.dev.test.ts`. Los iconos son de `@lucide/svelte` a través de `Icon`; nunca emojis.
 - La UI se desarrolla primero contra el backend simulado (`ui/src/lib/ipc/mock` + `ui/fixtures/`) y después se conecta a Tauri.
@@ -93,6 +95,7 @@ pnpm test:e2e                     # Playwright (Chromium) contra vite preview co
 pnpm bindings                     # regenera ui/src/lib/ipc/bindings.ts sin abrir la app
 pnpm tokens                       # regenera tokens.css y tokens.ts desde ui/src/lib/design/tokens.json
 pnpm tauri build --debug --no-bundle   # compilación de depuración sin instaladores
+BARRENDERO_LANG=en pnpm tauri dev     # app real en inglés (solo depuración; es|en)
 cargo run -p barrendero-cli -- version # CLI de depuración
 cargo run -p barrendero-cli -- drives  # unidades con su espacio (--raw: tabla de montaje completa)
 cargo run --release -p barrendero-cli -- scan <ruta>  # análisis de solo lectura (--threshold, --top, --depth; Ctrl+C cancela)
@@ -106,6 +109,7 @@ openspec view                     # panel interactivo
 
 - **Tipos IPC**: `ui/src/lib/ipc/bindings.ts` es generado; nunca lo edites a mano. Tras añadir o cambiar un comando o un tipo, regenera con `pnpm bindings` (o arrancando `pnpm tauri dev`) y versiona el resultado. La prueba `bindings_are_up_to_date` falla si se te olvida.
 - **Tokens de diseño**: `ui/src/lib/design/tokens.css` y `tokens.ts` son generados; nunca los edites a mano. Flujo para un valor nuevo: añadirlo a `tokens.json` → `pnpm tokens` → comprobar que aparece en `/catalog` (`pnpm dev`) → usar la variable `--bz-*` (o `tokens.*` en el Canvas). `tokens.test.ts` falla si los generados no están al día, y `design-coverage.test.ts`, si un color del canvas no tiene token.
+- **Idioma en desarrollo**: en el mock, `?lang=es|en` en la URL (si no, el idioma del navegador); en la app de depuración, `BARRENDERO_LANG=es|en` (PowerShell: `$env:BARRENDERO_LANG="en"; pnpm tauri dev`). Playwright fija el navegador en `es-ES`; las pruebas en inglés están en `ui/e2e/i18n.test.ts`.
 - **Backend simulado**: fuera de Tauri se usa siempre el mock. Para forzarlo dentro de la app: `VITE_BACKEND=mock pnpm tauri dev` (en PowerShell, `$env:VITE_BACKEND="mock"; pnpm tauri dev`).
 - `pnpm lint` y `pnpm test` compilan antes la UI (`pnpm build:ui`), porque `src-tauri` necesita `ui/build/` para compilar.
 - **SvelteKit 3**: la configuración de Kit va en `ui/vite.config.ts` (no hay `svelte.config.js`), `src/lib` se importa como `#lib/...` y los imports llevan extensión (`#lib/ipc/index.ts`, `./mock.ts`).

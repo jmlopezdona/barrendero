@@ -37,7 +37,8 @@ Se elige con `?scan=<escenario>` en la URL; sin él, `windows` para una unidad `
 | `warnings`  | Como `normal`, con 37 carpetas sin permiso                             |
 | `windows`   | Windows (C:), con rutas `C:\…` y 12 carpetas sin permiso               |
 | `unmounted` | Samsung T7, que se desconecta al 40 %                                  |
-| `error`     | `startScan` se rechaza («La unidad no responde»)                       |
+| `error`     | `startScan` se rechaza con `{ code: 'driveUnresponsive' }`             |
+| `running`   | `startScan` se rechaza con `{ code: 'alreadyRunning' }`                |
 | `instant`   | Termina enseguida, completo (con el fixture que toque según la unidad) |
 
 `&at=<n>` congela el análisis en el n % del usado, para las capturas (`at=0`: solo el inicio). «Cancelar» tarda 400 ms en terminar, para poder ver el estado «Cancelando…»; `&stop=<ms>` cambia ese tiempo (las capturas usan uno largo).

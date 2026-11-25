@@ -111,7 +111,7 @@ Pruebas que protegen los tokens: sincronía de los generados, cobertura del dise
 
 Tamaños sueltos que usa el diseño (`type.size.*`): 11, 12, 13, 14, 15, 16, 17, 18, 20, 22, 24, 26, 28 y 40 px. Interlineados: 1,2 · 1,45 · 1,5. Tracking: −0,03 · −0,02 · −0,01 · 0 · +0,08 em.
 
-Formato numérico según el idioma: `41,2 GB` en español, `41.2 GB` en inglés; GB decimales (como Finder y el Explorador de Windows 11).
+Formato numérico según el idioma: `41,2 GB` y `1.284.311` en español, `41.2 GB` y `1,284,311` en inglés; GB decimales (como Finder y el Explorador de Windows 11). Porcentajes: `79 %` en español (con espacio de no separación) y `79%` en inglés.
 
 ### 2.4 Espaciado, radios, elevación y movimiento
 
@@ -155,7 +155,7 @@ Los componentes base viven en `ui/src/lib/components/` (se importan desde `#lib/
 | `UsageBar` | simple (unidad, aviso > 85 % con `usage.warning-fill`) · apilada usado / en Papelera / marcado / libre · `role="img"` con resumen | Unidades, Explorador | ✅ 0.3 |
 | `ProgressBar` | determinada con brillo animado (`motion.shimmer`), sin brillo con «reducir movimiento» · `paused`: detenida (relleno `text.disabled`, sin brillo; «Cancelando…») | Analizando | ✅ 0.3 · `paused` en 1.3 |
 | `Badge` | seguro, revisar, neutral (protegida, fichero) · pequeña (IA) · icono opcional | Sugerencias, Explorador | ✅ 0.3 |
-| `Chip` | eliminable («Quitar <nombre>», 28 px) | Panel «Para borrar» | ✅ 0.3 |
+| `Chip` | eliminable (nombre accesible del botón en `removeLabel`: «Quitar <nombre>», 28 px) | Panel «Para borrar» | ✅ 0.3 |
 | `Card` | surface, accent | Todas | ✅ 0.3 |
 | `Banner` | aviso (permisos), info · acción opcional | Unidades, Analizando | ✅ 0.3 |
 | `StatTile` | etiqueta + valor mono | Analizando | ✅ 0.3 |
@@ -163,7 +163,7 @@ Los componentes base viven en `ui/src/lib/components/` (se importan desde `#lib/
 | `Toast` | éxito con acciones (Deshacer + Vaciar Papelera), éxito simple, error con acción, `info` con icono propio en `text.inverse-muted` (unidad conectada o desconectada, 1.1) · `role="status"` / `role="alert"`. Cola, posición y tiempo los gestiona la pantalla | Explorador, Unidades | ✅ 0.3 · `info` en 1.1 |
 | `Dialog` | modal nativo (`showModal`) · tamaños sm / md · icono de peligro opcional · confirmación de borrado y de vaciar Papelera (contenido en 2.3) | Explorador, Sugerencias | ✅ 0.3 |
 | `Icon` | Lucide con tamaño `icon.*`, decorativo por defecto | Todas | ✅ 0.3 |
-| `DriveCard` | sin analizar · analizada (segunda acción) · poco espacio (> 85 %: `usage.warning-fill` y `usage.warning`) · sin respuesta («No responde», sin barra) · nombre largo recortado con puntos suspensivos (completo para el lector de pantalla) · `article` con el nombre como etiqueta, acciones en el snippet `actions` | Unidades | ✅ 1.1 |
+| `DriveCard` | sin analizar · analizada (segunda acción) · poco espacio (> 85 %: `usage.warning-fill` y `usage.warning`) · sin respuesta (`unresponsiveText` «No responde» y `noSpaceText`, sin barra) · nombre largo recortado con puntos suspensivos (completo para el lector de pantalla) · `article` con el nombre como etiqueta, acciones en el snippet `actions` | Unidades | ✅ 1.1 |
 | `Skeleton` | `card` (forma de `DriveCard`) · `row` · brillo `motion.shimmer` entre `bg.raised` y `bg.menu-hover`, sin animación con «reducir movimiento» · `aria-hidden` (la región que lo contiene lleva `aria-busy`) | Unidades (carga inicial) | ✅ 1.1 |
 | `PathBox` | icono de carpeta + ruta mono sobre `bg.code`, una línea · `text` ya recortado (por el centro) y `path` completo para el lector de pantalla y el `title` · `label` opcional para el lector («Leyendo») | Analizando | ✅ 1.3 |
 | `SizeRow` | etiqueta mono recortada con puntos suspensivos (`fullLabel` en el `title`) + tamaño + barra fina (`bar.xs`) de longitud `fraction` (0–1) · `color` es el nombre de un token (`usage.used` en 1.3, `kind.*` desde 1.4) · anima la longitud con `motion.resize` | Analizando | ✅ 1.3 |
@@ -195,8 +195,42 @@ Notas de implementación:
 |---|---|---|
 | Barra de título | Superpuesta, semáforos a la izquierda; dejar 80 px libres | Nativa con botones a la derecha |
 | Atajos | ⌘⌫ mover a la Papelera, ⌘R reanalizar | Supr, Ctrl+R |
-| Textos | «Papelera», «Mostrar en Finder» | «Papelera de reciclaje», «Mostrar en el Explorador» |
+| Textos | «Papelera», «Mostrar en Finder» (en inglés, ver §2.9) | «Papelera de reciclaje», «Mostrar en el Explorador» (en inglés, ver §2.9) |
 | Permisos | «Acceso total al disco» | «Ejecutar como administrador» |
+
+### 2.9 Textos e idioma
+
+La interfaz está en español y en inglés (RNF-9; `add-i18n-foundation`). Arranca en el idioma del sistema si es uno de los dos y, si no, en inglés.
+
+- **Ningún texto escrito a mano** en pantallas ni componentes: todo sale de `ui/src/lib/i18n/messages/es.ts` y `en.ts`, incluidos los nombres accesibles y lo que se anuncia al lector de pantalla. Los componentes base reciben sus textos como propiedades. Lo comprueba `no-literal-text.test.ts`; `/catalog` queda fuera.
+- **Mayúsculas**: solo la primera palabra y los nombres propios, en los dos idiomas («Explorar resultados parciales», «Explore partial results»).
+- **Tono**: tú en español («Vuelve a conectarla»); imperativo directo en inglés («Reconnect it»). Frases cortas.
+- **Comillas**: «…» en español y “…” en inglés. Apóstrofo tipográfico (’) en inglés.
+- **Detalles técnicos** del sistema (mensajes de error del SO): se muestran como llegan, en monoespaciada, debajo de un título y un texto traducidos.
+- El diseño de referencia (`docs/design-hifi/`) está en español. El inglés se revisa con las capturas de `ui/e2e/i18n.test.ts`: si un texto en inglés no cabe, se acorta antes de tocar el diseño.
+
+Glosario (un término nuevo se añade aquí antes de usarlo):
+
+| Español | Inglés | Notas |
+|---|---|---|
+| Unidades / unidad | Drives / drive | |
+| Analizar · Analizando · Sin analizar | Scan · Scanning · Not scanned | |
+| Análisis | Scan | «Análisis completo» → «Scan complete» |
+| Carpeta · fichero | Folder · file | |
+| Libre(s) · usado | Free · used | «212 GB libres» → «212 GB free» |
+| Disco local (D:) | Local Disk (D:) | Unidad de Windows sin etiqueta, como la llama el Explorador |
+| SSD interno · disco duro · extraíble · unidad de red | Internal SSD · hard disk · removable · network drive | |
+| No responde | Not responding | |
+| Sin permiso de lectura | Without read permission | |
+| Papelera (macOS) | Trash | |
+| Papelera de reciclaje (Windows) | Recycle Bin | |
+| Mostrar en Finder | Show in Finder | |
+| Mostrar en el Explorador | Show in File Explorer | |
+| Acceso total al disco | Full Disk Access | Ajuste de privacidad de macOS |
+| Ajustes del Sistema (macOS) · Configuración (Windows) | System Settings · Settings | |
+| Ejecutar como administrador | Run as administrator | |
+| Volver a Unidades | Back to Drives | |
+| Reintentar | Try again | |
 
 ## 3. Pantallas y estados
 
