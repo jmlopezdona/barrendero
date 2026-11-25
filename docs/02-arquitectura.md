@@ -137,6 +137,7 @@ struct Node {               // 40 bytes
 
 pub struct Tree {
     nodes: Vec<Node>,
+    own_bytes: Vec<u64>,    // bytes de «Otros ficheros» de cada nodo (plan B de add-folder-views D5)
     names: String,          // nombres en UTF-8 (con LOSSY_NAME si no eran Unicode válido)
     root_path: PathBuf,     // la raíz se llama como la ruta analizada completa
     unreadable: Vec<NodeId>,
@@ -146,13 +147,60 @@ pub struct Tree {
 ```
 
 - Hay nodos para **carpetas** y para **ficheros grandes** (≥ umbral, 1 GB por defecto; flag `FILE`, sin hijos). El resto de ficheros se suma en la carpeta («Otros ficheros»). Incluso un disco lleno de ficheros grandes añade solo unos miles de nodos.
-- **«Otros ficheros» no se guarda**: `Tree::node()` lo deriva como `total − Σ hijos` (bytes y nº de ficheros). Así `Node` mide 40 bytes en lugar de 48 y la invariante «total = propios + Σ hijos» se cumple por construcción.
+- **«Otros ficheros» fuera de `Node`**: sus bytes se guardan en un vector aparte (`own_bytes`, 8 bytes por nodo) que `finish()` rellena antes de sumar los hijos, cuando el total de cada nodo es todavía lo suyo; el número de ficheros sueltos lo deriva `Tree::node()` como `ficheros − Σ hijos`. Así `Node` sigue en 40 bytes y una vista no recorre todos los hijos de una carpeta enorme para saber cuánto ocupan sus ficheros sueltos (en 1.2 se derivaban también los bytes; `bench view` midió 57 ms con una carpeta de 1 M de hijos y se aplicó el plan B de 1.4a). La invariante «total = propios + Σ hijos» la comprueban las pruebas de propiedades.
 - **Invariante de orden**: un hijo siempre tiene un índice mayor que su padre, porque se inserta después de él. `TreeBuilder::finish()` suma cada nodo en su padre en **una sola pasada en orden inverso** (O(n)) y después ordena los hijos de cada carpeta por tamaño descendente (empates por nombre).
-- **Memoria**: 40 bytes por nodo + el nombre (~15 bytes de media) ⇒ ~275 MB para 5 M de nodos (RNF-3: < 600 MB). `Tree::heap_bytes()` devuelve la capacidad reservada de los vectores y es lo que mide `barrendero-cli bench tree`.
-- Lectura: `root()`, `node(id)` (`NodeInfo` con nombre, padre, banderas, total, propios, ficheros y carpetas), `children(id)`, `path(id)` (subiendo por los padres), `unreadable()`, `is_complete()`.
+- **Memoria**: 40 bytes por nodo + 8 de `own_bytes` + el nombre (~15 bytes de media) ⇒ ~320 MB para 5 M de nodos (RNF-3: < 600 MB). `Tree::heap_bytes()` devuelve la capacidad reservada de los vectores y es lo que mide `barrendero-cli bench tree`.
+- Lectura: `root()`, `node(id)` (`NodeInfo` con nombre, padre, banderas, total, propios, ficheros y carpetas), accesos en O(1) sin recorrer hijos (`total_bytes(id)`, `own_bytes(id)`, `flags(id)`, `parent(id)`, `contains(id)`), `children(id)`, `path(id)` (subiendo por los padres), `unreadable()`, `is_complete()`.
 - **Restar tras borrar** (RF-DEL-4, hito 2): `subtract(node)` recorrerá los antepasados restando `total_bytes`, `files` y `dirs`, y marcará el nodo `DELETED`. O(profundidad).
-- **Vistas recortadas** para la UI (1.4): `view(focus, depth, min_fraction)` devolverá solo los nodos visibles (ancho > ~0,3 % del foco), normalmente < 2.000 aunque el árbol tenga millones.
-- **Clasificación `kind`** (1.4): por reglas de ruta (`~/Library/Caches` → Cachés, `~/Movies` → Multimedia, `*.app` → Aplicaciones…) heredadas a los hijos salvo que una regla diga otra cosa. Todavía no está en `Node`.
+- **Vistas recortadas**: ver «Vistas recortadas (`view`)» más abajo.
+- **Clasificación `kind`**: ver el apartado siguiente. No está en `Node` (RNF-3: un byte más serían 8 por alineación) y se calcula al leer.
+
+#### Clasificación `kind` (`crates/barrendero-core/src/kind/`)
+
+Seis tipos (`Kind`: `sys`, `docs`, `cache`, `dev`, `media`, `apps`, el sufijo de los tokens `kind.*`) asignados con **reglas fijas** de ruta, nombre y extensión, sin leer el disco (RF-EXP-3). Las reglas son constantes en `kind/rules.rs`; no son editables por el usuario.
+
+- **Precedencia**: el tipo de un nodo es el de la primera regla que lo describe a él: ruta exacta → nombre → sufijo → extensión (solo ficheros). Si ninguna, **hereda** el de su carpeta. La raíz analizada sin regla es **Sistema** si es la raíz de la unidad de arranque y **Documentos** en cualquier otro caso (discos externos, USB, red).
+- Comparación **sin distinguir mayúsculas** en los dos SO (APFS y NTFS lo son por defecto). Las reglas de un SO se pueden aplicar en el otro (`Classifier::new(Os::Windows, …)` en el Mac), así se prueban las dos tablas en cualquier máquina.
+- `~` es la carpeta personal (`std::env::home_dir()`); sin ella no se aplican esas reglas. Las rutas de Windows son de la unidad del sistema (`%SystemDrive%`, `C:` en las pruebas); en otra unidad solo valen las reglas por nombre, sufijo y extensión.
+- **API incremental**: `Classifier::root(raíz)` da el contexto de la raíz (aplicando las reglas desde la cima del volumen) y `Classifier::child(&ctx, nombre, es_fichero)` el de un hijo; `KindCtx` lleva el tipo y la posición en la tabla de rutas conocidas, así que bajar por el árbol no reconstruye rutas. `Classifier::of_path(raíz, ruta)` aplica `child` componente a componente (lo usa el avance del análisis). `Classifier::for_scan(raíz, es_arranque)` crea el de un análisis en esta máquina.
+
+| Tipo | macOS (ruta exacta) | Windows 11 (ruta exacta) | Ambos SO |
+|---|---|---|---|
+| Sistema | `/System`, `/Library`, `/private`, `/usr`, `/bin`, `/sbin`, `/opt`, `/cores` | `C:\Windows`, `C:\ProgramData`, `C:\$Recycle.Bin`, `C:\Recovery`, `C:\System Volume Information` | ficheros `pagefile.sys`, `swapfile.sys`, `hiberfil.sys`, `sleepimage` |
+| Aplicaciones | `/Applications`, `~/Applications` | `C:\Program Files`, `C:\Program Files (x86)`, `~\AppData\Local\Programs` | sufijo `.app`; ficheros `.dmg`, `.pkg`, `.iso`, `.msi`, `.exe`, `.appx`, `.msix` |
+| Documentos | `/Users`, `~/Documents`, `~/Desktop`, `~/Downloads`, `~/Library/Mobile Documents`, `~/Library/CloudStorage` | `C:\Users`, `~\Documents`, `~\Desktop`, `~\Downloads`, `~\OneDrive` | — |
+| Cachés | `~/Library`, `~/Library/Caches`, `/Library/Caches`, `/private/var/folders` | `~\AppData`, `C:\Windows\Temp`; nombre `AppData` (de cualquier usuario) | nombres `Caches`, `Cache`, `.cache`, `Temp`, `tmp` |
+| Desarrollo | `~/Library/Developer`, `~/Development`, `~/Developer`, `~/Library/Containers/com.docker.docker`, `~/Library/Android`, `~/Library/pnpm`, `/Library/Developer`, `~/go`, `~/AndroidStudioProjects` | `~\source`, `~\AppData\Local\Docker`, `~\go`, `~\Development`, `~\scoop`, `~\AndroidStudioProjects` | nombres `node_modules`, `.git`, `DerivedData`, `.gradle`, `.m2`, `.cargo`, `.rustup`, `.npm`, `npm-cache`, `.nuget`, `.docker`, `.pyenv`, `.venv`, `venv`, `.colima`, `.nvm`, `.android`, `.vscode`; `target` solo dentro de algo que ya es Desarrollo; ficheros `Docker.raw`, `.vhdx`, `.vmdk`, `.qcow2` |
+| Multimedia | `~/Movies`, `~/Music`, `~/Pictures` | `~\Videos`, `~\Music`, `~\Pictures`; nombres `SteamLibrary` y `XboxGames` en cualquier unidad | sufijos `.photoslibrary`, `.fcpbundle`, `.musiclibrary`; ficheros `.mov`, `.mp4`, `.mkv`, `.avi`, `.m4v`, `.wmv`, `.webm`, `.mpg`, `.mp3`, `.wav`, `.flac`, `.aiff`, `.m4a`, `.aac`, `.heic`, `.jpg`, `.jpeg`, `.png`, `.tif`, `.tiff`, `.psd`, `.raw`, `.cr3`, `.arw`, `.nef`, `.dng` |
+
+- Las reglas solo cambian el color: ninguna influye en el borrado ni en las rutas protegidas.
+
+#### Vistas recortadas (`crates/barrendero-core/src/view.rs`)
+
+La UI nunca recibe el árbol entero (ADR-4): pide vistas de un foco con N niveles (RF-EXP-1).
+
+```rust
+pub struct ViewRequest { pub focus: NodeId, pub depth: u8 /* 2..=5 */, pub min_fraction: f64 /* 0,003..=1 */ }
+pub fn view(tree: &Tree, classifier: &Classifier, request: &ViewRequest) -> Result<View, ViewError>
+
+pub struct View { generation: u64, focus: NodeId, ancestors: Vec<Crumb /* id, name */>, nodes: Vec<ViewNode> }
+pub struct ViewNode {
+    id: Option<NodeId>,      // None: «Otros ficheros»
+    parent: Option<u32>,     // índice en `nodes` del bloque de arriba; None en el foco
+    level: u8,               // 0 = foco
+    offset: f64, width: f64, // relativos al foco, en [0, 1]
+    name: String,            // vacío en «Otros ficheros»: la UI lo nombra en su idioma
+    bytes: u64, kind: Kind,
+    is_file: bool, has_children: bool, unreadable: bool, other: bool,
+}
+pub enum ViewError { Depth, Fraction, NotAFolder, NoSuchNode }
+```
+
+- **Algoritmo**: el tipo del foco sale de subir a la raíz y bajar aplicando `Classifier::child` (O(profundidad)); de paso se guardan los `ancestors` para las migas. Después, **por niveles**, cada carpeta coloca a sus hijos a partir de su `offset`, de mayor a menor, contiguos; como ya están ordenados, en cuanto uno queda por debajo de `min_fraction` se deja de colocar (todos los demás son menores). «Otros ficheros» (`own_bytes`) entra en su posición por tamaño, con `other: true`, sin id ni nombre y con el tipo de su carpeta. Lo omitido deja su hueco al final de la carpeta: no se reparte entre los visibles.
+- **Orden de `nodes`**: por nivel y, dentro del nivel, por `offset` (el icicle busca el bloque bajo el puntero con una búsqueda binaria por fila). El primero es el foco, con `offset` 0 y `width` 1.
+- **Cota**: con `min_fraction ≥ 0,003` cada nivel tiene como mucho 333 bloques: con 5 niveles, 1 + 4 × 333 = **1.333 bloques** (< 1.400, `MAX_BLOCKS`), tenga el árbol los nodos que tenga.
+- **Rechazos**: profundidad fuera de 2..=5, fracción fuera de 0,003..=1 (o NaN), foco que no existe o que es un fichero. Sin textos: la app los convierte en códigos (§5.1).
+- **Coste**: O(bloques visibles + ancestros), sin recorrer los hijos omitidos gracias a `own_bytes`. `has_children` mira solo el primer hijo. Medido con `bench view` (§7): microsegundos también con una carpeta de 1 M de hijos.
 
 ### 4.3 `scanner`
 
@@ -260,10 +308,11 @@ group = "Desarrollo"
 | `start_scan` | `drive_id`, `on_event: Channel<ScanEvent>` | `scan_id` (número). Se rechaza con un `StartScanError`, un código que la UI traduce: `{ code: "driveGone" }`, `"driveUnresponsive"`, `"alreadyRunning"` o `"drivesUnavailable"` con `detail` (el mensaje técnico del SO, sin traducir) |
 | `cancel_scan` | `scan_id` | — (el análisis termina con `finished`, `complete: false`, y conserva el árbol parcial) |
 | `close_scan` | `scan_id` | — (libera el árbol; si aún corre, lo para sin conservarlo) |
+| `get_tree_summary` | `scan_id` | `TreeSummary` (`root`, `rootPath`, `complete`, `bytes`, `files`, `dirs`, `unreadable`, `generation`) |
+| `get_view` | `scan_id`, `focus`, `depth` (2–5), `min_fraction` (`Fraction`, ≥ 0,003) | `View` (`generation`, `focus`, `ancestors`: `Crumb[]` con `id` y `name` de la raíz al foco, y `nodes`: `ViewNode[]` plano por nivel y posición, con `id` o `null` en «Otros ficheros», `parent`, `level`, `offset`, `width`, `name`, `bytes`, `kind`, `isFile`, `hasChildren`, `unreadable`, `other`; ver §4.2) |
+| `get_node` | `scan_id`, `node` | `NodeDetail` (`id`, `name`, `path` completa, `bytes`, `files`, `dirs`, `kind`, `isFile`, `unreadable`). La marca de protegida llega con 2.1 |
 | `open_cached_scan` | `drive_id` | `TreeMeta \| null` |
-| `get_view` | `focus`, `depth`, `min_fraction` | `ViewNode[]` (plano, con `parent`, `offset`, `width`) |
 | `get_children` | `node`, `limit` | `NodeSummary[]` |
-| `get_node` | `node` | `NodeDetail` (ruta, tamaño, %, kind, protegida) |
 | `delete_nodes` | `node[]`, `mode` | `DeleteReport` |
 | `undo_delete` | `delete_id` | `DeleteReport` |
 | `get_trash_info` | `drive_id` | `TrashInfo` (total de la Papelera y parte movida por Barrendero) |
@@ -276,11 +325,12 @@ group = "Desarrollo"
 
 Eventos: `tree://changed`, `drives://changed`, `scan://stale`.
 
-- **Análisis** (`src-tauri/src/scan.rs`, sin lógica de recorrido): un análisis a la vez, en un hilo propio. `ScanEvent` llega por el canal de ese análisis con una etiqueta `kind`: un `started` (`scanId`, `root`, `usedBytes`: el usado que informó el SO al empezar, base del porcentaje), varios `progress` (`bytes`, `files`, `dirs`, `currentPath`, `elapsedMs`, `largest`, `newUnreadable`, `unreadable`; el último con los totales del árbol), y uno solo de `finished` (`complete`, totales, `elapsedMs`) o `failed` (`reason`: `notFound`, `unreadable` o `unmounted`, y `message` técnico). El árbol del último análisis terminado queda en `Mutex<ScanState>` hasta `close_scan` o el siguiente análisis; 1.4 lo leerá para `get_view`.
+- **Análisis** (`src-tauri/src/scan.rs`, sin lógica de recorrido): un análisis a la vez, en un hilo propio. `ScanEvent` llega por el canal de ese análisis con una etiqueta `kind`: un `started` (`scanId`, `root`, `usedBytes`: el usado que informó el SO al empezar, base del porcentaje), varios `progress` (`bytes`, `files`, `dirs`, `currentPath`, `elapsedMs`, `largest` con `path`, `bytes` y `kind` de cada carpeta, `newUnreadable`, `unreadable`; el último con los totales del árbol), y uno solo de `finished` (`complete`, totales, `elapsedMs`) o `failed` (`reason`: `notFound`, `unreadable` o `unmounted`, y `message` técnico). El árbol del último análisis terminado queda en `Mutex<ScanState>` hasta `close_scan` o el siguiente análisis, junto con su **clasificador** (`Classifier::for_scan(raíz, isBoot)` de la unidad, creado al empezar: la raíz de «Macintosh HD» o `C:\` es Sistema, la de un disco externo, Documentos), que también da el `kind` de las carpetas de `largest` con `Classifier::of_path`.
+- **Lectura del árbol**: `get_tree_summary`, `get_view` y `get_node` toman el cerrojo de `ScanState`, buscan el árbol de `scan_id` y llaman a funciones puras (`tree_summary`, `view`, `node_detail` sobre `&ScanState`, probadas sin Tauri). Rechazan con un **`TreeError`**, un código como `StartScanError`: `{ code: "scanNotOpen" }` si el análisis está en curso, se cerró o fue sustituido; `"noSuchNode"` si el id no está en el árbol; `"invalidDepth"`, `"invalidFraction"` y `"notAFolder"` para una vista mal pedida. Con `scan_id`, una pantalla que sobrevive a un cierre o a otro análisis recibe un rechazo en lugar de datos de otro árbol.
 - **Unidad desmontada**: el hilo que sondea las unidades cada 5 s comprueba también si la del análisis en curso sigue en la lista; si no, lo para, descarta el árbol y el canal recibe `failed` con `unmounted` (< 7 s: 5 s de intervalo + 2 s de límite del sondeo). Durante el análisis no se consulta la raíz, porque en una unidad de red caída podría bloquearse; solo al terminar el recorrido se comprueba que la raíz sigue existiendo, porque al arrancar una unidad sus carpetas desaparecen y el recorrido puede acabar antes de la siguiente vuelta del sondeo.
 - `drives://changed` lleva la lista completa (`Drive[]`). Lo emite un hilo de `src-tauri` que sondea `list_drives()` cada 5 s, la primera vez siempre y después solo si la lista cambia (altas, bajas o espacio). Se declara con `tauri_specta::Event` (`#[tauri_specta(event_name = "drives://changed")]`), así que está en `bindings.ts` como `events.drivesChanged`.
-- **Tamaños en bytes**: viajan como `number` (exacto hasta 2⁵³ bytes, 9 PB). Los campos `u64` llevan `#[specta(type = specta_typescript::Number)]`, porque `u64` se exportaría como `bigint` y `f64` como `number | null`.
-- Un comando que devuelve `Result<T, E>` se genera como una promesa de `T` que se rechaza con `E`. Los errores que la UI explica al usuario son códigos tipados (`StartScanError`), nunca textos en un idioma; `String` solo para detalles técnicos del SO (`list_drives`).
+- **Tamaños en bytes**: viajan como `number` (exacto hasta 2⁵³ bytes, 9 PB). Los campos `u64` llevan `#[specta(type = specta_typescript::Number)]`, porque `u64` se exportaría como `bigint` y `f64` como `number | null`; también los `f64` de las vistas (`offset`, `width`). Un argumento no admite el atributo, así que `min_fraction` es `Fraction`, un `f64` envuelto que se exporta como `number`. `NodeId` viaja como `number`.
+- Un comando que devuelve `Result<T, E>` se genera como una promesa de `T` que se rechaza con `E`. Los errores que la UI explica al usuario son códigos tipados (`StartScanError`, `TreeError`), nunca textos en un idioma; `String` solo para detalles técnicos del SO (`list_drives`).
 
 Los tipos se generan para TypeScript con `specta` + `tauri-specta` (versiones RC fijadas con `=`), así el cliente de la UI está tipado y no se desincroniza:
 
@@ -303,7 +353,7 @@ Los tipos se generan para TypeScript con `specta` + `tauri-specta` (versiones RC
 ## 6. Interfaz (`ui/`)
 
 - **Estado**: stores de Svelte (`$state` de runes) para unidad, foco, selección, marcadas, modo de borrado y avisos. **Las marcadas viven solo en la UI** hasta confirmar.
-- **Pantalla Analizando** (`routes/scan/[id]`, 1.3): llama a `startScan` al abrirse y reduce cada `ScanEvent` a un estado puro (`lib/scan/progress.ts`: `starting → running → stopping → finished | failed`). El porcentaje, la velocidad (ventana de 5 s) y la estimación se calculan en la UI con el usado que llega en `started`. «Cancelar» y «Explorar resultados parciales» llaman a `cancelScan` y esperan el `finished`; «Cancelar» después cierra el análisis (`closeScan`). Al lector de pantalla solo se le anuncian las decenas del porcentaje y los cambios de fase. Los resultados van a `routes/explore/[scanId]`, provisional hasta 1.4, que lee el resumen de `lib/scan/session.ts` (solo en memoria).
+- **Pantalla Analizando** (`routes/scan/[id]`, 1.3): llama a `startScan` al abrirse y reduce cada `ScanEvent` a un estado puro (`lib/scan/progress.ts`: `starting → running → stopping → finished | failed`). El porcentaje, la velocidad (ventana de 5 s) y la estimación se calculan en la UI con el usado que llega en `started`. «Cancelar» y «Explorar resultados parciales» llaman a `cancelScan` y esperan el `finished`; «Cancelar» después cierra el análisis (`closeScan`). Al lector de pantalla solo se le anuncian las decenas del porcentaje y los cambios de fase. Las barras de «Lo más grande» usan el color `kind.*` que trae cada carpeta (1.4a). Los resultados van a `routes/explore/[scanId]`, provisional hasta 1.4b, que lee el resumen de `lib/scan/session.ts` (solo en memoria).
 - **Icicle** (`lib/viz/icicle`):
   1. Pide `get_view(focus, depth)` y obtiene posiciones relativas ya calculadas en Rust.
   2. Interpola posiciones y anchos entre vistas (≈ 450 ms, `cubic-bezier(.2,.8,.2,1)`, desactivado con *reduced motion*).
@@ -313,7 +363,7 @@ Los tipos se generan para TypeScript con `specta` + `tauri-specta` (versiones RC
   6. **Menú contextual** (RF-EXP-9): menú propio en HTML (no el nativo) para compartir diseño y lógica entre el icicle y la lista; se abre con clic derecho, `Shift+F10` o la tecla de menú. Solo marca, nunca borra.
 - **Treemap** (hito 4): segundo componente en `lib/viz/treemap` que consume el mismo `get_view` y los mismos stores; el selector Icicle / Treemap solo cambia el componente que dibuja.
 - **Componentes base** (`lib/components`): presentacionales, sin IPC ni estado de dominio. Reciben textos ya formateados y avisan con callbacks; las pantallas componen sobre ellos y ponen los datos. Solo usan tokens (`var(--bz-*)`), algo que comprueba `no-hardcoded-values.test.ts`. Iconos con `@lucide/svelte` a través de `Icon`.
-- **Backend simulado**: `lib/ipc` define la interfaz `Backend` con dos implementaciones, `tauri.ts` (sobre `bindings.ts`) y `mock.ts` (datos de `fixtures/`: unidades con `?drives=` y análisis simulados con `?scan=`, `&at=` y `&stop=`, que cumplen el mismo contrato de `ScanEvent` que el backend real; ver `ui/fixtures/README.md`). Se usa Tauri si existe `window.__TAURI_INTERNALS__`; si no, el mock. `VITE_BACKEND=mock` fuerza el mock incluso dentro de Tauri. Permite desarrollar y probar la UI en el navegador sin Tauri (ver [04-diseno-ui.md](04-diseno-ui.md)).
+- **Backend simulado**: `lib/ipc` define la interfaz `Backend` con dos implementaciones, `tauri.ts` (sobre `bindings.ts`) y `mock.ts` (datos de `fixtures/`: unidades con `?drives=`; análisis simulados con `?scan=`, `&at=` y `&stop=`, que cumplen el mismo contrato de `ScanEvent` que el backend real; y árboles de ejemplo en `fixtures/trees/` para `getTreeSummary`, `getView` y `getNode`, que `mock-tree.ts` convierte en una arena en preorden y recorta con el mismo algoritmo, la misma cota y los mismos códigos de rechazo que el núcleo, comprobado con las mismas propiedades en vitest. Al terminar o parar un análisis simulado se le asocia `macos` o `windows` según la unidad, o el de `?tree=`; el tipo de cada bloque viene del fixture, el mock no duplica las reglas. Ver `ui/fixtures/README.md`). Se usa Tauri si existe `window.__TAURI_INTERNALS__`; si no, el mock. `VITE_BACKEND=mock` fuerza el mock incluso dentro de Tauri. Permite desarrollar y probar la UI en el navegador sin Tauri (ver [04-diseno-ui.md](04-diseno-ui.md)).
 - **SvelteKit 3**: la configuración de Kit va en `vite.config.ts` (`sveltekit({ adapter })`, no hay `svelte.config.js`); el alias de `src/lib` es `#lib` (campo `imports` de `ui/package.json`) y los imports usan extensión explícita (`#lib/ipc/index.ts`).
 - **Idioma** (`lib/i18n`, `add-i18n-foundation`; RNF-9):
   - **Diccionarios tipados**, sin librería: `messages/es.ts` define la forma (`Messages`) y `messages/en.ts` tiene que tener las mismas claves y firmas, o no compila. Los valores son textos o funciones que reciben datos ya formateados (o un número si hay plural). Tono y glosario en [04-diseno-ui.md](04-diseno-ui.md) §2.9.
@@ -327,11 +377,11 @@ Los tipos se generan para TypeScript con `specta` + `tauri-specta` (versiones RC
 
 | Nivel | Herramienta | Qué cubre |
 |---|---|---|
-| Core unitario | `cargo test` | Árbol: agregados, orden de hijos, rutas, banderas. Análisis con un `DirSource` falso que simula ambos SO: agregados, umbral de ficheros grandes, volúmenes, firmlinks, enlaces, hardlinks (incluido `WinSxS`), carpetas sin permiso, avance (tiempo, carpetas más grandes que no encogen y coinciden con el árbol al final, cada carpeta sin permiso una sola vez) y cancelación. Selección de las carpetas más grandes (subcarpeta en lugar de su carpeta, orden, empates). Idioma: elección a partir de listas sintéticas de idiomas preferidos (variantes regionales, primero disponible, inglés por defecto). Unidades: filtrado, clasificación, orden y límite de tiempo con fuentes falsas. Más adelante: protegidas, restar tras borrar |
-| App | `cargo test -p barrendero` | Sesión de análisis (`scan.rs`): un análisis a la vez, cancelar uno terminado, cerrar, unidad que no está o no responde (como códigos `StartScanError`), unidad desmontada; y el análisis de una carpeta `tempfile` por la misma función que el comando, con un canal de prueba (`started`, avance monótono, un único mensaje final con los totales). `BARRENDERO_LANG` en depuración. `bindings_are_up_to_date` |
-| Core integración | `cargo test` (`crates/*/tests/`) + `tempfile` | `list_drives()` y `barrendero-cli drives` contra las unidades reales de la máquina (solo lectura). `scan()` contra carpetas temporales reales: tamaño en disco, fichero disperso (macOS), hardlinks, enlace simbólico, carpeta sin permiso (macOS), nombre no Unicode (Windows), contenido y fechas intactos; y contra la carpeta del propio crate (solo lectura). `barrendero-cli scan` y `bench tree`. Fichero comprimido NTFS con `compact /c`: `#[ignore]`, a mano en Windows (`-- --ignored`) |
-| Core propiedades | `proptest` | Árboles y sistemas de ficheros aleatorios: cada nodo suma exactamente lo insertado bajo él, «total = propios + Σ hijos» y cada fichero con hardlinks contado una vez. En el hito 2, también tras cualquier secuencia de borrados |
-| Rendimiento | `barrendero-cli bench` (a mano, en `--release`) | `bench scan`: árbol sintético de 1 M de ficheros en un directorio temporal, que se borra al terminar (RNF-1). `bench tree`: árbol de 5 M de nodos en memoria (RNF-3). `criterion` se añadirá cuando haya funciones calientes que medir (vistas en 1.4, `subtract` en el hito 2) |
+| Core unitario | `cargo test` | Árbol: agregados, orden de hijos, rutas, banderas. Clasificación por tipo con las reglas de macOS y de Windows en cualquier máquina (carpetas conocidas, nombres en cualquier sitio, mayúsculas, herencia, raíz de arranque frente a unidad externa, extensiones, `target` solo bajo Desarrollo). Vistas: raíz con 4 niveles, hermanos contiguos, rechazos, 2.000 hijos iguales omitidos, «Otros ficheros» por tamaño, ficheros grandes, carpetas sin permiso, cadena de ancestros y `generation`. Análisis con un `DirSource` falso que simula ambos SO: agregados, umbral de ficheros grandes, volúmenes, firmlinks, enlaces, hardlinks (incluido `WinSxS`), carpetas sin permiso, avance (tiempo, carpetas más grandes que no encogen y coinciden con el árbol al final, cada carpeta sin permiso una sola vez) y cancelación. Selección de las carpetas más grandes (subcarpeta en lugar de su carpeta, orden, empates). Idioma: elección a partir de listas sintéticas de idiomas preferidos (variantes regionales, primero disponible, inglés por defecto). Unidades: filtrado, clasificación, orden y límite de tiempo con fuentes falsas. Más adelante: protegidas, restar tras borrar |
+| App | `cargo test -p barrendero` | Sesión de análisis (`scan.rs`): un análisis a la vez, cancelar uno terminado, cerrar, unidad que no está o no responde (como códigos `StartScanError`), unidad desmontada; y el análisis de una carpeta `tempfile` por la misma función que el comando, con un canal de prueba (`started`, avance monótono, un único mensaje final con los totales). Lectura del árbol de una carpeta `tempfile` analizada: resumen con los totales de `finished`, vista de la raíz, detalle con la ruta completa, `scanNotOpen` tras cerrar, con un análisis sustituido y con uno en curso, `noSuchNode`, `invalidDepth`, `invalidFraction` y `notAFolder`, y `TreeError` serializado como `{ code }`; el último avance con el `kind` de cada carpeta. `BARRENDERO_LANG` en depuración. `bindings_are_up_to_date` |
+| Core integración | `cargo test` (`crates/*/tests/`) + `tempfile` | `list_drives()` y `barrendero-cli drives` contra las unidades reales de la máquina (solo lectura). `scan()` contra carpetas temporales reales: tamaño en disco, fichero disperso (macOS), hardlinks, enlace simbólico, carpeta sin permiso (macOS), nombre no Unicode (Windows), contenido y fechas intactos; y contra la carpeta del propio crate (solo lectura). `barrendero-cli scan` (con el tipo de cada carpeta: `node_modules` es Desarrollo), `bench tree` y `bench view`. Fichero comprimido NTFS con `compact /c`: `#[ignore]`, a mano en Windows (`-- --ignored`) |
+| Core propiedades | `proptest` | Árboles y sistemas de ficheros aleatorios: cada nodo suma exactamente lo insertado bajo él, «total = propios + Σ hijos» y cada fichero con hardlinks contado una vez. Vistas de árboles aleatorios con foco, profundidad (2–5) y fracción (≥ 0,003) aleatorios: foco en el nivel 0 con ancho 1, cada bloque dentro de su padre, hermanos contiguos de mayor a menor, ningún ancho bajo la fracción, ≤ 1.400 bloques, orden por nivel y posición, y anchos de los hijos más lo omitido igual al ancho del padre. En el hito 2, también tras cualquier secuencia de borrados |
+| Rendimiento | `barrendero-cli bench` (a mano, en `--release`) | `bench scan`: árbol sintético de 1 M de ficheros en un directorio temporal, que se borra al terminar (RNF-1). `bench tree`: árbol de 5 M de nodos en memoria (RNF-3). `bench view`: el árbol de `bench tree` más una carpeta de 1 M de hijos, mediana de 50 vistas de profundidad 5 en la raíz, a media profundidad y en esa carpeta (RNF-2: < 16 ms). `criterion` no se ha añadido: la mediana basta para un objetivo de 16 ms; se reconsiderará con `subtract` en el hito 2 |
 | UI unitario | `vitest` | Layout del icicle, cálculo de marcadas, reducers de estado, segmentos de la barra de uso; textos y formatos en los dos idiomas; diccionarios con las mismas claves; `no-hardcoded-values.test.ts` falla si un componente lleva un color, una longitud en px o una duración escritos a mano, y `no-literal-text.test.ts`, si una pantalla o un componente lleva un texto escrito a mano |
 | UI componentes | Playwright sobre `/catalog` (`vite dev`) | Teclado, foco, `aria-*`, diálogo modal, «reducir movimiento» y capturas de la sección «Componentes». En un navegador real y no en jsdom, que no implementa `showModal()` ni `inert` |
 | UI visual | Playwright sobre Vite + mock | Capturas por pantalla y estado (regresión visual), con el navegador en `es-ES`. `e2e/i18n.test.ts` recorre Unidades, Analizando y resultados en inglés (`?lang=en`): textos, `lang`, que no quede español y que nada desborde; y un navegador en alemán sale en inglés |
@@ -341,12 +391,12 @@ Los tipos se generan para TypeScript con `specta` + `tauri-specta` (versiones RC
 
 **Resultados de `bench`** (2026-11-25, `--release`):
 
-| Máquina | `bench scan` (1 M de ficheros, mediana de 3) | `bench tree` (5 M de nodos) |
-|---|---|---|
-| MacBook (Apple Silicon, APFS) | 4,2 s (238 k ficheros/s) | 280 MB (56 bytes por nodo) |
-| pc-juegos (Windows 11, NTFS en NVMe) | 0,55 s (1,8 M ficheros/s) | 280 MB (56 bytes por nodo) |
+| Máquina | `bench scan` (1 M de ficheros, mediana de 3) | `bench tree` (5 M de nodos) | `bench view` (raíz · media profundidad · carpeta de 1 M de hijos) |
+|---|---|---|---|
+| MacBook (Apple Silicon, APFS) | 4,2 s (238 k ficheros/s) | 320 MB (64 bytes por nodo) | 0,003 ms · 0,006 ms · < 0,001 ms |
+| pc-juegos (Windows 11, NTFS en NVMe) | 0,55 s (1,8 M ficheros/s) | 320 MB (64 bytes por nodo) | 0,002 ms · 0,007 ms · < 0,001 ms |
 
-`bench scan` analiza un árbol recién creado (caché caliente); con la caché fría, el análisis real de `C:\` iba a ~95 k ficheros/s (§4.3), también dentro de RNF-1.
+`bench tree` medía 280 MB (56 bytes por nodo) hasta 1.4a, que añadió `own_bytes` (§4.2). `bench scan` analiza un árbol recién creado (caché caliente); con la caché fría, el análisis real de `C:\` iba a ~95 k ficheros/s (§4.3), también dentro de RNF-1.
 
 ## 8. Construcción y distribución
 

@@ -166,15 +166,17 @@ Los componentes base viven en `ui/src/lib/components/` (se importan desde `#lib/
 | `DriveCard` | sin analizar · analizada (segunda acción) · poco espacio (> 85 %: `usage.warning-fill` y `usage.warning`) · sin respuesta (`unresponsiveText` «No responde» y `noSpaceText`, sin barra) · nombre largo recortado con puntos suspensivos (completo para el lector de pantalla) · `article` con el nombre como etiqueta, acciones en el snippet `actions` | Unidades | ✅ 1.1 |
 | `Skeleton` | `card` (forma de `DriveCard`) · `row` · brillo `motion.shimmer` entre `bg.raised` y `bg.menu-hover`, sin animación con «reducir movimiento» · `aria-hidden` (la región que lo contiene lleva `aria-busy`) | Unidades (carga inicial) | ✅ 1.1 |
 | `PathBox` | icono de carpeta + ruta mono sobre `bg.code`, una línea · `text` ya recortado (por el centro) y `path` completo para el lector de pantalla y el `title` · `label` opcional para el lector («Leyendo») | Analizando | ✅ 1.3 |
-| `SizeRow` | etiqueta mono recortada con puntos suspensivos (`fullLabel` en el `title`) + tamaño + barra fina (`bar.xs`) de longitud `fraction` (0–1) · `color` es el nombre de un token (`usage.used` en 1.3, `kind.*` desde 1.4) · anima la longitud con `motion.resize` | Analizando | ✅ 1.3 |
+| `SizeRow` | etiqueta mono recortada con puntos suspensivos (`fullLabel` en el `title`) + tamaño + barra fina (`bar.xs`) de longitud `fraction` (0–1) · `color` es el nombre de un token (`usage.used` por defecto; en Analizando, `kind.*` del tipo de cada carpeta desde 1.4a `add-folder-views`) · anima la longitud con `motion.resize` | Analizando | ✅ 1.3 · `kind.*` en 1.4a |
 | `Notice` | aviso de lista sin superficie: `warning` (triángulo en `accent`) e `info` («i» en `text.secondary`) · título, texto y acción opcional con aspecto de enlace (`actionLabel` + `onaction`) | Analizando | ✅ 1.3 |
-| `Tooltip` | nombre + tamaño + ruta | Icicle | 1.4 `add-icicle-explorer` |
-| `Legend` | colores por tipo | Explorador | 1.4 `add-icicle-explorer` |
-| `Icicle` (viz) | niveles 2–5 · seleccionado · marcado · «Otros ficheros» (atenuado) · fichero grande (icono de fichero, sin hijos) | Explorador | 1.4 `add-icicle-explorer` |
+| `Tooltip` | nombre + tamaño + ruta | Icicle | 1.4b `add-icicle-explorer` |
+| `Legend` | colores por tipo | Explorador | 1.4b `add-icicle-explorer` |
+| `Icicle` (viz) | niveles 2–5 · seleccionado · marcado · «Otros ficheros» (atenuado) · fichero grande (icono de fichero, sin hijos) | Explorador | 1.4b `add-icicle-explorer` |
 | `FolderRow` | color, nombre, tamaño, barra %, candado, checkbox, abrir | Explorador | 1.5 `add-folder-panel` |
 | `ContextMenu` | elementos con atajo, separador, elemento deshabilitado, elemento opcional (IA) | Icicle, lista | 1.5 `add-folder-panel` |
 | `Treemap` (viz, hito 4) | mismos estados que `Icicle` | Explorador | 4.x |
 | `ViewToggle` (hito 4) | Icicle / Treemap | Explorador | 4.x |
+
+> **Explorador en 1.4b** (decisión del usuario): la columna derecha del Explorador tiene solo la tarjeta de selección; el panel con la lista de hijos (`FolderRow`) llega con 1.5. La profundidad del icicle es 4 hasta que exista una pantalla de Ajustes (el núcleo acepta de 2 a 5).
 
 Notas de implementación:
 

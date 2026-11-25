@@ -98,9 +98,10 @@ pnpm tauri build --debug --no-bundle   # compilación de depuración sin instala
 BARRENDERO_LANG=en pnpm tauri dev     # app real en inglés (solo depuración; es|en)
 cargo run -p barrendero-cli -- version # CLI de depuración
 cargo run -p barrendero-cli -- drives  # unidades con su espacio (--raw: tabla de montaje completa)
-cargo run --release -p barrendero-cli -- scan <ruta>  # análisis de solo lectura (--threshold, --top, --depth; Ctrl+C cancela)
+cargo run --release -p barrendero-cli -- scan <ruta>  # análisis de solo lectura con el tipo de cada carpeta (--threshold, --top, --depth; Ctrl+C cancela)
 cargo run --release -p barrendero-cli -- bench scan   # RNF-1: 1 M de ficheros en un directorio temporal que se borra al terminar
 cargo run --release -p barrendero-cli -- bench tree   # RNF-3: memoria del árbol con 5 M de nodos
+cargo run --release -p barrendero-cli -- bench view   # RNF-2: vistas del árbol (5 M de nodos + carpeta de 1 M de hijos)
 
 openspec list                     # changes en curso
 openspec validate <id> --strict   # validar un change

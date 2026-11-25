@@ -102,7 +102,8 @@ Los identificadores de change siguen la convención `verbo-objeto` en kebab-case
 | 1.2 ✅ | `add-scan-engine` | `disk-scan` | RF-SCN-1, 5, 6, 7, 9 · árbol en arena con ficheros grandes, recorrido paralelo con lectura por SO, avance y cancelación en el núcleo, `barrendero-cli scan` y `bench` (RNF-1, RNF-3). Sin IPC ni UI | M-L |
 | 1.3 ✅ | `add-scan-progress` | `disk-scan`, `design-system` | RF-SCN-2..4, 7 · carpetas más grandes en vivo en el núcleo; comandos `start_scan` / `cancel_scan` / `close_scan` con el canal `ScanEvent`, un análisis a la vez, unidad desmontada; pantalla Analizando (mesas 2–2.6), cancelar, parciales y resultados provisionales (`/explore/[scanId]`); `PathBox`, `SizeRow`, `Notice` | M |
 | 1.3b ✅ | `add-i18n-foundation` | `localization`, `disk-scan`, `drive-listing` | RNF-9 · adelantado del hito 3 por decisión del usuario: diccionarios es/en tipados, idioma del sistema (`get_language`, inglés si no es ninguno de los dos), errores de `start_scan` como códigos, textos actuales extraídos, prueba de textos literales y recorridos e2e en inglés. Desde aquí, toda pantalla nueva nace en los dos idiomas | M |
-| 1.4 | `add-icicle-explorer` | `folder-explorer` | RF-EXP-1..3, 5, 10 · `get_view`, icicle Canvas, foco, breadcrumbs, leyenda (`Legend`), `Tooltip`, bloques de fichero. Además: sustituir la pantalla provisional `/explore/[scanId]` de 1.3 y pintar las barras de «Lo más grande» de Analizando con `kind.*` (reexportar la mesa 2) | L |
+| 1.4a ✅ | `add-folder-views` | `folder-explorer`, `disk-scan` | RF-EXP-1, 3, 10 (datos) · clasificación por tipo en el núcleo (`kind`), vistas recortadas (`get_view`), detalle de nodo (`get_node`), resumen (`get_tree_summary`), errores como códigos (`TreeError`), backend simulado con árboles (`ui/fixtures/trees/`), `barrendero-cli bench view`, y barras de «Lo más grande» de Analizando con `kind.*` (reexportar las mesas 2, 2.2, 2.4 y 2.6). Dividido de 1.4 por decisión del usuario | M |
+| 1.4b | `add-icicle-explorer` | `folder-explorer` | RF-EXP-1..3, 5, 10 · estados del Explorador en el canvas, icicle en Canvas 2D, foco, breadcrumbs, leyenda (`Legend`), `Tooltip`, bloques de fichero, tarjeta de selección como única columna derecha, profundidad fija en 4 (hasta que haya Ajustes), y sustituir la pantalla provisional `/explore/[scanId]` de 1.3 | M-L |
 | 1.5 | `add-folder-panel` | `folder-explorer` | RF-EXP-4, 6, 7, 9 · panel de detalle, lista de hijos (`FolderRow`), menú contextual (`ContextMenu`: Mostrar en Finder/Explorador, Copiar ruta), teclado | M |
 
 **Resultado**: se puede analizar un disco y explorarlo. Primer hito útil de verdad.
@@ -150,16 +151,16 @@ flowchart LR
   E --> F[1.3 progreso]
   D --> F
   F --> V[1.3b idioma]
-  V --> G[1.4 icicle]
+  V --> G1[1.4a vistas] --> G2[1.4b icicle]
   V --> W[3.5 elegir idioma]
-  G --> H[1.5 panel]
+  G2 --> H[1.5 panel]
   H --> I[2.1 protegidas] --> J[2.2 marcar] --> K[2.3 borrar] --> L[2.4 deshacer]
   K --> T[2.5 vaciar Papelera]
   K --> M[3.1 release]
   E --> N[3.3 caché]
   K --> O[3.4 sync]
   K --> P[4.1 sugerencias]
-  G --> Q[4.2 treemap]
+  G2 --> Q[4.2 treemap]
   E --> R[4.3 MFT]
   H --> S[4.4 IA]
   C --> U[3.6 tema claro]
@@ -191,7 +192,7 @@ openspec/specs/
 
 | Riesgo | Mitigación |
 |---|---|
-| 1.2 y 1.4 son L y bloquean todo | Hacer primero un *spike* de rendimiento en `barrendero-cli` sobre el disco real de ambas máquinas antes de cerrar el `design.md` de 1.2 |
+| 1.2 y 1.4 (dividido en 1.4a y 1.4b) son grandes y bloquean todo | Hacer primero un *spike* de rendimiento en `barrendero-cli` sobre el disco real de ambas máquinas antes de cerrar el `design.md` de 1.2 |
 | Deshacer en macOS (2.4) puede no ser viable con la API pública | Si no lo es, se archiva 2.4 reduciendo el alcance a «abrir la Papelera» y se actualiza RF-DEL-6 |
 | Diferencias de comportamiento entre SO detectadas tarde | Checklist de prueba manual y ejecución de las pruebas en ambos SO en cada change; CI con matriz definida desde 0.1 y activable cuando haga falta |
 | El diseño cambia a mitad de implementación | Cerrar la mesa hi-fi de cada pantalla antes de proponer el change que la implementa (ver 04-diseno-ui §5) |
@@ -213,10 +214,11 @@ openspec/specs/
    - **Pendiente de comprobar a mano** (se archivó con la decisión del usuario; lo comprobado está en `openspec/changes/archive/2026-11-25-add-scan-engine/tasks.md`, 5.4 y 5.5):
      - macOS: que las carpetas sin permiso por privacidad (`EPERM`, 193 en el MacBook) desaparecen al conceder «Acceso total al disco» a la terminal (hay que cerrar todas las terminales); se hará en 3.2. Un disco externo: `scan /Volumes/<disco>` y que `scan /` no lo cuenta.
      - Windows 11: comparar `C:\Windows` con «Propiedades» del Explorador; ficheros de OneDrive solo en la nube (cuentan 0); una unidad montada en una carpeta vacía (no se cuenta); Ctrl+C a mitad en una consola (termina en < 1 s con el parcial); un enlace simbólico de carpeta sin elevar.
-9. ~~1.3 `add-scan-progress`~~ → hecho y archivado el 2026-11-25 (pantalla Analizando, comandos `start_scan` / `cancel_scan` / `close_scan`, carpetas más grandes en vivo, resultados provisionales; specs `disk-scan` y `design-system` ampliadas). Siguiente: `/openspec-propose add-icicle-explorer` (1.4).
+9. ~~1.3 `add-scan-progress`~~ → hecho y archivado el 2026-11-25 (pantalla Analizando, comandos `start_scan` / `cancel_scan` / `close_scan`, carpetas más grandes en vivo, resultados provisionales; specs `disk-scan` y `design-system` ampliadas). Siguiente: 1.4 se dividió en 1.4a `add-folder-views` y 1.4b `add-icicle-explorer`.
    - **Pendiente con hardware real o a mano** (se archivó con la decisión del usuario; lo comprobado está en `openspec/changes/archive/2026-11-25-add-scan-progress/tasks.md`, 7.4 y 7.5):
      - macOS y Windows 11: desconectar un disco externo lento (USB HDD) a mitad de análisis y ver «Se ha desconectado…» en < 7 s. Con una imagen de disco el análisis termina antes de poder desmontarla; el caso solo lo cubren las pruebas automáticas.
      - macOS y Windows 11: Tab con anillo de foco y anuncios de VoiceOver / Narrador en la app real (probados en Playwright, no en WKWebView ni WebView2).
-10. ~~1.3b `add-i18n-foundation`~~ → hecho y archivado el 2026-11-25 (la app en español y en inglés según el idioma del sistema, inglés si no es ninguno de los dos; spec `localization` nueva y `disk-scan` y `drive-listing` modificadas). Siguiente: actualizar 1.4a `add-folder-views` (propuesto antes de este change) con `/openspec-update-change add-folder-views` para que sus textos (nombres de tipo, estados) vayan al diccionario en los dos idiomas, y después implementarlo.
+10. ~~1.3b `add-i18n-foundation`~~ → hecho y archivado el 2026-11-25 (la app en español y en inglés según el idioma del sistema, inglés si no es ninguno de los dos; spec `localization` nueva y `disk-scan` y `drive-listing` modificadas). Siguiente: actualizar 1.4a `add-folder-views` (propuesto antes de este change) con `/openspec-update-change add-folder-views` para que sus textos (nombres de tipo, estados) vayan al diccionario en los dos idiomas (hecho: el núcleo solo envía códigos y los textos llegan con 1.4b), y después implementarlo.
    - **Pendiente a mano** (se archivó con la decisión del usuario; lo comprobado está en `openspec/changes/archive/2026-11-25-add-i18n-foundation/tasks.md`, 6.2 y 6.3):
      - Windows 11: comprobar que la app sigue al idioma de la interfaz y no al formato regional, con los dos en idiomas distintos (en pc-juegos ambos son `es-ES`). Por código, `sys-locale` usa `GetUserPreferredUILanguages`.
+11. ~~1.4a `add-folder-views`~~ → hecho y archivado el 2026-11-25 (clasificación por tipo con reglas fijas, vistas recortadas, comandos `get_tree_summary` / `get_view` / `get_node`, mock con árboles y colores por tipo en Analizando; spec `folder-explorer` nueva y `disk-scan` modificada). `bench view`: microsegundos con 5 M de nodos tras guardar «Otros ficheros» aparte (plan B). Comprobado a mano en las dos máquinas. Siguiente: `/openspec-propose add-icicle-explorer` (1.4b), que también alinea los tipos del canvas del Explorador con las reglas.
