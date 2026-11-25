@@ -56,6 +56,7 @@ Pruebas que protegen los tokens: sincronía de los generados, cobertura del dise
 | `text.disabled` | `#6B717A` | Elementos deshabilitados (exentos de AA) |
 | `text.on-kind` | `#0B0D10` | Texto sobre los colores `kind.*` |
 | `text.inverse` | `#111317` | Texto sobre `accent`, `danger` y `bg.inverse` |
+| `text.inverse-muted` | `#3A3F49` | Texto secundario sobre `bg.inverse` (toast claro) |
 | `accent` | `#F5B544` | Acción principal, lo marcado, la marca |
 | `accent.hover` | `#FFD27A` | Acento y enlaces con el puntero encima |
 | `accent.surface` / `accent.border` | `#1E1A12` / `#4A3B1C` | Panel «Para borrar», avisos |
@@ -87,7 +88,7 @@ Pruebas que protegen los tokens: sincronía de los generados, cobertura del dise
 | Multimedia | `kind.media` | `#A78BFA` |
 | Aplicaciones | `kind.apps` | `#34C3B0` |
 
-**Barra de la unidad** (`usage.*`): `usage.used = #5B9BF8`, `usage.trash = #6B717A` con rayado fino de `usage.trash-stripe = #4A4F59` (ocupa espacio pero ya está en la Papelera), `usage.marked = accent` rayado con `usage.marked-stripe = #8A6420`, `usage.free = #262A31`. El texto del espacio libre usa `usage.warning = #F6A66A` por encima del 85 %. El orden es siempre usado → en Papelera → marcado → libre.
+**Barra de la unidad** (`usage.*`): `usage.used = #5B9BF8`, `usage.trash = #6B717A` con rayado fino de `usage.trash-stripe = #4A4F59` (ocupa espacio pero ya está en la Papelera), `usage.marked = accent` rayado con `usage.marked-stripe = #8A6420`, `usage.free = #262A31`. El texto del espacio libre usa `usage.warning = #F6A66A` por encima del 85 %; la barra simple pinta su relleno con `usage.warning-fill = #F08A3C` (mismo valor que `kind.cache`, pero con significado propio). El orden es siempre usado → en Papelera → marcado → libre.
 
 **Marcado para borrar**: rayado diagonal del color del tipo con `accent` (`repeating-linear-gradient(135deg, …)`). No depende solo del color, así que también lo distinguen las personas con daltonismo.
 
@@ -114,7 +115,7 @@ Formato numérico según el idioma: `41,2 GB` en español, `41.2 GB` en inglés;
 
 ### 2.4 Espaciado, radios, elevación y movimiento
 
-- **Espaciado** (`space.*`): escala de 4 px → `4, 8, 12, 16, 20, 24, 32, 40, 48, 56`, más `2, 3, 6, 10, 14, 18, 22` para los huecos de componentes densos (chips, filas, badges, botones), tal como los usa el diseño validado.
+- **Espaciado** (`space.*`): escala de 4 px → `4, 8, 12, 16, 20, 24, 32, 40, 48, 56`, más `2, 3, 6, 10, 14, 18, 22, 26` para los huecos de componentes densos (chips, filas, badges, botones) y el relleno del diálogo, tal como los usa el diseño validado.
 - **Radios** (`radius.*`): `2, 3, 4` (barras, leyendas, separadores), `6` (bloques del icicle), `8` (controles pequeños), `10` (botones), `12–14` (tarjetas, menús), `16` (diálogos), `full = 999` (chips y badges).
 - **Grosores** (`stroke.*`): `1` (bordes), `2` (anillo de foco), `3` (bloque seleccionado, separación entre bloques).
 - **Elevación**: solo para lo que flota.
@@ -128,37 +129,51 @@ Formato numérico según el idioma: `41,2 GB` en español, `41.2 GB` en inglés;
   - `motion.shimmer = 1600ms` → brillo de la barra de progreso.
   - Con «reducir movimiento» activo, las transiciones de tamaño pasan a 0 ms: `--bz-motion-resize-duration` en CSS y `resizeDuration()` en el Canvas.
 - **Áreas de clic**: `target.min` ≥ 44 px (`target.dense` ≥ 36 px en controles secundarios dentro de listas densas).
+- **Tamaños de componentes** (se exportan sin el prefijo `size`: `--bz-icon-14`, `--bz-control-check`…):
+  - `icon.11 · 12 · 14 · 18 · 22`: candado de la badge, quitar de un chip, botón de icono y ruta, toast, aviso.
+  - `control.check = 18` (casillas y radios) y `control.chip-remove = 28` (botón de quitar de un chip).
+  - `dialog.sm = 520` y `dialog.md = 560`: anchura máxima de los diálogos de vaciar Papelera y de confirmar borrado.
+  - `bar.sm = 10` y `bar.md = 14`: alto de la barra simple y de la apilada / de progreso.
+- **Indicador de carga**: `motion.spin = 1000ms` (giro del botón en estado cargando; sin giro con «reducir movimiento»).
 
 ### 2.5 Iconos
 
-**Lucide** (`lucide-svelte`): trazo de 2 px, coherente con los iconos del concepto. Ningún emoji en la interfaz.
+**Lucide** (`@lucide/svelte`, el paquete para Svelte 5; licencia ISC): trazo de 2 px, coherente con los iconos del concepto. Se importa icono a icono (`@lucide/svelte/icons/x`), así que solo entran en el bundle los usados, y se pinta con el componente `Icon` (tamaño de `icon.*`, decorativo con `aria-hidden` salvo que se le dé `label`). Ningún emoji en la interfaz.
 
 ### 2.6 Inventario de componentes
 
-| Componente | Variantes / estados | Aparece en |
-|---|---|---|
-| `Button` | primary, secondary, ghost, danger · hover, focus, disabled, loading | Todas |
-| `IconButton` | ghost, outline · requiere `aria-label` | Explorador, toast |
-| `Checkbox`, `Radio` | normal, marcado, deshabilitado, indeterminado (checkbox) | Explorador, Sugerencias, diálogo |
-| `UsageBar` | simple (unidad) · apilada usado / en Papelera / marcado / libre · aviso > 85 % | Unidades, Explorador |
-| `ContextMenu` | elementos con atajo, separador, elemento deshabilitado, elemento opcional (IA) | Icicle, lista |
-| `ProgressBar` | determinada con brillo animado | Analizando |
-| `Badge` | seguro, revisar, protegida | Sugerencias, Explorador |
-| `Chip` | eliminable | Panel «Para borrar» |
-| `Card` | surface, accent | Todas |
-| `Banner` | aviso (permisos), info | Unidades, Analizando |
-| `StatTile` | etiqueta + valor mono | Analizando |
-| `Breadcrumbs` | con elemento actual | Analizando, Explorador |
-| `FolderRow` | color, nombre, tamaño, barra %, candado, checkbox, abrir | Explorador |
-| `DriveCard` | analizada / sin analizar / poco espacio | Unidades |
-| `Toast` | éxito con Deshacer + Vaciar Papelera, éxito sin deshacer (definitivo), error | Explorador |
-| `Dialog` | confirmación de borrado · confirmación de vaciar Papelera | Explorador, Sugerencias |
-| `Tooltip` | nombre + tamaño + ruta | Icicle |
-| `Legend` | colores por tipo | Explorador |
-| `Skeleton` | filas, tarjetas | Carga inicial |
-| `Icicle` (viz) | niveles 2–5 · seleccionado · marcado · «Otros ficheros» (atenuado) · fichero grande (icono de fichero, sin hijos) | Explorador |
-| `Treemap` (viz, hito 4) | mismos estados que `Icicle` | Explorador |
-| `ViewToggle` (hito 4) | Icicle / Treemap | Explorador |
+Los componentes base viven en `ui/src/lib/components/` (se importan desde `#lib/components/index.ts`) y se revisan en `/catalog`, sección «Componentes», antes de usarse en una pantalla. Son **presentacionales**: no llaman al backend ni guardan estado de dominio, reciben los textos ya formateados (`41,2 GB`, «Papelera» o «Papelera de reciclaje») y comunican las acciones con callbacks (`onclick`, `onremove`, `onselect`, `onclose`).
+
+| Componente | Variantes / estados | Aparece en | Estado |
+|---|---|---|---|
+| `Button` | primary, secondary, ghost, danger · `tone` según la superficie (accent, danger, inverse) · `size` default / dense · hover, focus, disabled, loading (`aria-busy`, mantiene el ancho) | Todas | ✅ 0.3 |
+| `IconButton` | ghost, outline · `label` obligatoria (es el `aria-label`) | Explorador, toast | ✅ 0.3 |
+| `Checkbox`, `RadioGroup` | casilla nativa con `accent-color`: normal, marcada, indeterminada, deshabilitada · grupo nativo con flechas, opción `danger`, apariencia `plain` o `card` (diálogo de borrado) | Explorador, Sugerencias, diálogo | ✅ 0.3 |
+| `UsageBar` | simple (unidad, aviso > 85 % con `usage.warning-fill`) · apilada usado / en Papelera / marcado / libre · `role="img"` con resumen | Unidades, Explorador | ✅ 0.3 |
+| `ProgressBar` | determinada con brillo animado (`motion.shimmer`), sin brillo con «reducir movimiento» | Analizando | ✅ 0.3 |
+| `Badge` | seguro, revisar, neutral (protegida, fichero) · pequeña (IA) · icono opcional | Sugerencias, Explorador | ✅ 0.3 |
+| `Chip` | eliminable («Quitar <nombre>», 28 px) | Panel «Para borrar» | ✅ 0.3 |
+| `Card` | surface, accent | Todas | ✅ 0.3 |
+| `Banner` | aviso (permisos), info · acción opcional | Unidades, Analizando | ✅ 0.3 |
+| `StatTile` | etiqueta + valor mono | Analizando | ✅ 0.3 |
+| `Breadcrumbs` | con elemento actual (`aria-current="page"`) | Analizando, Explorador | ✅ 0.3 |
+| `Toast` | éxito con acciones (Deshacer + Vaciar Papelera), éxito simple, error con acción · `role="status"` / `role="alert"`. Cola, posición y tiempo los gestiona la pantalla | Explorador | ✅ 0.3 |
+| `Dialog` | modal nativo (`showModal`) · tamaños sm / md · icono de peligro opcional · confirmación de borrado y de vaciar Papelera (contenido en 2.3) | Explorador, Sugerencias | ✅ 0.3 |
+| `Icon` | Lucide con tamaño `icon.*`, decorativo por defecto | Todas | ✅ 0.3 |
+| `DriveCard` | analizada / sin analizar / poco espacio | Unidades | 1.1 `add-drive-listing` |
+| `Skeleton` | filas, tarjetas | Carga inicial | 1.1 `add-drive-listing` |
+| `Tooltip` | nombre + tamaño + ruta | Icicle | 1.4 `add-icicle-explorer` |
+| `Legend` | colores por tipo | Explorador | 1.4 `add-icicle-explorer` |
+| `Icicle` (viz) | niveles 2–5 · seleccionado · marcado · «Otros ficheros» (atenuado) · fichero grande (icono de fichero, sin hijos) | Explorador | 1.4 `add-icicle-explorer` |
+| `FolderRow` | color, nombre, tamaño, barra %, candado, checkbox, abrir | Explorador | 1.5 `add-folder-panel` |
+| `ContextMenu` | elementos con atajo, separador, elemento deshabilitado, elemento opcional (IA) | Icicle, lista | 1.5 `add-folder-panel` |
+| `Treemap` (viz, hito 4) | mismos estados que `Icicle` | Explorador | 4.x |
+| `ViewToggle` (hito 4) | Icicle / Treemap | Explorador | 4.x |
+
+Notas de implementación:
+
+- Las casillas y los radios son controles nativos. Con `color-scheme: dark` (siempre activo) se pintan en su variante oscura cuando no están marcados; lo marcado se pinta con `accent` (o `danger`). El canvas usa también `color-scheme: dark` desde su versión 10.
+- Hover de los botones (el canvas no lo define): principal → `accent.hover`; secundario → `border.hover`; fantasma → `bg.row-hover`; peligro → `brightness(1.12)`, como los segmentos del icicle.
 
 ### 2.7 Accesibilidad
 
@@ -166,7 +181,7 @@ Formato numérico según el idioma: `41,2 GB` en español, `41.2 GB` en inglés;
 - Foco visible: anillo blanco de 2 px (dentro del bloque en el icicle).
 - Icicle manejable con teclado: ←/→ hermanos, ↓ entrar, ↑ / Retroceso subir, Espacio marcar, Intro abrir.
 - El icicle tiene un **equivalente en lista** (el panel lateral) y una capa de botones accesibles por encima del Canvas.
-- Los diálogos atrapan el foco y se cierran con Esc.
+- Los diálogos (`Dialog`, `<dialog>` nativo con `showModal()`) dejan inerte el resto de la página, ponen el foco en el elemento indicado (en las confirmaciones, «Cancelar») o en el primero, lo atrapan con Tab / Mayús+Tab, se cierran con Esc y devuelven el foco a quien los abrió. **Un clic en el velo no los cierra**, para que una confirmación de borrado no se pierda por accidente.
 
 ### 2.8 Adaptación a cada SO
 

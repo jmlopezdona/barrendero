@@ -1,0 +1,18 @@
+// Base components of the design system (add-base-components). Presentational only: no IPC and
+// no domain state; they receive already formatted text and report actions through callbacks.
+export { default as Icon } from './Icon.svelte';
+export { default as Button } from './Button.svelte';
+export { default as IconButton } from './IconButton.svelte';
+export { default as Checkbox } from './Checkbox.svelte';
+export { default as RadioGroup } from './RadioGroup.svelte';
+export { default as Badge } from './Badge.svelte';
+export { default as Chip } from './Chip.svelte';
+export { default as UsageBar } from './UsageBar.svelte';
+export { default as ProgressBar } from './ProgressBar.svelte';
+export { usageSegments, WARNING_THRESHOLD } from './usage.ts';
+export { default as Card } from './Card.svelte';
+export { default as Banner } from './Banner.svelte';
+export { default as StatTile } from './StatTile.svelte';
+export { default as Breadcrumbs } from './Breadcrumbs.svelte';
+export { default as Toast } from './Toast.svelte';
+export { default as Dialog } from './Dialog.svelte';

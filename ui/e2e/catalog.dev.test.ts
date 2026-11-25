@@ -10,7 +10,14 @@ test('shows the token names and values', async ({ page }) => {
 		'text.primary': '#E8EAED',
 		accent: '#F5B544',
 		'kind.dev': '#5B9BF8',
-		'usage.free': '#262A31'
+		'usage.free': '#262A31',
+		'usage.warning-fill': '#F08A3C',
+		'text.inverse-muted': '#3A3F49',
+		// Component sizes (add-base-components, D2).
+		'icon.14': '14 px',
+		'control.check': '18 px',
+		'dialog.md': '560 px',
+		'bar.md': '14 px'
 	};
 	for (const [name, value] of Object.entries(expected)) {
 		const token = page.locator(`[data-token="${name}"]`);

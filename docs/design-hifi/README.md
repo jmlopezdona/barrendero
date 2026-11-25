@@ -42,4 +42,4 @@ Según [04-diseno-ui.md §3](../04-diseno-ui.md), faltan:
 
 ## Ficheros fuente
 
-`sources/` contiene los `.dc.html` y el `canvas.json` exactos del canvas. Los datos de ejemplo cuadran entre pantallas: en macOS, 776 GB en uso + 6,8 GB en la Papelera = 212 GB libres; en Windows, 44,5 GB libres. Sirven como base para los fixtures del backend simulado ([04-diseno-ui.md §4, nivel 3](../04-diseno-ui.md)).
+`sources/` contiene los `.dc.html` y el `canvas.json` exactos del canvas (versión 10: desde `add-base-components`, `DesignSystem`, `Explorer` y `Sugerencias` fijan `color-scheme: dark`, así que las casillas y los radios sin marcar se ven en su variante oscura, como en la app). Los datos de ejemplo cuadran entre pantallas: en macOS, 776 GB en uso + 6,8 GB en la Papelera = 212 GB libres; en Windows, 44,5 GB libres. Sirven como base para los fixtures del backend simulado ([04-diseno-ui.md §4, nivel 3](../04-diseno-ui.md)).

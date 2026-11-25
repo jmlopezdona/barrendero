@@ -23,7 +23,8 @@ export const tokens = {
 		"body": "#C3C8CF",
 		"disabled": "#6B717A",
 		"on-kind": "#0B0D10",
-		"inverse": "#111317"
+		"inverse": "#111317",
+		"inverse-muted": "#3A3F49"
 	},
 	"accent": {
 		"default": "#F5B544",
@@ -94,7 +95,8 @@ export const tokens = {
 		"marked": "#F5B544",
 		"marked-stripe": "#8A6420",
 		"free": "#262A31",
-		"warning": "#F6A66A"
+		"warning": "#F6A66A",
+		"warning-fill": "#F08A3C"
 	},
 	"space": {
 		"2": 2,
@@ -110,6 +112,7 @@ export const tokens = {
 		"20": 20,
 		"22": 22,
 		"24": 24,
+		"26": 26,
 		"32": 32,
 		"40": 40,
 		"48": 48,
@@ -241,6 +244,9 @@ export const tokens = {
 		},
 		"shimmer": {
 			"duration": 1600
+		},
+		"spin": {
+			"duration": 1000
 		}
 	},
 	"stroke": {
@@ -251,6 +257,25 @@ export const tokens = {
 	"target": {
 		"min": 44,
 		"dense": 36
+	},
+	"icon": {
+		"11": 11,
+		"12": 12,
+		"14": 14,
+		"18": 18,
+		"22": 22
+	},
+	"control": {
+		"check": 18,
+		"chip-remove": 28
+	},
+	"dialog": {
+		"sm": 520,
+		"md": 560
+	},
+	"bar": {
+		"sm": 10,
+		"md": 14
 	}
 } as const;
 
@@ -276,6 +301,7 @@ export const descriptions: Readonly<Record<string, string>> = {
 	"text.disabled": "Elementos deshabilitados (exento de AA)",
 	"text.on-kind": "Texto sobre kind.*",
 	"text.inverse": "Texto sobre accent, danger y bg.inverse",
+	"text.inverse-muted": "Texto secundario sobre bg.inverse (toast claro)",
 	"accent.default": "Acción, marcado, marca",
 	"accent.hover": "Acento y enlaces con el puntero encima",
 	"accent.surface": "Panel «Para borrar», avisos",
@@ -320,6 +346,8 @@ export const descriptions: Readonly<Record<string, string>> = {
 	"usage.marked-stripe": "Franja de usage.marked",
 	"usage.free": "Espacio libre",
 	"usage.warning": "Texto del espacio libre con la unidad por encima del 85 %",
+	"usage.warning-fill": "Relleno de la barra simple por encima del 85 %",
+	"space.26": "Relleno del diálogo",
 	"radius.2": "Barras finas",
 	"radius.3": "Muestras de leyenda",
 	"radius.4": "Separadores",
@@ -340,11 +368,23 @@ export const descriptions: Readonly<Record<string, string>> = {
 	"motion.resize.duration": "Icicle y barras; 0 ms con «reducir movimiento»",
 	"motion.fast.duration": "Hover y foco",
 	"motion.shimmer.duration": "Brillo de la barra de progreso",
+	"motion.spin.duration": "Giro del indicador de carga de los botones",
 	"stroke.1": "Bordes",
 	"stroke.2": "Anillo de foco, borde interior de fichero",
 	"stroke.3": "Bloque seleccionado, separación entre bloques",
 	"target.min": "Área de clic mínima",
-	"target.dense": "Controles secundarios en listas densas"
+	"target.dense": "Controles secundarios en listas densas",
+	"icon.11": "Badge (candado de «Protegida»)",
+	"icon.12": "Quitar de un chip",
+	"icon.14": "Botón de icono, separador de la ruta",
+	"icon.18": "Toast",
+	"icon.22": "Aviso",
+	"control.check": "Lado de casillas y radios",
+	"control.chip-remove": "Botón de quitar de un chip",
+	"dialog.sm": "Diálogo de vaciar Papelera",
+	"dialog.md": "Diálogo de confirmar borrado",
+	"bar.sm": "Barra simple de la unidad",
+	"bar.md": "Barra apilada y de progreso"
 };
 
 /** Duration of size transitions in ms: 0 when the system asks to reduce motion. */

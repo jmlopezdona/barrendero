@@ -90,7 +90,7 @@ Los identificadores de change siguen la convención `verbo-objeto` en kebab-case
 |---|---|---|---|---|
 | 0.1 ✅ | `setup-project-skeleton` | — (`--skip-specs`) | Workspace Cargo, `barrendero-core`, `src-tauri`, `ui/` Svelte, lint y tests en macOS + Windows (CI definida pero desactivada), backend simulado vacío | M |
 | 0.2 ✅ | `add-design-tokens` | `design-system` | RF-EXP-3, RF-DEL-9, RNF-6..8 · tokens del tema oscuro (color, tipo, espacio, radio, elevación, movimiento) generados desde `tokens.json`, fuentes incluidas, catálogo `/catalog` de tokens. El tema claro pasa a 3.6 | M |
-| 0.3 | `add-base-components` | `design-system` | Botones, checkbox, radio, barras, badge, chip, tarjeta, banner, toast, diálogo, breadcrumbs y su página en `/catalog` | M |
+| 0.3 | `add-base-components` | `design-system` | RNF-7, RNF-8 · `Button`, `IconButton`, `Checkbox`, `RadioGroup`, `UsageBar`, `ProgressBar`, `Badge`, `Chip`, `Card`, `Banner`, `StatTile`, `Toast`, `Dialog`, `Breadcrumbs` e `Icon` (`@lucide/svelte`), con su sección «Componentes» en `/catalog` | M |
 
 **Resultado**: app vacía que arranca en ambos SO, con catálogo de componentes revisable.
 
@@ -98,11 +98,11 @@ Los identificadores de change siguen la convención `verbo-objeto` en kebab-case
 
 | # | Change | Capacidad | Cubre | Tamaño |
 |---|---|---|---|---|
-| 1.1 | `add-drive-listing` | `drive-listing` | RF-DRV-1..4 · pantalla Unidades | S |
+| 1.1 | `add-drive-listing` | `drive-listing` | RF-DRV-1..4 · pantalla Unidades, componentes `DriveCard` y `Skeleton` | S |
 | 1.2 | `add-scan-engine` | `disk-scan` | RF-SCN-1, 5, 6, 7, 9 · árbol en arena con ficheros grandes, `barrendero-cli scan` y bench | L |
 | 1.3 | `add-scan-progress` | `disk-scan` | RF-SCN-2..4 · pantalla Analizando, cancelar, parciales | M |
-| 1.4 | `add-icicle-explorer` | `folder-explorer` | RF-EXP-1..3, 5, 10 · `get_view`, icicle Canvas, foco, breadcrumbs, leyenda, bloques de fichero | L |
-| 1.5 | `add-folder-panel` | `folder-explorer` | RF-EXP-4, 6, 7, 9 · panel de detalle, lista de hijos, menú contextual (Mostrar en Finder/Explorador, Copiar ruta), teclado | M |
+| 1.4 | `add-icicle-explorer` | `folder-explorer` | RF-EXP-1..3, 5, 10 · `get_view`, icicle Canvas, foco, breadcrumbs, leyenda (`Legend`), `Tooltip`, bloques de fichero | L |
+| 1.5 | `add-folder-panel` | `folder-explorer` | RF-EXP-4, 6, 7, 9 · panel de detalle, lista de hijos (`FolderRow`), menú contextual (`ContextMenu`: Mostrar en Finder/Explorador, Copiar ruta), teclado | M |
 
 **Resultado**: se puede analizar un disco y explorarlo. Primer hito útil de verdad.
 

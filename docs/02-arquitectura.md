@@ -78,6 +78,9 @@ barrendero/
 │   │   ├── tokens.css         # GENERADO: variables --bz-* y clases .bz-type-*
 │   │   ├── tokens.ts          # GENERADO: constantes para el Canvas y resizeDuration()
 │   │   └── global.css         # estilos globales (tema oscuro, foco, .bz-mono)
+│   ├── src/lib/components/    # componentes base (Button, Dialog, UsageBar…; ver 04-diseno-ui §2.6)
+│   │   ├── index.ts           # punto de entrada: #lib/components/index.ts
+│   │   └── usage.ts           # lógica pura de la barra de uso (con usage.test.ts)
 │   ├── src/lib/viz/           # icicle (y treemap)
 │   ├── src/lib/ipc/           # interfaz Backend, tauri.ts, mock.ts
 │   │   └── bindings.ts        # GENERADO por tauri-specta (se versiona; no editar a mano)
@@ -262,6 +265,7 @@ Los tipos se generan para TypeScript con `specta` + `tauri-specta` (versiones RC
   5. **Capa accesible**: lista de `<button>` invisibles sincronizada con los bloques visibles, para lector de pantalla y teclado (RF-EXP-7).
   6. **Menú contextual** (RF-EXP-9): menú propio en HTML (no el nativo) para compartir diseño y lógica entre el icicle y la lista; se abre con clic derecho, `Shift+F10` o la tecla de menú. Solo marca, nunca borra.
 - **Treemap** (hito 4): segundo componente en `lib/viz/treemap` que consume el mismo `get_view` y los mismos stores; el selector Icicle / Treemap solo cambia el componente que dibuja.
+- **Componentes base** (`lib/components`): presentacionales, sin IPC ni estado de dominio. Reciben textos ya formateados y avisan con callbacks; las pantallas componen sobre ellos y ponen los datos. Solo usan tokens (`var(--bz-*)`), algo que comprueba `no-hardcoded-values.test.ts`. Iconos con `@lucide/svelte` a través de `Icon`.
 - **Backend simulado**: `lib/ipc` define la interfaz `Backend` con dos implementaciones, `tauri.ts` (sobre `bindings.ts`) y `mock.ts` (datos fijos y, más adelante, `fixtures/*.json`). Se usa Tauri si existe `window.__TAURI_INTERNALS__`; si no, el mock. `VITE_BACKEND=mock` fuerza el mock incluso dentro de Tauri. Permite desarrollar y probar la UI en el navegador sin Tauri (ver [04-diseno-ui.md](04-diseno-ui.md)).
 - **SvelteKit 3**: la configuración de Kit va en `vite.config.ts` (`sveltekit({ adapter })`, no hay `svelte.config.js`); el alias de `src/lib` es `#lib` (campo `imports` de `ui/package.json`) y los imports usan extensión explícita (`#lib/ipc/index.ts`).
 - **i18n**: `paraglide-js` o diccionarios simples; es / en.
@@ -273,7 +277,8 @@ Los tipos se generan para TypeScript con `specta` + `tauri-specta` (versiones RC
 | Core unitario | `cargo test` + `tempfile` | Tamaños agregados, hardlinks, no cruzar volúmenes, protegidas, restar tras borrar |
 | Core propiedades | `proptest` | «total = own + Σ hijos» tras cualquier secuencia de borrados |
 | Rendimiento | `barrendero-cli bench` + `criterion` | RNF-1 a RNF-4 sobre árboles sintéticos de 1–5 M |
-| UI unitario | `vitest` | Layout del icicle, cálculo de marcadas, reducers de estado |
+| UI unitario | `vitest` | Layout del icicle, cálculo de marcadas, reducers de estado, segmentos de la barra de uso; `no-hardcoded-values.test.ts` falla si un componente lleva un color, una longitud en px o una duración escritos a mano |
+| UI componentes | Playwright sobre `/catalog` (`vite dev`) | Teclado, foco, `aria-*`, diálogo modal, «reducir movimiento» y capturas de la sección «Componentes». En un navegador real y no en jsdom, que no implementa `showModal()` ni `inert` |
 | UI visual | Playwright sobre Vite + mock | Capturas por pantalla y estado (regresión visual) |
 | Manual por SO | Checklist en cada change | Comprobación real en el MacBook y en el PC con Windows 11 |
 

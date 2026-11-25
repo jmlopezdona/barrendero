@@ -25,6 +25,7 @@ const PAIRS: [string, string, string][] = [
 	['text.inverse on accent.hover', text.inverse, accent.hover],
 	['text.inverse on danger', text.inverse, danger.default],
 	['text.inverse on bg.inverse', text.inverse, bg.inverse],
+	['text.inverse-muted on bg.inverse', text['inverse-muted'], bg.inverse],
 	['accent on bg.canvas', accent.default, bg.canvas],
 	['accent on bg.surface', accent.default, bg.surface],
 	['accent on accent.surface', accent.default, accent.surface],

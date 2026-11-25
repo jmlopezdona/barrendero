@@ -1,0 +1,286 @@
+import { expect, test, type Page } from '@playwright/test';
+
+// Base components in the catalog against `vite dev` (add-base-components, D7). The catalog shows
+// every component with its variants and writes the actions they report to «Última acción».
+
+const lastAction = (page: Page) => page.getByTestId('action-log');
+
+async function open(page: Page) {
+	await page.goto('/catalog');
+	await expect(page.getByRole('heading', { name: 'Componentes', exact: true })).toBeVisible();
+}
+
+test.beforeEach(async ({ page }) => open(page));
+
+test.describe('Button', () => {
+	test('runs its action with a click, Enter and Space', async ({ page }) => {
+		const button = page.getByRole('button', { name: 'Secundario' });
+		await button.click();
+		await expect(lastAction(page)).toHaveText('Secundario');
+		await page.getByRole('button', { name: 'Primario' }).focus();
+		await page.keyboard.press('Enter');
+		await expect(lastAction(page)).toHaveText('Primario');
+		await button.focus();
+		await page.keyboard.press('Space');
+		await expect(lastAction(page)).toHaveText('Secundario');
+	});
+
+	test('a disabled button does nothing', async ({ page }) => {
+		const disabled = page.getByRole('button', { name: 'Deshabilitado' });
+		await expect(disabled).toBeDisabled();
+		await disabled.click({ force: true });
+		await expect(lastAction(page)).toHaveText('—');
+	});
+
+	test('a loading button is busy, keeps its width and does nothing', async ({ page }) => {
+		const loading = page.getByRole('button', { name: 'Cargando' });
+		await expect(loading).toHaveAttribute('aria-busy', 'true');
+		await expect(loading).toHaveAttribute('aria-disabled', 'true');
+		const box = await loading.boundingBox();
+		expect(box!.width).toBeGreaterThan(100);
+		// aria-disabled: Playwright would wait for it to be enabled, so the click is forced.
+		await loading.click({ force: true });
+		await loading.focus();
+		await page.keyboard.press('Enter');
+		await expect(lastAction(page)).toHaveText('—');
+	});
+
+	test('icon buttons have an accessible name and a hidden icon', async ({ page }) => {
+		const close = page.getByRole('button', { name: 'Cerrar', exact: true });
+		await expect(close).toBeVisible();
+		await expect(close.locator(':scope > [aria-hidden="true"]')).toHaveCount(1);
+		await expect(page.getByRole('button', { name: 'Abrir carpeta' })).toBeVisible();
+	});
+});
+
+test('every interactive component shows the 2 px focus ring', async ({ page }) => {
+	const names = ['Primario', 'Abrir carpeta', 'Quitar Caches', 'Users'];
+	for (const name of names) {
+		await page.getByRole('button', { name, exact: true }).focus();
+		await page.keyboard.press('Shift+Tab');
+		await page.keyboard.press('Tab');
+		const outline = await page.evaluate(() => {
+			const s = getComputedStyle(document.activeElement!);
+			return [s.outlineStyle, s.outlineWidth, s.outlineColor];
+		});
+		expect(outline, name).toEqual(['solid', '2px', 'rgb(255, 255, 255)']);
+	}
+	const checkbox = page.getByRole('checkbox', { name: 'Normal' });
+	await checkbox.focus();
+	await page.keyboard.press('Shift+Tab');
+	await page.keyboard.press('Tab');
+	await expect(checkbox).toBeFocused();
+	await expect(checkbox).toHaveCSS('outline-width', '2px');
+});
+
+test.describe('Checkbox and RadioGroup', () => {
+	test('Space toggles a checkbox', async ({ page }) => {
+		const normal = page.getByRole('checkbox', { name: 'Normal' });
+		await expect(normal).not.toBeChecked();
+		await normal.focus();
+		await page.keyboard.press('Space');
+		await expect(normal).toBeChecked();
+	});
+
+	test('the indeterminate checkbox is announced as mixed', async ({ page }) => {
+		const mixed = page.getByRole('checkbox', { name: 'Mixto' });
+		await expect(mixed).toHaveJSProperty('indeterminate', true);
+		const snapshot = await page.getByTestId('selection').ariaSnapshot();
+		expect(snapshot).toContain('checkbox "Mixto" [checked=mixed]');
+	});
+
+	test('a disabled checkbox does not change', async ({ page }) => {
+		const locked = page.getByRole('checkbox', { name: 'Bloqueado' });
+		await expect(locked).toBeDisabled();
+		await locked.click({ force: true });
+		await expect(locked).not.toBeChecked();
+	});
+
+	test('arrow keys move the selection in a group', async ({ page }) => {
+		const group = page.getByRole('group', { name: 'Modo de borrado' });
+		const trash = group.getByRole('radio', { name: 'Papelera' });
+		await expect(trash).toBeChecked();
+		await trash.focus();
+		await page.keyboard.press('ArrowDown');
+		await expect(group.getByRole('radio', { name: 'Definitivo' })).toBeChecked();
+		await expect(trash).not.toBeChecked();
+		await expect(lastAction(page)).toHaveText('Modo: permanent');
+	});
+});
+
+test('removing a chip reports it, with Enter too', async ({ page }) => {
+	await page.getByRole('button', { name: 'Quitar Caches' }).click();
+	await expect(lastAction(page)).toHaveText('Quitado: Caches');
+	await expect(page.getByRole('button', { name: 'Quitar Caches' })).toHaveCount(0);
+	const remove = page.getByRole('button', { name: 'Quitar DerivedData' });
+	expect((await remove.boundingBox())!.width).toBeGreaterThanOrEqual(28);
+	await remove.focus();
+	await page.keyboard.press('Enter');
+	await expect(lastAction(page)).toHaveText('Quitado: DerivedData');
+});
+
+test.describe('bars', () => {
+	test('the stacked bar keeps its order and recalculates', async ({ page }) => {
+		const bar = page.getByRole('img', { name: /580 GB usados/ });
+		const widths = async () =>
+			bar
+				.locator('[data-segment]')
+				.evaluateAll((els) =>
+					els.map((e) => [e.getAttribute('data-segment'), (e as HTMLElement).style.width])
+				);
+		expect(await widths()).toEqual([
+			['used', '58%'],
+			['trash', '9%'],
+			['marked', '11%']
+		]);
+		await page.getByRole('button', { name: 'Mover marcadas a la Papelera' }).click();
+		await expect(page.getByRole('img', { name: /470 GB usados/ })).toBeVisible();
+	});
+
+	test('the simple bar warns above 85 %', async ({ page }) => {
+		const normal = page.getByRole('img', { name: '64 % usado' }).locator('[data-segment]');
+		const warning = page.getByRole('img', { name: '91 % usado' }).locator('[data-segment]');
+		await expect(normal).toHaveCSS('background-color', 'rgb(91, 155, 248)');
+		await expect(warning).toHaveCSS('background-color', 'rgb(240, 138, 60)');
+	});
+
+	test('the progress bar exposes its value', async ({ page }) => {
+		const progress = page.getByRole('progressbar', { name: 'Progreso del análisis' });
+		await expect(progress).toHaveAttribute('aria-valuenow', '62');
+		await expect(progress).toHaveAttribute('aria-valuemin', '0');
+		await expect(progress).toHaveAttribute('aria-valuemax', '100');
+		await page.getByRole('button', { name: 'Avanzar' }).click();
+		await expect(progress).toHaveAttribute('aria-valuenow', '81');
+	});
+
+	test('no shine and no resize animation with reduced motion', async ({ page }) => {
+		const fill = page.getByRole('progressbar').locator('div');
+		await expect(fill).not.toHaveCSS('animation-name', 'none');
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await expect(fill).toHaveCSS('animation-name', 'none');
+		await expect(fill).toHaveCSS('transition-duration', '0s');
+		await expect(page.locator('[data-segment=used]').first()).toHaveCSS(
+			'transition-duration',
+			'0s'
+		);
+	});
+});
+
+test('breadcrumbs mark the current level and report the chosen one', async ({ page }) => {
+	const nav = page.getByRole('navigation', { name: 'Ejemplo de ruta' });
+	await expect(nav.getByRole('button', { name: 'Library' })).toHaveAttribute(
+		'aria-current',
+		'page'
+	);
+	await expect(nav.locator('li > span > [aria-hidden="true"]')).toHaveCount(2);
+	await nav.getByRole('button', { name: 'Users' }).click();
+	await expect(lastAction(page)).toHaveText('Ruta: users');
+});
+
+test('the permissions banner is a named region with a keyboard action', async ({ page }) => {
+	const banner = page.getByRole('region', { name: /Acceso total al disco/ });
+	await banner.getByRole('button', { name: 'Abrir Ajustes del Sistema' }).focus();
+	await page.keyboard.press('Enter');
+	await expect(lastAction(page)).toHaveText('Abrir Ajustes del Sistema');
+});
+
+test('toasts are announced as status or alert', async ({ page }) => {
+	const toasts = page.getByTestId('toasts');
+	await expect(toasts.getByRole('status')).toHaveCount(2);
+	await expect(toasts.getByRole('alert')).toHaveText(/Borrado parcial/);
+	await expect(
+		toasts.getByRole('status').filter({ hasText: 'Movido a la Papelera' }).getByRole('button')
+	).toHaveText(['Deshacer', 'Vaciar Papelera…']);
+});
+
+test.describe('Dialog', () => {
+	const openConfirm = async (page: Page) => {
+		const opener = page.getByRole('button', { name: 'Confirmar borrado' });
+		await opener.focus();
+		await page.keyboard.press('Enter');
+		const dialog = page.getByRole('dialog', { name: 'Borrar 3 elementos · 82,7 GB' });
+		await expect(dialog).toBeVisible();
+		return { opener, dialog };
+	};
+
+	test('moves the focus inside and announces its title', async ({ page }) => {
+		const { dialog } = await openConfirm(page);
+		await expect(dialog.getByRole('button', { name: 'Cancelar' })).toBeFocused();
+		await expect(dialog).toHaveAccessibleDescription('Revisa la lista antes de confirmar.');
+	});
+
+	test('Tab cycles inside the dialog', async ({ page }) => {
+		const { dialog } = await openConfirm(page);
+		const confirm = dialog.getByRole('button', { name: 'Mover a la Papelera' });
+		await page.keyboard.press('Tab');
+		await expect(confirm).toBeFocused();
+		await page.keyboard.press('Tab');
+		await expect(dialog.getByRole('radio', { name: /Mover a la Papelera/ })).toBeFocused();
+		await page.keyboard.press('Shift+Tab');
+		await expect(confirm).toBeFocused();
+		for (let i = 0; i < 6; i++) {
+			await page.keyboard.press('Tab');
+			expect(await dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);
+		}
+	});
+
+	test('Esc closes it and gives the focus back', async ({ page }) => {
+		const { opener, dialog } = await openConfirm(page);
+		await page.keyboard.press('Escape');
+		await expect(dialog).toBeHidden();
+		await expect(opener).toBeFocused();
+		await expect(lastAction(page)).toHaveText('Diálogo cancelado');
+	});
+
+	test('a click on the scrim does not close it and the page behind is inert', async ({ page }) => {
+		const { dialog } = await openConfirm(page);
+		await page.mouse.click(10, 10);
+		await expect(dialog).toBeVisible();
+		// The page behind is inert: Playwright cannot click it (the trial times out).
+		const clickable = await page
+			.getByRole('button', { name: 'Primario' })
+			.click({ timeout: 1000, trial: true })
+			.then(
+				() => true,
+				() => false
+			);
+		expect(clickable).toBe(false);
+		await expect(lastAction(page)).toHaveText('—');
+	});
+
+	test('the danger option turns the confirm button into danger', async ({ page }) => {
+		const { dialog } = await openConfirm(page);
+		await dialog.getByRole('radio', { name: /Eliminar definitivamente/ }).check();
+		const confirm = dialog.getByRole('button', { name: 'Eliminar definitivamente' });
+		await expect(confirm).toHaveCSS('background-color', 'rgb(240, 113, 103)');
+		await confirm.click();
+		await expect(dialog).toBeHidden();
+		await expect(lastAction(page)).toHaveText('Eliminar definitivamente');
+	});
+});
+
+test.describe('visual references', () => {
+	test.beforeEach(async ({ page }) => {
+		await page.setViewportSize({ width: 1280, height: 800 });
+		await page.evaluate(() => document.fonts.ready);
+	});
+
+	test('components section', async ({ page }) => {
+		await expect(page.locator('section[aria-labelledby="components"]')).toHaveScreenshot(
+			'components.png',
+			{ animations: 'disabled' }
+		);
+	});
+
+	test('confirmation dialog', async ({ page }) => {
+		await page.getByRole('button', { name: 'Confirmar borrado' }).click();
+		await expect(page.getByRole('dialog')).toBeVisible();
+		await expect(page).toHaveScreenshot('dialog-confirm.png', { animations: 'disabled' });
+	});
+
+	test('empty Trash dialog', async ({ page }) => {
+		await page.getByRole('button', { name: 'Vaciar Papelera…' }).last().click();
+		await expect(page.getByRole('dialog')).toBeVisible();
+		await expect(page).toHaveScreenshot('dialog-empty-trash.png', { animations: 'disabled' });
+	});
+});

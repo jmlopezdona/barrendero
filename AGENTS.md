@@ -53,7 +53,8 @@ Las reglas por artefacto de `openspec/config.yaml` son obligatorias: citar `RF-*
 - El árbol de carpetas vive en Rust (arena con índices `u32`). La UI nunca recibe el árbol entero, sino vistas recortadas (`get_view`).
 - Tras borrar se restan tamaños a los antepasados (O(profundidad)); **nunca se reanaliza el disco** para actualizar la vista.
 - Los tipos de IPC se generan con `specta` / `tauri-specta`; no escribas a mano tipos TypeScript que dupliquen los de Rust.
-- En la UI, ningún color, tamaño ni duración escritos a mano: todo sale de `ui/src/lib/design/tokens.json`. Un valor nuevo se añade primero a los tokens y al catálogo `/catalog`.
+- En la UI, ningún color, tamaño ni duración escritos a mano: todo sale de `ui/src/lib/design/tokens.json`. Un valor nuevo se añade primero a los tokens y al catálogo `/catalog`. En `ui/src/lib/components/` lo comprueba `no-hardcoded-values.test.ts`.
+- Los componentes base viven en `ui/src/lib/components/` (se importan desde `#lib/components/index.ts`), son presentacionales (sin IPC; textos ya formateados, acciones con callbacks) y **entran en `/catalog` antes de usarse en una pantalla**, con sus pruebas en `ui/e2e/components.dev.test.ts`. Los iconos son de `@lucide/svelte` a través de `Icon`; nunca emojis.
 - La UI se desarrolla primero contra el backend simulado (`ui/src/lib/ipc/mock` + `ui/fixtures/`) y después se conecta a Tauri.
 
 ## Seguridad del borrado (crítico)

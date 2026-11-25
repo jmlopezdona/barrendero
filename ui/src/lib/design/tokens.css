@@ -19,6 +19,7 @@
 	--bz-text-disabled: #6B717A;
 	--bz-text-on-kind: #0B0D10;
 	--bz-text-inverse: #111317;
+	--bz-text-inverse-muted: #3A3F49;
 	--bz-accent: #F5B544;
 	--bz-accent-hover: #FFD27A;
 	--bz-accent-surface: #1E1A12;
@@ -66,6 +67,7 @@
 	--bz-usage-marked-stripe: #8A6420;
 	--bz-usage-free: #262A31;
 	--bz-usage-warning: #F6A66A;
+	--bz-usage-warning-fill: #F08A3C;
 	--bz-space-2: 2px;
 	--bz-space-3: 3px;
 	--bz-space-4: 4px;
@@ -79,6 +81,7 @@
 	--bz-space-20: 20px;
 	--bz-space-22: 22px;
 	--bz-space-24: 24px;
+	--bz-space-26: 26px;
 	--bz-space-32: 32px;
 	--bz-space-40: 40px;
 	--bz-space-48: 48px;
@@ -125,11 +128,23 @@
 	--bz-motion-resize-easing: cubic-bezier(0.2, 0.8, 0.2, 1);
 	--bz-motion-fast-duration: 150ms;
 	--bz-motion-shimmer-duration: 1600ms;
+	--bz-motion-spin-duration: 1000ms;
 	--bz-stroke-1: 1px;
 	--bz-stroke-2: 2px;
 	--bz-stroke-3: 3px;
 	--bz-target-min: 44px;
 	--bz-target-dense: 36px;
+	--bz-icon-11: 11px;
+	--bz-icon-12: 12px;
+	--bz-icon-14: 14px;
+	--bz-icon-18: 18px;
+	--bz-icon-22: 22px;
+	--bz-control-check: 18px;
+	--bz-control-chip-remove: 28px;
+	--bz-dialog-sm: 520px;
+	--bz-dialog-md: 560px;
+	--bz-bar-sm: 10px;
+	--bz-bar-md: 14px;
 }
 
 @media (prefers-reduced-motion: reduce) {

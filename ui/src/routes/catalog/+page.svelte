@@ -1,10 +1,11 @@
 <!--
   Design system catalog (add-design-tokens, design D7). Development only: +page.ts answers 404
   outside `vite dev`. Everything is rendered by walking tokens.ts, so a new token shows up here
-  without touching this page. Components are added in 0.3 (add-base-components).
+  without touching this page. The components section (add-base-components) is in Components.svelte.
 -->
 <script lang="ts">
 	import { descriptions, resizeDuration, tokens } from '#lib/design/tokens.ts';
+	import Components from './Components.svelte';
 
 	type Entry = { name: string; value: string; description?: string };
 
@@ -49,6 +50,15 @@
 	const usage = flatten(tokens.usage, 'usage');
 	const shadows = flatten(tokens.shadow, 'shadow');
 	const space = Object.keys(tokens.space).map((k) => `space.${k}`);
+	/** Component sizes (add-base-components, D2): icons, controls, dialogs and bars. */
+	const SIZE_GROUPS = ['icon', 'control', 'dialog', 'bar'] as const;
+	const sizes = SIZE_GROUPS.flatMap((g) =>
+		Object.entries(tokens[g]).map(([k, v]) => ({
+			path: `${g}.${k}`,
+			value: v,
+			description: descriptions[`${g}.${k}`]
+		}))
+	);
 	const radii = Object.entries(tokens.radius).map(([k, v]) => ({
 		path: `radius.${k}`,
 		value: v,
@@ -199,6 +209,22 @@
 			</div>
 		</section>
 
+		<section aria-labelledby="sizes">
+			<h2 id="sizes" class="bz-type-overline secondary">Tamaños de componentes</h2>
+			<dl class="panel motion">
+				{#each sizes as s (s.path)}
+					<div class="size-row" data-token={s.path}>
+						<dt class="bz-type-mono-sm">{s.path}</dt>
+						<dd class="bz-type-label secondary">
+							<span data-testid="value">{s.value} px</span>{s.description
+								? ` · ${s.description}`
+								: ''}
+						</dd>
+					</div>
+				{/each}
+			</dl>
+		</section>
+
 		<section aria-labelledby="motion">
 			<h2 id="motion" class="bz-type-overline secondary">Movimiento y elevación</h2>
 			<dl class="panel motion">
@@ -233,6 +259,8 @@
 			</div>
 		</section>
 	</div>
+
+	<Components />
 </div>
 
 <style>
@@ -417,6 +445,10 @@
 		display: grid;
 		grid-template-columns: auto 1fr;
 		gap: var(--bz-space-10) var(--bz-space-16);
+	}
+
+	.size-row {
+		display: contents;
 	}
 
 	.shadows {

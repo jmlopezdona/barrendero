@@ -1,0 +1,168 @@
+<!--
+  Group of exclusive options (add-base-components, D3): a fieldset with native radios, so the
+  arrow keys move the selection. An option with `variant: 'danger'` is drawn with `danger`
+  (e.g. «Eliminar definitivamente»).
+-->
+<script lang="ts" generics="T extends string">
+	type Option = {
+		value: T;
+		label: string;
+		description?: string;
+		variant?: 'default' | 'danger';
+		disabled?: boolean;
+	};
+
+	type Props = {
+		/** Accessible name of the group, e.g. «Modo de borrado». */
+		legend: string;
+		/** Show the legend; hidden by default (still read by screen readers). */
+		showLegend?: boolean;
+		name: string;
+		options: Option[];
+		value?: T;
+		orientation?: 'horizontal' | 'vertical';
+		/** `card`: each option is a bordered box, as in the deletion dialog (03.3-confirmar.png). */
+		appearance?: 'plain' | 'card';
+		disabled?: boolean;
+		onchange?: (value: T) => void;
+	};
+
+	let {
+		legend,
+		showLegend = false,
+		name,
+		options,
+		value = $bindable(),
+		orientation = 'horizontal',
+		appearance = 'plain',
+		disabled = false,
+		onchange
+	}: Props = $props();
+</script>
+
+<fieldset
+	class="group"
+	data-orientation={appearance === 'card' ? 'vertical' : orientation}
+	data-appearance={appearance}
+	{disabled}
+>
+	<legend class:visually-hidden={!showLegend}>{legend}</legend>
+	{#each options as option (option.value)}
+		<label
+			class="option"
+			class:disabled={disabled || option.disabled}
+			data-variant={option.variant ?? 'default'}
+		>
+			<input
+				type="radio"
+				{name}
+				value={option.value}
+				bind:group={value}
+				disabled={option.disabled}
+				onchange={() => onchange?.(option.value)}
+			/>
+			<span class="text">
+				<span>{option.label}</span>
+				{#if option.description}<span class="description">{option.description}</span>{/if}
+			</span>
+		</label>
+	{/each}
+</fieldset>
+
+<style>
+	.group {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--bz-space-8) var(--bz-space-18);
+		margin: 0;
+		padding: 0;
+		border: none;
+		min-width: 0;
+	}
+
+	.group[data-orientation='vertical'] {
+		flex-direction: column;
+	}
+
+	legend {
+		padding: 0;
+		margin-bottom: var(--bz-space-8);
+		font-size: var(--bz-type-size-13);
+		color: var(--bz-text-secondary);
+	}
+
+	.visually-hidden {
+		position: absolute;
+		width: var(--bz-stroke-1);
+		height: var(--bz-stroke-1);
+		margin: 0;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+
+	.option {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--bz-space-8);
+		min-height: var(--bz-target-dense);
+		color: var(--bz-text-primary);
+		font-size: var(--bz-type-size-14);
+		cursor: pointer;
+	}
+
+	.option.disabled {
+		color: var(--bz-text-disabled);
+		cursor: not-allowed;
+	}
+
+	.text {
+		display: flex;
+		flex-direction: column;
+		gap: var(--bz-space-2);
+	}
+
+	.description {
+		font-size: var(--bz-type-size-13);
+		color: var(--bz-text-secondary);
+	}
+
+	input {
+		flex: none;
+		width: var(--bz-control-check);
+		height: var(--bz-control-check);
+		margin: 0;
+		accent-color: var(--bz-accent);
+		cursor: inherit;
+	}
+
+	.option[data-variant='danger'] input {
+		accent-color: var(--bz-danger);
+	}
+
+	/* Card appearance: the checked option takes the accent (or danger) border. */
+	[data-appearance='card'] .option {
+		align-items: flex-start;
+		gap: var(--bz-space-10);
+		padding: var(--bz-space-12) var(--bz-space-14);
+		border-radius: var(--bz-radius-10);
+		border: var(--bz-stroke-1) solid var(--bz-border-strong);
+		transition: border-color var(--bz-motion-fast-duration);
+	}
+
+	[data-appearance='card'] .option input {
+		margin-top: var(--bz-stroke-1);
+	}
+
+	[data-appearance='card'] .option:has(input:checked) {
+		border-color: var(--bz-accent);
+	}
+
+	[data-appearance='card'] .option[data-variant='danger']:has(input:checked) {
+		border-color: var(--bz-danger);
+	}
+
+	[data-appearance='card'] .option > .text > :first-child {
+		font-weight: var(--bz-type-weight-semibold);
+	}
+</style>

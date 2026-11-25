@@ -22,7 +22,7 @@ App de escritorio para **macOS** y **Windows 11** que muestra, de arriba abajo, 
 | Requisitos, arquitectura y planificación | ✅ [docs/](docs/README.md) |
 | Diseño de alta fidelidad del flujo principal y sistema de diseño | ✅ [docs/design-hifi/](docs/design-hifi/README.md) |
 | OpenSpec configurado | ✅ [openspec/](openspec/config.yaml) |
-| Hito 0 · Esqueleto del proyecto | ⏳ En curso (0.1 `setup-project-skeleton` ✅ · 0.2 `add-design-tokens` ✅) |
+| Hito 0 · Esqueleto del proyecto | ⏳ En curso (0.1 `setup-project-skeleton` ✅ · 0.2 `add-design-tokens` ✅ · 0.3 `add-base-components` en curso: componentes base en `/catalog`) |
 | Hito 1 · MVP de solo lectura | — |
 | Hito 2 · Borrado seguro (v0.1) | — |
 
@@ -111,7 +111,7 @@ pnpm tokens                          # regenera tokens.css y tokens.ts desde ui/
 cargo run -p barrendero-cli -- version   # CLI de depuración
 ```
 
-- Catálogo del sistema de diseño: con `pnpm dev`, en http://localhost:5173/catalog (no existe en la app compilada). Un valor visual nuevo se añade a `tokens.json`, se regenera con `pnpm tokens` y aparece en el catálogo.
+- Catálogo del sistema de diseño: con `pnpm dev`, en http://localhost:5173/catalog (no existe en la app compilada). Muestra los tokens y, en la sección «Componentes», los componentes base de `ui/src/lib/components/` con todas sus variantes. Un valor visual nuevo se añade a `tokens.json`, se regenera con `pnpm tokens` y aparece en el catálogo.
 - Para usar el backend simulado dentro de la app: `VITE_BACKEND=mock pnpm tauri dev` (PowerShell: `$env:VITE_BACKEND="mock"; pnpm tauri dev`).
 - Cada change ejecuta en local `pnpm lint`, `pnpm test` y `pnpm test:e2e` en macOS y Windows. La CI de GitHub Actions (`.github/workflows/ci.yml`) está definida pero **desactivada**: solo se lanza a mano. Los instaladores llegan con el change `add-release-pipeline`.
 
