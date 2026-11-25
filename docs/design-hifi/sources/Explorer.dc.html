@@ -208,13 +208,16 @@ a{color:#F5B544}a:hover{color:#FFD27A}
 
       <sc-if value="{{panel}}" hint-placeholder-val="{{ true }}">
       <div style="display: flex; flex-direction: column; border-radius: 14px; background: #1A1D23; border: 1px solid #2A2E36; overflow: hidden;">
-        <div style="display: flex; justify-content: space-between; align-items: {{up.align}}; padding: 14px 18px 10px; gap: 8px;">
-          <sc-if value="{{up.show}}" hint-placeholder-val="{{ false }}">
-            <button type="button" onClick="{{up.go}}" aria-label="{{up.label}}" title="{{up.label}}" style="width: 36px; height: 36px; flex: 0 0 auto; border-radius: 8px; border: 1px solid #3A3F49; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center;">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#C3C8CF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"></path><path d="m5 12 7-7 7 7"></path></svg>
+        <sc-if value="{{up.show}}" hint-placeholder-val="{{ false }}">
+          <div style="display: flex; padding: 10px 18px 0; min-width: 0;">
+            <button type="button" onClick="{{up.go}}" aria-label="{{up.label}}" title="{{up.name}}" style="min-height: 36px; max-width: calc(100% + 14px); margin-left: -14px; padding: 0 14px; border-radius: 8px; border: none; background: transparent; color: #E8EAED; font: 500 14px Inter, sans-serif; cursor: pointer; display: flex; align-items: center; gap: 6px; min-width: 0;">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 auto;"><path d="M12 19V5"></path><path d="m5 12 7-7 7 7"></path></svg>
+              <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;">{{up.name}}</span>
             </button>
-          </sc-if>
-          <h3 style="flex: {{up.flex}}; margin: 0; min-width: 0; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: #9AA0A6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Dentro de {{focusName}}</h3>
+          </div>
+        </sc-if>
+        <div style="display: flex; justify-content: space-between; align-items: baseline; padding: {{up.pad}}; gap: 8px;">
+          <h3 style="flex: 0 1 auto; margin: 0; min-width: 0; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: #9AA0A6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Dentro de {{focusName}}</h3>
           <sc-if value="{{hasKids}}" hint-placeholder-val="{{ true }}">
           <span style="font-size: 13px; color: #9AA0A6; flex: 0 0 auto;">{{childCountNum}} {{childCountWord}}</span>
           </sc-if>
@@ -225,9 +228,9 @@ a{color:#F5B544}a:hover{color:#FFD27A}
         <ul role="listbox" aria-label="Contenido de {{focusName}}" style="margin: 0; padding: 0 6px 8px; list-style: none; display: flex; flex-direction: column; max-height: {{listMax}}; overflow-y: auto;">
           <sc-for list="{{items}}" as="it" hint-placeholder-count="6">
             <li class="bz-row" role="option" aria-selected="{{it.selected}}" onClick="{{it.select}}" onContextMenu="{{it.menu}}" style="display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 10px; border-radius: 8px; min-height: 44px; flex: 0 0 auto; background: {{it.bg}}; box-shadow: {{it.ring}}; cursor: pointer;">
-              <label style="display: flex; align-items: center; gap: 10px; flex: 1 1 auto; min-width: 0; cursor: pointer;">
+              <span style="display: flex; align-items: center; gap: 10px; flex: 1 1 auto; min-width: 0; cursor: pointer;">
                 <sc-if value="{{full}}" hint-placeholder-val="{{ true }}">
-                <input type="checkbox" checked="{{it.checked}}" disabled="{{it.disabled}}" onChange="{{it.toggle}}" aria-label="{{it.cbAria}}" style="width: 18px; height: 18px; accent-color: #F5B544; flex: 0 0 auto;">
+                <input type="checkbox" checked="{{it.checked}}" disabled="{{it.disabled}}" onChange="{{it.toggle}}" onClick="{{it.stop}}" aria-label="{{it.cbAria}}" style="width: 18px; height: 18px; accent-color: #F5B544; flex: 0 0 auto;">
                 </sc-if>
                 <span style="display: flex; flex-direction: column; gap: 4px; flex: 1 1 auto; min-width: 0;">
                   <span style="display: flex; justify-content: space-between; gap: 8px; font-size: 14px;">
@@ -244,11 +247,14 @@ a{color:#F5B544}a:hover{color:#FFD27A}
                     <span class="bz-bar" style="display: block; height: 100%; width: {{it.pct}}%; border-radius: 2px; background: {{it.color}};"></span>
                   </span>
                 </span>
-              </label>
-              <sc-if value="{{it.hasKids}}" hint-placeholder-val="{{ true }}">
-                <button type="button" onClick="{{it.open}}" aria-label="{{it.openAria}}" style="width: 36px; height: 36px; flex: 0 0 auto; border-radius: 8px; border: 1px solid #3A3F49; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center;">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#C3C8CF" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg>
-                </button>
+              </span>
+              <sc-if value="{{it.isFolder}}" hint-placeholder-val="{{ true }}">
+                <span style="width: 36px; height: 36px; flex: 0 0 auto; display: flex; align-items: center; justify-content: center;">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9AA0A6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path></svg>
+                </span>
+              </sc-if>
+              <sc-if value="{{it.noIcon}}" hint-placeholder-val="{{ false }}">
+                <span aria-hidden="true" style="width: 36px; height: 36px; flex: 0 0 auto;"></span>
               </sc-if>
               <sc-if value="{{it.isFile}}" hint-placeholder-val="{{ false }}">
                 <span title="Fichero" style="width: 36px; height: 36px; flex: 0 0 auto; display: flex; align-items: center; justify-content: center;">
@@ -771,14 +777,19 @@ class Component extends DCLogic {
         bg: !full && st.sel === ch.id ? '#23272F' : 'transparent',
         weight: !full && st.sel === ch.id ? '600' : '400',
         ring: st.rowFocus === ch.id ? 'inset 0 0 0 2px #FFFFFF' : 'none',
-        select: () => { if (!full) this.setState({ sel: ch.id, menu: null }); },
+        // update-panel-navigation: a click on a folder with something inside enters it, as on its block.
+        select: () => {
+          if (ch.c && ch.c.length) this.setState({ focus: ch.id, sel: ch.id, menu: null });
+          else if (!full) this.setState({ sel: ch.id, menu: null });
+        },
+        stop: (e) => { if (e && e.stopPropagation) e.stopPropagation(); },
+        isFolder: !ch.file && !ch.loose,
+        noIcon: !!ch.loose,
         opacity: ch.loose ? '0.6' : '1',
         strike: own || anc ? 'line-through' : 'none',
         hasKids: !!(ch.c && ch.c.length),
         cbAria: 'Marcar ' + ch.n + ' para borrar',
-        openAria: 'Abrir ' + ch.n,
         toggle: () => this.toggle(ch.id, map, parent),
-        open: () => this.setState({ focus: ch.id, sel: ch.id, menu: null }),
         menu: openMenu(ch)
       };
     });
@@ -839,10 +850,11 @@ class Component extends DCLogic {
       aiMenu: full && !!this.props.ai,
       panel,
       toastError,
-      // «Subir a …» in the panel's header when the focus is not the root (feedback on 1.5).
+      // «↑ <carpeta de arriba>» on its own line above the panel's title when the focus is not the
+      // root (update-panel-navigation); it is announced as «Subir a …».
       up: panel && parent[focus.id]
-        ? { show: true, align: 'center', flex: '1 1 auto', label: 'Subir a ' + map[parent[focus.id]].n, go: () => this.setState({ focus: parent[focus.id], sel: parent[focus.id], menu: null }) }
-        : { show: false, align: 'baseline', flex: '0 1 auto', label: '', go: null },
+        ? { show: true, pad: '6px 18px 10px', name: map[parent[focus.id]].n, label: 'Subir a ' + map[parent[focus.id]].n, go: () => this.setState({ focus: parent[focus.id], sel: parent[focus.id], menu: null }) }
+        : { show: false, pad: '14px 18px 10px', name: '', label: '', go: null },
       noKids: kids.length === 0,
       hasKids: kids.length > 0,
       childCountNum: group(kids.length),

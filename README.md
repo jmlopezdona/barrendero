@@ -24,7 +24,7 @@ App de escritorio para **macOS** y **Windows 11** que muestra, de arriba abajo, 
 | OpenSpec configurado | ✅ [openspec/](openspec/config.yaml) |
 | Hito 0 · Esqueleto del proyecto | ✅ Hecho (0.1 `setup-project-skeleton` · 0.2 `add-design-tokens` · 0.3 `add-base-components`: componentes base en `/catalog`) |
 | Hito 1 · MVP de solo lectura | ✅ 1.1 ✅ `add-drive-listing` (pantalla Unidades; pendiente probar con USB y unidades de red reales) · 1.2 ✅ `add-scan-engine` (motor de análisis en el núcleo y la CLI) · 1.3 ✅ `add-scan-progress` (pantalla Analizando) · 1.3b ✅ `add-i18n-foundation` (español e inglés) · 1.4a ✅ `add-folder-views` (tipos de carpeta, vistas del árbol y colores por tipo en Analizando) · 1.4b ✅ `add-icicle-explorer` (Explorador con el icicle) · 1.5 ✅ `add-folder-panel` (panel con la lista de hijos y menú contextual) |
-| Hito 2 · Borrado seguro (v0.1) | 🔄 2.1 ✅ `add-protected-paths` (rutas protegidas: candado en la UI y guarda en el núcleo) |
+| Hito 2 · Borrado seguro (v0.1) | 🔄 2.1 ✅ `add-protected-paths` (rutas protegidas: candado en la UI y guarda en el núcleo) · 2.1b ✅ `update-panel-navigation` (clic en la fila para entrar, icono de carpeta y botón «↑ …» en el panel) |
 
 Plan completo en [docs/03-planificacion.md](docs/03-planificacion.md).
 
