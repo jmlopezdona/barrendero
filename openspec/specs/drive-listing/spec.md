@@ -19,7 +19,7 @@ El sistema SHALL listar las unidades montadas con su nombre, tipo, sistema de fi
 
 #### Scenario: Unidad sin etiqueta en Windows
 - **WHEN** una unidad de Windows no tiene etiqueta de volumen
-- **THEN** se muestra con el nombre genérico «Disco local» y su letra, p. ej. «Disco local (D:)»
+- **THEN** se muestra con el nombre genérico del idioma activo y su letra: «Disco local (D:)» en español y «Local Disk (D:)» en inglés
 
 ### Requirement: Ocultar los volúmenes internos del sistema
 El sistema SHALL mostrar cada disco físico de arranque una sola vez y MUST omitir los volúmenes que el usuario no puede elegir: los volúmenes internos de APFS en macOS y las unidades sin medio insertado en Windows.
