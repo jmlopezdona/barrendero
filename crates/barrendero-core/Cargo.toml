@@ -12,6 +12,8 @@ publish.workspace = true
 specta = ["dep:specta", "dep:specta-typescript"]
 
 [dependencies]
+# Work-stealing pool for the parallel scan (one task per directory).
+rayon = "1"
 serde = { workspace = true }
 specta = { workspace = true, optional = true }
 specta-typescript = { workspace = true, optional = true }
@@ -37,6 +39,8 @@ windows = { version = "0.62", features = [
 
 [dev-dependencies]
 serde_json = { workspace = true }
+proptest = "1"
+tempfile = "3"
 
 [lints]
 workspace = true
