@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 
 use barrendero_core::children::{ChildrenRequest, children_by_size};
 use barrendero_core::kind::{Classifier, Os};
+use barrendero_core::protected::{ProtectedInputs, ProtectedNodes, Protector};
 use barrendero_core::scanner::{self, NoProgress, ScanOptions};
 use barrendero_core::tree::{NodeId, Tree, TreeBuilder};
 use barrendero_core::view::{self, MAX_BLOCKS, MIN_FRACTION, ViewRequest};
@@ -49,6 +50,10 @@ const VIEW_TARGET: Duration = Duration::from_millis(16);
 /// Children listed in the panel, and the time a list must stay under (add-folder-panel).
 const LIST_LIMIT: u32 = 200;
 const LIST_TARGET: Duration = Duration::from_millis(100);
+/// Resolving the protected paths once when a scan ends, in the worst synthetic case (a home folder
+/// with 1 M children, all compared with the standard folders): a fraction of a second at the end
+/// of a scan that takes tens of seconds. A real drive goes through a few dozen folders.
+const RESOLVE_TARGET: Duration = Duration::from_millis(250);
 
 /// Files per folder and subfolders per folder in the synthetic tree of `bench scan`.
 const FILES_PER_DIR: usize = 50;
@@ -238,7 +243,12 @@ fn bench_tree(nodes: usize) {
 }
 
 /// Median time of [`VIEW_RUNS`] views of 5 levels on `focus`, and the blocks of the view.
-fn median_view(tree: &Tree, classifier: &Classifier, focus: NodeId) -> (Duration, usize) {
+fn median_view(
+    tree: &Tree,
+    classifier: &Classifier,
+    protected: &ProtectedNodes,
+    focus: NodeId,
+) -> (Duration, usize) {
     let request = ViewRequest {
         focus,
         depth: view::MAX_DEPTH,
@@ -248,7 +258,8 @@ fn median_view(tree: &Tree, classifier: &Classifier, focus: NodeId) -> (Duration
     let mut blocks = 0;
     for _ in 0..VIEW_RUNS {
         let start = Instant::now();
-        let result = view::view(tree, classifier, &request).expect("a folder of the tree");
+        let result =
+            view::view(tree, classifier, protected, &request).expect("a folder of the tree");
         times.push(start.elapsed());
         blocks = result.nodes.len();
     }
@@ -278,11 +289,33 @@ fn bench_view(nodes: usize, big: usize) -> bool {
     }
     let big_folder = tree.children(root).find(|&c| tree.name(c) == "big");
 
-    let mut ok = true;
+    // Rules that name folders of the tree, so that resolving them goes down its branches: the
+    // big folder as the home folder (its 1 M children are compared with the standard folders)
+    // and the mid-depth folder as the app's folder.
+    let protector = Protector::new(
+        Os::current(),
+        &ProtectedInputs {
+            home: big_folder.map(|id| tree.path(id)),
+            app_dir: Some(tree.path(middle)),
+            ..ProtectedInputs::default()
+        },
+    );
+    let start = Instant::now();
+    let protected = ProtectedNodes::resolve(&protector, &tree);
+    let resolve = start.elapsed();
+    let passed = resolve < RESOLVE_TARGET;
+    println!(
+        "Protected nodes resolved in {:.3} ms (< {} ms): {}",
+        resolve.as_secs_f64() * 1e3,
+        RESOLVE_TARGET.as_millis(),
+        if passed { "OK" } else { "FAILED" }
+    );
+    let mut ok = passed;
+
     let mut targets = vec![("root", root), ("mid depth", middle)];
     targets.extend(big_folder.map(|id| ("big folder", id)));
     for (label, focus) in targets {
-        let (median, blocks) = median_view(&tree, &classifier, focus);
+        let (median, blocks) = median_view(&tree, &classifier, &protected, focus);
         let passed = median < VIEW_TARGET && blocks <= MAX_BLOCKS;
         ok &= passed;
         println!(
@@ -290,7 +323,7 @@ fn bench_view(nodes: usize, big: usize) -> bool {
             median.as_secs_f64() * 1e3,
             if passed { "OK" } else { "FAILED" }
         );
-        let median = median_list(&tree, &classifier, focus);
+        let median = median_list(&tree, &classifier, &protected, focus);
         let passed = median < LIST_TARGET;
         ok &= passed;
         println!(
@@ -303,7 +336,12 @@ fn bench_view(nodes: usize, big: usize) -> bool {
 }
 
 /// Median time of `VIEW_RUNS` lists of the largest children of `node`.
-fn median_list(tree: &Tree, classifier: &Classifier, node: NodeId) -> Duration {
+fn median_list(
+    tree: &Tree,
+    classifier: &Classifier,
+    protected: &ProtectedNodes,
+    node: NodeId,
+) -> Duration {
     let request = ChildrenRequest {
         node,
         limit: LIST_LIMIT,
@@ -311,7 +349,8 @@ fn median_list(tree: &Tree, classifier: &Classifier, node: NodeId) -> Duration {
     let mut times: Vec<Duration> = (0..VIEW_RUNS)
         .map(|_| {
             let start = Instant::now();
-            let list = children_by_size(tree, classifier, request).expect("a folder of the tree");
+            let list = children_by_size(tree, classifier, protected, request)
+                .expect("a folder of the tree");
             let elapsed = start.elapsed();
             std::hint::black_box(list);
             elapsed

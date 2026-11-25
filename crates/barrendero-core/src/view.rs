@@ -9,6 +9,7 @@
 use serde::Serialize;
 
 use crate::kind::{Classifier, Kind, KindCtx};
+use crate::protected::ProtectedNodes;
 use crate::tree::{Flags, NodeId, Tree};
 
 /// Fewest and most levels of a view, the focus included.
@@ -100,6 +101,8 @@ pub struct ViewNode {
     /// The node has children in the tree, even if none is visible.
     pub has_children: bool,
     pub unreadable: bool,
+    /// Barrendero never deletes it (RF-PRT-1). Always `false` for loose files.
+    pub protected: bool,
     /// The loose files of the folder above.
     pub other: bool,
 }
@@ -115,6 +118,7 @@ pub struct ViewNode {
 pub fn view(
     tree: &Tree,
     classifier: &Classifier,
+    protected: &ProtectedNodes,
     request: &ViewRequest,
 ) -> Result<View, ViewError> {
     if !(MIN_DEPTH..=MAX_DEPTH).contains(&request.depth) {
@@ -143,13 +147,24 @@ pub fn view(
         .collect();
 
     let total = tree.total_bytes(focus);
+    let focus_inside = protected.inside(tree, focus);
     let mut layout = Layout {
         tree,
         classifier,
+        protected,
         scale: if total == 0 { 0.0 } else { 1.0 / total as f64 },
         min_fraction: request.min_fraction,
-        nodes: vec![block(tree, focus, None, 0, 0.0, 1.0, focus_ctx.kind())],
-        contexts: vec![Some(focus_ctx)],
+        nodes: vec![block(
+            tree,
+            focus,
+            None,
+            0,
+            0.0,
+            1.0,
+            focus_ctx.kind(),
+            protected.protected(focus_inside, focus),
+        )],
+        contexts: vec![Some((focus_ctx, focus_inside))],
     };
     // Level by level, so that `nodes` ends up sorted by level and then by offset.
     let mut level_start = 0;
@@ -197,15 +212,17 @@ pub fn node_kind(tree: &Tree, classifier: &Classifier, id: NodeId) -> Option<Kin
         .then(|| context(tree, classifier, &chain(tree, id)).kind())
 }
 
-/// The blocks placed so far, with the kind context of each one (`None` for loose files).
+/// The blocks placed so far, with the kind context of each one and whether it is inside a
+/// protected folder (`None` for loose files).
 struct Layout<'a> {
     tree: &'a Tree,
     classifier: &'a Classifier,
+    protected: &'a ProtectedNodes,
     /// 1 / size of the focus.
     scale: f64,
     min_fraction: f64,
     nodes: Vec<ViewNode>,
-    contexts: Vec<Option<KindCtx>>,
+    contexts: Vec<Option<(KindCtx, bool)>>,
 }
 
 impl Layout<'_> {
@@ -214,7 +231,9 @@ impl Layout<'_> {
     #[allow(clippy::cast_precision_loss)]
     fn place_children(&mut self, parent_index: usize, level: u8) {
         let parent = &self.nodes[parent_index];
-        let (Some(parent_id), Some(parent_ctx)) = (parent.id, self.contexts[parent_index]) else {
+        let (Some(parent_id), Some((parent_ctx, parent_inside))) =
+            (parent.id, self.contexts[parent_index])
+        else {
             return;
         };
         // Large files and unreadable folders have nothing below them.
@@ -237,6 +256,7 @@ impl Layout<'_> {
             is_file: false,
             has_children: false,
             unreadable: false,
+            protected: false,
             other: true,
         };
         let mut own = (own_bytes > 0 && own.width >= self.min_fraction).then_some(own);
@@ -255,6 +275,7 @@ impl Layout<'_> {
             let ctx = self
                 .classifier
                 .child(&parent_ctx, tree.name(child), is_file);
+            let inside = self.protected.child_inside(parent_inside, child);
             self.nodes.push(block(
                 tree,
                 child,
@@ -263,8 +284,9 @@ impl Layout<'_> {
                 offset,
                 width,
                 ctx.kind(),
+                self.protected.protected(inside, child),
             ));
-            self.contexts.push(Some(ctx));
+            self.contexts.push(Some((ctx, inside)));
             offset += width;
         }
         if let Some(block) = own {
@@ -280,6 +302,7 @@ impl Layout<'_> {
     }
 }
 
+#[allow(clippy::too_many_arguments, reason = "one block, field by field")]
 fn block(
     tree: &Tree,
     id: NodeId,
@@ -288,6 +311,7 @@ fn block(
     offset: f64,
     width: f64,
     kind: Kind,
+    protected: bool,
 ) -> ViewNode {
     let flags = tree.flags(id);
     let is_file = flags.contains(Flags::FILE);
@@ -304,6 +328,7 @@ fn block(
         is_file,
         has_children: !is_file && !unreadable && tree.children(id).next().is_some(),
         unreadable,
+        protected,
         other: false,
     }
 }
@@ -395,7 +420,13 @@ mod tests {
     fn the_root_with_four_levels() {
         let m = mac_tree();
         assert_eq!(m.tree.total_bytes(m.tree.root()), 776 * GB);
-        let v = view(&m.tree, &mac(), &request(m.tree.root(), 4)).unwrap();
+        let v = view(
+            &m.tree,
+            &mac(),
+            &ProtectedNodes::default(),
+            &request(m.tree.root(), 4),
+        )
+        .unwrap();
         let first = &v.nodes[0];
         assert_eq!((first.level, first.offset, first.width), (0, 0.0, 1.0));
         assert_eq!(first.id, Some(m.tree.root()));
@@ -415,7 +446,13 @@ mod tests {
     #[test]
     fn siblings_are_contiguous_and_largest_first() {
         let m = mac_tree();
-        let v = view(&m.tree, &mac(), &request(m.tree.root(), 5)).unwrap();
+        let v = view(
+            &m.tree,
+            &mac(),
+            &ProtectedNodes::default(),
+            &request(m.tree.root(), 5),
+        )
+        .unwrap();
         let children: Vec<&ViewNode> = v.nodes.iter().filter(|n| n.parent == Some(0)).collect();
         assert_eq!(children[0].offset, 0.0);
         for pair in children.windows(2) {
@@ -432,6 +469,7 @@ mod tests {
             view(
                 &m.tree,
                 &mac(),
+                &ProtectedNodes::default(),
                 &ViewRequest {
                     focus: root,
                     depth,
@@ -452,12 +490,22 @@ mod tests {
     fn a_file_cannot_be_the_focus_and_unknown_nodes_are_refused() {
         let m = mac_tree();
         assert_eq!(
-            view(&m.tree, &mac(), &request(m.video, 4)),
+            view(
+                &m.tree,
+                &mac(),
+                &ProtectedNodes::default(),
+                &request(m.video, 4)
+            ),
             Err(ViewError::NotAFolder)
         );
         let missing = NodeId::from_index(m.tree.len() + 5);
         assert_eq!(
-            view(&m.tree, &mac(), &request(missing, 4)),
+            view(
+                &m.tree,
+                &mac(),
+                &ProtectedNodes::default(),
+                &request(missing, 4)
+            ),
             Err(ViewError::NoSuchNode)
         );
     }
@@ -472,7 +520,13 @@ mod tests {
         }
         let tree = b.finish(true);
         let external = Classifier::new(Os::MacOs, Some(&home_for_tests(Os::MacOs)), false);
-        let v = view(&tree, &external, &request(root, 5)).unwrap();
+        let v = view(
+            &tree,
+            &external,
+            &ProtectedNodes::default(),
+            &request(root, 5),
+        )
+        .unwrap();
         assert_eq!(v.nodes.len(), 1);
         assert!(v.nodes[0].has_children);
         assert_eq!(v.nodes[0].kind, Kind::Docs);
@@ -481,7 +535,13 @@ mod tests {
     #[test]
     fn loose_files_are_a_block_placed_by_size() {
         let m = mac_tree();
-        let v = view(&m.tree, &mac(), &request(m.downloads, 3)).unwrap();
+        let v = view(
+            &m.tree,
+            &mac(),
+            &ProtectedNodes::default(),
+            &request(m.downloads, 3),
+        )
+        .unwrap();
         let other: Vec<&ViewNode> = v
             .nodes
             .iter()
@@ -510,7 +570,7 @@ mod tests {
             b.add_loose(id, bytes, 1);
         }
         let tree = b.finish(true);
-        let v = view(&tree, &mac(), &request(root, 2)).unwrap();
+        let v = view(&tree, &mac(), &ProtectedNodes::default(), &request(root, 2)).unwrap();
         let names: Vec<(&str, bool)> = v.nodes[1..]
             .iter()
             .map(|n| (n.name.as_str(), n.other))
@@ -522,14 +582,26 @@ mod tests {
     #[test]
     fn folders_without_loose_files_have_no_loose_block() {
         let m = mac_tree();
-        let v = view(&m.tree, &mac(), &request(m.users, 2)).unwrap();
+        let v = view(
+            &m.tree,
+            &mac(),
+            &ProtectedNodes::default(),
+            &request(m.users, 2),
+        )
+        .unwrap();
         assert!(v.nodes.iter().all(|n| !n.other));
     }
 
     #[test]
     fn large_files_are_blocks_without_children() {
         let m = mac_tree();
-        let v = view(&m.tree, &mac(), &request(m.movies, 2)).unwrap();
+        let v = view(
+            &m.tree,
+            &mac(),
+            &ProtectedNodes::default(),
+            &request(m.movies, 2),
+        )
+        .unwrap();
         let video = find(&v, "entrevista-completa.mov");
         assert_eq!(video.id, Some(m.video));
         assert!(video.is_file && !video.has_children && !video.unreadable);
@@ -540,7 +612,13 @@ mod tests {
     #[test]
     fn unreadable_folders_are_flagged_without_children() {
         let m = mac_tree();
-        let v = view(&m.tree, &mac(), &request(m.library, 2)).unwrap();
+        let v = view(
+            &m.tree,
+            &mac(),
+            &ProtectedNodes::default(),
+            &request(m.library, 2),
+        )
+        .unwrap();
         let mail = find(&v, "Mail");
         assert_eq!(mail.id, Some(m.mail));
         assert!(mail.unreadable && !mail.has_children);
@@ -550,7 +628,13 @@ mod tests {
     #[test]
     fn ancestors_go_from_the_root_to_the_focus() {
         let m = mac_tree();
-        let v = view(&m.tree, &mac(), &request(m.developer, 3)).unwrap();
+        let v = view(
+            &m.tree,
+            &mac(),
+            &ProtectedNodes::default(),
+            &request(m.developer, 3),
+        )
+        .unwrap();
         let names: Vec<&str> = v.ancestors.iter().map(|c| c.name.as_str()).collect();
         assert_eq!(names, ["/", "Users", "ana", "Library", "Developer"]);
         assert_eq!(v.ancestors[0].id, m.tree.root());
@@ -558,7 +642,13 @@ mod tests {
         assert_eq!(v.focus, m.developer);
         assert_eq!(v.nodes[0].kind, Kind::Dev);
 
-        let root = view(&m.tree, &mac(), &request(m.tree.root(), 3)).unwrap();
+        let root = view(
+            &m.tree,
+            &mac(),
+            &ProtectedNodes::default(),
+            &request(m.tree.root(), 3),
+        )
+        .unwrap();
         assert_eq!(root.ancestors.len(), 1);
         assert_eq!(root.ancestors[0].id, m.tree.root());
     }
@@ -578,7 +668,13 @@ mod tests {
     #[test]
     fn the_view_carries_the_tree_generation() {
         let m = mac_tree();
-        let v = view(&m.tree, &mac(), &request(m.tree.root(), 3)).unwrap();
+        let v = view(
+            &m.tree,
+            &mac(),
+            &ProtectedNodes::default(),
+            &request(m.tree.root(), 3),
+        )
+        .unwrap();
         assert_eq!(v.generation, m.tree.generation());
     }
 
@@ -587,7 +683,13 @@ mod tests {
         let mut b = TreeBuilder::new(Path::new("/r"));
         let empty = b.add_dir(b.root(), OsStr::new("vacia"));
         let tree = b.finish(true);
-        let v = view(&tree, &mac(), &request(empty, 5)).unwrap();
+        let v = view(
+            &tree,
+            &mac(),
+            &ProtectedNodes::default(),
+            &request(empty, 5),
+        )
+        .unwrap();
         assert_eq!(v.nodes.len(), 1);
         assert!(!v.nodes[0].has_children);
     }
@@ -595,7 +697,13 @@ mod tests {
     #[test]
     fn views_serialize_in_camel_case_with_numbers() {
         let m = mac_tree();
-        let v = view(&m.tree, &mac(), &request(m.downloads, 2)).unwrap();
+        let v = view(
+            &m.tree,
+            &mac(),
+            &ProtectedNodes::default(),
+            &request(m.downloads, 2),
+        )
+        .unwrap();
         let json = serde_json::to_value(&v).unwrap();
         assert_eq!(json["focus"], serde_json::json!(m.downloads.index()));
         let first = &json["nodes"][0];
@@ -723,7 +831,7 @@ mod tests {
                 }
                 let tree = b.finish(true);
                 let request = ViewRequest { focus: dirs[focus % dirs.len()], depth, min_fraction };
-                let v = view(&tree, &mac(), &request).unwrap();
+                let v = view(&tree, &mac(), &ProtectedNodes::default(), &request).unwrap();
                 check(&tree, &v, &request);
             }
         }

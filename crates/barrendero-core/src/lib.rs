@@ -4,6 +4,7 @@ pub mod children;
 pub mod drives;
 pub mod kind;
 pub mod language;
+pub mod protected;
 pub mod scanner;
 pub mod tree;
 pub mod view;

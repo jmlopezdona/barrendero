@@ -15,6 +15,8 @@ specta = ["dep:specta", "dep:specta-typescript"]
 # Work-stealing pool for the parallel scan (one task per directory).
 rayon = "1"
 serde = { workspace = true }
+# Compare names with accents whatever their composition (NFC), for the protected paths.
+unicode-normalization = "0.1"
 specta = { workspace = true, optional = true }
 specta-typescript = { workspace = true, optional = true }
 

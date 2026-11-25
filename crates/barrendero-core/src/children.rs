@@ -8,6 +8,7 @@
 use serde::Serialize;
 
 use crate::kind::{Classifier, Kind};
+use crate::protected::ProtectedNodes;
 use crate::tree::{Flags, NodeId, Tree};
 use crate::view::{chain, context};
 
@@ -66,6 +67,10 @@ pub struct FolderChildren {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "specta", derive(specta::Type))]
 #[serde(rename_all = "camelCase")]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "flat IPC shape the UI reads per row, like a view's block"
+)]
 pub struct ChildEntry {
     pub id: NodeId,
     pub name: String,
@@ -77,6 +82,8 @@ pub struct ChildEntry {
     /// The child has something inside to enter.
     pub has_children: bool,
     pub unreadable: bool,
+    /// Barrendero never deletes it (RF-PRT-1).
+    pub protected: bool,
 }
 
 /// The children of `request.node`, largest first.
@@ -88,6 +95,7 @@ pub struct ChildEntry {
 pub fn children_by_size(
     tree: &Tree,
     classifier: &Classifier,
+    protected: &ProtectedNodes,
     request: ChildrenRequest,
 ) -> Result<FolderChildren, ChildrenError> {
     if !(1..=MAX_LIMIT).contains(&request.limit) {
@@ -102,6 +110,7 @@ pub fn children_by_size(
     }
 
     let ctx = context(tree, classifier, &chain(tree, node));
+    let inside = protected.inside(tree, node);
     let items: Vec<ChildEntry> = tree
         .children(node)
         .take(request.limit as usize)
@@ -118,6 +127,7 @@ pub fn children_by_size(
                 is_file,
                 has_children: !is_file && !unreadable && tree.children(child).next().is_some(),
                 unreadable,
+                protected: protected.protected(protected.child_inside(inside, child), child),
             }
         })
         .collect();
@@ -208,7 +218,13 @@ mod tests {
     }
 
     fn list(f: &Fixture, node: NodeId, limit: u32) -> FolderChildren {
-        children_by_size(&f.tree, &mac(), ChildrenRequest { node, limit }).unwrap()
+        children_by_size(
+            &f.tree,
+            &mac(),
+            &ProtectedNodes::default(),
+            ChildrenRequest { node, limit },
+        )
+        .unwrap()
     }
 
     fn names(c: &FolderChildren) -> Vec<&str> {
@@ -273,6 +289,7 @@ mod tests {
             children_by_size(
                 &f.tree,
                 &mac(),
+                &ProtectedNodes::default(),
                 ChildrenRequest {
                     node: f.video,
                     limit: 10
@@ -296,7 +313,14 @@ mod tests {
     #[test]
     fn limits_and_missing_nodes_are_refused() {
         let f = fixture();
-        let ask = |node, limit| children_by_size(&f.tree, &mac(), ChildrenRequest { node, limit });
+        let ask = |node, limit| {
+            children_by_size(
+                &f.tree,
+                &mac(),
+                &ProtectedNodes::default(),
+                ChildrenRequest { node, limit },
+            )
+        };
         assert_eq!(ask(f.library, 0), Err(ChildrenError::Limit));
         assert_eq!(ask(f.library, MAX_LIMIT + 1), Err(ChildrenError::Limit));
         assert!(ask(f.library, MAX_LIMIT).is_ok());
@@ -312,6 +336,7 @@ mod tests {
             let v = view(
                 &f.tree,
                 &mac(),
+                &ProtectedNodes::default(),
                 &ViewRequest {
                     focus: node,
                     depth: 2,

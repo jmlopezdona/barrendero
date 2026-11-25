@@ -1,6 +1,7 @@
 //! Debugging CLI for Barrendero. More subcommands (`dump`) arrive with later changes.
 
 mod bench;
+mod protected;
 mod scan;
 
 use std::path::PathBuf;
@@ -41,6 +42,13 @@ enum Command {
         #[arg(long, default_value_t = 2)]
         depth: usize,
     },
+    /// Say whether each path is protected (never deleted by Barrendero) and why, with the rules
+    /// of this machine, and what the deletion guard would answer. Read-only.
+    Protected {
+        /// Paths to check, e.g. `/System/Library` or `C:\Windows\System32`.
+        #[arg(required = true)]
+        paths: Vec<PathBuf>,
+    },
     /// Measure the scan (RNF-1), the memory of the tree (RNF-3) and the views (RNF-2).
     #[command(subcommand)]
     Bench(bench::Bench),
@@ -61,6 +69,7 @@ fn main() -> ExitCode {
             depth,
         } => scan::run(&path, threshold, top, depth),
         Command::Bench(bench) => bench::run(&bench),
+        Command::Protected { paths } => protected::run(&paths),
         Command::Drives { raw } => {
             let result = if raw {
                 drives::list_volumes().map(|volumes| volumes.iter().for_each(print_volume))
