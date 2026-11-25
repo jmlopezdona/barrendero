@@ -89,7 +89,7 @@ Los identificadores de change siguen la convención `verbo-objeto` en kebab-case
 | # | Change | Capacidad | Cubre | Tamaño |
 |---|---|---|---|---|
 | 0.1 ✅ | `setup-project-skeleton` | — (`--skip-specs`) | Workspace Cargo, `barrendero-core`, `src-tauri`, `ui/` Svelte, lint y tests en macOS + Windows (CI definida pero desactivada), backend simulado vacío | M |
-| 0.2 | `add-design-tokens` | `design-system` | RF-EXP-3, RF-DEL-9, RNF-6..8 · tokens del tema oscuro (color, tipo, espacio, radio, elevación, movimiento) generados desde `tokens.json`, fuentes incluidas, catálogo `/catalog` de tokens. El tema claro pasa a 3.6 | M |
+| 0.2 ✅ | `add-design-tokens` | `design-system` | RF-EXP-3, RF-DEL-9, RNF-6..8 · tokens del tema oscuro (color, tipo, espacio, radio, elevación, movimiento) generados desde `tokens.json`, fuentes incluidas, catálogo `/catalog` de tokens. El tema claro pasa a 3.6 | M |
 | 0.3 | `add-base-components` | `design-system` | Botones, checkbox, radio, barras, badge, chip, tarjeta, banner, toast, diálogo, breadcrumbs y su página en `/catalog` | M |
 
 **Resultado**: app vacía que arranca en ambos SO, con catálogo de componentes revisable.
@@ -197,4 +197,5 @@ openspec/specs/
 1. ~~Cerrar las preguntas abiertas~~ → hecho, ver [01-funcional.md §7](01-funcional.md).
 2. ~~Instalar Rust (`rustup`) en el Mac y el PC~~ → hecho (en Windows con winget, ver `README.md`).
 3. ~~`openspec init`~~ → hecho.
-4. ~~0.1 `setup-project-skeleton`~~ → hecho y archivado el 2026-11-25. Siguiente: `/openspec-propose add-design-tokens` (0.2).
+4. ~~0.1 `setup-project-skeleton`~~ → hecho y archivado el 2026-11-25.
+5. ~~0.2 `add-design-tokens`~~ → hecho y archivado el 2026-11-25 (spec `design-system` en `openspec/specs/`). Siguiente: `/openspec-propose add-base-components` (0.3).
