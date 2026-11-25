@@ -26,6 +26,8 @@ tauri = { workspace = true }
 tauri-specta = { workspace = true }
 # The OS's preferred interface languages, most preferred first (add-i18n-foundation, D5).
 sys-locale = "0.3"
+tauri-plugin-opener = "2"
+tauri-plugin-clipboard-manager = "2"
 
 [lints]
 workspace = true

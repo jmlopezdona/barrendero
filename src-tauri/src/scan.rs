@@ -1,12 +1,14 @@
 //! Scan sessions (design D4 and D5 of `add-scan-progress`): one scan at a time, its events
 //! sent through a channel of its own, and the resulting tree kept in memory for the explorer,
-//! which reads it through summaries, views and node details (design D3 of `add-folder-views`).
-//! No scan or view logic lives here: that is `barrendero_core::{scanner, view, kind}`.
+//! which reads it through summaries, views and node details (design D3 of `add-folder-views`)
+//! and the lists of the panel, and acts on its paths (design D3 of `add-folder-panel`).
+//! No scan or view logic lives here: that is `barrendero_core::{scanner, view, children, kind}`.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use barrendero_core::children::{self, ChildrenError, ChildrenRequest, FolderChildren};
 use barrendero_core::drives::Drive;
 use barrendero_core::kind::{Classifier, Kind};
 use barrendero_core::scanner::{self, Progress, ScanError, ScanOptions};
@@ -130,8 +132,10 @@ pub enum TreeError {
     InvalidDepth,
     /// The view's narrowest block is not 0.003 to 1 of the focus.
     InvalidFraction,
-    /// A view was asked for with a large file as its focus.
+    /// A view or a list of children was asked for a large file.
     NotAFolder,
+    /// The list of children asked for fewer than 1 or more than 1 000 (add-folder-panel).
+    InvalidLimit,
 }
 
 impl From<ViewError> for TreeError {
@@ -141,6 +145,40 @@ impl From<ViewError> for TreeError {
             ViewError::Fraction => Self::InvalidFraction,
             ViewError::NotAFolder => Self::NotAFolder,
             ViewError::NoSuchNode => Self::NoSuchNode,
+        }
+    }
+}
+
+impl From<ChildrenError> for TreeError {
+    fn from(error: ChildrenError) -> Self {
+        match error {
+            ChildrenError::Limit => Self::InvalidLimit,
+            ChildrenError::NotAFolder => Self::NotAFolder,
+            ChildrenError::NoSuchNode => Self::NoSuchNode,
+        }
+    }
+}
+
+/// Why «Show in Finder / File Explorer» or «Copy path» failed (add-folder-panel, D3). A code,
+/// not a text; only `Failed` carries the system's own message, shown as it comes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(tag = "code", rename_all = "camelCase")]
+pub enum ActionError {
+    /// The scan was closed, replaced by another one, or has not finished.
+    ScanNotOpen,
+    /// The node is not in the scan's tree.
+    NoSuchNode,
+    /// The path is no longer on the disk: moved or deleted from outside since the scan.
+    PathGone,
+    /// The system refused: the file manager or the clipboard is not available.
+    Failed { detail: String },
+}
+
+impl From<TreeError> for ActionError {
+    fn from(error: TreeError) -> Self {
+        match error {
+            TreeError::ScanNotOpen => Self::ScanNotOpen,
+            _ => Self::NoSuchNode,
         }
     }
 }
@@ -386,6 +424,54 @@ pub fn node_detail(state: &ScanState, scan_id: u32, node: NodeId) -> Result<Node
         is_file: info.flags.contains(Flags::FILE),
         unreadable: info.flags.contains(Flags::UNREADABLE),
     })
+}
+
+/// The largest children of `node` in the tree of scan `scan_id` (design D2 of
+/// `add-folder-panel`).
+///
+/// # Errors
+///
+/// [`TreeError::ScanNotOpen`], or the reason the core refused the request.
+pub fn children(
+    state: &ScanState,
+    scan_id: u32,
+    node: NodeId,
+    limit: u32,
+) -> Result<FolderChildren, TreeError> {
+    let open = state.open(scan_id)?;
+    let request = ChildrenRequest { node, limit };
+    Ok(children::children_by_size(
+        &open.tree,
+        &open.classifier,
+        request,
+    )?)
+}
+
+/// The full path of `node` in the tree of scan `scan_id`, built from the tree: the UI never
+/// sends a path (design D3 of `add-folder-panel`).
+///
+/// # Errors
+///
+/// [`ActionError::ScanNotOpen`] or [`ActionError::NoSuchNode`].
+pub fn node_path(state: &ScanState, scan_id: u32, node: NodeId) -> Result<PathBuf, ActionError> {
+    let tree = &state.open(scan_id)?.tree;
+    if !tree.contains(node) {
+        return Err(ActionError::NoSuchNode);
+    }
+    Ok(tree.path(node))
+}
+
+/// `path` if it is still on the disk (without following a final symlink).
+///
+/// # Errors
+///
+/// [`ActionError::PathGone`] if it no longer exists. Any other error (no permission to look)
+/// lets the file manager try and say so itself.
+pub fn still_there(path: PathBuf) -> Result<PathBuf, ActionError> {
+    match std::fs::symlink_metadata(&path) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Err(ActionError::PathGone),
+        _ => Ok(path),
+    }
 }
 
 /// Whether the drive `id` is still in the list of mounted drives.
@@ -982,6 +1068,111 @@ mod tests {
     }
 
     #[test]
+    fn the_children_of_a_folder_and_their_errors() {
+        let dir = sample_dir();
+        let (state, begun, _) = scanned(dir.path());
+        let state = lock(&state);
+        let root = NodeId::from_index(0);
+        let list = children(&state, begun.id, root, 200).unwrap();
+        assert_eq!(list.node, root);
+        assert_eq!(
+            list.generation,
+            tree_summary(&state, begun.id).unwrap().generation
+        );
+        let a = list.items.iter().find(|item| item.name == "a").unwrap();
+        assert!(a.has_children);
+        assert_eq!(
+            children(&state, begun.id, root, 0),
+            Err(TreeError::InvalidLimit)
+        );
+        assert_eq!(
+            children(&state, begun.id, NodeId::from_index(9_999), 10),
+            Err(TreeError::NoSuchNode)
+        );
+        assert_eq!(children(&state, 999, root, 10), Err(TreeError::ScanNotOpen));
+    }
+
+    #[test]
+    fn paths_are_built_from_the_tree() {
+        let mut builder = TreeBuilder::new(Path::new("/Users/ana/Library"));
+        let root = builder.root();
+        let developer = builder.add_dir(root, std::ffi::OsStr::new("Developer"));
+        let derived = builder.add_dir(developer, std::ffi::OsStr::new("DerivedData"));
+        let mut state = ScanState::default();
+        let begun = state.begin("/Users/ana/Library", classifier()).unwrap();
+        state.finish(&begun, Some(builder.finish(true)));
+        assert_eq!(
+            node_path(&state, begun.id, derived).unwrap(),
+            Path::new("/Users/ana/Library")
+                .join("Developer")
+                .join("DerivedData")
+        );
+        assert_eq!(
+            node_path(&state, begun.id, root).unwrap(),
+            Path::new("/Users/ana/Library")
+        );
+        assert_eq!(
+            node_path(&state, begun.id, NodeId::from_index(99)),
+            Err(ActionError::NoSuchNode)
+        );
+        state.close(begun.id);
+        assert_eq!(
+            node_path(&state, begun.id, derived),
+            Err(ActionError::ScanNotOpen)
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_paths_use_backslashes() {
+        let mut builder = TreeBuilder::new(Path::new("C:\\"));
+        let root = builder.root();
+        let users = builder.add_dir(root, std::ffi::OsStr::new("Users"));
+        let ana = builder.add_dir(users, std::ffi::OsStr::new("ana"));
+        let app_data = builder.add_dir(ana, std::ffi::OsStr::new("AppData"));
+        let mut state = ScanState::default();
+        let begun = state.begin("C:\\", classifier()).unwrap();
+        state.finish(&begun, Some(builder.finish(true)));
+        assert_eq!(
+            text(&node_path(&state, begun.id, app_data).unwrap()),
+            "C:\\Users\\ana\\AppData"
+        );
+    }
+
+    #[test]
+    fn a_folder_deleted_after_the_scan_is_gone() {
+        // Only inside a temporary folder of the test (AGENTS.md: never real user paths).
+        let dir = sample_dir();
+        let (state, begun, _) = scanned(dir.path());
+        let state = lock(&state);
+        let list = children(&state, begun.id, NodeId::from_index(0), 200).unwrap();
+        let a = list.items.iter().find(|item| item.name == "a").unwrap();
+        let path = node_path(&state, begun.id, a.id).unwrap();
+        assert_eq!(still_there(path.clone()), Ok(path.clone()));
+        fs::remove_dir_all(&path).unwrap();
+        assert_eq!(still_there(path), Err(ActionError::PathGone));
+    }
+
+    #[test]
+    fn action_errors_serialize_as_codes() {
+        let json = |error: ActionError| serde_json::to_value(error).unwrap();
+        assert_eq!(
+            json(ActionError::PathGone),
+            serde_json::json!({ "code": "pathGone" })
+        );
+        assert_eq!(
+            json(ActionError::Failed {
+                detail: "no".to_owned()
+            }),
+            serde_json::json!({ "code": "failed", "detail": "no" })
+        );
+        assert_eq!(
+            ActionError::from(TreeError::ScanNotOpen),
+            ActionError::ScanNotOpen
+        );
+    }
+
+    #[test]
     fn tree_errors_serialize_as_codes() {
         let json = |error: TreeError| serde_json::to_value(error).unwrap();
         for (error, code) in [
@@ -990,6 +1181,7 @@ mod tests {
             (TreeError::InvalidDepth, "invalidDepth"),
             (TreeError::InvalidFraction, "invalidFraction"),
             (TreeError::NotAFolder, "notAFolder"),
+            (TreeError::InvalidLimit, "invalidLimit"),
         ] {
             assert_eq!(json(error), serde_json::json!({ "code": code }));
         }

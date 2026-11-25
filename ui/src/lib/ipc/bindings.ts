@@ -45,6 +45,22 @@ export const commands = {
 	getView: (scanId: number, focus: NodeId, depth: number, minFraction: Fraction, options?: InvokeOptions) => __TAURI_INVOKE<View_Serialize>("get_view", { scanId, focus, depth, minFraction }, options),
 	/**  Details of one folder or large file. Rejects with `scanNotOpen` or `noSuchNode`. */
 	getNode: (scanId: number, node: NodeId, options?: InvokeOptions) => __TAURI_INVOKE<NodeDetail>("get_node", { scanId, node }, options),
+	/**
+	 *  The largest children of a folder, for the panel's list (RF-EXP-4, add-folder-panel). Rejects
+	 *  with `scanNotOpen`, `noSuchNode`, `notAFolder` or `invalidLimit` (1 to 1 000).
+	 */
+	getChildren: (scanId: number, node: NodeId, limit: number, options?: InvokeOptions) => __TAURI_INVOKE<FolderChildren>("get_children", { scanId, node, limit }, options),
+	/**
+	 *  Opens Finder or File Explorer with the node selected (RF-EXP-6). The path comes from the
+	 *  tree, never from the UI. Rejects with an [`ActionError`] code (`pathGone` if it is no longer
+	 *  on the disk). Synchronous, so it runs on the main thread, as `AppKit` expects.
+	 */
+	revealInFileManager: (scanId: number, node: NodeId, options?: InvokeOptions) => __TAURI_INVOKE<null>("reveal_in_file_manager", { scanId, node }, options),
+	/**
+	 *  Copies the full path of the node to the system clipboard (RF-EXP-9). The path comes from the
+	 *  tree, never from the UI.
+	 */
+	copyPath: (scanId: number, node: NodeId, options?: InvokeOptions) => __TAURI_INVOKE<null>("copy_path", { scanId, node }, options),
 };
 
 /** Events */
@@ -53,6 +69,20 @@ export const events = {
 };
 
 /* Types */
+/**
+ *  Why «Show in Finder / File Explorer» or «Copy path» failed (add-folder-panel, D3). A code,
+ *  not a text; only `Failed` carries the system's own message, shown as it comes.
+ */
+export type ActionError = 
+/**  The scan was closed, replaced by another one, or has not finished. */
+{ code: "scanNotOpen" } | 
+/**  The node is not in the scan's tree. */
+{ code: "noSuchNode" } | 
+/**  The path is no longer on the disk: moved or deleted from outside since the scan. */
+{ code: "pathGone" } | 
+/**  The system refused: the file manager or the clipboard is not available. */
+{ code: "failed"; detail: string };
+
 /**  Basic information about the application build and the platform it runs on. */
 export type AppInfo = AppInfo_Serialize | AppInfo_Deserialize;
 
@@ -82,6 +112,18 @@ export type AppInfo_Serialize = {
 	arch: string,
 	/**  The user's home folder, to show paths under it as `~/…` on macOS. `None` if unknown. */
 	homeDir: string | null,
+};
+
+export type ChildEntry = {
+	id: NodeId,
+	name: string,
+	bytes: number,
+	/**  Same kind as the child's block in a view. */
+	kind: Kind,
+	isFile: boolean,
+	/**  The child has something inside to enter. */
+	hasChildren: boolean,
+	unreadable: boolean,
 };
 
 export type Crumb = {
@@ -169,6 +211,22 @@ export type DrivesChanged_Deserialize = Drive_Deserialize[];
  *  Carries the whole new list.
  */
 export type DrivesChanged_Serialize = Drive_Serialize[];
+
+/**  The largest children of a folder and what is left out. */
+export type FolderChildren = {
+	/**  Version of the tree the list was computed from. */
+	generation: number,
+	node: NodeId,
+	/**  At most `limit`, largest first (ties by name). */
+	items: ChildEntry[],
+	/**  Folders and large files directly inside, the ones left out included. */
+	total: number,
+	/**  Children left out by the limit: `total - items.len()`. */
+	restCount: number,
+	restBytes: number,
+	/**  Size of the loose files of the folder («Otros ficheros»). */
+	looseBytes: number,
+};
 
 /**
  *  The narrowest block of a view, as a fraction of its focus. A plain `number` in TypeScript
@@ -292,8 +350,10 @@ export type TreeError =
 { code: "invalidDepth" } | 
 /**  The view's narrowest block is not 0.003 to 1 of the focus. */
 { code: "invalidFraction" } | 
-/**  A view was asked for with a large file as its focus. */
-{ code: "notAFolder" };
+/**  A view or a list of children was asked for a large file. */
+{ code: "notAFolder" } | 
+/**  The list of children asked for fewer than 1 or more than 1 000 (add-folder-panel). */
+{ code: "invalidLimit" };
 
 /**  The scanned tree as a whole (`get_tree_summary`). */
 export type TreeSummary = {

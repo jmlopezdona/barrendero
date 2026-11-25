@@ -7,15 +7,19 @@ use std::thread;
 use std::time::Duration;
 
 use barrendero_core::AppInfo;
+use barrendero_core::children::FolderChildren;
 use barrendero_core::drives::{self, Drive};
 use barrendero_core::kind::Classifier;
 use barrendero_core::language::{Language, pick_language};
 use barrendero_core::tree::NodeId;
 use barrendero_core::view::View;
-use scan::{Fraction, NodeDetail, ScanEvent, ScanState, StartScanError, TreeError, TreeSummary};
+use scan::{
+    ActionError, Fraction, NodeDetail, ScanEvent, ScanState, StartScanError, TreeError, TreeSummary,
+};
 use serde::{Deserialize, Serialize};
 use tauri::Manager;
 use tauri::ipc::Channel;
+use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_specta::{Builder, Event, collect_commands, collect_events};
 
 /// Generated TypeScript bindings consumed by the UI (`ui/src/lib/ipc/bindings.ts`).
@@ -179,6 +183,66 @@ fn get_node(
     scan::node_detail(&scan::lock(&state), scan_id, node)
 }
 
+/// The largest children of a folder, for the panel's list (RF-EXP-4, add-folder-panel). Rejects
+/// with `scanNotOpen`, `noSuchNode`, `notAFolder` or `invalidLimit` (1 to 1 000).
+#[tauri::command]
+#[specta::specta]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri injects State by value"
+)]
+fn get_children(
+    state: tauri::State<'_, Mutex<ScanState>>,
+    scan_id: u32,
+    node: NodeId,
+    limit: u32,
+) -> Result<FolderChildren, TreeError> {
+    scan::children(&scan::lock(&state), scan_id, node, limit)
+}
+
+/// Opens Finder or File Explorer with the node selected (RF-EXP-6). The path comes from the
+/// tree, never from the UI. Rejects with an [`ActionError`] code (`pathGone` if it is no longer
+/// on the disk). Synchronous, so it runs on the main thread, as `AppKit` expects.
+#[tauri::command]
+#[specta::specta]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri injects State by value"
+)]
+fn reveal_in_file_manager(
+    state: tauri::State<'_, Mutex<ScanState>>,
+    scan_id: u32,
+    node: NodeId,
+) -> Result<(), ActionError> {
+    let path = scan::node_path(&scan::lock(&state), scan_id, node)?;
+    let path = scan::still_there(path)?;
+    tauri_plugin_opener::reveal_item_in_dir(&path).map_err(|error| ActionError::Failed {
+        detail: error.to_string(),
+    })
+}
+
+/// Copies the full path of the node to the system clipboard (RF-EXP-9). The path comes from the
+/// tree, never from the UI.
+#[tauri::command]
+#[specta::specta]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri injects State and AppHandle by value"
+)]
+fn copy_path(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, Mutex<ScanState>>,
+    scan_id: u32,
+    node: NodeId,
+) -> Result<(), ActionError> {
+    let path = scan::node_path(&scan::lock(&state), scan_id, node)?;
+    app.clipboard()
+        .write_text(path.to_string_lossy())
+        .map_err(|error| ActionError::Failed {
+            detail: error.to_string(),
+        })
+}
+
 /// The drive list changed: a drive was mounted or unmounted, or its space changed (RF-DRV-4).
 /// Carries the whole new list.
 #[derive(
@@ -228,7 +292,10 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             close_scan,
             get_tree_summary,
             get_view,
-            get_node
+            get_node,
+            get_children,
+            reveal_in_file_manager,
+            copy_path
         ])
         .events(collect_events![DrivesChanged])
 }
@@ -258,6 +325,8 @@ pub fn run() {
     export_bindings(&builder, BINDINGS_PATH).expect("failed to export TypeScript bindings");
 
     tauri::Builder::default()
+        // Used only from Rust (`copy_path`): the window's capability grants it nothing (RNF-6).
+        .plugin(tauri_plugin_clipboard_manager::init())
         .manage(Mutex::new(ScanState::default()))
         .invoke_handler(builder.invoke_handler())
         .setup(move |app| {
