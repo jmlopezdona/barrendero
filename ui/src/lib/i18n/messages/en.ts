@@ -25,6 +25,16 @@ export const en: Messages = {
 		analyze: 'Scan',
 		analyzeDrive: (name) => `Scan ${name}`,
 		notScanned: 'Not scanned',
+		partialScan: (ago) => `${ago} (partial)`,
+		viewLastScan: 'View last scan',
+		viewLastScanDrive: (name) => `View last scan of ${name}`,
+		openErrorTitle: (name) => `Couldn’t open the last scan of “${name}”`,
+		openError: {
+			damaged: 'The saved file was damaged and has been discarded. Scan the drive again.',
+			noSavedScan: 'There is no saved scan of this drive anymore. Scan it again.',
+			driveGone: 'The drive is no longer connected.',
+			alreadyRunning: 'A scan is running. Wait for it to finish or cancel it.'
+		},
 		free: (size) => `${size} free`,
 		usageSummary: (percent, used, total, free) =>
 			`${percent} used: ${used} of ${total}, ${free} free`,

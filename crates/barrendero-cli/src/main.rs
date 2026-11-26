@@ -3,6 +3,7 @@
 mod bench;
 mod delete_demo;
 mod protected;
+mod saved;
 mod scan;
 mod trash;
 
@@ -66,6 +67,14 @@ enum Command {
         #[arg(long)]
         undo: bool,
     },
+    /// List the saved scans (add-scan-cache) and the mounted drive each belongs to. Read-only.
+    Saved {
+        /// Folder of the saved scans; by default the app's
+        /// (`~/Library/Application Support/com.barrendero.desktop/scans`,
+        /// `%APPDATA%\com.barrendero.desktop\scans`).
+        #[arg(long)]
+        dir: Option<PathBuf>,
+    },
     /// Say where the Trash of a drive is, whether Barrendero trusts it and how big it is (or
     /// why that is not known). Read-only: it never empties anything.
     Trash {
@@ -92,6 +101,7 @@ fn main() -> ExitCode {
         Command::Protected { paths } => protected::run(&paths),
         Command::DeleteDemo { mode, undo } => delete_demo::run(mode, undo),
         Command::Trash { drive } => trash::run(&drive),
+        Command::Saved { dir } => saved::run(dir.as_deref()),
         Command::Drives { raw } => {
             let result = if raw {
                 drives::list_volumes().map(|volumes| volumes.iter().for_each(print_volume))
@@ -128,14 +138,15 @@ fn print_drive(drive: &Drive) {
         },
     );
     println!(
-        "{}{}\t{}\t{:?} {:?}\t{}\t{}",
+        "{}{}\t{}\t{:?} {:?}\t{}\t{}\t{}",
         if drive.is_boot { "* " } else { "  " },
         drive.mount_point,
         drive.label.as_deref().unwrap_or("-"),
         drive.kind,
         drive.media,
         drive.file_system,
-        space
+        space,
+        drive.volume_key
     );
 }
 

@@ -4,6 +4,7 @@ import macos from '../../../fixtures/drives/macos.json' with { type: 'json' };
 import single from '../../../fixtures/drives/single.json' with { type: 'json' };
 import unresponsive from '../../../fixtures/drives/unresponsive.json' with { type: 'json' };
 import windows from '../../../fixtures/drives/windows.json' with { type: 'json' };
+import savedFixture from '../../../fixtures/saved/saved.json' with { type: 'json' };
 import {
 	MOCK_SCAN_ERROR,
 	MockScan,
@@ -25,6 +26,8 @@ import type {
 	FailedEntry,
 	Language,
 	NodeId,
+	OpenSavedScanError,
+	SavedScan,
 	ScanFinished,
 	StartScanError,
 	TreeSummary,
@@ -112,8 +115,24 @@ export interface MockScanSettings {
 	 * the boards before 2.5 assume.
 	 */
 	trashBefore?: boolean;
+	/**
+	 * Saved scans (add-scan-cache, `?saved=`): `some` (the ones of `ui/fixtures/saved/`, as in the
+	 * boards 1.6–1.9), `damaged` (the same, but the first one cannot be opened: it is discarded),
+	 * `slow` (the same, and opening never ends, to capture «abriendo»). Without it there are none,
+	 * as the boards before 3.3 assume; a scan that ends in the session is saved either way.
+	 */
+	saved?: string | null;
 	clock?: Clock;
+	/** Now, in ms since 1970 (tests fix it). */
+	now?: () => number;
 }
+
+/**
+ * The saved scans of `ui/fixtures/saved/`: by drive id, how long ago each one ended and whether it
+ * is complete (add-scan-cache). As in the canvas: Macintosh HD 2 days ago, Samsung T7 3 h ago and
+ * partial; `C:` 5 days ago, `E:` 1 h ago and partial.
+ */
+export const SAVED_FIXTURE = savedFixture as Record<string, { ageMs: number; complete: boolean }>;
 
 /**
  * What was already in the Trash of each drive before Barrendero opened (add-empty-trash): bytes
@@ -164,7 +183,8 @@ function scanSettingsFromUrl(): MockScanSettings {
 		protect: params.get('protect'),
 		undoFail: params.get('undoFail'),
 		trash: params.get('trash'),
-		trashBefore: params.has('trashBefore')
+		trashBefore: params.has('trashBefore'),
+		saved: params.get('saved')
 	};
 }
 
@@ -178,6 +198,8 @@ interface OpenTree {
 	driveId: string;
 	tree: MockTree;
 	finished: ScanFinished;
+	/** When the scan ended (ms since 1970), also for one opened from its saved copy. */
+	scannedAt: number;
 }
 
 /**
@@ -187,7 +209,7 @@ interface OpenTree {
  */
 function summaryOf(open: OpenTree, trashedBytes: number): TreeSummary {
 	const { tree, finished } = open;
-	const summary = { ...tree.summary(finished.complete), trashedBytes };
+	const summary = { ...tree.summary(finished.complete), trashedBytes, scannedAt: open.scannedAt };
 	const unreadable = Math.max(finished.unreadable, summary.unreadable);
 	if (finished.complete) return { ...summary, unreadable };
 	const { bytes, files, dirs } = finished;
@@ -253,6 +275,18 @@ export function createMockBackend(
 	/** Bytes deleted for good (or emptied from the Trash) per drive: the free space grows by them. */
 	const freed = new Map<string, number>();
 	const clock = scanSettings.clock ?? realClock;
+	const now = scanSettings.now ?? Date.now;
+	/** The saved scan of each drive (add-scan-cache): when it ended and whether it is complete. */
+	const saved = new Map<string, { scannedAt: number; complete: boolean }>(
+		scanSettings.saved
+			? Object.entries(SAVED_FIXTURE).map(([id, { ageMs, complete }]) => [
+					id,
+					{ scannedAt: now() - ageMs, complete }
+				])
+			: []
+	);
+	/** With `?saved=damaged`, the saved scan of the first listed drive is damaged. */
+	let damaged = scanSettings.saved === 'damaged' ? (drives[0]?.id ?? null) : null;
 	const openTree = (scanId: number) => {
 		if (open?.scanId !== scanId) throw SCAN_NOT_OPEN;
 		return open;
@@ -327,18 +361,62 @@ export function createMockBackend(
 					clock.after(0, () => {
 						// Like the real backend, the tree is there when the UI sees `finished`.
 						if (event.kind === 'finished' && scan?.scanId === scanId) {
+							const scannedAt = now();
 							open = {
 								scanId,
 								driveId,
 								tree: treeFor(scanSettings.tree, root),
-								finished: event
+								finished: event,
+								scannedAt
 							};
+							// Saved, partial ones too (add-scan-cache).
+							saved.set(driveId, { scannedAt, complete: event.complete });
+							if (damaged === driveId) damaged = null;
 						}
 						onEvent(event);
 					})
 			});
 			const started = scan;
 			clock.after(0, () => started.start());
+			return nextScanId;
+		},
+		async listSavedScans() {
+			// Only the mounted drives, like the real backend.
+			return drives.flatMap((drive): SavedScan[] => {
+				const entry = saved.get(drive.id);
+				return entry ? [{ driveId: drive.id, ...entry }] : [];
+			});
+		},
+		async openSavedScan(driveId) {
+			const drive = drives.find((d) => d.id === driveId);
+			if (!drive) throw { code: 'driveGone' } satisfies OpenSavedScanError;
+			if (scan && !scan.isEnded) throw { code: 'alreadyRunning' } satisfies OpenSavedScanError;
+			const entry = saved.get(driveId);
+			if (!entry) throw { code: 'noSavedScan' } satisfies OpenSavedScanError;
+			if (scanSettings.saved === 'slow') return new Promise<number>(() => {});
+			if (damaged === driveId) {
+				// Like the real backend: the damaged file is deleted.
+				saved.delete(driveId);
+				damaged = null;
+				throw { code: 'damaged' } satisfies OpenSavedScanError;
+			}
+			nextScanId += 1;
+			const tree = treeFor(scanSettings.tree, drive.mountPoint);
+			const totals = tree.summary(entry.complete);
+			open = {
+				scanId: nextScanId,
+				driveId,
+				tree,
+				finished: {
+					complete: entry.complete,
+					bytes: totals.bytes,
+					files: totals.files,
+					dirs: totals.dirs,
+					unreadable: totals.unreadable,
+					elapsedMs: 0
+				},
+				scannedAt: entry.scannedAt
+			};
 			return nextScanId;
 		},
 		async cancelScan(scanId) {

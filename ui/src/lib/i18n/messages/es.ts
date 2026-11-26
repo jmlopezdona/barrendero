@@ -26,6 +26,18 @@ export const es = {
 		analyze: 'Analizar',
 		analyzeDrive: (name: string) => `Analizar ${name}`,
 		notScanned: 'Sin analizar',
+		/** «Analizado hace 3 h (parcial)»: the saved scan was stopped (add-scan-cache). */
+		partialScan: (ago: string) => `${ago} (parcial)`,
+		viewLastScan: 'Ver último análisis',
+		viewLastScanDrive: (name: string) => `Ver último análisis de ${name}`,
+		openErrorTitle: (name: string) => `No se pudo abrir el último análisis de «${name}»`,
+		/** Why a saved scan could not be opened, by `OpenSavedScanError` code. */
+		openError: {
+			damaged: 'El fichero guardado estaba dañado y se ha descartado. Vuelve a analizar la unidad.',
+			noSavedScan: 'Ya no hay ningún análisis guardado de esta unidad. Vuelve a analizarla.',
+			driveGone: 'La unidad ya no está conectada.',
+			alreadyRunning: 'Hay un análisis en curso. Espera a que termine o cancélalo.'
+		},
 		free: (size: string) => `${size} libres`,
 		usageSummary: (percent: string, used: string, total: string, free: string) =>
 			`${percent} usado: ${used} de ${total}, ${free} libres`,

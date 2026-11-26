@@ -37,7 +37,10 @@ const SPANISH_SENTINELS = [
 	'Ya no está',
 	'Para borrar',
 	'Marcar',
-	'marcada'
+	'marcada',
+	'Ver último',
+	'Analizado',
+	'parcial'
 ];
 
 async function expectEnglish(page: Page) {
@@ -131,6 +134,27 @@ test.describe('Drives in English', () => {
 
 		await page.goto('/?drives=empty&lang=en');
 		await expect(page.getByRole('alert')).toContainText('The system reported no drives.');
+	});
+
+	test('saved scans and a damaged one (add-scan-cache)', async ({ page }) => {
+		await page.goto('/?saved=damaged&lang=en');
+		await expect(page.getByRole('article', { name: 'Macintosh HD' })).toContainText(
+			'Scanned 2 days ago'
+		);
+		await expect(page.getByRole('article', { name: 'Samsung T7' })).toContainText(
+			'Scanned 3 h ago (partial)'
+		);
+		await expectEnglish(page);
+		await expectNoOverflow(page);
+		await screenshot(page, 'en-drives-saved.png');
+		await page.getByRole('button', { name: 'View last scan of Macintosh HD' }).click();
+		await expect(page.getByRole('alert')).toContainText(
+			'Couldn’t open the last scan of “Macintosh HD”'
+		);
+		await expect(page.getByRole('alert')).toContainText('The saved file was damaged');
+		await expectEnglish(page);
+		await page.getByRole('button', { name: 'View last scan of Samsung T7' }).click();
+		await expect(page.getByTestId('explore-meta')).toHaveText(/^Scanned 3 h ago · /);
 	});
 
 	test('connecting and disconnecting are announced in English', async ({ page }) => {

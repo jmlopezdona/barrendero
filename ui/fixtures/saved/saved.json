@@ -1,0 +1,6 @@
+{
+	"/": { "ageMs": 172800000, "complete": true },
+	"/Volumes/Samsung T7": { "ageMs": 10800000, "complete": false },
+	"C:\\": { "ageMs": 432000000, "complete": true },
+	"E:\\": { "ageMs": 3600000, "complete": false }
+}

@@ -61,6 +61,20 @@ pub struct Drive {
     pub is_boot: bool,
     /// `None` when the drive did not report its space in time («No responde», D5).
     pub space: Option<DriveSpace>,
+    /// The volume behind the drive, to find its saved scan wherever it is mounted
+    /// (add-scan-cache, D3): `uuid:<id>` when the OS gives an identifier, `mount:<mount point>`
+    /// otherwise (network). Backend only: it never reaches the UI.
+    #[serde(skip)]
+    #[cfg_attr(feature = "specta", specta(skip))]
+    pub volume_key: String,
+}
+
+/// The key of a volume for its saved scan (add-scan-cache, D3).
+pub fn volume_key(volume_id: Option<&str>, mount_point: &str) -> String {
+    match volume_id.map(str::trim).filter(|id| !id.is_empty()) {
+        Some(id) => format!("uuid:{}", id.to_ascii_uppercase()),
+        None => format!("mount:{mount_point}"),
+    }
 }
 
 /// One entry of the mount table. Cheap to read: building it never touches the volume, so a hung
@@ -88,6 +102,9 @@ pub struct VolumeDetails {
     pub media: DriveMedia,
     pub total_bytes: u64,
     pub available_bytes: u64,
+    /// The identifier of the volume (`NSURLVolumeUUIDStringKey`, the volume GUID on Windows),
+    /// if the OS gives one.
+    pub volume_id: Option<String>,
 }
 
 /// Result of asking a volume for its details.
@@ -128,6 +145,7 @@ fn to_drive(entry: MountEntry, probe: Probe) -> Option<Drive> {
             file_system: file_system_name(entry.fs_type.as_deref()),
             is_boot: entry.is_boot,
             space: None,
+            volume_key: volume_key(None, &entry.mount_point),
             mount_point: entry.mount_point,
         }),
         Probe::Ready(details) => Some(Drive {
@@ -152,6 +170,7 @@ fn to_drive(entry: MountEntry, probe: Probe) -> Option<Drive> {
             },
             is_boot: entry.is_boot,
             space: Some(space(details.total_bytes, details.available_bytes)),
+            volume_key: volume_key(details.volume_id.as_deref(), &entry.mount_point),
             mount_point: entry.mount_point,
         }),
     }
@@ -268,6 +287,7 @@ mod tests {
             media: DriveMedia::Ssd,
             total_bytes: bytes(total_gb),
             available_bytes: bytes(free_gb),
+            volume_id: None,
         }
     }
 
@@ -497,6 +517,7 @@ mod tests {
             file_system: "NTFS".into(),
             is_boot,
             space: None,
+            volume_key: format!("mount:{id}"),
         };
         let mut drives = vec![
             drive("Z:\\", "red", DriveKind::Network, false),
@@ -530,5 +551,48 @@ mod tests {
         assert_eq!(json["isBoot"], true);
         assert_eq!(json["kind"], "internal");
         assert_eq!(json["space"]["usedBytes"], 782_300_000_000_u64);
+        // The volume key is for the backend only.
+        assert!(json.get("volumeKey").is_none());
+    }
+
+    #[test]
+    fn volume_keys_prefer_the_volume_id() {
+        assert_eq!(
+            volume_key(Some("1a2b-3c"), "/Volumes/Samsung T7"),
+            "uuid:1A2B-3C"
+        );
+        assert_eq!(volume_key(Some("{abc-123}"), "E:\\"), "uuid:{ABC-123}");
+        assert_eq!(
+            volume_key(Some("  "), "/Volumes/Backups"),
+            "mount:/Volumes/Backups"
+        );
+        assert_eq!(volume_key(None, "Z:\\"), "mount:Z:\\");
+    }
+
+    #[test]
+    fn drives_carry_their_volume_key() {
+        let mut volumes = macos_volumes();
+        for (entry, probe) in &mut volumes {
+            if let Probe::Ready(details) = probe
+                && !entry.network
+            {
+                details.volume_id = Some(format!("id-{}", entry.mount_point));
+            }
+        }
+        let drives = build_drives(volumes);
+        let key = |mount: &str| {
+            drives
+                .iter()
+                .find(|d| d.mount_point == mount)
+                .map(|d| d.volume_key.clone())
+                .unwrap()
+        };
+        assert_eq!(key("/"), "uuid:ID-/");
+        assert!(
+            drives
+                .iter()
+                .filter(|d| d.kind == DriveKind::Network)
+                .all(|d| d.volume_key == format!("mount:{}", d.mount_point))
+        );
     }
 }

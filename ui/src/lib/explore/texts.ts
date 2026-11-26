@@ -3,6 +3,7 @@
 
 import type { Messages } from '#lib/i18n/messages/es.ts';
 import type { Kind, Language, NodeId, View, ViewNode } from '#lib/ipc/types.ts';
+import { scannedAgo } from '#lib/format/ago.ts';
 import { formatCompactCount } from '#lib/format/number.ts';
 import { isWindowsPath } from '#lib/format/path.ts';
 import { formatBytes, formatShare } from '#lib/format/size.ts';
@@ -100,15 +101,7 @@ export function nodePath(view: View, index: number, rootPath: string): string {
 	return join(rootPath, [...view.ancestors.slice(1).map((c) => c.name), ...names]);
 }
 
-/** «Analizado hace 2 min». */
-export function scannedAgo(t: Messages, elapsedMs: number): string {
-	const minutes = Math.floor(Math.max(elapsedMs, 0) / 60_000);
-	if (minutes < 1) return t.explore.scannedAgo.now;
-	if (minutes < 60) return t.explore.scannedAgo.minutes(minutes);
-	const hours = Math.floor(minutes / 60);
-	if (hours < 24) return t.explore.scannedAgo.hours(hours);
-	return t.explore.scannedAgo.days(Math.floor(hours / 24));
-}
+export { scannedAgo };
 
 /** «Analizado hace 2 min · 1,9 M ficheros»; without a scan time, only the files. */
 export function headerMeta(

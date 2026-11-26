@@ -42,7 +42,18 @@ pub enum Bench {
         #[arg(long, default_value_t = 1_000_000)]
         big: usize,
     },
+    /// Build the tree of `bench tree`, save it as the app does (encode, compress, write in a
+    /// temporary folder removed at the end) and open it again; print the times and the size of
+    /// the file (add-scan-cache: encoding < 1 s and opening < 3 s with 5 M nodes).
+    Cache {
+        #[arg(long, default_value_t = 5_000_000)]
+        nodes: usize,
+    },
 }
+
+/// What the Explorer may wait while a scan is encoded, and opening a saved scan (add-scan-cache).
+const ENCODE_TARGET: Duration = Duration::from_secs(1);
+const OPEN_TARGET: Duration = Duration::from_secs(3);
 
 /// Views measured per focus in `bench view`, and the time each one must stay under.
 const VIEW_RUNS: usize = 50;
@@ -72,6 +83,14 @@ pub fn run(bench: &Bench) -> ExitCode {
             bench_tree(*nodes);
             ExitCode::SUCCESS
         }
+        Bench::Cache { nodes } => match bench_cache(*nodes) {
+            Ok(true) => ExitCode::SUCCESS,
+            Ok(false) => ExitCode::FAILURE,
+            Err(error) => {
+                eprintln!("error: {error}");
+                ExitCode::FAILURE
+            }
+        },
         Bench::View { nodes, big } => {
             if bench_view(*nodes, *big) {
                 ExitCode::SUCCESS
@@ -209,6 +228,56 @@ fn synthetic_tree(nodes: usize, big: usize) -> TreeBuilder {
         }
     }
     builder
+}
+
+fn verdict(ok: bool) -> &'static str {
+    if ok { "OK" } else { "FAILED" }
+}
+
+#[allow(clippy::cast_precision_loss)]
+fn bench_cache(nodes: usize) -> std::io::Result<bool> {
+    use barrendero_core::cache::{self, ScanStore};
+
+    let tree = synthetic_tree(nodes, 0).finish(true);
+    let dir = tempfile::tempdir()?;
+    let store = ScanStore::new(dir.path());
+
+    let start = Instant::now();
+    let encoded = cache::encode(&tree, "uuid:BENCH", 0);
+    let encode = start.elapsed();
+    let start = Instant::now();
+    store.save(&encoded)?;
+    let save = start.elapsed();
+    let size = std::fs::metadata(store.file_for("uuid:BENCH"))?.len();
+
+    let start = Instant::now();
+    let opened = store.open("uuid:BENCH", Path::new("/bench"));
+    let open = start.elapsed();
+    let Ok((_, back)) = opened else {
+        eprintln!("error: the saved tree could not be opened: {opened:?}");
+        return Ok(false);
+    };
+    assert_eq!(back.len(), tree.len());
+    assert_eq!(back.total_bytes(back.root()), tree.total_bytes(tree.root()));
+
+    println!(
+        "{} nodes: encoded in {:.2} s (< {} s: {}), compressed and written in {:.2} s, \
+         {:.1} MB on disk ({:.1} bytes per node)",
+        tree.len(),
+        encode.as_secs_f64(),
+        ENCODE_TARGET.as_secs(),
+        verdict(encode < ENCODE_TARGET),
+        save.as_secs_f64(),
+        size as f64 / 1e6,
+        size as f64 / tree.len() as f64,
+    );
+    println!(
+        "Opened (read, decompressed, checked and rebuilt) in {:.2} s (< {} s: {})",
+        open.as_secs_f64(),
+        OPEN_TARGET.as_secs(),
+        verdict(open < OPEN_TARGET),
+    );
+    Ok(encode < ENCODE_TARGET && open < OPEN_TARGET)
 }
 
 #[allow(clippy::cast_precision_loss)]

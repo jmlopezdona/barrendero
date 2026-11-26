@@ -26,6 +26,17 @@ export const commands = {
 	 */
 	startScan: (driveId: string, onEvent: Channel<ScanEvent>, options?: InvokeOptions) => __TAURI_INVOKE<number>("start_scan", { driveId, onEvent }, options),
 	/**
+	 *  The saved scan of each mounted drive that has one (RF-DRV-5, RF-CCH-1; add-scan-cache):
+	 *  when it ended and whether it is complete. Reads only the headers of the saved files.
+	 */
+	listSavedScans: (options?: InvokeOptions) => __TAURI_INVOKE<SavedScan[]>("list_saved_scans", undefined, options),
+	/**
+	 *  Opens the saved scan of a drive without scanning it (RF-CCH-1; add-scan-cache), in place of
+	 *  the open one, and returns its scan id, as `start_scan` does. Rejects with an
+	 *  [`OpenSavedScanError`] code; a damaged saved scan is deleted.
+	 */
+	openSavedScan: (driveId: string, options?: InvokeOptions) => __TAURI_INVOKE<number>("open_saved_scan", { driveId }, options),
+	/**
 	 *  Stops a running scan; it ends with a partial tree (`finished` with `complete: false`).
 	 *  Nothing happens if it is not running.
 	 */
@@ -471,6 +482,17 @@ export type NodeDetail = {
 /**  Index of a node in its [`Tree`]. Travels to the UI as a plain number. */
 export type NodeId = number;
 
+/**  Why `open_saved_scan` refused. A code, not a text: the UI says it in the active language. */
+export type OpenSavedScanError = 
+/**  The drive has no saved scan (or one of another version of the format). */
+{ code: "noSavedScan" } | 
+/**  The drive is no longer mounted. */
+{ code: "driveGone" } | 
+/**  A scan is running. */
+{ code: "alreadyRunning" } | 
+/**  The saved scan was damaged; it has been deleted. */
+{ code: "damaged" };
+
 /**  What happened to one item (D5). */
 export type Outcome = 
 /**  Deleted whole: `bytes` were freed (or moved to the Trash). */
@@ -492,6 +514,14 @@ export type Protection =
 { code: "inside"; rule: string } | 
 /**  The path holds a protected path, which deleting it would delete. */
 { code: "contains"; rule: string };
+
+/**  The saved scan of a mounted drive (`list_saved_scans`). */
+export type SavedScan = {
+	driveId: string,
+	/**  When the scan ended, in milliseconds since 1970. */
+	scannedAt: number,
+	complete: boolean,
+};
 
 /**
  *  Everything a scan sends through its channel, in order: one `started`, any number of
@@ -629,6 +659,11 @@ export type TreeSummary = {
 	 *  (RF-DEL-9, add-folder-deletion).
 	 */
 	trashedBytes: number,
+	/**
+	 *  When the scan ended, in milliseconds since 1970, also for a scan opened again from its
+	 *  saved copy (RF-CCH-2, add-scan-cache).
+	 */
+	scannedAt: number,
 };
 
 /**  Why `undo_delete` refused, before touching the disk. A code, not a text. */

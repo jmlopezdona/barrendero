@@ -57,6 +57,24 @@ impl Flags {
         self.0 & other.0 == other.0
     }
 
+    /// The flags a saved scan keeps (add-scan-cache, D1): `DELETED` never reaches a file.
+    pub(crate) const SAVED: Self = Self(Self::FILE.0 | Self::UNREADABLE.0 | Self::LOSSY_NAME.0);
+
+    /// The raw bits, to save them.
+    pub(crate) fn bits(self) -> u8 {
+        self.0
+    }
+
+    /// Flags read back from a saved scan; `None` if `bits` holds any flag a saved scan never
+    /// keeps.
+    pub(crate) fn from_saved(bits: u8) -> Option<Self> {
+        (bits & !Self::SAVED.0 == 0).then_some(Self(bits))
+    }
+
+    fn without(self, other: Self) -> Self {
+        Self(self.0 & !other.0)
+    }
+
     fn insert(&mut self, other: Self) {
         self.0 |= other.0;
     }
@@ -671,6 +689,45 @@ impl TreeBuilder {
         let node = &mut self.tree.nodes[dir.index()];
         node.total_bytes += bytes;
         node.files += files;
+    }
+
+    /// Adds a node read back from a saved scan (add-scan-cache, D1) under `parent`: `name` and
+    /// `flags` exactly as they were saved (a lossy name stays lossy), and its loose files
+    /// (`own_bytes`, `own_files`; for a large file, its size and 1). The saved totals are never
+    /// read: [`TreeBuilder::finish`] adds them up again.
+    pub(crate) fn add_saved(
+        &mut self,
+        parent: NodeId,
+        name: &str,
+        flags: Flags,
+        own_bytes: u64,
+        own_files: u32,
+    ) -> NodeId {
+        let id = self.push(
+            parent.0,
+            OsStr::new(name),
+            flags.without(Flags::UNREADABLE),
+            own_bytes,
+            own_files,
+        );
+        if flags.contains(Flags::UNREADABLE) {
+            self.mark_unreadable(id);
+        }
+        id
+    }
+
+    /// Sets the loose files and the flags of the root of a tree read back from a saved scan.
+    pub(crate) fn set_saved_root(&mut self, flags: Flags, own_bytes: u64, own_files: u32) {
+        let root = self.root();
+        let node = &mut self.tree.nodes[root.index()];
+        node.total_bytes = own_bytes;
+        node.files = own_files;
+        if flags.contains(Flags::LOSSY_NAME) {
+            node.flags.insert(Flags::LOSSY_NAME);
+        }
+        if flags.contains(Flags::UNREADABLE) {
+            self.mark_unreadable(root);
+        }
     }
 
     /// Marks a folder as unreadable and remembers it.

@@ -40,7 +40,6 @@
 		type ScanView
 	} from '#lib/scan/progress.ts';
 	import { filesPerSecond, remainingText } from '#lib/scan/rate.ts';
-	import { rememberScanTime } from '#lib/explore/scan-time.ts';
 	import { problemTexts, skippedNotice, unreadableText, unreadableTitle } from '#lib/scan/texts.ts';
 
 	/** How long «100 %» stays before opening the results (0 with reduced motion). */
@@ -115,7 +114,6 @@
 			leave('drives');
 			return;
 		}
-		rememberScanTime(view.scanId);
 		if (intent === 'explore' || reducedMotion()) leave('results');
 		else setTimeout(() => !leaving && leave('results'), DONE_PAUSE_MS);
 	}

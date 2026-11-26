@@ -97,6 +97,7 @@ mod tests {
             file_system: "smbfs".to_owned(),
             is_boot: false,
             space: None,
+            volume_key: "mount:/Volumes/NAS".to_owned(),
         };
         let env = TrashEnv {
             os: Os::MacOs,

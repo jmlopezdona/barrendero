@@ -10,7 +10,7 @@ use windows::Win32::Foundation::{CloseHandle, HANDLE};
 use windows::Win32::Storage::FileSystem::{
     BusType1394, BusTypeMmc, BusTypeSd, BusTypeUsb, CreateFileW, FILE_FLAGS_AND_ATTRIBUTES,
     FILE_SHARE_READ, FILE_SHARE_WRITE, GetDiskFreeSpaceExW, GetDriveTypeW, GetLogicalDriveStringsW,
-    GetVolumeInformationW, OPEN_EXISTING,
+    GetVolumeInformationW, GetVolumeNameForVolumeMountPointW, OPEN_EXISTING,
 };
 use windows::Win32::System::Diagnostics::Debug::{SEM_FAILCRITICALERRORS, SetErrorMode};
 use windows::Win32::System::IO::DeviceIoControl;
@@ -145,8 +145,26 @@ impl VolumeSource for WindowsSource {
             media,
             total_bytes: total,
             available_bytes: available,
+            volume_id: if entry.network {
+                None
+            } else {
+                volume_guid(&root)
+            },
         })
     }
+}
+
+/// The GUID of the volume mounted at `root` (`\\?\Volume{…}\` → `{…}`), from the mount manager
+/// without touching the disk (add-scan-cache, D3). `None` for network drives and `subst`.
+fn volume_guid(root: &[u16]) -> Option<String> {
+    let mut name = [0u16; 64];
+    // SAFETY: `root` is NUL-terminated and ends with a backslash, and `name` is valid for its
+    // length (a volume GUID path is 49 characters with its NUL).
+    unsafe { GetVolumeNameForVolumeMountPointW(PCWSTR(root.as_ptr()), &mut name) }.ok()?;
+    let name = from_wide(&name);
+    let start = name.find('{')?;
+    let end = name.find('}')?;
+    (end > start).then(|| name[start..=end].to_owned())
 }
 
 /// Bus (USB, `FireWire`, SD → external) and seek penalty (→ hard disk) of the device behind a

@@ -228,7 +228,8 @@ describe('simulated tree commands', () => {
 			dirs: SCAN_FIXTURES.normal.totals.dirs,
 			unreadable: 0,
 			generation: 0,
-			trashedBytes: 0
+			trashedBytes: 0,
+			scannedAt: expect.any(Number)
 		});
 		const view = await backend.getView(id, summary.root, 4, MIN_FRACTION);
 		expect(view.generation).toBe(summary.generation);

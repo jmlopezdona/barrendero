@@ -119,7 +119,6 @@
 		emptyRows,
 		trashShown
 	} from '#lib/explore/trash.ts';
-	import { scanTime } from '#lib/explore/scan-time.ts';
 	import {
 		blockLabel,
 		blockName,
@@ -150,7 +149,6 @@
 	const drive = $derived(explorer?.drive);
 	const rootName = $derived(drive ? driveName(t, drive) : (summary?.rootPath ?? ''));
 	const isRoot = $derived(explorer?.isRoot ?? true);
-	const finishedAt = scanTime(scanId);
 
 	const meta = $derived(
 		summary
@@ -158,7 +156,8 @@
 					t,
 					language,
 					summary.files,
-					finishedAt === undefined ? undefined : openedAt - finishedAt
+					// When the scan ended, saved with it (add-scan-cache): also after reopening it.
+					summary.scannedAt > 0 ? openedAt - summary.scannedAt : undefined
 				)
 			: ''
 	);

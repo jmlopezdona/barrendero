@@ -2,6 +2,8 @@
   Drives screen (add-drive-listing, RF-DRV-1..4): docs/design-hifi/01-unidades-*.png and the mesas
   01.1 (loading), 01.2 (error), 01.3 (one drive), 01.4 (disconnected) and 01.5 (no response).
   The permissions banner of the captures arrives with add-permissions-onboarding (3.2).
+  Saved scans (add-scan-cache, RF-DRV-5): «Analizado hace…» and «Ver último análisis», the mesas
+  01.6 (opening), 01.7 (could not open), 01.8 (one partial) and 01.9 (Windows).
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
@@ -10,12 +12,18 @@
 	import MagicBroom from '#lib/icons/MagicBroom.svelte';
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
 	import HardDrive from '@lucide/svelte/icons/hard-drive';
-	import { Button, DriveCard, Icon, Skeleton, Toast } from '#lib/components/index.ts';
+	import X from '@lucide/svelte/icons/x';
+	import { Button, DriveCard, Icon, IconButton, Skeleton, Toast } from '#lib/components/index.ts';
 	import { tokens } from '#lib/design/tokens.ts';
-	import { driveCard } from '#lib/drives/card.ts';
+	import { driveCard, type DriveCardModel } from '#lib/drives/card.ts';
 	import { driveChanges } from '#lib/drives/changes.ts';
 	import { i18n } from '#lib/i18n/index.svelte.ts';
-	import { getBackend, type Drive } from '#lib/ipc/index.ts';
+	import {
+		getBackend,
+		type Drive,
+		type OpenSavedScanError,
+		type SavedScan
+	} from '#lib/ipc/index.ts';
 
 	/**
 	 * `detail` is the OS's technical message, shown untranslated; `null` when the system listed
@@ -31,9 +39,20 @@
 	let notice = $state<{ before: Drive[]; after: Drive[] } | undefined>();
 	let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 
+	/** The saved scan of each drive (add-scan-cache), by drive id. */
+	let saved = $state<Map<string, SavedScan>>(new Map());
+	/** To measure the age of the saved scans; refreshed every minute. */
+	let now = $state(Date.now());
+	/** The drive whose saved scan is being opened: the other «Ver último análisis» wait. */
+	let opening = $state<string | undefined>();
+	/** Why the saved scan of a drive could not be opened; stays until closed. */
+	let openError = $state<{ name: string; code: OpenSavedScanError['code'] } | undefined>();
+
 	const t = $derived(i18n.t);
 	const cards = $derived(
-		screen.status === 'ready' ? screen.drives.map((d) => driveCard(t, i18n.language, d)) : []
+		screen.status === 'ready'
+			? screen.drives.map((d) => driveCard(t, i18n.language, d, saved.get(d.id), now))
+			: []
 	);
 	/** Rebuilt from the drives, so the toast follows the active language. */
 	const toast = $derived.by(() => {
@@ -55,8 +74,20 @@
 		screen = { status: 'loading' };
 		try {
 			screen = show(await (await getBackend()).listDrives());
+			await loadSaved();
 		} catch (error) {
 			screen = { status: 'error', detail: error instanceof Error ? error.message : String(error) };
+		}
+	}
+
+	/** The saved scans; without them every card says «Sin analizar». */
+	async function loadSaved() {
+		try {
+			const list = await (await getBackend()).listSavedScans();
+			saved = new Map(list.map((s) => [s.driveId, s]));
+			now = Date.now();
+		} catch {
+			saved = new Map();
 		}
 	}
 
@@ -65,6 +96,7 @@
 		// Before the first list arrives there is nothing to compare with: just show it.
 		if (screen.status === 'loading') return;
 		screen = show(next);
+		loadSaved();
 		if (!before || driveChanges(t, before, next).length === 0) return;
 		notice = { before, after: next };
 		clearTimeout(noticeTimer);
@@ -75,6 +107,7 @@
 		let unlisten: (() => void) | undefined;
 		let gone = false;
 		load();
+		const clock = setInterval(() => (now = Date.now()), 60_000);
 		getBackend()
 			.then((backend) => backend.onDrivesChanged(onDrivesChanged))
 			.then((stop) => (gone ? stop() : (unlisten = stop)));
@@ -82,6 +115,7 @@
 			gone = true;
 			unlisten?.();
 			clearTimeout(noticeTimer);
+			clearInterval(clock);
 		};
 	});
 
@@ -90,7 +124,37 @@
 		// (`/`, `/Volumes/X`, `C:\`) travel URL-encoded and come back decoded in `page.params.id`.
 		goto(resolve('/scan/[id]', { id: encodeURIComponent(id) }));
 	}
+
+	/** Opens the saved scan of a drive in the Explorer, without scanning (RF-CCH-1). */
+	async function viewLast(id: string, name: string) {
+		if (opening) return;
+		opening = id;
+		openError = undefined;
+		try {
+			const scanId = await (await getBackend()).openSavedScan(id);
+			await goto(resolve('/explore/[scanId]', { scanId: String(scanId) }));
+		} catch (error) {
+			const code = (error as OpenSavedScanError | undefined)?.code ?? 'noSavedScan';
+			openError = { name, code };
+			await loadSaved();
+		} finally {
+			opening = undefined;
+		}
+	}
 </script>
+
+{#snippet viewLastButton(card: DriveCardModel)}
+	{#if card.hasSaved}
+		<Button
+			aria-label={card.viewLastLabel}
+			loading={opening === card.id}
+			disabled={opening !== undefined && opening !== card.id}
+			onclick={() => viewLast(card.id, card.name)}
+		>
+			{t.drives.viewLastScan}
+		</Button>
+	{/if}
+{/snippet}
 
 <main class="screen">
 	<header class="header">
@@ -144,6 +208,7 @@
 									<Button variant="primary" disabled aria-label={card.analyzeLabel}>
 										{t.drives.analyze}
 									</Button>
+									{@render viewLastButton(card)}
 								{/snippet}
 							</DriveCard>
 						{:else}
@@ -166,6 +231,7 @@
 									>
 										{t.drives.analyze}
 									</Button>
+									{@render viewLastButton(card)}
 								{/snippet}
 							</DriveCard>
 						{/if}
@@ -178,7 +244,18 @@
 	<p class="footnote">{t.drives.footnote}</p>
 
 	<div class="notice" data-testid="drive-notice" aria-live="polite">
-		{#if toast}
+		{#if openError}
+			<Toast variant="error" title={t.drives.openErrorTitle(openError.name)}>
+				{t.drives.openError[openError.code]}
+				{#snippet actions()}
+					<IconButton
+						icon={X}
+						label={t.explore.closeNotice}
+						onclick={() => (openError = undefined)}
+					/>
+				{/snippet}
+			</Toast>
+		{:else if toast}
 			<Toast variant="info" icon={HardDrive} title={toast.title}>{toast.detail}</Toast>
 		{/if}
 	</div>

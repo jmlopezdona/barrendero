@@ -7,6 +7,9 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use barrendero_core::cache;
 
 use barrendero_core::children::{self, ChildrenError, ChildrenRequest, FolderChildren};
 use barrendero_core::drives::Drive;
@@ -18,6 +21,7 @@ use barrendero_core::view::{self, View, ViewError, ViewRequest};
 use serde::{Deserialize, Serialize};
 
 use crate::delete::DeleteState;
+use crate::saved::Saver;
 
 /// Why `start_scan` refused to start a scan. A code, not a text: the UI says it in the active
 /// language (add-i18n-foundation, D6).
@@ -216,6 +220,10 @@ pub struct TreeSummary {
     /// (RF-DEL-9, add-folder-deletion).
     #[specta(type = specta_typescript::Number)]
     pub trashed_bytes: u64,
+    /// When the scan ended, in milliseconds since 1970, also for a scan opened again from its
+    /// saved copy (RF-CCH-2, add-scan-cache).
+    #[specta(type = specta_typescript::Number)]
+    pub scanned_at: u64,
 }
 
 /// One folder or large file (`get_node`).
@@ -264,6 +272,9 @@ pub struct Begun {
     cancel: Arc<AtomicBool>,
     unmounted: Arc<AtomicBool>,
     discard: Arc<AtomicBool>,
+    /// The volume of the drive, for its saved scan (add-scan-cache, D3). `mount:<drive>` until
+    /// the caller sets the drive's own.
+    pub(crate) volume_key: String,
 }
 
 /// A finished scan whose tree can be read.
@@ -279,6 +290,11 @@ pub(crate) struct Open {
     pub(crate) options: ScanOptions,
     /// How to undo the last deletion to the Trash of this scan (add-undo-delete, D4).
     pub(crate) undo: Option<crate::delete::PendingUndo>,
+    /// The volume it is saved for, when it ended (ms since 1970) and the version of the tree
+    /// last saved (add-scan-cache, D4).
+    volume_key: String,
+    scanned_at: u64,
+    saved_generation: Option<u64>,
 }
 
 /// The scan sessions of the app: at most one running, and the tree of the last one.
@@ -287,9 +303,74 @@ pub struct ScanState {
     next_id: u32,
     running: Option<Running>,
     last: Option<Open>,
+    /// Writes the open scan after it ends and after each change (add-scan-cache, D4); `None`
+    /// saves nothing (tests, or no data folder).
+    saver: Option<Saver>,
+}
+
+/// Now, in milliseconds since 1970.
+fn now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
 }
 
 impl ScanState {
+    /// Scan sessions whose scans are saved by `saver`.
+    pub fn with_saver(saver: Saver) -> Self {
+        Self {
+            saver: Some(saver),
+            ..Self::default()
+        }
+    }
+
+    /// Queues the open scan `id` to be saved if its tree changed since it was last saved: after
+    /// it ends, and after a deletion, an undo or emptying the Trash (add-scan-cache, D4).
+    /// Encoding reads the tree, so it happens here, under the lock; writing does not.
+    pub(crate) fn save(&mut self, id: u32) {
+        let Some(saver) = &self.saver else { return };
+        let Some(open) = self.last.as_mut().filter(|open| open.id == id) else {
+            return;
+        };
+        let generation = open.tree.generation();
+        if open.saved_generation == Some(generation) {
+            return;
+        }
+        open.saved_generation = Some(generation);
+        saver.enqueue(cache::encode(&open.tree, &open.volume_key, open.scanned_at));
+    }
+
+    /// Installs `tree`, read back from the saved scan of `drive`, as the open scan in place of
+    /// the previous one (add-scan-cache, D5), with the content types and protected paths of
+    /// today's rules. Its id, or `None` if a scan is running.
+    pub(crate) fn install_saved(
+        &mut self,
+        drive: &Drive,
+        tree: Tree,
+        scanned_at: u64,
+        classifier: Classifier,
+        protector: Arc<Protector>,
+    ) -> Option<u32> {
+        if self.running.is_some() {
+            return None;
+        }
+        self.next_id += 1;
+        self.last = Some(Open {
+            id: self.next_id,
+            drive_id: drive.id.clone(),
+            protected: ProtectedNodes::resolve(&protector, &tree),
+            saved_generation: Some(tree.generation()),
+            tree,
+            classifier,
+            protector,
+            options: ScanOptions::default(),
+            undo: None,
+            volume_key: drive.volume_key.clone(),
+            scanned_at,
+        });
+        Some(self.next_id)
+    }
+
     /// Starts a scan of `drive_id`, releasing the tree of the previous one. `classifier` gives
     /// the content type of its folders (`Classifier::for_scan` of the drive) and `protector`
     /// the paths Barrendero never deletes.
@@ -317,6 +398,7 @@ impl ScanState {
             cancel: Arc::new(AtomicBool::new(false)),
             unmounted: Arc::new(AtomicBool::new(false)),
             discard: Arc::new(AtomicBool::new(false)),
+            volume_key: format!("mount:{drive_id}"),
         };
         self.running = Some(Running {
             id: begun.id,
@@ -373,7 +455,19 @@ impl ScanState {
             protector: Arc::clone(&begun.protector),
             options: begun.options,
             undo: None,
+            volume_key: begun.volume_key.clone(),
+            scanned_at: now_ms(),
+            saved_generation: None,
         });
+        // Partial ones too (decision of the user); a failed or discarded scan has no tree and
+        // leaves the saved one as it was.
+        self.save(begun.id);
+    }
+
+    /// [`ScanState::finish`], for the tests of other modules.
+    #[cfg(test)]
+    pub(crate) fn finish_for_test(&mut self, begun: &Begun, tree: Option<Tree>) {
+        self.finish(begun, tree);
     }
 
     /// Whether a scan is running.
@@ -432,6 +526,7 @@ pub fn tree_summary(
         unreadable: tree.unreadable().len() as u64,
         generation: tree.generation(),
         trashed_bytes: deletions.trashed_bytes(&open.drive_id),
+        scanned_at: open.scanned_at,
     })
 }
 
@@ -546,6 +641,8 @@ pub struct Target {
     pub root: PathBuf,
     pub used_bytes: u64,
     pub is_boot: bool,
+    /// For its saved scan (add-scan-cache, D3).
+    pub volume_key: String,
 }
 
 /// The drive `drive_id` to scan.
@@ -567,6 +664,7 @@ pub fn target(drives: &[Drive], drive_id: &str) -> Result<Target, StartScanError
         root: PathBuf::from(&drive.mount_point),
         used_bytes: space.used_bytes,
         is_boot: drive.is_boot,
+        volume_key: drive.volume_key.clone(),
     })
 }
 
@@ -713,6 +811,7 @@ mod tests {
             file_system: "exFAT".to_owned(),
             is_boot: false,
             space: Some(drives::model::space(1_000, 400)),
+            volume_key: format!("uuid:{id}"),
         }
     }
 
@@ -733,6 +832,18 @@ mod tests {
                 .begin("/Volumes/T7", classifier(), protector())
                 .is_ok()
         );
+    }
+
+    #[test]
+    fn the_summary_says_when_the_scan_ended() {
+        let mut state = ScanState::default();
+        let before = now_ms();
+        let begun = state.begin("/", classifier(), protector()).unwrap();
+        state.finish(&begun, Some(TreeBuilder::new(Path::new("/")).finish(true)));
+        let summary = tree_summary(&state, begun.id, &DeleteState::default()).unwrap();
+        assert!(summary.scanned_at >= before && summary.scanned_at <= now_ms());
+        let json = serde_json::to_value(&summary).unwrap();
+        assert!(json.get("scannedAt").is_some());
     }
 
     #[test]
@@ -793,6 +904,7 @@ mod tests {
                 root: PathBuf::from("/Volumes/T7"),
                 used_bytes: 600,
                 is_boot: false,
+                volume_key: "uuid:/Volumes/T7".to_owned(),
             }
         );
         assert_eq!(

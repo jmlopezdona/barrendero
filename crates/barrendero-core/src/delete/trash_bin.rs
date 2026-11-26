@@ -469,6 +469,7 @@ mod tests {
             file_system: "apfs".to_owned(),
             is_boot,
             space: None,
+            volume_key: format!("mount:{mount}"),
         }
     }
 

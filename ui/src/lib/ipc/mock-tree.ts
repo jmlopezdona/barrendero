@@ -263,7 +263,8 @@ export class MockTree {
 			dirs: root.dirs,
 			unreadable: this.unreadable,
 			generation: this.generation,
-			trashedBytes: 0
+			trashedBytes: 0,
+			scannedAt: 0
 		};
 	}
 

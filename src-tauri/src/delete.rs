@@ -288,7 +288,7 @@ pub fn delete(
     let mut undo_id = None;
     let generation = {
         let mut scans = crate::scan::lock(scans);
-        scans.open_mut(scan_id).ok().map(|open| {
+        let generation = scans.open_mut(scan_id).ok().map(|open| {
             let forgotten = delete::apply(&mut open.tree, &results);
             if let Some(record) = delete::undo_record(mode, &results, forgotten) {
                 let id = {
@@ -304,7 +304,10 @@ pub fn delete(
                 });
             }
             open.tree.generation()
-        })
+        });
+        // Keep the saved scan in step (add-scan-cache, D4).
+        scans.save(scan_id);
+        generation
     };
     let freed_bytes = results
         .iter()
@@ -371,10 +374,12 @@ pub fn undo(
 
     let generation = {
         let mut scans = crate::scan::lock(scans);
-        scans.open_mut(scan_id).ok().map(|open| {
+        let generation = scans.open_mut(scan_id).ok().map(|open| {
             delete::apply_undo(&mut open.tree, &pending.record, &items);
             open.tree.generation()
-        })
+        });
+        scans.save(scan_id);
+        generation
     };
     let restored_bytes = items
         .iter()
@@ -515,7 +520,9 @@ fn refresh_trash_folder(
     let open = scans.open_mut(scan_id).ok()?;
     let node = open.tree.find_path(&folder)?;
     open.tree.replace_contents(node, &fresh);
-    Some(open.tree.generation())
+    let generation = open.tree.generation();
+    scans.save(scan_id);
+    Some(generation)
 }
 
 #[cfg(test)]
@@ -567,7 +574,7 @@ mod tests {
     }
 
     struct Fixture {
-        _dir: tempfile::TempDir,
+        dir: tempfile::TempDir,
         root: PathBuf,
         trash: FakeTrash,
         scans: Mutex<ScanState>,
@@ -586,7 +593,7 @@ mod tests {
         }
         fs::create_dir_all(base.join("papelera")).unwrap();
         let f = Fixture {
-            _dir: dir,
+            dir,
             trash: FakeTrash {
                 bin: base.join("papelera"),
                 gate: None,
@@ -665,6 +672,89 @@ mod tests {
         assert_eq!(summary(&f, again).trashed_bytes, a_bytes + b.freed_bytes);
         let other = rescan(&f, "/Volumes/Otra");
         assert_eq!(summary(&f, other).trashed_bytes, 0);
+    }
+
+    /// The fixture's scan saved and opened again from its saved copy (add-scan-cache), with a
+    /// guard that protects `protected` (the real rules protect the temporary folders of macOS).
+    fn reopened(f: &Fixture, protected: &[&Path]) -> (crate::saved::Saver, u32) {
+        use barrendero_core::cache::ScanStore;
+        use barrendero_core::drives::{DriveKind, DriveMedia};
+
+        let saver = crate::saved::Saver::start(ScanStore::new(f.dir.path().join("scans")));
+        let mut scans = ScanState::with_saver(saver.clone());
+        let mut begun = scans
+            .begin(
+                &f.root.to_string_lossy(),
+                Classifier::new(Os::current(), None, false),
+                Arc::new(Protector::only(Os::current(), &[])),
+            )
+            .unwrap();
+        begun.volume_key = "uuid:T7".to_owned();
+        *scan::lock(&f.scans) = scans;
+        scan::run(&f.scans, &begun, &f.root, 0, &|| true, &|_| {});
+        saver.flush();
+        let drive = Drive {
+            id: f.root.to_string_lossy().into_owned(),
+            label: None,
+            mount_point: f.root.to_string_lossy().into_owned(),
+            kind: DriveKind::External,
+            media: DriveMedia::Ssd,
+            file_system: "apfs".to_owned(),
+            is_boot: false,
+            space: None,
+            volume_key: "uuid:T7".to_owned(),
+        };
+        let id = crate::saved::open(
+            &f.scans,
+            saver.store(),
+            std::slice::from_ref(&drive),
+            &drive.id,
+            Arc::new(Protector::only(Os::current(), protected)),
+        )
+        .unwrap();
+        (saver, id)
+    }
+
+    #[test]
+    fn a_reopened_scan_refuses_a_protected_path_in_the_backend() {
+        let (f, _) = fixture("/Volumes/T7");
+        let a_path = f.root.join("a");
+        let (_saver, id) = reopened(&f, &[&a_path]);
+        let a = node(&f, id, "a");
+        let error = delete(
+            &f.scans,
+            &f.deletions,
+            id,
+            &[a],
+            DeleteMode::Permanent,
+            &f.trash,
+            &|_| {},
+        )
+        .unwrap_err();
+        assert!(matches!(error, DeleteError::Protected { node, .. } if node == a));
+        assert!(f.root.join("a/x.bin").exists());
+    }
+
+    #[test]
+    fn a_reopened_scan_reports_what_is_gone_and_saves_the_change() {
+        let (f, _) = fixture("/Volumes/T7");
+        let (saver, id) = reopened(&f, &[]);
+        // Deleted from outside since the scan was saved.
+        fs::remove_dir_all(f.root.join("b")).unwrap();
+        let b = node(&f, id, "b");
+        let report = run(&f, id, &[b], DeleteMode::Trash);
+        assert!(
+            matches!(report.items[0].outcome, Outcome::Gone { .. }),
+            "{report:?}"
+        );
+        assert_eq!(report.generation, Some(1));
+        // The saved scan follows: opened again, `b` is not there.
+        saver.flush();
+        let meta = saver.store().meta("uuid:T7").unwrap();
+        let (_, back) = saver.store().open("uuid:T7", &f.root).unwrap();
+        assert!(back.find_path(&f.root.join("b")).is_none());
+        assert!(back.find_path(&f.root.join("a")).is_some());
+        assert_eq!(meta.bytes, back.total_bytes(back.root()));
     }
 
     #[test]
@@ -997,6 +1087,7 @@ mod tests {
             file_system: "apfs".to_owned(),
             is_boot: false,
             space: None,
+            volume_key: "uuid:T7".to_owned(),
         }]
     }
 

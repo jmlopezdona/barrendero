@@ -15,6 +15,9 @@ specta = ["dep:specta", "dep:specta-typescript"]
 # Work-stealing pool for the parallel scan (one task per directory).
 rayon = "1"
 serde = { workspace = true }
+# Saved scans (add-scan-cache): compact encoding of the tree and zstd compression.
+postcard = { version = "1", features = ["use-std"] }
+zstd = { version = "0.14", default-features = false }
 # Compare names with accents whatever their composition (NFC), for the protected paths.
 unicode-normalization = "0.1"
 specta = { workspace = true, optional = true }

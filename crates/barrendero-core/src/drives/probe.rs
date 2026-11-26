@@ -162,6 +162,7 @@ mod tests {
                 media: DriveMedia::Ssd,
                 total_bytes: 100,
                 available_bytes: 40,
+                volume_id: None,
             })
         }
     }

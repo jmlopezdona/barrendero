@@ -14,6 +14,8 @@ export function createTauriBackend(): Backend {
 			channel.onmessage = onEvent;
 			return commands.startScan(driveId, channel);
 		},
+		listSavedScans: () => commands.listSavedScans(),
+		openSavedScan: (driveId) => commands.openSavedScan(driveId),
 		cancelScan: (scanId) => commands.cancelScan(scanId),
 		closeScan: (scanId) => commands.closeScan(scanId),
 		getTreeSummary: (scanId) => commands.getTreeSummary(scanId),

@@ -1,6 +1,7 @@
 //! Tauri layer: exposes `barrendero-core` as IPC commands. No business logic lives here.
 
 pub mod delete;
+pub mod saved;
 pub mod scan;
 
 use std::sync::{Arc, Mutex};
@@ -8,6 +9,7 @@ use std::thread;
 use std::time::Duration;
 
 use barrendero_core::AppInfo;
+use barrendero_core::cache::ScanStore;
 use barrendero_core::children::FolderChildren;
 use barrendero_core::delete::{
     DeleteMode, SystemTrash, SystemTrashes, TrashEnv, TrashLocation, trash_location,
@@ -22,6 +24,7 @@ use delete::{
     DeleteError, DeleteProgress, DeleteReport, DeleteState, EmptyTrashError, EmptyTrashReport,
     TrashInfo, UndoError, UndoReport,
 };
+use saved::{OpenSavedScanError, SavedScan, Saver};
 use scan::{
     ActionError, Fraction, NodeDetail, ScanEvent, ScanState, StartScanError, TreeError, TreeSummary,
 };
@@ -128,8 +131,9 @@ async fn start_scan(
     let target = scan::target(&drives, &drive_id)?;
     let classifier = Classifier::for_scan(&target.root, target.is_boot);
     let protector = Arc::new(protector(&app));
-    let begun =
+    let mut begun =
         scan::lock(&app.state::<Mutex<ScanState>>()).begin(&drive_id, classifier, protector)?;
+    begun.volume_key.clone_from(&target.volume_key);
     let id = begun.id;
     thread::spawn(move || {
         let state = app.state::<Mutex<ScanState>>();
@@ -148,6 +152,49 @@ async fn start_scan(
         );
     });
     Ok(id)
+}
+
+/// The saved scan of each mounted drive that has one (RF-DRV-5, RF-CCH-1; add-scan-cache):
+/// when it ended and whether it is complete. Reads only the headers of the saved files.
+#[tauri::command]
+#[specta::specta]
+async fn list_saved_scans(app: tauri::AppHandle) -> Result<Vec<SavedScan>, String> {
+    let Some(saver) = app.try_state::<Saver>().map(|s| s.inner().clone()) else {
+        return Ok(Vec::new());
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        let drives = drives::list_drives().map_err(|error| error.to_string())?;
+        Ok(saved::list(saver.store(), &drives))
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+/// Opens the saved scan of a drive without scanning it (RF-CCH-1; add-scan-cache), in place of
+/// the open one, and returns its scan id, as `start_scan` does. Rejects with an
+/// [`OpenSavedScanError`] code; a damaged saved scan is deleted.
+#[tauri::command]
+#[specta::specta]
+async fn open_saved_scan(
+    app: tauri::AppHandle,
+    drive_id: String,
+) -> Result<u32, OpenSavedScanError> {
+    let Some(saver) = app.try_state::<Saver>().map(|s| s.inner().clone()) else {
+        return Err(OpenSavedScanError::NoSavedScan);
+    };
+    let protector = Arc::new(protector(&app));
+    tauri::async_runtime::spawn_blocking(move || {
+        let drives = drives::list_drives().map_err(|_| OpenSavedScanError::DriveGone)?;
+        saved::open(
+            &app.state::<Mutex<ScanState>>(),
+            saver.store(),
+            &drives,
+            &drive_id,
+            protector,
+        )
+    })
+    .await
+    .map_err(|_| OpenSavedScanError::NoSavedScan)?
 }
 
 /// Stops a running scan; it ends with a partial tree (`finished` with `complete: false`).
@@ -478,6 +525,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             get_language,
             list_drives,
             start_scan,
+            list_saved_scans,
+            open_saved_scan,
             cancel_scan,
             close_scan,
             get_tree_summary,
@@ -522,11 +571,21 @@ pub fn run() {
     tauri::Builder::default()
         // Used only from Rust (`copy_path`): the window's capability grants it nothing (RNF-6).
         .plugin(tauri_plugin_clipboard_manager::init())
-        .manage(Mutex::new(ScanState::default()))
         .manage(Mutex::new(DeleteState::default()))
         .invoke_handler(builder.invoke_handler())
         .setup(move |app| {
             builder.mount_events(app);
+            // Saved scans live in the app's data folder (add-scan-cache, D2): without one,
+            // nothing is saved and no drive offers its last scan.
+            let scans = match app.path().app_data_dir() {
+                Ok(dir) => {
+                    let saver = Saver::start(ScanStore::new(dir.join("scans")));
+                    app.manage(saver.clone());
+                    ScanState::with_saver(saver)
+                }
+                Err(_) => ScanState::default(),
+            };
+            app.manage(Mutex::new(scans));
             spawn_drive_watcher(app.handle().clone());
             Ok(())
         })
@@ -563,6 +622,7 @@ mod tests {
             file_system: "APFS".to_owned(),
             is_boot: id == "/",
             space: Some(drives::model::space(100, available)),
+            volume_key: format!("uuid:{id}"),
         }
     }
 

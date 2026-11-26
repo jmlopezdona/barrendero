@@ -15,7 +15,7 @@ use objc2_foundation::{
     NSArray, NSDictionary, NSNumber, NSString, NSURL, NSURLResourceKey,
     NSURLVolumeAvailableCapacityForImportantUsageKey, NSURLVolumeAvailableCapacityKey,
     NSURLVolumeIsInternalKey, NSURLVolumeIsRemovableKey, NSURLVolumeLocalizedNameKey,
-    NSURLVolumeTotalCapacityKey,
+    NSURLVolumeTotalCapacityKey, NSURLVolumeUUIDStringKey,
 };
 
 use crate::drives::probe::VolumeSource;
@@ -37,7 +37,7 @@ impl VolumeSource for MacSource {
         let url = NSURL::fileURLWithPath_isDirectory(&path, true);
         // SAFETY: these are immutable `NSString` constants exported by Foundation, valid for the
         // whole life of the process.
-        let keys: [&NSURLResourceKey; 6] = unsafe {
+        let keys: [&NSURLResourceKey; 7] = unsafe {
             [
                 NSURLVolumeLocalizedNameKey,
                 NSURLVolumeIsRemovableKey,
@@ -45,6 +45,7 @@ impl VolumeSource for MacSource {
                 NSURLVolumeTotalCapacityKey,
                 NSURLVolumeAvailableCapacityForImportantUsageKey,
                 NSURLVolumeAvailableCapacityKey,
+                NSURLVolumeUUIDStringKey,
             ]
         };
         let [
@@ -54,6 +55,7 @@ impl VolumeSource for MacSource {
             total_key,
             important_key,
             available_key,
+            uuid_key,
         ] = keys;
         let Ok(values) = url.resourceValuesForKeys_error(&NSArray::from_slice(&keys)) else {
             // The volume went away between the mount table and this call.
@@ -81,8 +83,28 @@ impl VolumeSource for MacSource {
             },
             total_bytes,
             available_bytes,
+            volume_id: if entry.is_boot {
+                // `/` is the sealed system volume, whose UUID changes with every macOS update;
+                // the Data volume of the same group keeps its own (add-scan-cache, D3).
+                data_volume_uuid().or_else(|| string(&values, uuid_key))
+            } else {
+                string(&values, uuid_key)
+            },
         })
     }
+}
+
+/// The UUID of the Data volume of the boot drive, where the user's files live.
+fn data_volume_uuid() -> Option<String> {
+    let path = NSString::from_str("/System/Volumes/Data");
+    let url = NSURL::fileURLWithPath_isDirectory(&path, true);
+    // SAFETY: an immutable `NSString` constant exported by Foundation, valid for the whole life
+    // of the process.
+    let key: &NSURLResourceKey = unsafe { NSURLVolumeUUIDStringKey };
+    let values = url
+        .resourceValuesForKeys_error(&NSArray::from_slice(&[key]))
+        .ok()?;
+    string(&values, key)
 }
 
 fn number(

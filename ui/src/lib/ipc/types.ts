@@ -20,8 +20,10 @@ import type {
 	Language,
 	NodeDetail,
 	NodeId,
+	OpenSavedScanError,
 	Outcome,
 	Protection,
+	SavedScan,
 	Drive_Serialize as Drive,
 	ScanEvent,
 	ScanFailed,
@@ -72,8 +74,10 @@ export type {
 	Language,
 	NodeDetail,
 	NodeId,
+	OpenSavedScanError,
 	Outcome,
 	Protection,
+	SavedScan,
 	ScanEvent,
 	ScanFailed,
 	ScanFailure,
@@ -115,6 +119,16 @@ export interface Backend {
 	 * another scan is running.
 	 */
 	startScan(driveId: string, onEvent: (event: ScanEvent) => void): Promise<number>;
+	/**
+	 * The saved scan of each mounted drive that has one (add-scan-cache): when it ended and whether
+	 * it is complete.
+	 */
+	listSavedScans(): Promise<SavedScan[]>;
+	/**
+	 * Opens the saved scan of a drive without scanning it, in place of the open one, and resolves
+	 * with its scan id. Rejects with an `OpenSavedScanError` code; a damaged one is discarded.
+	 */
+	openSavedScan(driveId: string): Promise<number>;
 	/** Stops a running scan: it ends with `finished` and `complete: false`. */
 	cancelScan(scanId: number): Promise<void>;
 	/** Releases the tree of a scan (and stops it, without keeping it, if it is still running). */
