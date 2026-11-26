@@ -93,7 +93,7 @@ Un fichero con varios enlaces duros SHALL contarse una sola vez en todo el anál
 - **THEN** esos ficheros se cuentan una sola vez y el total de `C:\` no supera el usado que informa el sistema
 
 ### Requirement: Carpetas sin permiso
-Una carpeta que no se puede leer SHALL quedar en el árbol marcada como sin permiso, con lo que se haya podido contar de ella, y el análisis MUST continuar con el resto (RF-SCN-7). El resultado MUST incluir la lista de rutas sin permiso. Cada carpeta sin permiso SHALL llevar su motivo: `restricted` (macOS, `EPERM`: privacidad o SIP), `denied` (acceso denegado) u `other`. El motivo MUST conservarse en el análisis guardado; uno guardado antes MUST abrirse con sus carpetas como `other`.
+Una carpeta que no se puede leer SHALL quedar en el árbol marcada como sin permiso, con lo que se haya podido contar de ella, y el análisis MUST continuar con el resto (RF-SCN-7), con la lista de rutas sin permiso en el resultado. Cada carpeta sin permiso SHALL llevar su motivo: `restricted` (`EPERM` de macOS: privacidad o SIP), `denied` u `other`. El motivo MUST conservarse en el análisis guardado (uno anterior se abre con `other`) y la lista MUST poder consultarse después desde el Explorador.
 
 #### Scenario: Carpeta protegida por la privacidad de macOS
 - **WHEN** en macOS se analiza la carpeta personal sin «Acceso total al disco» y `~/Library/Mail` no se puede leer por la privacidad del sistema (`EPERM`)
@@ -122,6 +122,10 @@ Una carpeta que no se puede leer SHALL quedar en el árbol marcada como sin perm
 #### Scenario: Fichero que desaparece durante el análisis
 - **WHEN** un fichero o una carpeta se borra mientras se está analizando su carpeta
 - **THEN** se omite sin error y el análisis continúa
+
+#### Scenario: Consultarlas después de terminar
+- **WHEN** un análisis con carpetas sin permiso termina y la app abre el Explorador, o el usuario lo reabre otro día con «Ver último análisis»
+- **THEN** las carpetas sin permiso, con su motivo, y sus avisos se pueden volver a ver desde el Explorador sin reanalizar
 
 ### Requirement: Ficheros grandes como nodos propios
 Un fichero cuyo tamaño en disco es igual o mayor que el umbral SHALL aparecer como nodo propio del árbol, marcado como fichero y sin hijos (RF-SCN-9). Los ficheros por debajo del umbral MUST sumarse en los ficheros sueltos («Otros ficheros») de su carpeta. El umbral SHALL ser 1 GB (10⁹ bytes) por defecto y configurable al pedir el análisis.
