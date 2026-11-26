@@ -25,7 +25,7 @@ App de escritorio para **macOS** y **Windows 11** que muestra, de arriba abajo, 
 | Hito 0 · Esqueleto del proyecto | ✅ Hecho (0.1 `setup-project-skeleton` · 0.2 `add-design-tokens` · 0.3 `add-base-components`: componentes base en `/catalog`) |
 | Hito 1 · MVP de solo lectura | ✅ 1.1 ✅ `add-drive-listing` (pantalla Unidades; pendiente probar con USB y unidades de red reales) · 1.2 ✅ `add-scan-engine` (motor de análisis en el núcleo y la CLI) · 1.3 ✅ `add-scan-progress` (pantalla Analizando) · 1.3b ✅ `add-i18n-foundation` (español e inglés) · 1.4a ✅ `add-folder-views` (tipos de carpeta, vistas del árbol y colores por tipo en Analizando) · 1.4b ✅ `add-icicle-explorer` (Explorador con el icicle) · 1.5 ✅ `add-folder-panel` (panel con la lista de hijos y menú contextual) |
 | Hito 2 · Borrado seguro (v0.1) | ✅ 2.1 ✅ `add-protected-paths` (rutas protegidas: candado en la UI y guarda en el núcleo) · 2.1b ✅ `update-panel-navigation` (clic en la fila para entrar, icono de carpeta y botón «↑ …» en el panel) · 2.2 ✅ `add-deletion-cart` (marcar para borrar con la casilla, el menú y Espacio; barra «Para borrar» al pie) · 2.3a ✅ `add-folder-deletion` (borrado en el backend: Papelera que nunca borra definitivamente, definitivo, fallos parciales, árbol actualizado sin reanalizar, `delete_nodes` y `delete-demo`; sin cambios visibles) · 2.3b ✅ `add-deletion-dialog` (diálogo de confirmación con ⌘⌫ / Supr, avance, resultado con fallos y oferta de eliminar definitivamente lo que no cabe en la Papelera, recálculo sin reanalizar y segmento «En Papelera») · 2.4 ✅ `add-undo-delete` («Deshacer» en el aviso tras la Papelera, sin sobrescribir nunca; `undo_delete` y `delete-demo --undo`) · 2.5 ✅ `add-empty-trash` (tamaño de la Papelera de cada unidad y «Vaciar Papelera…» con confirmación; `get_trash_info`, `empty_trash`, `open_trash` y `barrendero-cli trash`) |
-| Hito 3 · Robustez y distribución | 🚧 3.3 ✅ `add-scan-cache` (análisis guardados: «Ver último análisis» en Unidades, sin reanalizar; `list_saved_scans`, `open_saved_scan`, `barrendero-cli saved` y `bench cache`) |
+| Hito 3 · Robustez y distribución | 🚧 3.1 🚧 `add-release-pipeline` (instaladores con `pnpm release`, sin firmar) · 3.3 ✅ `add-scan-cache` (análisis guardados: «Ver último análisis» en Unidades, sin reanalizar; `list_saved_scans`, `open_saved_scan`, `barrendero-cli saved` y `bench cache`) |
 
 Plan completo en [docs/03-planificacion.md](docs/03-planificacion.md).
 
@@ -46,12 +46,24 @@ barrendero/
 │   └── barrendero-cli/    # CLI de depuración y benchmarks
 ├── src-tauri/             # app Tauri: comandos, permisos, empaquetado
 ├── ui/                    # interfaz Svelte
+├── scripts/release/       # `pnpm release`: instaladores de la versión actual
 ├── rules/                 # reglas de sugerencias (TOML)
 ├── docs/                  # requisitos, arquitectura, planificación, diseño
 └── openspec/              # specs y changes (desarrollo guiado por specs)
 ```
 
 > `rules/` llega con las sugerencias de limpieza (hito 2).
+
+## Instalar
+
+Los instaladores de cada versión (`Barrendero_<versión>_macos_universal.dmg`, `…_windows_x64-setup.exe`, `…_windows_x64_es-ES.msi`…) se publican a mano en las Releases de GitHub, con sus sumas en `SHA256SUMS-macos.txt` y `SHA256SUMS-windows.txt`. **Todavía no están firmados** (no hay cuenta de Apple Developer ni certificado de Windows), así que el sistema avisa la primera vez:
+
+- **macOS 13 o posterior** (Apple Silicon o Intel): abre el `.dmg` y arrastra Barrendero a Aplicaciones. Al abrirlo, macOS dice que no puede comprobar si tiene software malicioso: pulsa *Aceptar*, ve a *Ajustes del Sistema → Privacidad y seguridad* y, abajo, pulsa *Abrir igualmente* junto a «Se ha bloqueado Barrendero». Solo hace falta la primera vez.
+- **Windows 11** (x64): el `.exe` instala solo para tu usuario, sin pedir administrador; el `.msi` (en inglés o en español) instala para todo el equipo. Si SmartScreen dice «Windows protegió su PC», pulsa *Más información → Ejecutar de todas formas*.
+
+Para comprobar una descarga: `shasum -a 256 -c SHA256SUMS-macos.txt` en macOS o `Get-FileHash <fichero>` en PowerShell y compararlo con la línea de `SHA256SUMS-windows.txt`.
+
+La app no se actualiza sola: para una versión nueva, descarga e instala el nuevo instalador encima.
 
 ## Desarrollo
 
@@ -105,11 +117,12 @@ pnpm --filter ui exec playwright install chromium   # una vez, para las pruebas 
 pnpm dev                             # UI en el navegador con backend simulado → http://localhost:5173
 pnpm tauri dev                       # app de escritorio real
 BARRENDERO_LANG=en pnpm tauri dev    # app real en inglés (solo depuración; es|en)
-pnpm lint                            # formato y lint de Rust y de la UI
-pnpm test                            # pruebas de Rust y de la UI (vitest)
+pnpm lint                            # formato y lint de Rust, de la UI y de scripts/
+pnpm test                            # pruebas de Rust, de la UI (vitest) y de scripts/ (node --test)
 pnpm test:e2e                        # pruebas e2e con Playwright contra el backend simulado
 pnpm bindings                        # regenera los tipos IPC (ui/src/lib/ipc/bindings.ts)
 pnpm tokens                          # regenera tokens.css y tokens.ts desde ui/src/lib/design/tokens.json
+pnpm release                         # instaladores de este SO en dist/release/<versión>/ (ver «Publicar una versión»)
 cargo run -p barrendero-cli -- version   # CLI de depuración
 cargo run -p barrendero-cli -- drives    # unidades con su espacio y la clave de su volumen para los análisis guardados (--raw: tabla de montaje completa)
 cargo run --release -p barrendero-cli -- scan <ruta>   # analiza una carpeta (solo lectura): total, carpetas y ficheros más grandes con su tipo, sin permiso; Ctrl+C cancela
@@ -130,7 +143,30 @@ BARRENDERO_EMPTY_TRASH_DRIVE=<unidad de prueba> cargo test -p barrendero-core --
 - Escenarios del backend simulado en `pnpm dev`: `?drives=` para las unidades y, en la pantalla Analizando, `?scan=` (`normal`, `warnings`, `windows`, `unmounted`, `error`, `running`, `instant`), `&at=<porcentaje>` para congelarlo y `&stop=<ms>` para el tiempo que tarda «Cancelar», `?tree=` (`macos`, `windows`, `edge-cases`, `huge` con 2 M de carpetas) para el árbol del análisis terminado, `&load=<ms>` para ver el Explorador cargando y `&gone=<nombre>` para que «Mostrar en Finder» y «Copiar ruta» digan que ese elemento ya no está en el disco; `&trashBefore` para que la Papelera ya tenga algo y `&trash=noAccess|noTrash|fail|partial` para sus estados; `?saved=some|damaged|slow` para los análisis guardados de Unidades (como las mesas 1.6–1.9). Por ejemplo, http://localhost:5173/scan/%2F?scan=warnings&at=62, o el Explorador al momento con http://localhost:5173/scan/%2F?scan=instant. Detalle en `ui/fixtures/README.md`.
 - Rutas protegidas en desarrollo: la carpeta desde la que se ejecuta la app está protegida con todo su contenido, y también las carpetas que la contienen. Con `pnpm tauri dev` es `target/debug`, así que el repo y sus carpetas superiores (`~/Development`…) salen con candado. En la app instalada es el `.app` o la carpeta de instalación.
 - Para usar el backend simulado dentro de la app: `VITE_BACKEND=mock pnpm tauri dev` (PowerShell: `$env:VITE_BACKEND="mock"; pnpm tauri dev`).
-- Cada change ejecuta en local `pnpm lint`, `pnpm test` y `pnpm test:e2e` en macOS y Windows. La CI de GitHub Actions (`.github/workflows/ci.yml`) está definida pero **desactivada**: solo se lanza a mano. Los instaladores llegan con el change `add-release-pipeline`.
+- Cada change ejecuta en local `pnpm lint`, `pnpm test` y `pnpm test:e2e` en macOS y Windows. La CI de GitHub Actions (`.github/workflows/ci.yml`) está definida pero **desactivada**: solo se lanza a mano, y no construye instaladores.
+
+### Publicar una versión
+
+Los instaladores se construyen en local, cada SO en su máquina, con `pnpm release` (detalle en [docs/02-arquitectura.md §8](docs/02-arquitectura.md)):
+
+```bash
+pnpm release                                   # instaladores de este SO para la versión actual → dist/release/<versión>/
+pnpm release --allow-dirty                     # con cambios sin confirmar, para probar el script
+```
+
+| SO | Qué deja en `dist/release/<versión>/` | Requisitos además de los de desarrollo |
+|---|---|---|
+| macOS | `Barrendero_<versión>_macos_universal.dmg` (Apple Silicon + Intel, firma *ad hoc*) y `SHA256SUMS-macos.txt` | `rustup target add aarch64-apple-darwin x86_64-apple-darwin` |
+| Windows | `…_windows_x64_en-US.msi`, `…_windows_x64_es-ES.msi`, `…_windows_x64-setup.exe` y `SHA256SUMS-windows.txt` | Ninguno (el target `x86_64-pc-windows-msvc` ya viene con Rust en Windows x64) |
+
+El script se niega a construir con cambios sin confirmar, si la versión de `Cargo.toml` y `ui/package.json` no coincide, si falta un target de Rust (dice cómo instalarlo) o si `VITE_BACKEND` está definida (la app instalada usaría el backend simulado). La primera vez, la CLI de Tauri descarga WiX y NSIS en Windows. Una compilación universal en `--release` ocupa varios GB más en `target/` (`cargo clean` si crece demasiado).
+
+Pasos para una versión:
+
+1. Sube la versión en `[workspace.package]` de `Cargo.toml` y en `ui/package.json` (las dos iguales, `MAJOR.MINOR.PATCH` sin sufijos: el `.msi` no los admite).
+2. `pnpm lint`, `pnpm test` y `pnpm test:e2e` en las dos máquinas; confirma y etiqueta: `git tag v<versión>`, `git push --tags`.
+3. `pnpm release` en el Mac y en el PC con Windows sobre ese commit.
+4. Reúne las dos carpetas `dist/release/<versión>/` en una y, si quieres publicarla: `gh release create v<versión> --draft --title "Barrendero <versión>" dist/release/<versión>/*`. Revisa el borrador en GitHub antes de publicarlo.
 
 ### Para agentes de IA
 

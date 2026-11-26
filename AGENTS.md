@@ -89,12 +89,13 @@ Desde la raíz del repo (todo con pnpm; la CLI de Tauri busca `src-tauri/` desde
 pnpm install                      # dependencias de la UI y CLI de Tauri
 pnpm dev                          # UI en el navegador con el backend simulado (http://localhost:5173)
 pnpm tauri dev                    # app real (compila Rust y regenera bindings.ts)
-pnpm lint                         # rustfmt + clippy -D warnings + prettier + eslint + svelte-check
-pnpm test                         # cargo test --workspace + vitest
+pnpm lint                         # rustfmt + clippy -D warnings + prettier + eslint + svelte-check (también sobre scripts/)
+pnpm test                         # cargo test --workspace + vitest + pruebas de scripts/ (node --test)
 pnpm test:e2e                     # Playwright (Chromium) contra vite preview con el mock (+ vite dev para /catalog)
 pnpm bindings                     # regenera ui/src/lib/ipc/bindings.ts sin abrir la app
 pnpm tokens                       # regenera tokens.css y tokens.ts desde ui/src/lib/design/tokens.json
 pnpm tauri build --debug --no-bundle   # compilación de depuración sin instaladores
+pnpm release                      # instaladores de este SO para la versión actual en dist/release/<versión>/ (árbol limpio; --only <target>, --allow-dirty)
 BARRENDERO_LANG=en pnpm tauri dev     # app real en inglés (solo depuración; es|en)
 cargo run -p barrendero-cli -- version # CLI de depuración
 cargo run -p barrendero-cli -- drives  # unidades con su espacio y la clave del volumen (--raw: tabla de montaje completa)
@@ -119,6 +120,7 @@ openspec view                     # panel interactivo
 - **Tipos IPC**: `ui/src/lib/ipc/bindings.ts` es generado; nunca lo edites a mano. Tras añadir o cambiar un comando o un tipo, regenera con `pnpm bindings` (o arrancando `pnpm tauri dev`) y versiona el resultado. La prueba `bindings_are_up_to_date` falla si se te olvida.
 - **Tokens de diseño**: `ui/src/lib/design/tokens.css` y `tokens.ts` son generados; nunca los edites a mano. Flujo para un valor nuevo: añadirlo a `tokens.json` → `pnpm tokens` → comprobar que aparece en `/catalog` (`pnpm dev`) → usar la variable `--bz-*` (o `tokens.*` en el Canvas). `tokens.test.ts` falla si los generados no están al día, y `design-coverage.test.ts`, si un color del canvas no tiene token.
 - **Idioma en desarrollo**: en el mock, `?lang=es|en` en la URL (si no, el idioma del navegador); en la app de depuración, `BARRENDERO_LANG=es|en` (PowerShell: `$env:BARRENDERO_LANG="en"; pnpm tauri dev`). Playwright fija el navegador en `es-ES`; las pruebas en inglés están en `ui/e2e/i18n.test.ts`.
+- **Instaladores**: `pnpm release` en cada máquina (macOS: `.dmg` universal; Windows: `.msi` / `.exe` x64; sin ARM64), sin firmar. Nunca con `VITE_BACKEND` definida (el script lo rechaza). La versión es la de `[workspace.package]` en `Cargo.toml` y `ui/package.json` la repite (`pnpm test:scripts` falla si no coinciden). Detalle en `docs/02-arquitectura.md` §8 y en «Publicar una versión» del README.
 - **Backend simulado**: fuera de Tauri se usa siempre el mock. Para forzarlo dentro de la app: `VITE_BACKEND=mock pnpm tauri dev` (en PowerShell, `$env:VITE_BACKEND="mock"; pnpm tauri dev`).
 - `pnpm lint` y `pnpm test` compilan antes la UI (`pnpm build:ui`), porque `src-tauri` necesita `ui/build/` para compilar.
 - **SvelteKit 3**: la configuración de Kit va en `ui/vite.config.ts` (no hay `svelte.config.js`), `src/lib` se importa como `#lib/...` y los imports llevan extensión (`#lib/ipc/index.ts`, `./mock.ts`).

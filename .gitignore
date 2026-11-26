@@ -38,3 +38,6 @@ playwright-report/
 
 # Logs
 *.log
+
+# Release output (pnpm release)
+/dist/

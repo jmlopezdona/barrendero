@@ -126,12 +126,13 @@ Los identificadores de change siguen la convención `verbo-objeto` en kebab-case
 
 | # | Change | Capacidad | Cubre | Tamaño |
 |---|---|---|---|---|
-| 3.1 | `add-release-pipeline` | — (`--skip-specs`) | Builds `.dmg` / `.msi` en CI, firma, updater | M |
+| 3.1 | `add-release-pipeline` | — (`--skip-specs`) | RNF-8, RNF-10 · `pnpm release` en local en cada máquina (no en GitHub Actions, decisión del usuario): `.dmg` universal con firma *ad hoc*, `.msi` y `.exe` x64 (sin ARM64, decisión del usuario), sin firmar; versión única 0.1.0 (`Cargo.toml` = `ui/package.json`, con prueba), metadatos del paquete, instaladores en inglés y español, salida con nombres normalizados y `SHA256SUMS-<so>.txt` en `dist/release/<versión>/`. Firma, notarización y actualizaciones pasan a 3.7 | M |
 | 3.2 | `add-permissions-onboarding` | `permissions` | RF-PER-1, 2 · aviso en Unidades, abrir Ajustes, relanzar elevado; distinguir las carpetas sin permiso por privacidad (`EPERM`, se resuelven con «Acceso total al disco») de las de otros usuarios o del sistema (`EACCES`, no) y comprobar en el MacBook que las primeras desaparecen (pendiente de 1.2) | S |
 | 3.3 ✅ | `add-scan-cache` | `scan-cache`, `drive-listing`, `folder-explorer` | RF-CCH-1, 2, RF-DRV-5 · mesas 1.6–1.9 (alcance `3.3`, canvas versión 31); análisis guardados en el núcleo (`cache`: cabecera legible y nodos en preorden con `postcard` + `zstd`, reconstruidos con `TreeBuilder`, escritura atómica, un fichero por volumen), clave del volumen (UUID del volumen `Data` en el arranque de macOS, GUID del volumen en Windows, punto de montaje en red); se guarda al terminar (también el parcial) y tras cada borrado, deshacer o vaciado, en un hilo propio; `list_saved_scans`, `open_saved_scan` y `scannedAt` en el resumen; «Analizado hace…», «(parcial)» y «Ver último análisis» en Unidades, abriendo y dañado; mock con `?saved=`; `barrendero-cli saved` y `bench cache` | M |
 | 3.4 | `add-fs-sync` | `fs-sync` | RF-SYN-1, 2 · vigilancia de cambios externos | M |
 | 3.5 | `add-language-setting` | `localization` | RNF-9 · elegir el idioma en Ajustes y recordarlo; menú nativo de macOS traducido. La base (diccionarios, idioma del sistema) se hizo en 1.3b. Depende del diseño de Ajustes | S |
 | 3.6 | `add-light-theme` | `design-system` | Tema claro con las mismas claves que el oscuro y seguir la preferencia de apariencia del sistema. Depende de 0.3 y del diseño del tema claro en el canvas | S |
+| 3.7 | `add-signed-updates` | por decidir (las actualizaciones tienen comportamiento visible) | RNF-10, RNF-6 · añadido en 3.1: firma con Developer ID y notarización en macOS, firma en Windows y actualizaciones (`tauri-plugin-updater`). Pendiente de una cuenta de Apple Developer y un certificado, de decidir si comprobar actualizaciones está permitido por RNF-6 (y cómo lo activa el usuario en Ajustes) y de un sitio público donde publicar. Depende de 3.1 | M |
 
 ### Hito 4 · Valor añadido
 
@@ -158,7 +159,7 @@ flowchart LR
   G2 --> H[1.5 panel]
   H --> I[2.1 protegidas] --> J[2.2 marcar] --> K[2.3a borrar] --> K2[2.3b diálogo] --> L[2.4 deshacer]
   K2 --> T[2.5 vaciar Papelera]
-  K2 --> M[3.1 release]
+  K2 --> M[3.1 release] --> X[3.7 firma y actualizaciones]
   E --> N[3.3 caché]
   K --> O[3.4 sync]
   K2 --> P[4.1 sugerencias]
