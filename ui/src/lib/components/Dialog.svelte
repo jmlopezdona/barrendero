@@ -8,6 +8,9 @@
   stopped runs (the focus goes to the dialog itself); `returnFocus` gives the element to focus on
   close when the one that opened it is gone; a new `contentKey` puts the focus back on
   `initialFocus` (or the first element) when the content changes.
+
+  add-empty-trash: `iconTone` `accent` draws the icon box in the accent colour, for a dialog that
+  does not delete anything (the Trash cannot be read: it is opened in Finder instead).
 -->
 <script lang="ts">
 	import { tick, type Component, type Snippet } from 'svelte';
@@ -20,6 +23,8 @@
 		description?: string;
 		/** Icon in a danger box next to the title (e.g. empty the Trash). */
 		icon?: Component<{ size?: number; strokeWidth?: number; class?: string }>;
+		/** Colour of the icon box: `danger` (deleting) or `accent` (nothing is deleted). */
+		iconTone?: 'danger' | 'accent';
 		size?: 'sm' | 'md';
 		/** CSS selector, inside the dialog, of the element that gets the focus when it opens. */
 		initialFocus?: string;
@@ -40,6 +45,7 @@
 		title,
 		description,
 		icon,
+		iconTone = 'danger',
 		size = 'md',
 		initialFocus,
 		onclose,
@@ -145,7 +151,7 @@
 >
 	{#if open}
 		<div class="header">
-			{#if icon}<span class="icon"><Icon {icon} size="22" /></span>{/if}
+			{#if icon}<span class="icon" data-tone={iconTone}><Icon {icon} size="22" /></span>{/if}
 			<div class="heading">
 				<h2 id={`${id}-title`}>{title}</h2>
 				{#if description}<p id={`${id}-description`}>{description}</p>{/if}
@@ -206,6 +212,11 @@
 		border-radius: var(--bz-radius-12);
 		background: var(--bz-danger-icon-surface);
 		color: var(--bz-danger);
+	}
+
+	.icon[data-tone='accent'] {
+		background: var(--bz-accent-icon-surface);
+		color: var(--bz-accent);
 	}
 
 	.heading {

@@ -15,11 +15,14 @@
 //! A deletion to the Trash can be undone ([`undo`], add-undo-delete): [`undo_record`] keeps where
 //! each item went, [`undo`] moves them back without ever overwriting, and [`apply_undo`] puts them
 //! back in the tree ([`Tree::restore`]).
+//!
+//! The Trash of a whole drive is measured and emptied in [`trash_bin`] (add-empty-trash).
 
 mod permanent;
 mod sys;
 #[cfg(test)]
 mod tests;
+mod trash_bin;
 mod undo;
 
 use std::collections::HashSet;
@@ -31,6 +34,11 @@ use serde::{Deserialize, Serialize};
 
 pub use permanent::{Removal, remove_permanently};
 pub use sys::SystemTrash;
+pub use trash_bin::{
+    DriveTrashes, EmptyError, EmptyOutcome, FolderCheck, SystemTrashes, TrashDirFacts, TrashEnv,
+    TrashLocation, TrashState, check_folder, empty_folder, judge_trash_dir, measure_folder,
+    trash_location,
+};
 pub use undo::{
     RestoreError, UndoFailure, UndoItem, UndoOutcome, UndoRecord, UndoneItem, apply_undo, undo,
     undo_record,

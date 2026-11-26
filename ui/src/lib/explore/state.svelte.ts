@@ -15,6 +15,9 @@
 //
 // From add-undo-delete (D6) it also undoes the last deletion to the Trash: the new views, without
 // moving the focus, and the cart untouched.
+//
+// From add-empty-trash (D6) it also knows the Trash of the drive and empties it, after its own
+// confirmation. Deleting, undoing and emptying never overlap.
 
 import {
 	EMPTY_CART,
@@ -39,14 +42,18 @@ import {
 	type ConfirmItem,
 	type DeletionState
 } from './deletion.ts';
+import { emptyRejectionOf } from './trash.ts';
 import type {
 	Backend,
 	DeleteMode,
+	EmptyTrashError,
+	EmptyTrashReport,
 	DeleteReport,
 	ChildEntry,
 	Drive,
 	FolderChildren,
 	NodeId,
+	TrashInfo,
 	TreeError,
 	TreeSummary,
 	UndoError,
@@ -89,6 +96,15 @@ export function selectionOfBlock(view: View, index: number): Selection {
 
 export type ExplorerError = TreeError['code'] | 'unknown';
 
+/**
+ * The dialog to empty the Trash (add-empty-trash): closed, asking with the Trash as it was read
+ * when it was opened, or emptying (it cannot be closed).
+ */
+export type EmptyState =
+	{ step: 'closed' } | { step: 'confirm'; info: TrashInfo } | { step: 'emptying'; info: TrashInfo };
+
+export const EMPTY_CLOSED: EmptyState = { step: 'closed' };
+
 function errorCode(error: unknown): ExplorerError {
 	const code = (error as Partial<TreeError> | null)?.code;
 	return typeof code === 'string' ? code : 'unknown';
@@ -115,8 +131,25 @@ export class Explorer {
 	deletion = $state<DeletionState>(CLOSED);
 	/** While the backend undoes a deletion (add-undo-delete): nothing else can be deleted. */
 	undoing = $state(false);
+	/** The Trash of the drive (add-empty-trash); `undefined` until it is read, or with no drive. */
+	trash = $state<TrashInfo | undefined>();
+	/** The dialog to empty the Trash (add-empty-trash). */
+	empty = $state<EmptyState>(EMPTY_CLOSED);
+	/** While «Vaciar Papelera…» reads the Trash before opening its confirmation. */
+	openingEmpty = $state(false);
+	/** Whether a deletion, an undo or an emptying is open or running: nothing else starts. */
+	readonly busy = $derived(
+		this.deletion.step !== 'closed' || this.undoing || this.empty.step !== 'closed'
+	);
 
 	private request = 0;
+	/** The last reading of the Trash asked for: an older one that arrives later is dropped. */
+	private trashRequest = 0;
+	/**
+	 * The reading of the Trash in progress. It runs in the background: measuring a big Trash takes
+	 * a while, and neither the Explorer nor the deletion dialog waits for it.
+	 */
+	trashRead: Promise<void> = Promise.resolve();
 
 	constructor(
 		private backend: Backend,
@@ -135,6 +168,7 @@ export class Explorer {
 			]);
 			this.summary = summary;
 			this.drive = drives.find((d) => d.mountPoint === summary.rootPath);
+			this.trashRead = this.loadTrash();
 			await this.focus(summary.root);
 			if (this.status !== 'error') this.status = 'ready';
 		} catch (error) {
@@ -219,7 +253,7 @@ export class Explorer {
 	 * A mark that is no longer in the scan is taken out of the cart; their names are returned.
 	 */
 	async openReview(): Promise<string[]> {
-		if (this.cart.marks.length === 0 || this.deletion.step !== 'closed' || this.undoing) return [];
+		if (this.cart.marks.length === 0 || this.busy) return [];
 		const marks = this.cart.marks;
 		const details = await Promise.allSettled(
 			marks.map((m) => this.backend.getNode(this.scanId, m.id))
@@ -308,7 +342,7 @@ export class Explorer {
 	 * change: what comes back is not marked again. Returns the report, or why it was refused.
 	 */
 	async undo(undoId: number): Promise<{ report: UndoReport } | { error: UndoError } | undefined> {
-		if (this.undoing || this.deletion.step !== 'closed') return undefined;
+		if (this.busy) return undefined;
 		this.undoing = true;
 		try {
 			let report: UndoReport;
@@ -330,9 +364,85 @@ export class Explorer {
 	}
 
 	/**
+	 * Reads the Trash of the drive again; `undefined` if there is no drive or it cannot be read.
+	 * Only the last reading asked for is kept.
+	 */
+	async loadTrash(): Promise<void> {
+		const request = ++this.trashRequest;
+		const drive = this.drive;
+		const info = drive
+			? await this.backend.getTrashInfo(drive.id).catch(() => undefined)
+			: undefined;
+		if (request === this.trashRequest) this.trash = info;
+	}
+
+	/**
+	 * «Vaciar Papelera…» (add-empty-trash): reads the Trash again, so that the confirmation says
+	 * what is in it now, and opens it. Nothing is emptied here.
+	 */
+	async openEmpty(): Promise<void> {
+		if (this.busy || this.openingEmpty) return;
+		this.openingEmpty = true;
+		try {
+			await (this.trashRead = this.loadTrash());
+		} finally {
+			this.openingEmpty = false;
+		}
+		if (this.trash && !this.busy) this.empty = { step: 'confirm', info: this.trash };
+	}
+
+	/** Closes the dialog, except while emptying (it cannot be stopped). */
+	closeEmpty(): void {
+		if (this.empty.step === 'confirm') this.empty = EMPTY_CLOSED;
+	}
+
+	/**
+	 * Empties the Trash the confirmation shows, the only way it is emptied. Then the new summary,
+	 * drive, Trash and views (the tree only changes if it holds the Trash folder), keeping the
+	 * focus. Returns the report, or why it was refused (nothing changed then).
+	 */
+	async emptyTrash(): Promise<
+		{ report: EmptyTrashReport } | { error: EmptyTrashError } | undefined
+	> {
+		const step = this.empty;
+		const drive = this.drive;
+		if (step.step !== 'confirm' || step.info.state.status !== 'available' || !drive) {
+			return undefined;
+		}
+		this.empty = { step: 'emptying', info: step.info };
+		try {
+			let report: EmptyTrashReport;
+			try {
+				report = await this.backend.emptyTrash(drive.id, this.scanId);
+			} catch (error) {
+				return { error: emptyRejectionOf(error) };
+			}
+			await this.refresh(this.view?.focus);
+			// An emptied Trash is measured at once: the drive bar is right when the dialog closes.
+			await this.trashRead;
+			return { report };
+		} finally {
+			this.empty = EMPTY_CLOSED;
+		}
+	}
+
+	/** «Abrir la Papelera» when it cannot be read: opens it in Finder or File Explorer. */
+	async openTrash(): Promise<EmptyTrashError | undefined> {
+		const drive = this.drive;
+		if (this.empty.step !== 'confirm' || !drive) return undefined;
+		this.empty = EMPTY_CLOSED;
+		try {
+			await this.backend.openTrash(drive.id);
+			return undefined;
+		} catch (error) {
+			return emptyRejectionOf(error);
+		}
+	}
+
+	/**
 	 * The tree changed in the backend: the new summary (generation, bytes in the Trash), the drive
 	 * as the system lists it now, and the view of `target`, the closest focus that still exists
-	 * (D5).
+	 * (D5). The Trash is read again in the background (`trashRead`).
 	 */
 	private async refresh(target: NodeId | undefined): Promise<void> {
 		const view = this.view;
@@ -348,6 +458,7 @@ export class Explorer {
 			this.fail(error);
 			return;
 		}
+		this.trashRead = this.loadTrash();
 		if (!view || target === undefined) return;
 		await this.focus(target);
 		if (this.view) this.selection = keptSelection(before, view.focus, this.view, this.children);

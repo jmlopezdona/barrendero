@@ -68,6 +68,25 @@ export const commands = {
 	 */
 	undoDelete: (scanId: number, undoId: number, options?: InvokeOptions) => __TAURI_INVOKE<UndoReport_Serialize>("undo_delete", { scanId, undoId }, options),
 	/**
+	 *  How the Trash of a drive is (RF-DEL-10; add-empty-trash): its total size and items, or that
+	 *  it cannot be read (macOS without Full Disk Access) or does not exist, with what Barrendero
+	 *  moved to it. The location comes from the backend, never from the UI.
+	 */
+	getTrashInfo: (driveId: string, options?: InvokeOptions) => __TAURI_INVOKE<TrashInfo>("get_trash_info", { driveId }, options),
+	/**
+	 *  Empties the Trash of a drive for good, after the UI's confirmation (RF-DEL-10;
+	 *  add-empty-trash): only what is inside the Trash of that drive, never following links nor
+	 *  entering another volume. Counts as a deletion. If scan `scan_id` is open and holds the Trash
+	 *  folder, only that folder is read again. Refuses with an [`EmptyTrashError`] code without
+	 *  touching anything.
+	 */
+	emptyTrash: (driveId: string, scanId: number | null, options?: InvokeOptions) => __TAURI_INVOKE<EmptyTrashReport_Serialize>("empty_trash", { driveId, scanId }, options),
+	/**
+	 *  Opens the Trash of a drive in Finder or File Explorer, to empty it there when Barrendero
+	 *  cannot read it (macOS without Full Disk Access; add-empty-trash D5).
+	 */
+	openTrash: (driveId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("open_trash", { driveId }, options),
+	/**
 	 *  Opens Finder or File Explorer with the node selected (RF-EXP-6). The path comes from the
 	 *  tree, never from the UI. Rejects with an [`ActionError`] code (`pathGone` if it is no longer
 	 *  on the disk). Synchronous, so it runs on the main thread, as `AppKit` expects.
@@ -344,6 +363,61 @@ export type DrivesChanged_Deserialize = Drive_Deserialize[];
  */
 export type DrivesChanged_Serialize = Drive_Serialize[];
 
+/**
+ *  Why the Trash of a drive was not emptied (or could not be read). Nothing was touched. A code,
+ *  not a text.
+ */
+export type EmptyTrashError = 
+/**  The id is not a drive of the system's list. */
+{ code: "notADrive" } | 
+/**  The drive has no Trash, or it is turned off. */
+{ code: "noTrash" } | 
+/**  The system does not let Barrendero read it (macOS without Full Disk Access). */
+{ code: "noAccess" } | 
+/**  Its location is not a real Trash of that drive (a link, another volume, another user's). */
+{ code: "notATrash" } | 
+/**  A deletion, an undo or another emptying is running. */
+{ code: "alreadyDeleting" } | 
+/**  The system refused, or it stopped unexpectedly, with what the system said. */
+{ code: "failed"; detail: string };
+
+/**  What emptying the Trash of a drive did. */
+export type EmptyTrashReport = EmptyTrashReport_Serialize | EmptyTrashReport_Deserialize;
+
+/**  What emptying the Trash of a drive did. */
+export type EmptyTrashReport_Deserialize = {
+	freedBytes: number,
+	/**  Still in the Trash (in use, no permission). */
+	remainingBytes: number,
+	errorCount: number,
+	/**  The first 20 errors, with their path and code (on Windows, without a path of their own). */
+	errors: FailedEntry[],
+	/**  Bytes moved by Barrendero that are still in that Trash (RF-DEL-9). */
+	trashedBytes: number,
+	/**
+	 *  Version of the tree after updating the Trash folder in it; `null` if the scan is not open
+	 *  or does not contain that folder.
+	 */
+	generation?: number | null,
+};
+
+/**  What emptying the Trash of a drive did. */
+export type EmptyTrashReport_Serialize = {
+	freedBytes: number,
+	/**  Still in the Trash (in use, no permission). */
+	remainingBytes: number,
+	errorCount: number,
+	/**  The first 20 errors, with their path and code (on Windows, without a path of their own). */
+	errors: FailedEntry[],
+	/**  Bytes moved by Barrendero that are still in that Trash (RF-DEL-9). */
+	trashedBytes: number,
+	/**
+	 *  Version of the tree after updating the Trash folder in it; `null` if the scan is not open
+	 *  or does not contain that folder.
+	 */
+	generation: number | null,
+};
+
 /**  A file or folder that could not be deleted, with its full path. */
 export type FailedEntry = {
 	path: string,
@@ -498,6 +572,26 @@ export type StartScanError =
 { code: "driveUnresponsive" } | 
 /**  The drives could not be listed. `detail` is the OS's technical message, untranslated. */
 { code: "drivesUnavailable"; detail: string };
+
+/**  How the Trash of a drive is (RF-DEL-10, add-empty-trash D2). */
+export type TrashInfo = {
+	driveId: string,
+	state: TrashState,
+	/**
+	 *  Bytes Barrendero moved to this Trash while the app is open; never more than its total when
+	 *  that is known (what the user emptied elsewhere is no longer counted).
+	 */
+	movedBytes: number,
+};
+
+/**  How the Trash of a drive is, for the UI (D2). */
+export type TrashState = 
+/**  Its size on disk and how many items it has (at its top level). */
+{ status: "available"; totalBytes: number; items: number } | 
+/**  The system does not let Barrendero read it (macOS without Full Disk Access). */
+{ status: "noAccess" } | 
+/**  The drive has no Trash, or it is turned off. */
+{ status: "noTrash" };
 
 /**
  *  Why the tree of a scan cannot be read. A code, not a text: the UI says it in the active

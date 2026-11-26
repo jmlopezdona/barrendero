@@ -15,7 +15,8 @@ export const en: Messages = {
 	},
 	os: {
 		trash: { macos: 'Trash', windows: 'Recycle Bin' },
-		showInFileManager: { macos: 'Show in Finder', windows: 'Show in File Explorer' }
+		showInFileManager: { macos: 'Show in Finder', windows: 'Show in File Explorer' },
+		fileManager: { macos: 'Finder', windows: 'File Explorer' }
 	},
 	drives: {
 		subtitle: 'Choose a drive to see which folders take up its space',
@@ -282,6 +283,37 @@ export const en: Messages = {
 			inTrash: (trash) => `In ${trash}`,
 			freeAfterTrash: (free, trash) =>
 				`→ up to ${free} free after deleting what’s marked and emptying the ${trash}`,
+			emptyOpen: (trash) => `Empty ${trash}…`,
+			emptyTitle: (trash, drive) => `Empty the ${trash} on ${drive}?`,
+			emptyText:
+				'Everything in it will be deleted, not just what you moved with Barrendero. This can’t be undone.',
+			emptyMoved: 'Moved now with Barrendero',
+			emptyAlready: (trash) => `Already in the ${trash}`,
+			emptyTotal: 'Will be freed',
+			emptyConfirm: (trash) => `Empty ${trash}`,
+			emptying: (trash, size) => `Emptying the ${trash}… · ${size}`,
+			emptied: (trash, size) => `${trash} emptied: ${size} freed`,
+			emptiedDetail: (free) => `You now have ${free} free.`,
+			emptyPartialTitle: (trash, size) => `${trash} partly emptied: ${size} freed`,
+			emptyPartialLeft: (size, trash) => `${size} is still in the ${trash}.`,
+			emptyPartialItem: (name, reason) => `${name}: ${reason}.`,
+			emptyPartialMore: (count) => `And ${count} more.`,
+			noAccessTitle: (trash, fileManager) => `Empty the ${trash} in ${fileManager}`,
+			noAccessText: (trash, fileManager) =>
+				`Without Full Disk Access, Barrendero can’t see or empty the ${trash} of this disk. Open it in ${fileManager} and empty it there.`,
+			openTrash: (trash) => `Open the ${trash}`,
+			emptyRejectedTitle: (trash) => `The ${trash} wasn’t emptied`,
+			emptyRejected: {
+				notADrive: () => 'The drive is no longer connected. Nothing was touched.',
+				noTrash: (trash) => `This drive has no ${trash}. Nothing was touched.`,
+				noAccess: (trash) =>
+					`Barrendero can’t read the ${trash} of this disk. Nothing was touched.`,
+				notATrash: (trash) =>
+					`The ${trash} of this drive isn’t a normal folder, so Barrendero won’t risk emptying it. Nothing was touched.`,
+				alreadyDeleting: () =>
+					'A deletion is already running. Wait for it to finish and try again.',
+				failed: (trash) => `The system didn’t empty the ${trash}. Nothing was touched.`
+			},
 			usageSummary: (used, trash, inTrash, marked, free, total) =>
 				`Used ${used}, in ${trash} ${inTrash}, marked ${marked}, free ${free} of ${total}`
 		},

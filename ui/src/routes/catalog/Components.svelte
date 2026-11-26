@@ -59,6 +59,7 @@
 	let progress = $state(62);
 	let confirmOpen = $state(false);
 	let emptyOpen = $state(false);
+	let noAccessOpen = $state(false);
 	let deleteMode = $state<'trash' | 'permanent'>('trash');
 	// DeletePathList and DeleteResult (add-deletion-dialog): two paths, long paths, seventeen; the
 	// three states of a result and an item with many errors.
@@ -452,6 +453,7 @@
 			<div class="row">
 				<Button variant="primary" onclick={() => (confirmOpen = true)}>Confirmar borrado</Button>
 				<Button onclick={() => (emptyOpen = true)}>Vaciar Papelera…</Button>
+				<Button onclick={() => (noAccessOpen = true)}>Vaciar sin acceso</Button>
 				<Button onclick={() => (lockedOpen = true)}>Bloqueado (borrando)</Button>
 				{#if !openerGone}
 					<Button
@@ -902,6 +904,34 @@
 				}}
 			>
 				Vaciar Papelera
+			</Button>
+		{/snippet}
+	</Dialog>
+
+	<Dialog
+		bind:open={noAccessOpen}
+		size="sm"
+		icon={Lock}
+		iconTone="accent"
+		title="Vacía la Papelera desde Finder"
+		description="Sin «Acceso total al disco», Barrendero no puede ver ni vaciar la Papelera de este disco. Ábrela en Finder y vacíala allí."
+		initialFocus="[data-cancel]"
+		onclose={() => record('Diálogo cancelado')}
+	>
+		<dl class="totals">
+			<dt>Movido ahora con Barrendero</dt>
+			<dd class="bz-mono">108 GB</dd>
+		</dl>
+		{#snippet actions()}
+			<Button data-cancel onclick={() => (noAccessOpen = false)}>Cancelar</Button>
+			<Button
+				variant="primary"
+				onclick={() => {
+					noAccessOpen = false;
+					record('Abrir la Papelera');
+				}}
+			>
+				Abrir la Papelera
 			</Button>
 		{/snippet}
 	</Dialog>

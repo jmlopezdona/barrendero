@@ -3,7 +3,7 @@ import { en } from '#lib/i18n/messages/en.ts';
 import { es } from '#lib/i18n/messages/es.ts';
 import { createMockBackend } from '#lib/ipc/mock.ts';
 import { MIN_FRACTION, MockTree, TREE_FIXTURES } from '#lib/ipc/mock-tree.ts';
-import type { Backend, ScanEvent, View } from '#lib/ipc/types.ts';
+import type { Backend, ScanEvent, TrashInfo, View } from '#lib/ipc/types.ts';
 import { Explorer } from './state.svelte.ts';
 import {
 	blockLabel,
@@ -505,6 +505,201 @@ describe('Explorer deletion (add-deletion-dialog)', () => {
 			expect(await explorer.undo(report!.undoId!)).toEqual({ error });
 			expect(explorer.view).toBe(view);
 			expect(explorer.undoing).toBe(false);
+		}
+	);
+});
+
+describe('Explorer and the Trash of the drive (add-empty-trash)', () => {
+	async function opened(trash: string | null = null, wrap?: (backend: Backend) => Backend) {
+		const queue: (() => void)[] = [];
+		const mock = createMockBackend('macos', {
+			scenario: 'instant',
+			trash,
+			trashBefore: true,
+			clock: {
+				every: () => () => {},
+				after: (_ms, run) => {
+					queue.push(run);
+					return () => {};
+				}
+			}
+		});
+		const id = await mock.startScan('/', () => {});
+		while (queue.length) queue.shift()?.();
+		const backend = wrap ? wrap(mock) : mock;
+		const explorer = new Explorer(backend, id);
+		await explorer.load();
+		return { backend, explorer };
+	}
+
+	async function moveToTrash(explorer: Explorer, ...names: string[]) {
+		for (const name of ['Users', 'jomalopez', 'Library']) {
+			await explorer.focus(idOf(explorer.view!, name));
+		}
+		for (const name of names) {
+			const child = explorer.children!.items.find((i) => i.name === name)!;
+			explorer.toggleMark(explorer.childTarget(child)!);
+		}
+		await explorer.openReview();
+		return explorer.confirm();
+	}
+
+	it('reads the Trash of the drive when it opens and after deleting', async () => {
+		const { explorer } = await opened();
+		await explorer.trashRead;
+		expect(explorer.trash).toEqual({
+			driveId: '/',
+			state: { status: 'available', totalBytes: 6.8e9, items: 3 },
+			movedBytes: 0
+		});
+		await moveToTrash(explorer, 'Developer', 'Caches');
+		await explorer.trashRead;
+		expect(explorer.trash).toMatchObject({
+			state: { totalBytes: 6.8e9 + 108.1e9 },
+			movedBytes: 108.1e9
+		});
+	});
+
+	it('confirms with what is in the Trash now and empties it, keeping the focus', async () => {
+		const { explorer } = await opened();
+		const report = await moveToTrash(explorer, 'Developer', 'Caches');
+		const view = explorer.view!.nodes.map((n) => [n.name, n.bytes]);
+		await explorer.openEmpty();
+		expect(explorer.empty).toMatchObject({ step: 'confirm', info: { movedBytes: 108.1e9 } });
+		const emptied = explorer.emptyTrash();
+		expect(explorer.empty.step).toBe('emptying');
+		expect(explorer.busy).toBe(true);
+		const result = await emptied;
+		expect(result).toMatchObject({ report: { freedBytes: 6.8e9 + 108.1e9, remainingBytes: 0 } });
+		expect(explorer.empty.step).toBe('closed');
+		expect(explorer.trash).toMatchObject({ state: { totalBytes: 0 }, movedBytes: 0 });
+		expect(explorer.summary!.trashedBytes).toBe(0);
+		expect(explorer.drive!.space!.availableBytes).toBeCloseTo(212.4e9 + 114.9e9, -6);
+		expect(explorer.view!.nodes.map((n) => [n.name, n.bytes])).toEqual(view);
+		expect(explorer.view!.ancestors.at(-1)!.name).toBe('Library');
+		expect(await explorer.undo(report!.undoId!)).toEqual({ error: { code: 'nothingToUndo' } });
+	});
+
+	it('a Trash that takes long to measure holds neither the Explorer nor the deletion', async () => {
+		// The real backend walks the whole Trash (`~/.Trash` with Full Disk Access): that can take
+		// seconds, and the confirmation stayed in «Moviendo a la Papelera…» meanwhile.
+		let measured = () => {};
+		let slow = false;
+		const { explorer } = await opened(null, (backend) => ({
+			...backend,
+			getTrashInfo: async (...args) => {
+				if (slow) await new Promise<void>((resolve) => (measured = resolve));
+				return backend.getTrashInfo(...args);
+			}
+		}));
+		slow = true;
+		const report = await moveToTrash(explorer, 'Caches');
+		expect(report?.freedBytes).toBe(29.4e9);
+		expect(explorer.deletion.step).toBe('closed');
+		expect(explorer.trash).toMatchObject({ movedBytes: 0 });
+		measured();
+		await explorer.trashRead;
+		expect(explorer.trash).toMatchObject({ movedBytes: 29.4e9 });
+		// «Vaciar Papelera…» waits for a fresh reading, busy meanwhile, and opens once.
+		const opening = explorer.openEmpty();
+		expect(explorer.openingEmpty).toBe(true);
+		await explorer.openEmpty();
+		measured();
+		await opening;
+		expect(explorer.openingEmpty).toBe(false);
+		expect(explorer.empty).toMatchObject({ step: 'confirm', info: { movedBytes: 29.4e9 } });
+	});
+
+	it('an older reading of the Trash that arrives late is dropped', async () => {
+		const answers: ((value: TrashInfo) => void)[] = [];
+		const { explorer } = await opened(null, (backend) => ({
+			...backend,
+			getTrashInfo: () => new Promise<TrashInfo>((resolve) => answers.push(resolve))
+		}));
+		const first = explorer.loadTrash();
+		const second = explorer.loadTrash();
+		const info = (bytes: number): TrashInfo => ({
+			driveId: '/',
+			state: { status: 'available', totalBytes: bytes, items: 1 },
+			movedBytes: 0
+		});
+		answers.at(-1)!(info(2));
+		await second;
+		answers.at(-2)!(info(1));
+		await first;
+		expect(explorer.trash).toEqual(info(2));
+	});
+
+	it('cancelling asks nothing', async () => {
+		let emptied = 0;
+		const { explorer } = await opened(null, (backend) => ({
+			...backend,
+			emptyTrash: (...args) => {
+				emptied += 1;
+				return backend.emptyTrash(...args);
+			}
+		}));
+		await explorer.openEmpty();
+		explorer.closeEmpty();
+		expect(explorer.empty.step).toBe('closed');
+		expect(emptied).toBe(0);
+	});
+
+	it('without access it opens the Trash instead, and never empties it', async () => {
+		const { explorer } = await opened('noAccess');
+		await moveToTrash(explorer, 'Caches');
+		await explorer.trashRead;
+		expect(explorer.trash).toEqual({
+			driveId: '/',
+			state: { status: 'noAccess' },
+			movedBytes: 29.4e9
+		});
+		await explorer.openEmpty();
+		expect(await explorer.emptyTrash()).toBeUndefined();
+		expect(explorer.empty.step).toBe('confirm');
+		expect(await explorer.openTrash()).toBeUndefined();
+		expect(explorer.empty.step).toBe('closed');
+	});
+
+	it('deleting, undoing and emptying never start while another is open', async () => {
+		let release = () => {};
+		const { explorer } = await opened(null, (backend) => ({
+			...backend,
+			emptyTrash: async (...args) => {
+				await new Promise<void>((resolve) => (release = resolve));
+				return backend.emptyTrash(...args);
+			}
+		}));
+		const report = await moveToTrash(explorer, 'Caches');
+		const child = explorer.children!.items.find((i) => i.name === 'Developer')!;
+		explorer.toggleMark(explorer.childTarget(child)!);
+		await explorer.openEmpty();
+		expect(await explorer.openReview()).toEqual([]);
+		expect(await explorer.undo(report!.undoId!)).toBeUndefined();
+		const emptying = explorer.emptyTrash();
+		await explorer.openEmpty();
+		expect(explorer.empty.step).toBe('emptying');
+		explorer.closeEmpty();
+		expect(explorer.empty.step).toBe('emptying');
+		release();
+		await emptying;
+		expect(await explorer.openReview()).toEqual([]);
+		expect(explorer.deletion.step).toBe('confirm');
+	});
+
+	it.each([[{ code: 'alreadyDeleting' }], [{ code: 'noAccess' }]])(
+		'changes nothing when the backend refuses to empty (%o)',
+		async (error) => {
+			const { explorer } = await opened(null, (backend) => ({
+				...backend,
+				emptyTrash: () => Promise.reject(error)
+			}));
+			await explorer.trashRead;
+			const trash = explorer.trash;
+			await explorer.openEmpty();
+			expect(await explorer.emptyTrash()).toEqual({ error });
+			expect(explorer.empty.step).toBe('closed');
+			expect(explorer.trash).toEqual(trash);
 		}
 	);
 });

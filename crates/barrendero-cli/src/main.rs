@@ -4,6 +4,7 @@ mod bench;
 mod delete_demo;
 mod protected;
 mod scan;
+mod trash;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -65,6 +66,12 @@ enum Command {
         #[arg(long)]
         undo: bool,
     },
+    /// Say where the Trash of a drive is, whether Barrendero trusts it and how big it is (or
+    /// why that is not known). Read-only: it never empties anything.
+    Trash {
+        /// The drive's mount point, e.g. `/`, `/Volumes/T7` or `C:\`.
+        drive: String,
+    },
 }
 
 fn main() -> ExitCode {
@@ -84,6 +91,7 @@ fn main() -> ExitCode {
         Command::Bench(bench) => bench::run(&bench),
         Command::Protected { paths } => protected::run(&paths),
         Command::DeleteDemo { mode, undo } => delete_demo::run(mode, undo),
+        Command::Trash { drive } => trash::run(&drive),
         Command::Drives { raw } => {
             let result = if raw {
                 drives::list_volumes().map(|volumes| volumes.iter().for_each(print_volume))

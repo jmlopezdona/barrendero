@@ -9,14 +9,19 @@ use std::time::Duration;
 
 use barrendero_core::AppInfo;
 use barrendero_core::children::FolderChildren;
-use barrendero_core::delete::{DeleteMode, SystemTrash};
+use barrendero_core::delete::{
+    DeleteMode, SystemTrash, SystemTrashes, TrashEnv, TrashLocation, trash_location,
+};
 use barrendero_core::drives::{self, Drive};
 use barrendero_core::kind::{Classifier, Os};
 use barrendero_core::language::{Language, pick_language};
 use barrendero_core::protected::{ProtectedInputs, Protector, app_dir_of};
 use barrendero_core::tree::NodeId;
 use barrendero_core::view::View;
-use delete::{DeleteError, DeleteProgress, DeleteReport, DeleteState, UndoError, UndoReport};
+use delete::{
+    DeleteError, DeleteProgress, DeleteReport, DeleteState, EmptyTrashError, EmptyTrashReport,
+    TrashInfo, UndoError, UndoReport,
+};
 use scan::{
     ActionError, Fraction, NodeDetail, ScanEvent, ScanState, StartScanError, TreeError, TreeSummary,
 };
@@ -297,6 +302,94 @@ async fn undo_delete(
     })?
 }
 
+/// The drives of the system, for the Trash commands.
+fn drives_for_trash() -> Result<Vec<Drive>, EmptyTrashError> {
+    drives::list_drives().map_err(|error| EmptyTrashError::Failed {
+        detail: error.to_string(),
+    })
+}
+
+/// How the Trash of a drive is (RF-DEL-10; add-empty-trash): its total size and items, or that
+/// it cannot be read (macOS without Full Disk Access) or does not exist, with what Barrendero
+/// moved to it. The location comes from the backend, never from the UI.
+#[tauri::command]
+#[specta::specta]
+async fn get_trash_info(
+    app: tauri::AppHandle,
+    drive_id: String,
+) -> Result<TrashInfo, EmptyTrashError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        delete::trash_info(
+            &app.state::<Mutex<DeleteState>>(),
+            &drives_for_trash()?,
+            &drive_id,
+            &SystemTrashes::default(),
+        )
+    })
+    .await
+    .map_err(|error| EmptyTrashError::Failed {
+        detail: error.to_string(),
+    })?
+}
+
+/// Empties the Trash of a drive for good, after the UI's confirmation (RF-DEL-10;
+/// add-empty-trash): only what is inside the Trash of that drive, never following links nor
+/// entering another volume. Counts as a deletion. If scan `scan_id` is open and holds the Trash
+/// folder, only that folder is read again. Refuses with an [`EmptyTrashError`] code without
+/// touching anything.
+#[tauri::command]
+#[specta::specta]
+async fn empty_trash(
+    app: tauri::AppHandle,
+    drive_id: String,
+    scan_id: Option<u32>,
+) -> Result<EmptyTrashReport, EmptyTrashError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        delete::empty_trash(
+            &app.state::<Mutex<ScanState>>(),
+            &app.state::<Mutex<DeleteState>>(),
+            &drives_for_trash()?,
+            &drive_id,
+            scan_id,
+            &SystemTrashes::default(),
+        )
+    })
+    .await
+    .map_err(|error| EmptyTrashError::Failed {
+        detail: error.to_string(),
+    })?
+}
+
+/// Opens the Trash of a drive in Finder or File Explorer, to empty it there when Barrendero
+/// cannot read it (macOS without Full Disk Access; add-empty-trash D5).
+#[tauri::command]
+#[specta::specta]
+async fn open_trash(drive_id: String) -> Result<(), EmptyTrashError> {
+    let drives = tauri::async_runtime::spawn_blocking(drives_for_trash)
+        .await
+        .map_err(|error| EmptyTrashError::Failed {
+            detail: error.to_string(),
+        })??;
+    let drive = drives
+        .iter()
+        .find(|d| d.id == drive_id)
+        .ok_or(EmptyTrashError::NotADrive)?;
+    let failed = |error: &dyn std::fmt::Display| EmptyTrashError::Failed {
+        detail: error.to_string(),
+    };
+    match trash_location(drive, &TrashEnv::current()) {
+        TrashLocation::Folder { path, .. } => {
+            tauri_plugin_opener::open_path(&path, None::<&str>).map_err(|e| failed(&e))
+        }
+        TrashLocation::RecycleBin { .. } => std::process::Command::new("explorer.exe")
+            .arg("shell:RecycleBinFolder")
+            .spawn()
+            .map(drop)
+            .map_err(|e| failed(&e)),
+        TrashLocation::None => Err(EmptyTrashError::NoTrash),
+    }
+}
+
 /// Opens Finder or File Explorer with the node selected (RF-EXP-6). The path comes from the
 /// tree, never from the UI. Rejects with an [`ActionError`] code (`pathGone` if it is no longer
 /// on the disk). Synchronous, so it runs on the main thread, as `AppKit` expects.
@@ -393,6 +486,9 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             get_children,
             delete_nodes,
             undo_delete,
+            get_trash_info,
+            empty_trash,
+            open_trash,
             reveal_in_file_manager,
             copy_path
         ])

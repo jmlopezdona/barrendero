@@ -407,6 +407,31 @@ test.describe('Scanning in English', () => {
 		await screenshot(page, 'en-delete-partial.png');
 	});
 
+	test('Explorer: emptying the Trash (add-empty-trash)', async ({ page }) => {
+		await page.setViewportSize({ width: 1440, height: 1060 });
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await page.goto(`${MAC}?scan=instant&lang=en&trashBefore`);
+		await expect(page.getByTestId('legend-trash')).toHaveText(/In Trash\s*6\.8\sGB/);
+		await page.getByTestId('empty-trash').click();
+		const dialog = page.getByRole('dialog');
+		await expect(dialog).toHaveAccessibleName('Empty the Trash on Macintosh HD?');
+		await expect(dialog.getByTestId('empty-totals')).toHaveText(
+			/Moved now with Barrendero\s*0\sB\s*Already in the Trash\s*6\.8\sGB\s*Will be freed\s*6\.8\sGB/
+		);
+		await expectEnglish(page);
+		await expectNoOverflow(page);
+		await page.mouse.move(0, 0);
+		await screenshot(page, 'en-empty-confirm.png');
+		await dialog.getByRole('button', { name: 'Empty Trash' }).click();
+		await expect(
+			page.getByRole('status').filter({ hasText: /Trash emptied: 6\.8\sGB freed/ })
+		).toBeVisible();
+		await expect(page.getByTestId('legend-trash')).toHaveText(/In Trash\s*0\sB/);
+		await expectEnglish(page);
+		await page.mouse.move(0, 0);
+		await screenshot(page, 'en-empty-done.png');
+	});
+
 	test('Explorer: no scan open', async ({ page }) => {
 		await page.goto('/explore/7?lang=en');
 		await expect(page.getByRole('heading', { name: 'No scan is open' })).toBeVisible();

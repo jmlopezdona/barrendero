@@ -21,6 +21,13 @@
   Undoing (add-undo-delete, D6): the toast after moving to the Trash offers «Deshacer» and stays
   until closed; undoing ends in «Restaurado desde la Papelera» or an error toast that says what
   stayed in the Trash. States: docs/design-hifi/03.54–03.58.
+
+  The Trash of the drive (add-empty-trash, D6): «En Papelera» is the whole Trash of the drive
+  when the backend knows it; «Vaciar Papelera…» in the drive bar and in the notice after moving
+  to the Trash opens its confirmation (what was moved, what was already there, what will be
+  freed), which shows «Vaciando…» while it runs and cannot be closed, and ends in a notice. When
+  the Trash cannot be read (macOS without Full Disk Access) it offers to open it in Finder
+  instead. States: docs/design-hifi/03.4, 03.5, 03.8 and 03.59–03.63.
 -->
 <script lang="ts" module>
 	/** `kind.cache` → `var(--bz-kind-cache)`. */
@@ -52,8 +59,10 @@
 	import Brush from '@lucide/svelte/icons/brush';
 	import Copy from '@lucide/svelte/icons/copy';
 	import Folder from '@lucide/svelte/icons/folder';
+	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 	import Lock from '@lucide/svelte/icons/lock';
 	import SquareCheck from '@lucide/svelte/icons/square-check';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import X from '@lucide/svelte/icons/x';
 	import {
 		Badge,
@@ -102,6 +111,14 @@
 		type PanelRow
 	} from '#lib/explore/panel.ts';
 	import { DEPTH, Explorer, sameSelection } from '#lib/explore/state.svelte.ts';
+	import {
+		afterEmpty,
+		canEmpty,
+		emptyPartialNotice,
+		emptyRejectionNotice,
+		emptyRows,
+		trashShown
+	} from '#lib/explore/trash.ts';
 	import { scanTime } from '#lib/explore/scan-time.ts';
 	import {
 		blockLabel,
@@ -197,8 +214,16 @@
 	const markedBytes = $derived(explorer?.markedBytes ?? 0);
 	/** «Papelera» or «Papelera de reciclaje», after the scanned drive. */
 	const trashName = $derived(t.os.trash[os]);
-	/** What Barrendero moved to the Trash from this drive in this session (RF-DEL-9). */
-	const trashed = $derived(summary?.trashedBytes ?? 0);
+	/**
+	 * «En Papelera»: the whole Trash of the drive when it is known, otherwise what Barrendero moved
+	 * to it in this session (RF-DEL-9, add-empty-trash).
+	 */
+	const trashed = $derived(trashShown(explorer?.trash, summary?.trashedBytes ?? 0));
+	/** «Vaciar Papelera…» is offered (add-empty-trash). */
+	const emptyOffered = $derived(canEmpty(explorer?.trash));
+	/** The dialog to empty the Trash, and what it lists. */
+	const empty = $derived(explorer?.empty ?? { step: 'closed' as const });
+	const rows = $derived(empty.step === 'closed' ? undefined : emptyRows(empty.info));
 	/** «En uso» without what is in the Trash or marked. */
 	const usedShown = $derived(space ? Math.max(space.usedBytes - trashed - markedBytes, 0) : 0);
 	/** The step of the deletion dialog, and the texts of each step. */
@@ -282,6 +307,8 @@
 		mono?: boolean;
 		/** «Deshacer» undoes this deletion (add-undo-delete); the notice stays until closed. */
 		undoId?: number;
+		/** The notice after moving to the Trash offers «Vaciar Papelera…» and stays until closed. */
+		emptyOffer?: boolean;
 	}>();
 	let noticeBox = $state<HTMLElement>();
 	let noticeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -394,11 +421,13 @@
 		detail?: string;
 		mono?: boolean;
 		undoId?: number;
+		emptyOffer?: boolean;
 	}) {
 		clearTimeout(noticeTimer);
 		notice = next;
-		// Errors and a notice with «Deshacer» stay until closed; a success goes away by itself.
-		if (next.variant === 'success' && next.undoId === undefined) {
+		// Errors and a notice with «Deshacer» or «Vaciar Papelera…» stay until closed; a success
+		// goes away by itself.
+		if (next.variant === 'success' && next.undoId === undefined && !next.emptyOffer) {
 			noticeTimer = setTimeout(() => (notice = undefined), tokens.motion.toast.duration);
 		}
 	}
@@ -466,7 +495,8 @@
 						variant: 'success',
 						title: d.toastTrash(trashName, freed),
 						detail: d.toastTrashDetail(trashName),
-						undoId: canUndo(report) ? (report.undoId ?? undefined) : undefined
+						undoId: canUndo(report) ? (report.undoId ?? undefined) : undefined,
+						emptyOffer: true
 					}
 				: {
 						variant: 'success',
@@ -502,6 +532,39 @@
 		}
 	}
 
+	/**
+	 * «Vaciar Papelera…» in the drive bar or the notice (add-empty-trash): opens the confirmation
+	 * with what is in the Trash now. Nothing is emptied here.
+	 */
+	async function openEmpty() {
+		if (!explorer || menu) return;
+		await explorer.openEmpty();
+	}
+
+	/** The only place the Trash is emptied: «Vaciar Papelera» in its confirmation. */
+	async function confirmEmpty() {
+		const result = await explorer?.emptyTrash();
+		if (!result) return;
+		if ('error' in result) {
+			tell({ variant: 'error', ...emptyRejectionNotice(result.error, d, trashName) });
+		} else if (afterEmpty(result.report) === 'done') {
+			const free = explorer?.drive?.space?.availableBytes;
+			tell({
+				variant: 'success',
+				title: d.emptied(trashName, formatBytes(result.report.freedBytes, language)),
+				detail: free === undefined ? undefined : d.emptiedDetail(formatBytes(free, language))
+			});
+		} else {
+			tell({ variant: 'error', ...emptyPartialNotice(result.report, d, trashName, language) });
+		}
+	}
+
+	/** «Abrir la Papelera» when Barrendero cannot read it: Finder or File Explorer empties it. */
+	async function openTrash() {
+		const error = await explorer?.openTrash();
+		if (error) tell({ variant: 'error', ...emptyRejectionNotice(error, d, trashName) });
+	}
+
 	/** Where the focus goes after the dialog if what opened it is gone: the selection. */
 	function focusFallback(): HTMLElement | null | undefined {
 		return (
@@ -513,7 +576,7 @@
 	/** ⌘⌫ on macOS and Supr on Windows open the confirmation, like «Revisar y borrar…» (D7). */
 	function onshortcut(event: KeyboardEvent) {
 		if (!explorer || explorer.status !== 'ready' || explorer.cart.marks.length === 0) return;
-		if (explorer.deletion.step !== 'closed' || menu) return;
+		if (explorer.busy || menu) return;
 		const target = event.target as HTMLElement | null;
 		if (target?.closest('input, textarea, [contenteditable="true"]')) return;
 		const mac = os === 'macos';
@@ -662,23 +725,36 @@
 									formatBytes(space.totalBytes, language)
 								)}
 				/>
-				<div class="space-legend">
-					<span class="key">
-						<span class="swatch used" aria-hidden="true"></span>{t.explore.used}
-						<span>{formatBytes(usedShown, language)}</span>
-					</span>
-					<span class="key" data-testid="legend-trash">
-						<span class="swatch trash-swatch" aria-hidden="true"></span>{d.inTrash(trashName)}
-						<span>{formatBytes(trashed, language)}</span>
-					</span>
-					<span class="key">
-						<span class="swatch marked-swatch" aria-hidden="true"></span>{t.explore.cart.marked}
-						<span>{formatBytes(markedBytes, language)}</span>
-					</span>
-					<span class="key">
-						<span class="swatch free-swatch" aria-hidden="true"></span>{t.explore.free}
-						<span>{formatBytes(space.availableBytes, language)}</span>
-					</span>
+				<div class="space-foot">
+					<div class="space-legend">
+						<span class="key">
+							<span class="swatch used" aria-hidden="true"></span>{t.explore.used}
+							<span>{formatBytes(usedShown, language)}</span>
+						</span>
+						<span class="key" data-testid="legend-trash">
+							<span class="swatch trash-swatch" aria-hidden="true"></span>{d.inTrash(trashName)}
+							<span>{formatBytes(trashed, language)}</span>
+						</span>
+						<span class="key">
+							<span class="swatch marked-swatch" aria-hidden="true"></span>{t.explore.cart.marked}
+							<span>{formatBytes(markedBytes, language)}</span>
+						</span>
+						<span class="key">
+							<span class="swatch free-swatch" aria-hidden="true"></span>{t.explore.free}
+							<span>{formatBytes(space.availableBytes, language)}</span>
+						</span>
+					</div>
+					{#if emptyOffered}
+						<Button
+							size="dense"
+							icon={Trash2}
+							data-testid="empty-trash"
+							loading={explorer?.openingEmpty}
+							onclick={openEmpty}
+						>
+							{d.emptyOpen(trashName)}
+						</Button>
+					{/if}
 				</div>
 			</section>
 		{/if}
@@ -965,6 +1041,52 @@
 			{/snippet}
 		</Dialog>
 
+		{#snippet emptyActions()}
+			<Button data-cancel onclick={() => explorer?.closeEmpty()}>{d.cancel}</Button>
+			{#if rows?.access}
+				<Button variant="danger" onclick={confirmEmpty}>{d.emptyConfirm(trashName)}</Button>
+			{:else}
+				<Button variant="primary" onclick={openTrash}>{d.openTrash(trashName)}</Button>
+			{/if}
+		{/snippet}
+
+		<Dialog
+			open={empty.step !== 'closed'}
+			size="sm"
+			icon={rows?.access === false ? Lock : Trash2}
+			iconTone={rows?.access === false ? 'accent' : 'danger'}
+			title={rows?.access === false
+				? d.noAccessTitle(trashName, t.os.fileManager[os])
+				: d.emptyTitle(trashName, rootName)}
+			description={rows?.access === false
+				? d.noAccessText(trashName, t.os.fileManager[os])
+				: d.emptyText}
+			initialFocus="[data-cancel]"
+			locked={empty.step === 'emptying'}
+			contentKey={empty.step}
+			returnFocus={focusFallback}
+			actions={empty.step === 'confirm' ? emptyActions : undefined}
+			onclose={() => explorer?.closeEmpty()}
+		>
+			{#if empty.step === 'emptying' && rows?.access}
+				<p class="emptying" role="status" data-testid="empty-progress">
+					<span class="spinner" aria-hidden="true"><Icon icon={LoaderCircle} size="18" /></span>
+					<span>{d.emptying(trashName, formatBytes(rows.total, language))}</span>
+				</p>
+			{:else if rows}
+				<dl class="totals" data-testid="empty-totals">
+					<dt>{d.emptyMoved}</dt>
+					<dd class="bz-mono">{formatBytes(rows.moved, language)}</dd>
+					{#if rows.access}
+						<dt>{d.emptyAlready(trashName)}</dt>
+						<dd class="bz-mono">{formatBytes(rows.already, language)}</dd>
+						<dt class="total">{d.emptyTotal}</dt>
+						<dd class="total bz-mono accent">{formatBytes(rows.total, language)}</dd>
+					{/if}
+				</dl>
+			{/if}
+		</Dialog>
+
 		{#if menu}
 			<ContextMenu
 				data-testid="context-menu"
@@ -1029,6 +1151,17 @@
 					{#if notice?.undoId !== undefined}
 						<Button tone="inverse" size="dense" loading={explorer?.undoing} onclick={undo}>
 							{d.undo}
+						</Button>
+					{/if}
+					{#if notice?.emptyOffer && emptyOffered}
+						<Button
+							variant="primary"
+							tone="inverse"
+							size="dense"
+							loading={explorer?.openingEmpty}
+							onclick={openEmpty}
+						>
+							{d.emptyOpen(trashName)}
 						</Button>
 					{/if}
 					<IconButton icon={X} label={t.explore.closeNotice} onclick={() => (notice = undefined)} />
@@ -1169,6 +1302,85 @@
 			var(--bz-usage-trash) 0 var(--bz-space-2),
 			var(--bz-usage-trash-stripe) var(--bz-space-2) var(--bz-space-4)
 		);
+	}
+
+	.space-foot {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--bz-space-8) var(--bz-space-20);
+	}
+
+	/*
+	 * «Vaciar Papelera…» is taller than the legend: it overflows into the panel's padding instead
+	 * of growing the row, so the screen does not jump when the Trash gets something.
+	 */
+	.space-foot > :global(.button) {
+		margin-block: calc(var(--bz-space-10) * -1);
+	}
+
+	.totals {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: var(--bz-space-8) var(--bz-space-16);
+		margin: 0;
+		padding: var(--bz-space-14) var(--bz-space-16);
+		border-radius: var(--bz-radius-10);
+		background: var(--bz-bg-code);
+		font-size: var(--bz-type-size-14);
+	}
+
+	.totals dt {
+		color: var(--bz-text-body);
+	}
+
+	.totals dd {
+		margin: 0;
+	}
+
+	.totals .total {
+		padding-top: var(--bz-space-8);
+		border-top: var(--bz-stroke-1) solid var(--bz-border);
+		font-weight: var(--bz-type-weight-semibold);
+		color: var(--bz-text-primary);
+	}
+
+	.totals .accent {
+		color: var(--bz-accent);
+	}
+
+	.emptying {
+		display: flex;
+		align-items: center;
+		gap: var(--bz-space-12);
+		margin: 0;
+		padding: var(--bz-space-14) var(--bz-space-16);
+		border-radius: var(--bz-radius-10);
+		background: var(--bz-bg-code);
+		font-size: var(--bz-type-size-14);
+		color: var(--bz-text-body);
+	}
+
+	.spinner {
+		display: flex;
+		color: var(--bz-accent);
+	}
+
+	.spinner :global(svg) {
+		animation: spin var(--bz-motion-spin-duration) linear infinite;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.spinner :global(svg) {
+			animation: none;
+		}
+	}
+
+	@keyframes spin {
+		to {
+			transform: rotate(360deg);
+		}
 	}
 
 	.deleting {

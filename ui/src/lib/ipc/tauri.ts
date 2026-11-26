@@ -32,6 +32,11 @@ export function createTauriBackend(): Backend {
 			channel.onmessage = onProgress;
 			return commands.deleteNodes(scanId, nodes, mode, channel);
 		},
-		undoDelete: (scanId, undoId) => commands.undoDelete(scanId, undoId)
+		undoDelete: (scanId, undoId) => commands.undoDelete(scanId, undoId),
+		getTrashInfo: (driveId) => commands.getTrashInfo(driveId),
+		emptyTrash: (driveId, scanId) => commands.emptyTrash(driveId, scanId),
+		openTrash: async (driveId) => {
+			await commands.openTrash(driveId);
+		}
 	};
 }

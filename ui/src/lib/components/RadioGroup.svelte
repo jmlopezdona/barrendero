@@ -2,6 +2,11 @@
   Group of exclusive options (add-base-components, D3): a fieldset with native radios, so the
   arrow keys move the selection; drawn with `appearance: none` and tokens, like Checkbox. An option with `variant: 'danger'` is drawn with `danger`
   (e.g. «Eliminar definitivamente»).
+
+  The legend floats, so that it is laid out as a plain block: the macOS webview (WebKit) counted
+  the height of a fieldset's legend twice on the first layout of a modal dialog and fixed it on
+  the next one, so the dialog shrank 27 px under the first click and the click on «Mover a la
+  Papelera» was lost (add-empty-trash). The options are laid out by an inner box.
 -->
 <script lang="ts" generics="T extends string">
 	type Option = {
@@ -40,51 +45,54 @@
 	}: Props = $props();
 </script>
 
-<fieldset
-	class="group"
-	data-orientation={appearance === 'card' ? 'vertical' : orientation}
-	data-appearance={appearance}
-	{disabled}
->
+<fieldset class="group" data-appearance={appearance} {disabled}>
 	<legend class:visually-hidden={!showLegend}>{legend}</legend>
-	{#each options as option (option.value)}
-		<label
-			class="option"
-			class:disabled={disabled || option.disabled}
-			data-variant={option.variant ?? 'default'}
-		>
-			<input
-				type="radio"
-				{name}
-				value={option.value}
-				bind:group={value}
-				disabled={option.disabled}
-				onchange={() => onchange?.(option.value)}
-			/>
-			<span class="text">
-				<span>{option.label}</span>
-				{#if option.description}<span class="description">{option.description}</span>{/if}
-			</span>
-		</label>
-	{/each}
+	<div class="options" data-orientation={appearance === 'card' ? 'vertical' : orientation}>
+		{#each options as option (option.value)}
+			<label
+				class="option"
+				class:disabled={disabled || option.disabled}
+				data-variant={option.variant ?? 'default'}
+			>
+				<input
+					type="radio"
+					{name}
+					value={option.value}
+					bind:group={value}
+					disabled={option.disabled}
+					onchange={() => onchange?.(option.value)}
+				/>
+				<span class="text">
+					<span>{option.label}</span>
+					{#if option.description}<span class="description">{option.description}</span>{/if}
+				</span>
+			</label>
+		{/each}
+	</div>
 </fieldset>
 
 <style>
 	.group {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--bz-space-8) var(--bz-space-18);
 		margin: 0;
 		padding: 0;
 		border: none;
 		min-width: 0;
 	}
 
-	.group[data-orientation='vertical'] {
+	.options {
+		clear: both;
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--bz-space-8) var(--bz-space-18);
+	}
+
+	.options[data-orientation='vertical'] {
 		flex-direction: column;
 	}
 
 	legend {
+		float: left;
+		width: 100%;
 		padding: 0;
 		margin-bottom: var(--bz-space-8);
 		font-size: var(--bz-type-size-13);

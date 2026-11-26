@@ -21,6 +21,8 @@ import type {
 	DeletedItem,
 	DeleteError,
 	Drive,
+	EmptyTrashError,
+	FailedEntry,
 	Language,
 	NodeId,
 	ScanFinished,
@@ -98,15 +100,39 @@ export interface MockScanSettings {
 	 * the request with `nothingToUndo`.
 	 */
 	undoFail?: string | null;
+	/**
+	 * How the Trash of the drive behaves (add-empty-trash, `&trash=`): `noAccess` (macOS without
+	 * Full Disk Access), `noTrash`, `fail` (emptying rejects with `failed`) or `partial` (2 GB in use
+	 * stay in the Trash).
+	 */
+	trash?: string | null;
+	/**
+	 * The Trash of Macintosh HD and `C:` already holds what `MOCK_TRASH_ALREADY` says
+	 * (`&trashBefore`, as in the boards of add-empty-trash). Without it every Trash starts empty, as
+	 * the boards before 2.5 assume.
+	 */
+	trashBefore?: boolean;
 	clock?: Clock;
 }
+
+/**
+ * What was already in the Trash of each drive before Barrendero opened (add-empty-trash): bytes
+ * and items. As in the canvas: 6,8 GB on Macintosh HD and 4,1 GB on `C:`.
+ */
+export const MOCK_TRASH_ALREADY: Record<string, { bytes: number; items: number }> = {
+	'/': { bytes: 6_800_000_000, items: 3 },
+	'C:\\': { bytes: 4_100_000_000, items: 5 }
+};
+
+/** What stays in the Trash with `&trash=partial`: a file in use by another app. */
+export const MOCK_TRASH_STUCK_BYTES = 2_000_000_000;
 
 /**
  * «Show in Finder», «Copy path» or one deleted item as the mock received it, with the path the
  * backend built (`delete` from add-folder-deletion, so that tests can prove nothing was deleted).
  */
 export interface MockAction {
-	action: 'reveal' | 'copy' | 'delete' | 'undo';
+	action: 'reveal' | 'copy' | 'delete' | 'undo' | 'emptyTrash' | 'openTrash';
 	path: string;
 }
 
@@ -136,7 +162,9 @@ function scanSettingsFromUrl(): MockScanSettings {
 		gone: params.get('gone'),
 		deleteDelayMs: number('deleteDelay'),
 		protect: params.get('protect'),
-		undoFail: params.get('undoFail')
+		undoFail: params.get('undoFail'),
+		trash: params.get('trash'),
+		trashBefore: params.has('trashBefore')
 	};
 }
 
@@ -214,7 +242,15 @@ export function createMockBackend(
 	let lastUndoId = 0;
 	/** Bytes moved to the Trash per drive while the app is open (RF-DEL-9). */
 	const trashed = new Map<string, number>();
-	/** Bytes deleted for good per drive: the free space the system would report grows by them. */
+	/** Items moved to the Trash per drive, for its count of items. */
+	const trashedItems = new Map<string, number>();
+	/** What was already in the Trash of each drive, until it is emptied (add-empty-trash). */
+	const already = new Map(
+		scanSettings.trashBefore
+			? Object.entries(MOCK_TRASH_ALREADY).map(([id, value]) => [id, { ...value }])
+			: []
+	);
+	/** Bytes deleted for good (or emptied from the Trash) per drive: the free space grows by them. */
 	const freed = new Map<string, number>();
 	const clock = scanSettings.clock ?? realClock;
 	const openTree = (scanId: number) => {
@@ -372,6 +408,10 @@ export function createMockBackend(
 				const freedBytes = items.reduce((sum, { outcome }) => sum + freedOf(outcome), 0);
 				const total = (trashed.get(current.driveId) ?? 0) + (mode === 'trash' ? freedBytes : 0);
 				trashed.set(current.driveId, total);
+				if (mode === 'trash') {
+					const moved = items.filter((i) => i.outcome.status === 'deleted').length;
+					trashedItems.set(current.driveId, (trashedItems.get(current.driveId) ?? 0) + moved);
+				}
 				if (mode === 'permanent') {
 					freed.set(current.driveId, (freed.get(current.driveId) ?? 0) + freedBytes);
 				}
@@ -445,6 +485,11 @@ export function createMockBackend(
 				}
 				const left = Math.max(0, (trashed.get(current.driveId) ?? 0) - restoredBytes);
 				trashed.set(current.driveId, left);
+				const back = items.filter((i) => i.outcome.status === 'restored').length;
+				trashedItems.set(
+					current.driveId,
+					Math.max(0, (trashedItems.get(current.driveId) ?? 0) - back)
+				);
 				return {
 					generation: stillOpen ? current.tree.generation : null,
 					restoredBytes,
@@ -454,8 +499,79 @@ export function createMockBackend(
 			} finally {
 				deleting = false;
 			}
+		},
+		async getTrashInfo(driveId) {
+			const drive = trashDrive(driveId);
+			const movedBytes = trashed.get(drive.id) ?? 0;
+			if (scanSettings.trash === 'noTrash') {
+				return { driveId: drive.id, state: { status: 'noTrash' }, movedBytes };
+			}
+			if (scanSettings.trash === 'noAccess') {
+				return { driveId: drive.id, state: { status: 'noAccess' }, movedBytes };
+			}
+			const before = already.get(drive.id) ?? { bytes: 0, items: 0 };
+			return {
+				driveId: drive.id,
+				state: {
+					status: 'available',
+					totalBytes: before.bytes + movedBytes,
+					items: before.items + (trashedItems.get(drive.id) ?? 0)
+				},
+				movedBytes
+			};
+		},
+		async emptyTrash(driveId) {
+			// Like the real backend (D3): it counts as a deletion, touches nothing when refused, and
+			// what was in the Trash can no longer be undone.
+			const drive = trashDrive(driveId);
+			if (deleting) throw { code: 'alreadyDeleting' } satisfies EmptyTrashError;
+			if (scanSettings.trash === 'noTrash') throw { code: 'noTrash' } satisfies EmptyTrashError;
+			if (scanSettings.trash === 'noAccess') throw { code: 'noAccess' } satisfies EmptyTrashError;
+			deleting = true;
+			try {
+				const delay = scanSettings.deleteDelayMs;
+				if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+				if (scanSettings.trash === 'fail') {
+					throw { code: 'failed', detail: 'HRESULT 0x80004005' } satisfies EmptyTrashError;
+				}
+				record('emptyTrash', drive.id);
+				const before = already.get(drive.id) ?? { bytes: 0, items: 0 };
+				const total = before.bytes + (trashed.get(drive.id) ?? 0);
+				const stuck =
+					scanSettings.trash === 'partial' ? Math.min(MOCK_TRASH_STUCK_BYTES, total) : 0;
+				const errors: FailedEntry[] =
+					stuck > 0 ? [{ path: stuckPath(drive), reason: { code: 'inUse' } }] : [];
+				already.set(drive.id, { bytes: stuck, items: stuck > 0 ? 1 : 0 });
+				trashed.set(drive.id, 0);
+				trashedItems.set(drive.id, 0);
+				freed.set(drive.id, (freed.get(drive.id) ?? 0) + total - stuck);
+				if (open?.driveId === drive.id) undoable = null;
+				return {
+					freedBytes: total - stuck,
+					remainingBytes: stuck,
+					errorCount: errors.length,
+					errors,
+					trashedBytes: 0,
+					// The simulated trees have no Trash folder: nothing in them changes.
+					generation: null
+				};
+			} finally {
+				deleting = false;
+			}
+		},
+		async openTrash(driveId) {
+			const drive = trashDrive(driveId);
+			if (scanSettings.trash === 'noTrash') throw { code: 'noTrash' } satisfies EmptyTrashError;
+			record('openTrash', drive.id);
 		}
 	};
+
+	/** The listed drive `driveId`, or the `notADrive` code. */
+	function trashDrive(driveId: string): Drive {
+		const drive = drives.find((d) => d.id === driveId);
+		if (!drive) throw { code: 'notADrive' } satisfies EmptyTrashError;
+		return drive;
+	}
 
 	/** Records an action for the end-to-end tests. */
 	function record(action: MockAction['action'], path: string): void {
@@ -477,6 +593,13 @@ export function createMockBackend(
 		record(action, path);
 		return path;
 	}
+}
+
+/** The file in use that stays in the Trash with `&trash=partial`. */
+function stuckPath(drive: Drive): string {
+	return drive.id.endsWith('\\')
+		? `${drive.id}$Recycle.Bin\\grabacion.mp4`
+		: `${drive.isBoot ? MOCK_APP_INFO.homeDir : drive.id}/.Trash/Grabación.mov`;
 }
 
 /** Bytes an outcome freed or moved to the Trash. */

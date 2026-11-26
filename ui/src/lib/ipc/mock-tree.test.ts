@@ -808,3 +808,135 @@ describe('undoDelete of the simulated backend (add-undo-delete, D7)', () => {
 		await expect(backend.undoDelete(id, 1)).rejects.toEqual({ code: 'scanNotOpen' });
 	});
 });
+
+describe('the Trash of a drive in the simulated backend (add-empty-trash, D7)', () => {
+	async function libraryScan(settings: { deleteDelayMs?: number; trash?: string } = {}) {
+		const { clock, flush } = instantClock();
+		const backend = createMockBackend('macos', {
+			scenario: 'instant',
+			clock,
+			trashBefore: true,
+			...settings
+		});
+		const id = await backend.startScan('/', () => {});
+		flush();
+		const node = async (...names: string[]) => {
+			let current = (await backend.getTreeSummary(id)).root;
+			for (const name of names) {
+				const list = await backend.getChildren(id, current, 200);
+				current = list.items.find((item) => item.name === name)!.id;
+			}
+			return current;
+		};
+		return { backend, id, node };
+	}
+
+	it('starts every Trash empty without &trashBefore', async () => {
+		const { clock, flush } = instantClock();
+		const backend = createMockBackend('macos', { scenario: 'instant', clock });
+		await backend.startScan('/', () => {});
+		flush();
+		expect((await backend.getTrashInfo('/')).state).toEqual({
+			status: 'available',
+			totalBytes: 0,
+			items: 0
+		});
+	});
+
+	it('adds what Barrendero moved to what was already there', async () => {
+		const { backend, id, node } = await libraryScan();
+		expect(await backend.getTrashInfo('/')).toEqual({
+			driveId: '/',
+			state: { status: 'available', totalBytes: 6.8e9, items: 3 },
+			movedBytes: 0
+		});
+		await backend.deleteNodes(
+			id,
+			[await node(...LIBRARY, 'Caches'), await node(...LIBRARY, 'Developer')],
+			'trash',
+			() => {}
+		);
+		const info = await backend.getTrashInfo('/');
+		expect(info.movedBytes).toBe(108.1e9);
+		expect(info.state).toEqual({ status: 'available', totalBytes: 6.8e9 + 108.1e9, items: 5 });
+		expect((await backend.getTrashInfo('/Volumes/Samsung T7')).state).toEqual({
+			status: 'available',
+			totalBytes: 0,
+			items: 0
+		});
+	});
+
+	it('empties it, frees the space and the deletion can no longer be undone', async () => {
+		const { backend, id, node } = await libraryScan();
+		const freeBefore = (await backend.listDrives())[0].space!.availableBytes;
+		const report = await backend.deleteNodes(
+			id,
+			[await node(...LIBRARY, 'Caches')],
+			'trash',
+			() => {}
+		);
+		const emptied = await backend.emptyTrash('/', id);
+		expect(emptied).toEqual({
+			freedBytes: 6.8e9 + 29.4e9,
+			remainingBytes: 0,
+			errorCount: 0,
+			errors: [],
+			trashedBytes: 0,
+			generation: null
+		});
+		expect((await backend.getTrashInfo('/')).state).toEqual({
+			status: 'available',
+			totalBytes: 0,
+			items: 0
+		});
+		expect((await backend.getTreeSummary(id)).trashedBytes).toBe(0);
+		expect((await backend.listDrives())[0].space!.availableBytes).toBe(freeBefore + 36.2e9);
+		await expect(backend.undoDelete(id, report.undoId!)).rejects.toEqual({ code: 'nothingToUndo' });
+	});
+
+	it('says each state and code of &trash=', async () => {
+		let { backend } = await libraryScan({ trash: 'noAccess' });
+		expect((await backend.getTrashInfo('/')).state).toEqual({ status: 'noAccess' });
+		await expect(backend.emptyTrash('/', null)).rejects.toEqual({ code: 'noAccess' });
+		await expect(backend.openTrash('/')).resolves.toBeUndefined();
+
+		({ backend } = await libraryScan({ trash: 'noTrash' }));
+		expect((await backend.getTrashInfo('/')).state).toEqual({ status: 'noTrash' });
+		await expect(backend.emptyTrash('/', null)).rejects.toEqual({ code: 'noTrash' });
+
+		({ backend } = await libraryScan({ trash: 'fail' }));
+		await expect(backend.emptyTrash('/', null)).rejects.toMatchObject({ code: 'failed' });
+		expect((await backend.getTrashInfo('/')).state).toMatchObject({ totalBytes: 6.8e9 });
+
+		({ backend } = await libraryScan({ trash: 'partial' }));
+		const partial = await backend.emptyTrash('/', null);
+		expect(partial).toMatchObject({
+			freedBytes: 4.8e9,
+			remainingBytes: 2e9,
+			errorCount: 1,
+			errors: [{ path: '/Users/jomalopez/.Trash/Grabación.mov', reason: { code: 'inUse' } }]
+		});
+		expect((await backend.getTrashInfo('/')).state).toEqual({
+			status: 'available',
+			totalBytes: 2e9,
+			items: 1
+		});
+
+		await expect(backend.getTrashInfo('/Volumes/Nope')).rejects.toEqual({ code: 'notADrive' });
+		await expect(backend.emptyTrash('/Volumes/Nope', null)).rejects.toEqual({
+			code: 'notADrive'
+		});
+	});
+
+	it('never empties while deleting', async () => {
+		const { backend, id, node } = await libraryScan({ deleteDelayMs: 1 });
+		const deleting = backend.deleteNodes(id, [await node(...LIBRARY, 'Caches')], 'trash', () => {});
+		await expect(backend.emptyTrash('/', id)).rejects.toEqual({ code: 'alreadyDeleting' });
+		await deleting;
+		const emptying = backend.emptyTrash('/', id);
+		await expect(
+			backend.deleteNodes(id, [await node(...LIBRARY, 'Developer')], 'trash', () => {})
+		).rejects.toEqual({ code: 'alreadyDeleting' });
+		await emptying;
+	});
+});

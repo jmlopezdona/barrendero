@@ -466,6 +466,23 @@ test.describe('visual references', () => {
 		await expect(page.getByRole('dialog')).toBeVisible();
 		await expect(page).toHaveScreenshot('dialog-empty-trash.png', { animations: 'disabled' });
 	});
+
+	test('empty Trash without access: accent icon, nothing deleted (add-empty-trash)', async ({
+		page
+	}) => {
+		await page.getByRole('button', { name: 'Vaciar sin acceso' }).click();
+		const dialog = page.getByRole('dialog');
+		await expect(dialog).toHaveAccessibleName('Vacía la Papelera desde Finder');
+		await expect(dialog.getByRole('button', { name: 'Cancelar' })).toBeFocused();
+		const icon = dialog.locator('[data-tone="accent"]');
+		await expect(icon).toHaveCSS('background-color', 'rgb(58, 51, 38)');
+		await expect(icon).toHaveCSS('color', 'rgb(245, 181, 68)');
+		await expect(page).toHaveScreenshot('dialog-empty-trash-no-access.png', {
+			animations: 'disabled'
+		});
+		await dialog.getByRole('button', { name: 'Abrir la Papelera' }).click();
+		await expect(lastAction(page)).toHaveText('Abrir la Papelera');
+	});
 });
 
 test.describe('DriveCard (add-drive-listing)', () => {

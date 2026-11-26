@@ -12,6 +12,8 @@ import type {
 	DriveKind,
 	DriveMedia,
 	DriveSpace,
+	EmptyTrashError,
+	EmptyTrashReport_Serialize as EmptyTrashReport,
 	FailedEntry,
 	FolderChildren,
 	Kind,
@@ -29,6 +31,8 @@ import type {
 	ScanProgress,
 	ScanStarted,
 	StartScanError,
+	TrashInfo,
+	TrashState,
 	TreeError,
 	TreeSummary,
 	UndoError,
@@ -41,7 +45,8 @@ import type {
 } from './bindings.ts';
 
 /**
- * `AppInfo`, `DeleteReport`, `Drive`, `UndoReport`, `View` and `ViewNode` are the shapes Rust serializes
+ * `AppInfo`, `DeleteReport`, `Drive`, `EmptyTrashReport`, `UndoReport`, `View` and `ViewNode` are the
+ * shapes Rust serializes
  * (`*_Serialize` in the generated bindings).
  */
 export type {
@@ -59,6 +64,8 @@ export type {
 	DriveKind,
 	DriveMedia,
 	DriveSpace,
+	EmptyTrashError,
+	EmptyTrashReport,
 	FailedEntry,
 	FolderChildren,
 	Kind,
@@ -75,6 +82,8 @@ export type {
 	ScanProgress,
 	ScanStarted,
 	StartScanError,
+	TrashInfo,
+	TrashState,
 	TreeError,
 	TreeSummary,
 	UndoError,
@@ -155,6 +164,20 @@ export interface Backend {
 	 * with the new `generation`. Rejects with an `UndoError` code, touching nothing.
 	 */
 	undoDelete(scanId: number, undoId: number): Promise<UndoReport>;
+	/**
+	 * How the Trash of a drive is (add-empty-trash): its total size and items, or that it cannot be
+	 * read (macOS without Full Disk Access) or does not exist, with what Barrendero moved to it.
+	 * Rejects with an `EmptyTrashError` code (`notADrive`).
+	 */
+	getTrashInfo(driveId: string): Promise<TrashInfo>;
+	/**
+	 * Empties the Trash of a drive for good, after the confirmation (add-empty-trash). If scan
+	 * `scanId` is open and holds the Trash folder, the tree is updated without scanning the rest
+	 * (`generation`). Rejects with an `EmptyTrashError` code, touching nothing.
+	 */
+	emptyTrash(driveId: string, scanId: number | null): Promise<EmptyTrashReport>;
+	/** Opens the Trash of a drive in Finder or File Explorer, to empty it there. */
+	openTrash(driveId: string): Promise<void>;
 }
 
 export type BackendKind = 'tauri' | 'mock';

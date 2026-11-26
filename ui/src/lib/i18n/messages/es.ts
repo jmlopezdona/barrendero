@@ -16,7 +16,8 @@ export const es = {
 	/** Names the OS gives to its own things, per OS. */
 	os: {
 		trash: { macos: 'Papelera', windows: 'Papelera de reciclaje' },
-		showInFileManager: { macos: 'Mostrar en Finder', windows: 'Mostrar en el Explorador' }
+		showInFileManager: { macos: 'Mostrar en Finder', windows: 'Mostrar en el Explorador' },
+		fileManager: { macos: 'Finder', windows: 'el Explorador' }
 	},
 	drives: {
 		subtitle: 'Elige una unidad para ver qué carpetas ocupan el espacio',
@@ -325,6 +326,42 @@ export const es = {
 			inTrash: (trash: string) => `En ${trash}`,
 			freeAfterTrash: (free: string, trash: string) =>
 				`→ hasta ${free} libres al borrar lo marcado y vaciar la ${trash}`,
+			/** Emptying the Trash of the drive (add-empty-trash). */
+			emptyOpen: (trash: string) => `Vaciar ${trash}…`,
+			emptyTitle: (trash: string, drive: string) => `¿Vaciar la ${trash} de ${drive}?`,
+			emptyText:
+				'Se eliminará todo lo que contiene, no solo lo que has movido con Barrendero. No se puede deshacer.',
+			emptyMoved: 'Movido ahora con Barrendero',
+			emptyAlready: (trash: string) => `Ya estaba en la ${trash}`,
+			emptyTotal: 'Se liberarán',
+			emptyConfirm: (trash: string) => `Vaciar ${trash}`,
+			emptying: (trash: string, size: string) => `Vaciando la ${trash}… · ${size}`,
+			emptied: (trash: string, size: string) => `${trash} vaciada: ${size} liberados`,
+			emptiedDetail: (free: string) => `Ahora tienes ${free} libres.`,
+			emptyPartialTitle: (trash: string, size: string) =>
+				`${trash} vaciada en parte: ${size} liberados`,
+			emptyPartialLeft: (size: string, trash: string) => `Quedan ${size} en la ${trash}.`,
+			emptyPartialItem: (name: string, reason: string) => `${name}: ${reason}.`,
+			emptyPartialMore: (count: string) => `Y ${count} más.`,
+			/** macOS without Full Disk Access: the Trash is opened in Finder to empty it there. */
+			noAccessTitle: (trash: string, fileManager: string) =>
+				`Vacía la ${trash} desde ${fileManager}`,
+			noAccessText: (trash: string, fileManager: string) =>
+				`Sin «Acceso total al disco», Barrendero no puede ver ni vaciar la ${trash} de este disco. Ábrela en ${fileManager} y vacíala allí.`,
+			openTrash: (trash: string) => `Abrir la ${trash}`,
+			emptyRejectedTitle: (trash: string) => `No se ha vaciado la ${trash}`,
+			/** Why the backend refused to empty the Trash (`EmptyTrashError`). */
+			emptyRejected: {
+				notADrive: () => 'La unidad ya no está conectada. No se ha tocado nada.',
+				noTrash: (trash: string) => `Esta unidad no tiene ${trash}. No se ha tocado nada.`,
+				noAccess: (trash: string) =>
+					`Barrendero no puede leer la ${trash} de este disco. No se ha tocado nada.`,
+				notATrash: (trash: string) =>
+					`La ${trash} de esta unidad no es una carpeta normal y Barrendero no se arriesga a vaciarla. No se ha tocado nada.`,
+				alreadyDeleting: () =>
+					'Ya hay un borrado en curso. Espera a que termine y vuelve a intentarlo.',
+				failed: (trash: string) => `El sistema no ha vaciado la ${trash}. No se ha tocado nada.`
+			},
 			usageSummary: (
 				used: string,
 				trash: string,

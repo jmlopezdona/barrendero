@@ -3,18 +3,21 @@
 //! was), and applied to the tree at the end if the scan is still open. Also the bytes moved to
 //! the Trash per drive while the app is open (RF-DEL-9), and undoing the last deletion to the
 //! Trash of the open scan (RF-DEL-6, add-undo-delete D4, D5), which counts as a deletion: it never
-//! runs at the same time as one. No deleting logic lives here: that is `barrendero_core::delete`.
+//! runs at the same time as one. Also the Trash of a drive: how it is and emptying it (RF-DEL-10,
+//! add-empty-trash D2, D3), which counts as a deletion too. No deleting logic lives here: that is
+//! `barrendero_core::delete`.
 
 use std::collections::HashMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use barrendero_core::delete::{
-    self, Context, DeleteMode, DeletedItem, PlanError, TrashBin, UndoOutcome, UndoRecord,
-    UndoneItem,
+    self, Context, DeleteMode, DeletedItem, DriveTrashes, EmptyError, FailedEntry, PlanError,
+    TrashBin, TrashState, UndoOutcome, UndoRecord, UndoneItem,
 };
+use barrendero_core::drives::Drive;
 use barrendero_core::protected::Protection;
-use barrendero_core::scanner::OsDirSource;
-use barrendero_core::tree::NodeId;
+use barrendero_core::scanner::{self, NoProgress, OsDirSource};
+use barrendero_core::tree::{NodeId, TreeBuilder};
 use serde::{Deserialize, Serialize};
 
 use crate::scan::{ScanState, TreeError};
@@ -122,6 +125,69 @@ pub struct UndoReport {
     pub trashed_bytes: u64,
     /// One per item of the deletion, in its order.
     pub items: Vec<UndoneItem>,
+}
+
+/// How the Trash of a drive is (RF-DEL-10, add-empty-trash D2).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct TrashInfo {
+    pub drive_id: String,
+    pub state: TrashState,
+    /// Bytes Barrendero moved to this Trash while the app is open; never more than its total when
+    /// that is known (what the user emptied elsewhere is no longer counted).
+    #[specta(type = specta_typescript::Number)]
+    pub moved_bytes: u64,
+}
+
+/// Why the Trash of a drive was not emptied (or could not be read). Nothing was touched. A code,
+/// not a text.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(tag = "code", rename_all = "camelCase")]
+pub enum EmptyTrashError {
+    /// The id is not a drive of the system's list.
+    NotADrive,
+    /// The drive has no Trash, or it is turned off.
+    NoTrash,
+    /// The system does not let Barrendero read it (macOS without Full Disk Access).
+    NoAccess,
+    /// Its location is not a real Trash of that drive (a link, another volume, another user's).
+    NotATrash,
+    /// A deletion, an undo or another emptying is running.
+    AlreadyDeleting,
+    /// The system refused, or it stopped unexpectedly, with what the system said.
+    Failed { detail: String },
+}
+
+impl From<EmptyError> for EmptyTrashError {
+    fn from(error: EmptyError) -> Self {
+        match error {
+            EmptyError::NoTrash => Self::NoTrash,
+            EmptyError::NoAccess => Self::NoAccess,
+            EmptyError::NotATrash => Self::NotATrash,
+            EmptyError::Failed(detail) => Self::Failed { detail },
+        }
+    }
+}
+
+/// What emptying the Trash of a drive did.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct EmptyTrashReport {
+    #[specta(type = specta_typescript::Number)]
+    pub freed_bytes: u64,
+    /// Still in the Trash (in use, no permission).
+    #[specta(type = specta_typescript::Number)]
+    pub remaining_bytes: u64,
+    pub error_count: u32,
+    /// The first 20 errors, with their path and code (on Windows, without a path of their own).
+    pub errors: Vec<FailedEntry>,
+    /// Bytes moved by Barrendero that are still in that Trash (RF-DEL-9).
+    #[specta(type = specta_typescript::Number)]
+    pub trashed_bytes: u64,
+    /// Version of the tree after updating the Trash folder in it; `null` if the scan is not open
+    /// or does not contain that folder.
+    #[specta(type = Option<specta_typescript::Number>)]
+    pub generation: Option<u64>,
 }
 
 /// The record to undo the last deletion to the Trash of a scan, valid while its tree stays at
@@ -329,6 +395,127 @@ pub fn undo(
         trashed_bytes,
         items,
     })
+}
+
+/// The drive `drive_id` of `drives`.
+fn find_drive<'a>(drives: &'a [Drive], drive_id: &str) -> Result<&'a Drive, EmptyTrashError> {
+    drives
+        .iter()
+        .find(|d| d.id == drive_id)
+        .ok_or(EmptyTrashError::NotADrive)
+}
+
+/// How the Trash of drive `drive_id` is, with what Barrendero moved to it (D2). If its total is
+/// known and smaller than what was moved, the user emptied it elsewhere: the count goes down.
+///
+/// # Errors
+///
+/// [`EmptyTrashError::NotADrive`] if it is not in `drives`.
+pub fn trash_info(
+    deletions: &Mutex<DeleteState>,
+    drives: &[Drive],
+    drive_id: &str,
+    trashes: &dyn DriveTrashes,
+) -> Result<TrashInfo, EmptyTrashError> {
+    let drive = find_drive(drives, drive_id)?;
+    let state = trashes.state(drive);
+    let moved_bytes = {
+        let mut deletions = lock(deletions);
+        let moved = deletions.trashed.entry(drive.id.clone()).or_default();
+        if let TrashState::Available { total_bytes, .. } = state {
+            *moved = (*moved).min(total_bytes);
+        }
+        *moved
+    };
+    Ok(TrashInfo {
+        drive_id: drive.id.clone(),
+        state,
+        moved_bytes,
+    })
+}
+
+/// Empties the Trash of drive `drive_id` (D3): it counts as a deletion, so never at the same time
+/// as one or an undo. Then what Barrendero moved there is only what is left, the undo of a
+/// deletion from that drive is gone, and if scan `scan_id` is open and holds the Trash folder,
+/// only that folder is read again and grafted into the tree, without scanning anything else.
+///
+/// # Errors
+///
+/// [`EmptyTrashError`] if refused; nothing is touched then.
+pub fn empty_trash(
+    scans: &Mutex<ScanState>,
+    deletions: &Mutex<DeleteState>,
+    drives: &[Drive],
+    drive_id: &str,
+    scan_id: Option<u32>,
+    trashes: &dyn DriveTrashes,
+) -> Result<EmptyTrashReport, EmptyTrashError> {
+    let drive = find_drive(drives, drive_id)?;
+    {
+        let mut state = lock(deletions);
+        if state.running {
+            return Err(EmptyTrashError::AlreadyDeleting);
+        }
+        state.running = true;
+    }
+    let _running = Running(deletions);
+
+    let outcome = trashes.empty(drive)?;
+
+    // What was in the Trash can no longer be put back (D3).
+    if let Some(open) = crate::scan::lock(scans).last_open_mut()
+        && open.drive_id == drive.id
+    {
+        open.undo = None;
+    }
+    let trashed_bytes = {
+        let mut state = lock(deletions);
+        let moved = state.trashed.entry(drive.id.clone()).or_default();
+        *moved = (*moved).min(outcome.remaining_bytes);
+        *moved
+    };
+    let generation = scan_id.and_then(|id| refresh_trash_folder(scans, id, drive, trashes));
+    Ok(EmptyTrashReport {
+        freed_bytes: outcome.freed_bytes,
+        remaining_bytes: outcome.remaining_bytes,
+        error_count: outcome.error_count,
+        errors: outcome.errors,
+        trashed_bytes,
+        generation,
+    })
+}
+
+/// Reads the Trash folder again and grafts it into the tree of scan `scan_id`, if that scan is
+/// open, is of `drive` and holds the folder. The new version of the tree, or `None`.
+fn refresh_trash_folder(
+    scans: &Mutex<ScanState>,
+    scan_id: u32,
+    drive: &Drive,
+    trashes: &dyn DriveTrashes,
+) -> Option<u64> {
+    let folder = trashes.tree_folder(drive)?;
+    let options = {
+        let mut scans = crate::scan::lock(scans);
+        let open = scans.open_mut(scan_id).ok()?;
+        if open.drive_id != drive.id {
+            return None;
+        }
+        open.tree.find_path(&folder)?;
+        open.options
+    };
+    // Only this folder, without the scan's lock; gone or unreadable, it is empty.
+    let fresh = scanner::scan(
+        &folder,
+        &options,
+        &NoProgress,
+        &std::sync::atomic::AtomicBool::new(false),
+    )
+    .unwrap_or_else(|_| TreeBuilder::new(&folder).finish(true));
+    let mut scans = crate::scan::lock(scans);
+    let open = scans.open_mut(scan_id).ok()?;
+    let node = open.tree.find_path(&folder)?;
+    open.tree.replace_contents(node, &fresh);
+    Some(open.tree.generation())
 }
 
 #[cfg(test)]
@@ -768,6 +955,276 @@ mod tests {
         assert_eq!(
             serde_json::to_string(&DeleteError::AlreadyDeleting).unwrap(),
             r#"{"code":"alreadyDeleting"}"#
+        );
+    }
+
+    // The Trash of a drive (add-empty-trash). Its folder is `analizada/.Trashes/501`, inside the
+    // scanned folder, like `~/.Trash` in a scan of the boot drive.
+
+    /// The Trash of drive `/Volumes/T7`, a folder that is measured and emptied with the core's
+    /// real code. With `gate`, tells `entered` and waits for a message before emptying.
+    struct FakeTrashes {
+        folder: PathBuf,
+        anchor: PathBuf,
+        gate: Option<Gate>,
+    }
+
+    impl DriveTrashes for FakeTrashes {
+        fn state(&self, _drive: &Drive) -> TrashState {
+            delete::measure_folder(&OsDirSource::new(), &self.folder, &self.anchor, None)
+        }
+
+        fn empty(&self, _drive: &Drive) -> Result<delete::EmptyOutcome, EmptyError> {
+            if let Some((entered, go)) = &self.gate {
+                entered.lock().unwrap().send(()).unwrap();
+                go.lock().unwrap().recv().unwrap();
+            }
+            delete::empty_folder(&OsDirSource::new(), &self.folder, &self.anchor, None)
+        }
+
+        fn tree_folder(&self, _drive: &Drive) -> Option<PathBuf> {
+            Some(self.folder.clone())
+        }
+    }
+
+    fn drives() -> Vec<Drive> {
+        vec![Drive {
+            id: "/Volumes/T7".to_owned(),
+            label: Some("T7".to_owned()),
+            mount_point: "/Volumes/T7".to_owned(),
+            kind: barrendero_core::drives::DriveKind::External,
+            media: barrendero_core::drives::DriveMedia::Ssd,
+            file_system: "apfs".to_owned(),
+            is_boot: false,
+            space: None,
+        }]
+    }
+
+    /// A scan of `/Volumes/T7` whose Trash already held `old.bin` (8 KB), and Barrendero's
+    /// deletions to the Trash going to that same folder.
+    fn with_drive_trash() -> (Fixture, u32, FakeTrashes) {
+        let (mut f, _) = fixture("/Volumes/T7");
+        let folder = f.root.join(".Trashes").join("501");
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join("old.bin"), vec![3u8; 8192]).unwrap();
+        f.trash.bin = folder.clone();
+        let id = rescan(&f, "/Volumes/T7");
+        let trashes = FakeTrashes {
+            folder,
+            anchor: f.root.clone(),
+            gate: None,
+        };
+        (f, id, trashes)
+    }
+
+    fn total(info: &TrashInfo) -> u64 {
+        match info.state {
+            TrashState::Available { total_bytes, .. } => total_bytes,
+            other => panic!("{other:?}"),
+        }
+    }
+
+    fn info(f: &Fixture, trashes: &FakeTrashes) -> TrashInfo {
+        trash_info(&f.deletions, &drives(), "/Volumes/T7", trashes).unwrap()
+    }
+
+    fn empty_it(
+        f: &Fixture,
+        id: Option<u32>,
+        trashes: &FakeTrashes,
+    ) -> Result<EmptyTrashReport, EmptyTrashError> {
+        empty_trash(
+            &f.scans,
+            &f.deletions,
+            &drives(),
+            "/Volumes/T7",
+            id,
+            trashes,
+        )
+    }
+
+    #[test]
+    fn the_trash_of_a_drive_counts_what_was_there_and_what_was_moved() {
+        let (f, id, trashes) = with_drive_trash();
+        let old = total(&info(&f, &trashes));
+        assert!(old >= 8192);
+        assert_eq!(info(&f, &trashes).moved_bytes, 0);
+        let report = run(&f, id, &[node(&f, id, "a")], DeleteMode::Trash);
+        let after = info(&f, &trashes);
+        assert_eq!(after.drive_id, "/Volumes/T7");
+        assert_eq!(after.moved_bytes, report.freed_bytes);
+        assert!(total(&after) >= old + report.freed_bytes);
+        let TrashState::Available { items, .. } = after.state else {
+            panic!()
+        };
+        assert_eq!(items, 2);
+    }
+
+    #[test]
+    fn what_the_user_emptied_elsewhere_is_no_longer_counted() {
+        let (f, id, trashes) = with_drive_trash();
+        run(&f, id, &[node(&f, id, "a")], DeleteMode::Trash);
+        for entry in fs::read_dir(&trashes.folder).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                fs::remove_dir_all(path).unwrap();
+            } else {
+                fs::remove_file(path).unwrap();
+            }
+        }
+        let after = info(&f, &trashes);
+        assert_eq!((total(&after), after.moved_bytes), (0, 0));
+        assert_eq!(summary(&f, id).trashed_bytes, 0);
+    }
+
+    #[test]
+    fn emptying_frees_everything_and_updates_the_tree_without_scanning_the_rest() {
+        let (f, id, trashes) = with_drive_trash();
+        let report = run(&f, id, &[node(&f, id, "a")], DeleteMode::Trash);
+        let before = summary(&f, id);
+        let in_trash = total(&info(&f, &trashes));
+        let (bin_node, bin_bytes) = {
+            let scans = scan::lock(&f.scans);
+            let tree = &scans.open(id).unwrap().tree;
+            let n = tree.find_path(&trashes.folder).unwrap();
+            (n, tree.total_bytes(n))
+        };
+        assert!(bin_bytes >= 8192, "the scan saw what was already there");
+
+        let emptied = empty_it(&f, Some(id), &trashes).unwrap();
+
+        assert_eq!(emptied.freed_bytes, in_trash);
+        assert_eq!((emptied.remaining_bytes, emptied.error_count), (0, 0));
+        assert_eq!(emptied.trashed_bytes, 0);
+        assert_eq!(emptied.generation, Some(before.generation + 1));
+        let after = summary(&f, id);
+        assert_eq!(after.trashed_bytes, 0);
+        assert_eq!(after.bytes, before.bytes - bin_bytes);
+        {
+            let scans = scan::lock(&f.scans);
+            let tree = &scans.open(id).unwrap().tree;
+            assert_eq!(tree.total_bytes(bin_node), 0);
+            assert!(
+                tree.find_path(&f.root.join("b")).is_some(),
+                "the rest is as it was"
+            );
+        }
+        assert!(trashes.folder.is_dir(), "the Trash itself stays");
+        assert_eq!(total(&info(&f, &trashes)), 0);
+        // What was in the Trash cannot be put back.
+        assert_eq!(
+            undo_it(&f, id, report.undo_id.unwrap()),
+            Err(UndoError::NothingToUndo)
+        );
+    }
+
+    #[test]
+    fn emptying_without_the_scan_leaves_the_tree_alone() {
+        let (f, id, trashes) = with_drive_trash();
+        let before = summary(&f, id);
+        let emptied = empty_it(&f, None, &trashes).unwrap();
+        assert!(emptied.freed_bytes >= 8192);
+        assert_eq!(emptied.generation, None);
+        assert_eq!(summary(&f, id).generation, before.generation);
+    }
+
+    #[test]
+    fn a_drive_that_is_not_listed_is_refused() {
+        let (f, id, trashes) = with_drive_trash();
+        assert_eq!(
+            trash_info(&f.deletions, &drives(), "/Volumes/Nope", &trashes),
+            Err(EmptyTrashError::NotADrive)
+        );
+        assert_eq!(
+            empty_trash(
+                &f.scans,
+                &f.deletions,
+                &drives(),
+                "/Volumes/Nope",
+                Some(id),
+                &trashes
+            ),
+            Err(EmptyTrashError::NotADrive)
+        );
+        assert!(trashes.folder.join("old.bin").exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_trash_that_points_to_a_protected_folder_is_refused() {
+        let (f, id, _) = with_drive_trash();
+        // `.Trashes/502` is a link to `a`, standing in for `/System`.
+        let link = f.root.join(".Trashes").join("502");
+        std::os::unix::fs::symlink(f.root.join("a"), &link).unwrap();
+        let trashes = FakeTrashes {
+            folder: link,
+            anchor: f.root.clone(),
+            gate: None,
+        };
+        assert_eq!(
+            empty_it(&f, Some(id), &trashes),
+            Err(EmptyTrashError::NotATrash)
+        );
+        assert!(f.root.join("a").join("x.bin").exists());
+    }
+
+    #[test]
+    fn emptying_and_deleting_never_overlap() {
+        let (f, id, mut trashes) = with_drive_trash();
+        let (entered_tx, entered) = channel();
+        let (go, go_rx) = channel();
+        trashes.gate = Some((Mutex::new(entered_tx), Mutex::new(go_rx)));
+        let b = node(&f, id, "b");
+        std::thread::scope(|scope| {
+            let emptying = scope.spawn(|| empty_it(&f, Some(id), &trashes));
+            entered.recv().unwrap();
+            let deleting = delete(
+                &f.scans,
+                &f.deletions,
+                id,
+                &[b],
+                DeleteMode::Trash,
+                &f.trash,
+                &|_| {},
+            );
+            assert_eq!(deleting, Err(DeleteError::AlreadyDeleting));
+            assert_eq!(undo_it(&f, id, 1), Err(UndoError::AlreadyDeleting));
+            go.send(()).unwrap();
+            assert!(emptying.join().unwrap().is_ok());
+        });
+        lock(&f.deletions).running = true;
+        assert_eq!(
+            empty_it(&f, Some(id), &trashes),
+            Err(EmptyTrashError::AlreadyDeleting)
+        );
+    }
+
+    #[test]
+    fn trash_codes_and_info_cross_as_json() {
+        assert_eq!(
+            serde_json::to_string(&EmptyTrashError::NotATrash).unwrap(),
+            r#"{"code":"notATrash"}"#
+        );
+        let info = TrashInfo {
+            drive_id: "/".to_owned(),
+            state: TrashState::Available {
+                total_bytes: 5,
+                items: 2,
+            },
+            moved_bytes: 3,
+        };
+        assert_eq!(
+            serde_json::to_string(&info).unwrap(),
+            r#"{"driveId":"/","state":{"status":"available","totalBytes":5,"items":2},"movedBytes":3}"#
+        );
+        let no_access = TrashInfo {
+            state: TrashState::NoAccess,
+            ..info
+        };
+        assert!(
+            serde_json::to_string(&no_access)
+                .unwrap()
+                .contains(r#"{"status":"noAccess"}"#)
         );
     }
 }

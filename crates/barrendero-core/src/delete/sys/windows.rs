@@ -38,7 +38,9 @@ use windows::Win32::UI::Shell::{
     COPYENGINE_E_USER_CANCELLED, FOF_ALLOWUNDO, FOF_NOCONFIRMATION, FOF_NOERRORUI, FOF_SILENT,
     FOFX_EARLYFAILURE, FOFX_RECYCLEONDELETE, FileOperation, IFileOperation,
     IFileOperationProgressSink, IFileOperationProgressSink_Impl, IShellItem,
-    SHCreateItemFromParsingName, SIGDN_FILESYSPATH, TSF_DELETE_RECYCLE_IF_POSSIBLE,
+    SHCreateItemFromParsingName, SHERB_NOCONFIRMATION, SHERB_NOPROGRESSUI, SHERB_NOSOUND,
+    SHEmptyRecycleBinW, SHQUERYRBINFO, SHQueryRecycleBinW, SIGDN_FILESYSPATH,
+    TSF_DELETE_RECYCLE_IF_POSSIBLE,
 };
 use windows_core::{ComObject, HRESULT, PCWSTR, Ref, implement};
 
@@ -388,4 +390,42 @@ impl IFileOperationProgressSink_Impl for Sink_Impl {
     fn ResumeTimer(&self) -> windows_core::Result<()> {
         Ok(())
     }
+}
+
+/// Size and number of items of the Recycle Bin of the drive whose root is `root`, or `None` if
+/// the drive has none (a `subst` drive, a removable one, or the Recycle Bin turned off).
+/// `i64Size` is the logical size, not the size on disk (add-empty-trash, risks).
+pub fn query_recycle_bin(root: &Path) -> Option<(u64, u64)> {
+    let root = wide(root);
+    let mut info = SHQUERYRBINFO {
+        cbSize: u32::try_from(size_of::<SHQUERYRBINFO>()).ok()?,
+        ..SHQUERYRBINFO::default()
+    };
+    // SAFETY: `root` is a NUL-terminated UTF-16 string that outlives the call, and `info` is a
+    // writable SHQUERYRBINFO whose `cbSize` is set, as the function requires.
+    unsafe { SHQueryRecycleBinW(PCWSTR(root.as_ptr()), &raw mut info) }.ok()?;
+    Some((
+        u64::try_from(info.i64Size).unwrap_or(0),
+        u64::try_from(info.i64NumItems).unwrap_or(0),
+    ))
+}
+
+/// Empties the Recycle Bin of the drive whose root is `root`, without the system's own
+/// confirmation, progress or sound: Barrendero has already asked (add-empty-trash, D3).
+///
+/// # Errors
+///
+/// The `HRESULT` of the shell, as text.
+pub fn empty_recycle_bin(root: &Path) -> Result<(), String> {
+    let root = wide(root);
+    // SAFETY: `root` is a NUL-terminated UTF-16 string that outlives the call; no window is
+    // passed because no UI is shown.
+    unsafe {
+        SHEmptyRecycleBinW(
+            None,
+            PCWSTR(root.as_ptr()),
+            SHERB_NOCONFIRMATION | SHERB_NOPROGRESSUI | SHERB_NOSOUND,
+        )
+    }
+    .map_err(|error| format!("HRESULT {:#010X}", error.code().0))
 }

@@ -394,6 +394,12 @@ impl ScanState {
             .ok_or(TreeError::ScanNotOpen)
     }
 
+    /// The open scan, whichever it is: emptying a Trash invalidates the undo of a deletion from
+    /// that drive (add-empty-trash).
+    pub(crate) fn last_open_mut(&mut self) -> Option<&mut Open> {
+        self.last.as_mut()
+    }
+
     pub(crate) fn open(&self, id: u32) -> Result<&Open, TreeError> {
         self.last
             .as_ref()

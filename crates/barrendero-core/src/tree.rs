@@ -264,6 +264,18 @@ impl Tree {
         path
     }
 
+    /// The folder or large file at `path`, if it is in the tree (the inverse of [`Tree::path`]):
+    /// to update the Trash folder after emptying it (add-empty-trash). O(depth × siblings).
+    pub fn find_path(&self, path: &Path) -> Option<NodeId> {
+        let rest = path.strip_prefix(&self.root_path).ok()?;
+        let mut id = self.root();
+        for part in rest.components() {
+            let name = part.as_os_str().to_str()?;
+            id = self.children(id).find(|&child| self.name(child) == name)?;
+        }
+        Some(id)
+    }
+
     /// Memory reserved by the tree (nodes, names and lists), for RNF-3.
     pub fn heap_bytes(&self) -> usize {
         self.nodes.capacity() * size_of::<Node>()
@@ -983,6 +995,18 @@ mod tests {
         assert_eq!(names(&tree, library), ["Caches", "Developer", "Logs"]);
         assert_eq!(tree.generation(), 1);
         assert!(!tree.replace_contents(derived, &fresh));
+    }
+
+    #[test]
+    fn find_path_is_the_inverse_of_path() {
+        let (mut tree, [root, library, caches, developer, derived, _, _]) = home();
+        for id in [root, library, caches, developer, derived] {
+            assert_eq!(tree.find_path(&tree.path(id)), Some(id));
+        }
+        assert_eq!(tree.find_path(Path::new("/Users/ana/Library/Nope")), None);
+        assert_eq!(tree.find_path(Path::new("/Users/bea/Library")), None);
+        tree.remove(developer).unwrap();
+        assert_eq!(tree.find_path(&tree.path(derived)), None);
     }
 
     #[test]

@@ -2,7 +2,10 @@
 //! item to the Trash of its volume and says where it ended up, and
 //! `moveItemAtURL:toURL:error:` to move it back (add-undo-delete, D1), which fails if something
 //! is at the destination: never `rename`, which replaces a file or an empty folder silently. A
-//! volume without a Trash returns an error and nothing is touched. No `unsafe` needed.
+//! volume without a Trash returns an error and nothing is touched. The only `unsafe` is
+//! `getuid`, the id that names the user's Trash on other volumes (add-empty-trash, D1).
+
+#![allow(unsafe_code)]
 
 use std::path::{Path, PathBuf};
 
@@ -91,4 +94,14 @@ fn trash_error(error: &NSError) -> TrashError {
         | ("NSPOSIXErrorDomain", EPERM | EACCES) => TrashError::PermissionDenied,
         _ => TrashError::Other(error.localizedDescription().to_string()),
     }
+}
+
+/// The id of the user running Barrendero.
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "same signature as on Windows, which has no user id for the Trash"
+)]
+pub fn current_uid() -> Option<u32> {
+    // SAFETY: `getuid` takes no arguments, touches no memory of ours and cannot fail.
+    Some(unsafe { libc::getuid() })
 }
