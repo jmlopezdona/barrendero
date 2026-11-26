@@ -1,6 +1,7 @@
 //! Debugging CLI for Barrendero. More subcommands (`dump`) arrive with later changes.
 
 mod bench;
+mod delete_demo;
 mod protected;
 mod scan;
 
@@ -52,6 +53,15 @@ enum Command {
     /// Measure the scan (RNF-1), the memory of the tree (RNF-3) and the views (RNF-2).
     #[command(subcommand)]
     Bench(bench::Bench),
+    /// Show a deletion with the same code as the app, on a tree created in a temporary folder
+    /// (`~/Library/Caches` on macOS, `%TEMP%` on Windows) that must pass the real guard: the
+    /// scanned root refused, a folder, a large file and a partial deletion. Never touches
+    /// anything outside that folder; in the Trash mode, what is moved starts with
+    /// `barrendero-demo`.
+    DeleteDemo {
+        #[arg(long, value_enum)]
+        mode: delete_demo::Mode,
+    },
 }
 
 fn main() -> ExitCode {
@@ -70,6 +80,7 @@ fn main() -> ExitCode {
         } => scan::run(&path, threshold, top, depth),
         Command::Bench(bench) => bench::run(&bench),
         Command::Protected { paths } => protected::run(&paths),
+        Command::DeleteDemo { mode } => delete_demo::run(mode),
         Command::Drives { raw } => {
             let result = if raw {
                 drives::list_volumes().map(|volumes| volumes.iter().for_each(print_volume))

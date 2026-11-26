@@ -369,10 +369,11 @@ impl Protector {
         protector
     }
 
-    /// No rules but `subtree`, each protected with everything inside: for the tests of the
-    /// guard, which run in temporary folders that the real rules may protect (`/private`).
-    #[cfg(test)]
-    fn only(os: Os, subtree: &[&Path]) -> Self {
+    /// No rules but `subtree`, each protected with everything inside: **only for tests** (of
+    /// the guard and of deleting, also in the app), which run in temporary folders that the
+    /// real rules may protect (`/private` on macOS).
+    #[doc(hidden)]
+    pub fn only(os: Os, subtree: &[&Path]) -> Self {
         let mut protector = Self {
             os,
             paths: Trie::new(),

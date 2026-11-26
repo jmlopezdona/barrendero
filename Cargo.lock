@@ -336,6 +336,7 @@ dependencies = [
  "tempfile",
  "unicode-normalization",
  "windows",
+ "windows-core",
 ]
 
 [[package]]

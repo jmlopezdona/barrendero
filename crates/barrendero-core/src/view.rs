@@ -834,6 +834,101 @@ mod tests {
                 let v = view(&tree, &mac(), &ProtectedNodes::default(), &request).unwrap();
                 check(&tree, &v, &request);
             }
+
+            /// add-folder-deletion: after any sequence of removals and grafts, every folder
+            /// still adds up, children stay largest first and views keep their invariants.
+            #[test]
+            fn deletions_keep_the_tree_and_its_views_consistent(
+                ops in prop::collection::vec(op(), 0..300),
+                changes in prop::collection::vec(
+                    (any::<usize>(), any::<bool>(), prop::collection::vec(op(), 0..30)),
+                    0..20,
+                ),
+                depth in MIN_DEPTH..=MAX_DEPTH,
+                min_fraction in MIN_FRACTION..0.2f64,
+            ) {
+                let (mut tree, mut nodes) = build(&ops, Path::new("/"));
+                for (pick, graft, fresh_ops) in changes {
+                    let alive: Vec<NodeId> = nodes.iter().copied().filter(|&n| tree.contains(n)).collect();
+                    let target = alive[pick % alive.len()];
+                    let generation = tree.generation();
+                    if graft {
+                        if tree.flags(target).contains(Flags::FILE) {
+                            continue;
+                        }
+                        let (fresh, _) = build(&fresh_ops, &tree.path(target));
+                        let first = tree.len();
+                        prop_assert!(tree.replace_contents(target, &fresh));
+                        nodes.extend((first..tree.len()).map(NodeId::from_index));
+                    } else if target == tree.root() {
+                        prop_assert!(tree.remove(target).is_none());
+                        continue;
+                    } else {
+                        prop_assert!(tree.remove(target).is_some());
+                        prop_assert!(!tree.contains(target));
+                    }
+                    prop_assert_eq!(tree.generation(), generation + 1);
+                }
+                check_tree(&tree, tree.root());
+                tree.assert_links(tree.root());
+                for &id in &tree.unreadable().to_vec() {
+                    prop_assert!(tree.contains(id));
+                }
+                for &focus in nodes.iter().filter(|&&n| tree.contains(n) && !tree.flags(n).contains(Flags::FILE)).take(10) {
+                    let request = ViewRequest { focus, depth, min_fraction };
+                    let v = view(&tree, &mac(), &ProtectedNodes::default(), &request).unwrap();
+                    prop_assert_eq!(v.generation, tree.generation());
+                    check(&tree, &v, &request);
+                }
+            }
+        }
+
+        /// A tree from a list of insertions; also every node created, in order.
+        fn build(ops: &[Op], root: &Path) -> (Tree, Vec<NodeId>) {
+            let mut b = TreeBuilder::new(root);
+            let mut dirs = vec![b.root()];
+            let mut all = vec![b.root()];
+            for op in ops {
+                match *op {
+                    Op::Dir(p, bytes) => {
+                        let id = b.add_dir(dirs[p % dirs.len()], OsStr::new("d"));
+                        b.add_loose(id, bytes, 1);
+                        dirs.push(id);
+                        all.push(id);
+                    }
+                    Op::File(p, bytes) => {
+                        all.push(b.add_file(dirs[p % dirs.len()], OsStr::new("f.mov"), bytes));
+                    }
+                    Op::Loose(p, bytes) => b.add_loose(dirs[p % dirs.len()], bytes, 1),
+                    Op::Unreadable(p) => b.mark_unreadable(dirs[p % dirs.len()]),
+                }
+            }
+            (b.finish(true), all)
+        }
+
+        /// «total = own + Σ children» for bytes, files and folders, children largest first
+        /// (ties by name) and `child_count`, below `id`.
+        fn check_tree(tree: &Tree, id: NodeId) {
+            let info = tree.node(id);
+            let children: Vec<NodeId> = tree.children(id).collect();
+            assert_eq!(tree.child_count(id) as usize, children.len());
+            let bytes: u64 = children.iter().map(|&c| tree.total_bytes(c)).sum();
+            assert_eq!(info.total_bytes, info.own_bytes + bytes);
+            let dirs: u32 = children
+                .iter()
+                .map(|&c| tree.node(c).dirs + u32::from(!tree.flags(c).contains(Flags::FILE)))
+                .sum();
+            assert_eq!(info.dirs, dirs);
+            assert!(info.files >= children.iter().map(|&c| tree.node(c).files).sum::<u32>());
+            for pair in children.windows(2) {
+                let (a, b) = (tree.total_bytes(pair[0]), tree.total_bytes(pair[1]));
+                assert!(a > b || (a == b && tree.name(pair[0]) <= tree.name(pair[1])));
+            }
+            for child in children {
+                assert!(tree.contains(child));
+                assert_eq!(tree.parent(child), Some(id));
+                check_tree(tree, child);
+            }
         }
     }
 }

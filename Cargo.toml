@@ -28,8 +28,8 @@ tauri-build = { version = "2.7", features = [] }
 debug = false
 
 [workspace.lints.rust]
-# `deny`, not `forbid`: only the OS bindings in barrendero-core/src/drives/sys/ may opt in
-# with `#![allow(unsafe_code)]` (add-drive-listing, D2).
+# `deny`, not `forbid`: only the OS bindings in barrendero-core/src/{drives,scanner,delete}/sys/
+# may opt in with `#![allow(unsafe_code)]` (add-drive-listing, D2).
 unsafe_code = "deny"
 missing_debug_implementations = "warn"
 

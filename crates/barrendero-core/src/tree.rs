@@ -49,6 +49,9 @@ impl Flags {
     /// The name is not valid Unicode and was stored with replacement characters: the real path
     /// must be found again on disk before acting on it.
     pub const LOSSY_NAME: Self = Self(1 << 2);
+    /// Taken out of the tree by a deletion (add-folder-deletion, D1). Only the top node of a
+    /// removed subtree carries it: [`Tree::contains`] looks up the parents.
+    pub const DELETED: Self = Self(1 << 3);
 
     pub fn contains(self, other: Self) -> bool {
         self.0 & other.0 == other.0
@@ -65,6 +68,7 @@ impl fmt::Debug for Flags {
             (Self::FILE, "FILE"),
             (Self::UNREADABLE, "UNREADABLE"),
             (Self::LOSSY_NAME, "LOSSY_NAME"),
+            (Self::DELETED, "DELETED"),
         ];
         let set: Vec<&str> = names
             .iter()
@@ -122,6 +126,10 @@ pub struct Tree {
     /// so that a view does not walk every child of a huge folder (plan B of design D5 of
     /// `add-folder-views`). Filled by [`TreeBuilder::finish`].
     own_bytes: Vec<u64>,
+    /// The previous sibling of each node (`NONE` for the first), so that a deletion unlinks a
+    /// node in O(1) even among 1 M siblings (add-folder-deletion, D1). Apart from [`Node`],
+    /// like `own_bytes`, so that the node stays 40 bytes.
+    prev_sibling: Vec<u32>,
     names: String,
     root_path: PathBuf,
     unreadable: Vec<NodeId>,
@@ -173,9 +181,20 @@ impl Tree {
         &self.names[start..start + usize::from(node.name_len)]
     }
 
-    /// Whether `id` is a node of this tree.
+    /// Whether `id` is a node of this tree that has not been removed. O(depth).
     pub fn contains(&self, id: NodeId) -> bool {
-        id.index() < self.nodes.len()
+        if id.index() >= self.nodes.len() {
+            return false;
+        }
+        let mut current = id.0;
+        while current != NONE {
+            let node = &self.nodes[current as usize];
+            if node.flags.contains(Flags::DELETED) {
+                return false;
+            }
+            current = node.parent;
+        }
+        true
     }
 
     /// Size on disk of the subtree of `id`, without going through its children.
@@ -245,8 +264,236 @@ impl Tree {
     pub fn heap_bytes(&self) -> usize {
         self.nodes.capacity() * size_of::<Node>()
             + self.own_bytes.capacity() * size_of::<u64>()
+            + self.prev_sibling.capacity() * size_of::<u32>()
             + self.names.capacity()
             + self.unreadable.capacity() * size_of::<NodeId>()
+    }
+}
+
+/// What [`Tree::remove`] took out of the tree.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Removed {
+    /// Size on disk of the removed subtree.
+    pub bytes: u64,
+    /// Files in the removed subtree.
+    pub files: u32,
+    /// Folders in the removed subtree, counting the node itself if it is a folder.
+    pub dirs: u32,
+}
+
+/// Changes after a deletion, without scanning again (RF-DEL-4, add-folder-deletion D1, D2).
+impl Tree {
+    /// Takes `id` and everything under it out of the tree: its size, files and folders are
+    /// subtracted from every ancestor, which are moved among their siblings so that children
+    /// stay largest first. O(depth + siblings). The removed nodes stay in the arena (their ids
+    /// never change) until the tree is dropped. `None` for the root or a node that is not in
+    /// the tree.
+    pub fn remove(&mut self, id: NodeId) -> Option<Removed> {
+        if !self.contains(id) || id == self.root() {
+            return None;
+        }
+        let node = self.raw(id).clone();
+        let removed = Removed {
+            bytes: node.total_bytes,
+            files: node.files,
+            dirs: node.dirs + u32::from(!node.flags.contains(Flags::FILE)),
+        };
+        self.unlink(id);
+        self.nodes[node.parent as usize].child_count -= 1;
+        self.nodes[id.index()].flags.insert(Flags::DELETED);
+        self.add_to_ancestors(id, |n| {
+            n.total_bytes -= removed.bytes;
+            n.files -= removed.files;
+            n.dirs -= removed.dirs;
+        });
+        self.after_change();
+        Some(removed)
+    }
+
+    /// Replaces what is inside the folder `id` by `fresh`, a new scan of its path (after a
+    /// deletion that removed only part of it, RF-DEL-7). `id` keeps its id; its old children
+    /// are removed and the nodes of `fresh` are added at the end of the arena; the difference
+    /// reaches every ancestor. `false` for a large file or a node that is not in the tree.
+    ///
+    /// # Panics
+    ///
+    /// If the tree would hold more than `u32::MAX - 1` nodes or 4 GB of names.
+    pub fn replace_contents(&mut self, id: NodeId, fresh: &Tree) -> bool {
+        if !self.contains(id) || self.raw(id).flags.contains(Flags::FILE) {
+            return false;
+        }
+        let old = self.raw(id).clone();
+        let mut child = old.first_child;
+        while child != NONE {
+            let next = self.nodes[child as usize].next_sibling;
+            self.nodes[child as usize].flags.insert(Flags::DELETED);
+            self.nodes[child as usize].next_sibling = NONE;
+            child = next;
+        }
+        // Node `i` of `fresh` (i ≥ 1) goes to `base + i - 1`; its root is `id`.
+        let base = self.nodes.len();
+        let map = |raw: u32| -> u32 {
+            match raw {
+                NONE => NONE,
+                0 => id.0,
+                i => u32::try_from(base + i as usize - 1)
+                    .expect("the tree holds at most u32::MAX - 1 nodes"),
+            }
+        };
+        self.nodes.reserve(fresh.nodes.len().saturating_sub(1));
+        self.own_bytes.reserve(fresh.nodes.len().saturating_sub(1));
+        self.prev_sibling
+            .reserve(fresh.nodes.len().saturating_sub(1));
+        for index in 1..fresh.nodes.len() {
+            let source = &fresh.nodes[index];
+            let name = fresh.name(NodeId::from_index(index));
+            let name_start = u32::try_from(self.names.len()).expect("names fit in 4 GB");
+            self.names.push_str(name);
+            self.nodes.push(Node {
+                parent: map(source.parent),
+                first_child: map(source.first_child),
+                next_sibling: map(source.next_sibling),
+                name_start,
+                name_len: source.name_len,
+                ..source.clone()
+            });
+            self.own_bytes.push(fresh.own_bytes[index]);
+            self.prev_sibling.push(map(fresh.prev_sibling[index]));
+        }
+        self.unreadable.extend(
+            fresh
+                .unreadable
+                .iter()
+                .filter(|n| n.0 != 0)
+                .map(|n| NodeId(map(n.0))),
+        );
+        let root = &fresh.nodes[0];
+        let target = &mut self.nodes[id.index()];
+        target.first_child = map(root.first_child);
+        target.child_count = root.child_count;
+        target.total_bytes = root.total_bytes;
+        target.files = root.files;
+        target.dirs = root.dirs;
+        if root.flags.contains(Flags::UNREADABLE) && !target.flags.contains(Flags::UNREADABLE) {
+            target.flags.insert(Flags::UNREADABLE);
+            self.unreadable.push(id);
+        }
+        self.own_bytes[id.index()] = fresh.own_bytes[0];
+        self.add_to_ancestors(id, |n| {
+            n.total_bytes = n.total_bytes - old.total_bytes + root.total_bytes;
+            n.files = n.files - old.files + root.files;
+            n.dirs = n.dirs - old.dirs + root.dirs;
+        });
+        self.reposition(id);
+        self.after_change();
+        true
+    }
+
+    /// Applies `change` to every ancestor of `id` and moves each one to its place among its
+    /// siblings.
+    fn add_to_ancestors(&mut self, id: NodeId, change: impl Fn(&mut Node)) {
+        let mut current = self.raw(id).parent;
+        while current != NONE {
+            change(&mut self.nodes[current as usize]);
+            self.reposition(NodeId(current));
+            current = self.nodes[current as usize].parent;
+        }
+    }
+
+    /// Moves `id` to its place among its siblings after its size changed: forwards if it shrank,
+    /// backwards if it grew. O(siblings it passes).
+    fn reposition(&mut self, id: NodeId) {
+        let parent = self.raw(id).parent;
+        if parent == NONE {
+            return;
+        }
+        let (prev, next) = (self.prev_sibling[id.index()], self.raw(id).next_sibling);
+        if prev != NONE && self.goes_before(id.0, prev) {
+            self.unlink(id);
+            let mut after = self.prev_sibling[prev as usize];
+            while after != NONE && self.goes_before(id.0, after) {
+                after = self.prev_sibling[after as usize];
+            }
+            self.link_after(parent, after, id.0);
+        } else if next != NONE && self.goes_before(next, id.0) {
+            self.unlink(id);
+            let mut after = next;
+            loop {
+                let following = self.nodes[after as usize].next_sibling;
+                if following == NONE || !self.goes_before(following, id.0) {
+                    break;
+                }
+                after = following;
+            }
+            self.link_after(parent, after, id.0);
+        }
+    }
+
+    /// Links `id` into the children of `parent` right after `after` (`NONE`: first).
+    fn link_after(&mut self, parent: u32, after: u32, id: u32) {
+        let next = if after == NONE {
+            std::mem::replace(&mut self.nodes[parent as usize].first_child, id)
+        } else {
+            std::mem::replace(&mut self.nodes[after as usize].next_sibling, id)
+        };
+        self.nodes[id as usize].next_sibling = next;
+        self.prev_sibling[id as usize] = after;
+        if next != NONE {
+            self.prev_sibling[next as usize] = id;
+        }
+    }
+
+    /// Whether `a` goes before `b` among siblings: larger first, ties by name.
+    fn goes_before(&self, a: u32, b: u32) -> bool {
+        let (na, nb) = (&self.nodes[a as usize], &self.nodes[b as usize]);
+        na.total_bytes
+            .cmp(&nb.total_bytes)
+            .reverse()
+            .then_with(|| self.name(NodeId(a)).cmp(self.name(NodeId(b))))
+            .is_lt()
+    }
+
+    /// Takes `id` out of the list of children of its parent (it keeps its parent link). O(1).
+    fn unlink(&mut self, id: NodeId) {
+        let (prev, next) = (self.prev_sibling[id.index()], self.raw(id).next_sibling);
+        if prev == NONE {
+            let parent = self.raw(id).parent as usize;
+            self.nodes[parent].first_child = next;
+        } else {
+            self.nodes[prev as usize].next_sibling = next;
+        }
+        if next != NONE {
+            self.prev_sibling[next as usize] = prev;
+        }
+        self.nodes[id.index()].next_sibling = NONE;
+        self.prev_sibling[id.index()] = NONE;
+    }
+
+    /// Checks that the previous-sibling links mirror the next-sibling ones below `id`.
+    #[cfg(test)]
+    pub(crate) fn assert_links(&self, id: NodeId) {
+        let mut prev = NONE;
+        let mut current = self.raw(id).first_child;
+        while current != NONE {
+            assert_eq!(
+                self.prev_sibling[current as usize], prev,
+                "previous of {current}"
+            );
+            assert_eq!(self.nodes[current as usize].parent, id.0);
+            self.assert_links(NodeId(current));
+            prev = current;
+            current = self.nodes[current as usize].next_sibling;
+        }
+    }
+
+    /// After a change: forget the unreadable folders that are gone and bump the generation.
+    fn after_change(&mut self) {
+        let unreadable = std::mem::take(&mut self.unreadable);
+        self.unreadable = unreadable
+            .into_iter()
+            .filter(|&n| self.contains(n))
+            .collect();
+        self.generation += 1;
     }
 }
 
@@ -280,6 +527,7 @@ impl TreeBuilder {
             tree: Tree {
                 nodes: Vec::new(),
                 own_bytes: Vec::new(),
+                prev_sibling: Vec::new(),
                 names: String::new(),
                 root_path: root_path.to_path_buf(),
                 unreadable: Vec::new(),
@@ -346,6 +594,10 @@ impl TreeBuilder {
             child_count: 0,
             total_bytes: bytes,
         });
+        self.tree.prev_sibling.push(NONE);
+        if first_sibling != NONE {
+            self.tree.prev_sibling[first_sibling as usize] = id.0;
+        }
         id
     }
 
@@ -425,8 +677,10 @@ impl TreeBuilder {
                     .then_with(|| tree.name(NodeId(a)).cmp(tree.name(NodeId(b))))
             });
             self.tree.nodes[index].first_child = children[0];
+            self.tree.prev_sibling[children[0] as usize] = NONE;
             for pair in children.windows(2) {
                 self.tree.nodes[pair[0] as usize].next_sibling = pair[1];
+                self.tree.prev_sibling[pair[1] as usize] = pair[0];
             }
             let last = children[children.len() - 1] as usize;
             self.tree.nodes[last].next_sibling = NONE;
@@ -438,6 +692,7 @@ impl Tree {
     fn shrink(&mut self) {
         self.nodes.shrink_to_fit();
         self.own_bytes.shrink_to_fit();
+        self.prev_sibling.shrink_to_fit();
         self.names.shrink_to_fit();
         self.unreadable.shrink_to_fit();
     }
@@ -494,6 +749,129 @@ mod tests {
         assert_eq!((big_info.files, big_info.dirs), (1, 0));
         assert_eq!(tree.children(big).count(), 0);
         assert!(tree.is_complete());
+    }
+
+    /// ana/{Library 201 GB/{Caches 29,4 GB, Developer 78,7 GB/{DerivedData 41,2 GB},
+    /// Logs (unreadable)}, Movies 180 GB}, in MB, with 1 file per folder.
+    fn home() -> (Tree, [NodeId; 7]) {
+        const MB: u64 = 1_000_000;
+        let mut b = TreeBuilder::new(Path::new("/Users/ana"));
+        let root = b.root();
+        let library = b.add_dir(root, os("Library"));
+        b.add_loose(library, 92_900 * MB, 1);
+        let caches = b.add_dir(library, os("Caches"));
+        b.add_loose(caches, 29_400 * MB, 1);
+        let developer = b.add_dir(library, os("Developer"));
+        b.add_loose(developer, 37_500 * MB, 1);
+        let derived = b.add_dir(developer, os("DerivedData"));
+        b.add_loose(derived, 41_200 * MB, 1);
+        let logs = b.add_dir(library, os("Logs"));
+        b.mark_unreadable(logs);
+        let movies = b.add_dir(root, os("Movies"));
+        b.add_loose(movies, 180_000 * MB, 1);
+        (
+            b.finish(true),
+            [root, library, caches, developer, derived, logs, movies],
+        )
+    }
+
+    fn names(tree: &Tree, id: NodeId) -> Vec<&str> {
+        tree.children(id).map(|c| tree.name(c)).collect()
+    }
+
+    #[test]
+    fn remove_subtracts_from_every_ancestor() {
+        let (mut tree, [root, library, _, developer, derived, _, _]) = home();
+        let before = (tree.node(root), tree.node(library));
+        let (root_bytes, library_bytes) = (before.0.total_bytes, before.1.total_bytes);
+        let removed = tree.remove(developer).unwrap();
+        assert_eq!(
+            removed,
+            Removed {
+                bytes: 78_700_000_000,
+                files: 2,
+                dirs: 2
+            }
+        );
+        assert_eq!(tree.total_bytes(library), library_bytes - 78_700_000_000);
+        assert_eq!(tree.total_bytes(root), root_bytes - 78_700_000_000);
+        assert_eq!(tree.node(library).files, 2);
+        assert_eq!(tree.node(library).dirs, 2);
+        assert_eq!(tree.node(root).dirs, 4);
+        assert_eq!(tree.child_count(library), 2);
+        assert_eq!(names(&tree, library), ["Caches", "Logs"]);
+        // The node and what was inside are gone.
+        assert!(!tree.contains(developer));
+        assert!(!tree.contains(derived));
+        assert!(tree.contains(library));
+        assert!(tree.flags(developer).contains(Flags::DELETED));
+        assert!(!tree.flags(derived).contains(Flags::DELETED));
+    }
+
+    #[test]
+    fn remove_keeps_siblings_largest_first() {
+        let (mut tree, [root, library, caches, developer, ..]) = home();
+        assert_eq!(names(&tree, root), ["Library", "Movies"]);
+        tree.remove(developer).unwrap();
+        tree.remove(caches).unwrap();
+        // Library (92,9 GB) is now smaller than Movies (180 GB).
+        assert_eq!(names(&tree, root), ["Movies", "Library"]);
+        assert_eq!(tree.child_count(root), 2);
+        assert_eq!(names(&tree, library), ["Logs"]);
+    }
+
+    #[test]
+    fn remove_bumps_the_generation_and_refuses_twice_and_the_root() {
+        let (mut tree, [root, _, caches, _, derived, logs, _]) = home();
+        assert_eq!(tree.generation(), 0);
+        assert_eq!(tree.unreadable(), [logs]);
+        tree.remove(caches).unwrap();
+        assert_eq!(tree.generation(), 1);
+        assert_eq!(tree.remove(caches), None);
+        assert_eq!(tree.remove(root), None);
+        assert_eq!(tree.remove(NodeId::from_index(999)), None);
+        assert_eq!(tree.generation(), 1);
+        tree.remove(logs).unwrap();
+        assert_eq!(tree.unreadable(), []);
+        assert_eq!(tree.generation(), 2);
+        assert!(tree.contains(derived));
+    }
+
+    #[test]
+    fn replace_contents_grafts_a_new_scan_of_the_folder() {
+        const MB: u64 = 1_000_000;
+        let (mut tree, [root, library, _, developer, derived, ..]) = home();
+        let root_before = tree.total_bytes(root);
+        // What was left of Developer: 1 MB loose, Xcode/ with 2 MB and an unreadable folder.
+        let mut b = TreeBuilder::new(Path::new("/Users/ana/Library/Developer"));
+        b.add_loose(b.root(), MB, 1);
+        let xcode = b.add_dir(b.root(), os("Xcode"));
+        b.add_loose(xcode, 2 * MB, 2);
+        let locked = b.add_dir(xcode, os("bloqueada"));
+        b.mark_unreadable(locked);
+        let fresh = b.finish(true);
+
+        assert!(tree.replace_contents(developer, &fresh));
+        assert!(tree.contains(developer));
+        assert!(!tree.contains(derived));
+        let info = tree.node(developer);
+        assert_eq!((info.total_bytes, info.files, info.dirs), (3 * MB, 3, 2));
+        assert_eq!((info.own_bytes, info.own_files), (MB, 1));
+        assert_eq!(names(&tree, developer), ["Xcode"]);
+        let xcode = tree.children(developer).next().unwrap();
+        assert_eq!(
+            tree.path(xcode),
+            Path::new("/Users/ana/Library/Developer/Xcode")
+        );
+        assert_eq!(tree.total_bytes(xcode), 2 * MB);
+        assert_eq!(tree.node(xcode).parent, Some(developer));
+        let locked = tree.children(xcode).next().unwrap();
+        assert!(tree.unreadable().contains(&locked));
+        assert_eq!(tree.total_bytes(root), root_before - 78_700 * MB + 3 * MB);
+        // Developer (3 MB) is now after Caches (29,4 GB).
+        assert_eq!(names(&tree, library), ["Caches", "Developer", "Logs"]);
+        assert_eq!(tree.generation(), 1);
+        assert!(!tree.replace_contents(derived, &fresh));
     }
 
     #[test]

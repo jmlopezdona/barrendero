@@ -249,6 +249,56 @@ mod tests {
     }
 
     #[test]
+    fn after_a_deletion_lists_and_views_carry_the_new_tree() {
+        let mut f = fixture();
+        let caches = f
+            .tree
+            .children(f.library)
+            .find(|&c| f.tree.name(c) == "Caches")
+            .unwrap();
+        f.tree.remove(caches).unwrap();
+        let c = list(&f, f.library, 200);
+        assert_eq!(
+            names(&c),
+            ["Developer", "Application Support", "Containers"]
+        );
+        assert_eq!(c.generation, 1);
+        let ask = |node| {
+            children_by_size(
+                &f.tree,
+                &mac(),
+                &ProtectedNodes::default(),
+                ChildrenRequest { node, limit: 10 },
+            )
+        };
+        assert_eq!(ask(caches), Err(ChildrenError::NoSuchNode));
+        let request = |focus| ViewRequest {
+            focus,
+            depth: 3,
+            min_fraction: MIN_FRACTION,
+        };
+        let v = view(
+            &f.tree,
+            &mac(),
+            &ProtectedNodes::default(),
+            &request(f.library),
+        )
+        .unwrap();
+        assert_eq!(v.generation, 1);
+        assert_eq!(v.nodes[0].bytes, (9_300 + 78_700 + 45_000 + 38_100) * MB);
+        assert!(v.nodes.iter().all(|n| n.name != "Caches"));
+        assert!(
+            view(
+                &f.tree,
+                &mac(),
+                &ProtectedNodes::default(),
+                &request(caches)
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
     fn thousands_of_children_are_cut_at_the_limit() {
         let f = fixture();
         let c = list(&f, f.many, 200);

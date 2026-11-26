@@ -269,7 +269,7 @@ fn median_view(
 
 fn bench_view(nodes: usize, big: usize) -> bool {
     let start = Instant::now();
-    let tree = synthetic_tree(nodes, big).finish(true);
+    let mut tree = synthetic_tree(nodes, big).finish(true);
     println!(
         "{} nodes (one folder with {big} children) built in {:.2} s",
         tree.len(),
@@ -328,6 +328,72 @@ fn bench_view(nodes: usize, big: usize) -> bool {
         ok &= passed;
         println!(
             "List of {LIST_LIMIT} children at {label}: median {:.3} ms; panel (< 100 ms): {}",
+            median.as_secs_f64() * 1e3,
+            if passed { "OK" } else { "FAILED" }
+        );
+    }
+    ok & bench_remove(&mut tree, &classifier, &protected, nodes, big_folder)
+}
+
+/// Median time of `Tree::remove` (add-folder-deletion, D1): the smallest child of the big
+/// folder (the last of 1 M siblings, the worst case for unlinking it) and the deepest folders
+/// of the tree; then views and lists after those deletions.
+fn bench_remove(
+    tree: &mut Tree,
+    classifier: &Classifier,
+    protected: &ProtectedNodes,
+    nodes: usize,
+    big_folder: Option<NodeId>,
+) -> bool {
+    let mut ok = true;
+    let mut report = |label: &str, mut times: Vec<Duration>| {
+        times.sort();
+        let median = times[times.len() / 2];
+        let passed = median < VIEW_TARGET;
+        ok &= passed;
+        println!(
+            "Remove {label}: median {:.3} ms; deletion (< 16 ms): {}",
+            median.as_secs_f64() * 1e3,
+            if passed { "OK" } else { "FAILED" }
+        );
+    };
+    if let Some(folder) = big_folder {
+        let mut times = Vec::with_capacity(VIEW_RUNS);
+        for _ in 0..VIEW_RUNS {
+            let Some(last) = tree.children(folder).last() else {
+                break;
+            };
+            let start = Instant::now();
+            tree.remove(last).expect("a node of the tree");
+            times.push(start.elapsed());
+        }
+        if !times.is_empty() {
+            report("the smallest child of the big folder", times);
+        }
+    }
+    // Breadth first: the last folders built are the deepest.
+    let mut times = Vec::with_capacity(VIEW_RUNS);
+    for index in (1..nodes).rev() {
+        if times.len() == VIEW_RUNS {
+            break;
+        }
+        let id = NodeId::from_index(index);
+        if tree.contains(id) {
+            let start = Instant::now();
+            tree.remove(id).expect("a node of the tree");
+            times.push(start.elapsed());
+        }
+    }
+    report("a deep folder", times);
+
+    let mut targets = vec![("root after deletions", tree.root())];
+    targets.extend(big_folder.map(|id| ("big folder after deletions", id)));
+    for (label, focus) in targets {
+        let (median, blocks) = median_view(tree, classifier, protected, focus);
+        let passed = median < VIEW_TARGET && blocks <= MAX_BLOCKS;
+        ok &= passed;
+        println!(
+            "View at {label}: median {:.3} ms, {blocks} blocks; RNF-2 (< 16 ms, ≤ {MAX_BLOCKS} blocks): {}",
             median.as_secs_f64() * 1e3,
             if passed { "OK" } else { "FAILED" }
         );

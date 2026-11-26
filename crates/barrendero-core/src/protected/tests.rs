@@ -781,3 +781,61 @@ mod in_views {
         assert!(local.iter().all(|(_, protected)| !protected), "{local:?}");
     }
 }
+
+// Nodes grafted after a partial deletion (add-folder-deletion, D2)
+
+/// Grafts, under the free folder `free` of a tree rooted at `root`, a fresh scan whose folders
+/// are named like protected ones, and checks that none of them is protected: inside a folder
+/// that is not protected nothing can be, because every ancestor of a protected path is.
+fn assert_grafted_nodes_are_free(protector: &Protector, root: &str, free: &[&str]) {
+    let mut b = TreeBuilder::new(Path::new(root));
+    let mut parent = b.root();
+    for name in free {
+        parent = b.add_dir(parent, OsStr::new(name));
+    }
+    let mut tree = b.finish(true);
+    let target = NodeId::from_index(free.len());
+    let nodes = ProtectedNodes::resolve(protector, &tree);
+    assert!(!nodes.is_protected(&tree, target));
+
+    let mut fresh = TreeBuilder::new(&tree.path(target));
+    for name in [
+        "System",
+        "Windows",
+        "Library",
+        "Desktop",
+        "Program Files",
+        "Users",
+    ] {
+        let dir = fresh.add_dir(fresh.root(), OsStr::new(name));
+        fresh.add_dir(dir, OsStr::new("Caches"));
+    }
+    let fresh = fresh.finish(true);
+    let before = tree.len();
+    assert!(tree.replace_contents(target, &fresh));
+    for index in before..tree.len() {
+        let id = NodeId::from_index(index);
+        let path = tree.path(id);
+        assert_eq!(
+            protector.check(&path),
+            None,
+            "{} is protected",
+            path.display()
+        );
+        assert!(
+            !nodes.is_protected(&tree, id),
+            "{} is marked",
+            path.display()
+        );
+    }
+}
+
+#[test]
+fn grafted_nodes_are_never_protected() {
+    assert_grafted_nodes_are_free(&mac(), "/", &["Users", "ana", "Library", "Developer"]);
+    assert_grafted_nodes_are_free(
+        &win(),
+        r"C:\",
+        &["Users", "ana", "AppData", "Local", "Temp"],
+    );
+}

@@ -37,7 +37,13 @@ windows = { version = "0.62", features = [
     "Win32_System_IO",
     "Win32_System_Ioctl",
     "Win32_System_Diagnostics_Debug",
+    "Win32_System_Com",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
 ] }
+# The `#[implement]` macro of the Recycle Bin's progress sink (delete/sys/windows.rs) names
+# `windows_core` directly.
+windows-core = "0.62"
 
 [dev-dependencies]
 serde_json = { workspace = true }

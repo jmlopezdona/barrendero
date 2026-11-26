@@ -81,9 +81,46 @@ fn bench_tree_reports_the_memory() {
 fn bench_view_reports_the_three_medians() {
     let (ok, stdout) = cli(&["bench", "view", "--nodes", "20000", "--big", "5000"]);
     assert!(ok, "{stdout}");
-    for label in ["View at root", "View at mid depth", "View at big folder"] {
+    for label in [
+        "View at root",
+        "View at mid depth",
+        "View at big folder",
+        "Remove the smallest child of the big folder",
+        "Remove a deep folder",
+        "View at root after deletions",
+    ] {
         assert!(stdout.contains(label), "{stdout}");
     }
-    assert_eq!(stdout.matches("RNF-2").count(), 3, "{stdout}");
+    assert_eq!(stdout.matches("RNF-2").count(), 5, "{stdout}");
     assert!(!stdout.contains("FAILED"), "{stdout}");
+}
+
+/// add-folder-deletion: the demo deletes only inside its own temporary folder, refuses the
+/// scanned root, gives a partial deletion and removes the folder at the end. Only the permanent
+/// mode: the Trash one fills the user's real Trash, so it is checked by hand.
+#[test]
+fn delete_demo_for_good_stays_in_its_temporary_folder() {
+    let (ok, stdout) = cli(&["delete-demo", "--mode", "permanent"]);
+    assert!(ok, "{stdout}");
+    assert!(
+        stdout.contains("Borrar la raíz analizada: rechazado"),
+        "{stdout}"
+    );
+    assert!(
+        stdout.contains("barrendero-demo-cache → borrado"),
+        "{stdout}"
+    );
+    assert!(
+        stdout.contains("barrendero-demo-bloqueada → parcial"),
+        "{stdout}"
+    );
+    let folder = stdout
+        .lines()
+        .find_map(|line| line.strip_prefix("Carpeta de la demostración: "))
+        .unwrap();
+    assert!(folder.contains("barrendero-demo-"), "{folder}");
+    assert!(
+        !std::path::Path::new(folder).exists(),
+        "{folder} was left behind"
+    );
 }
