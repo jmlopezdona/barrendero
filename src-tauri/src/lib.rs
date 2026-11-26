@@ -1,5 +1,6 @@
 //! Tauri layer: exposes `barrendero-core` as IPC commands. No business logic lives here.
 
+pub mod delete;
 pub mod scan;
 
 use std::sync::{Arc, Mutex};
@@ -8,12 +9,14 @@ use std::time::Duration;
 
 use barrendero_core::AppInfo;
 use barrendero_core::children::FolderChildren;
+use barrendero_core::delete::{DeleteMode, SystemTrash};
 use barrendero_core::drives::{self, Drive};
 use barrendero_core::kind::{Classifier, Os};
 use barrendero_core::language::{Language, pick_language};
 use barrendero_core::protected::{ProtectedInputs, Protector, app_dir_of};
 use barrendero_core::tree::NodeId;
 use barrendero_core::view::View;
+use delete::{DeleteError, DeleteProgress, DeleteReport, DeleteState};
 use scan::{
     ActionError, Fraction, NodeDetail, ScanEvent, ScanState, StartScanError, TreeError, TreeSummary,
 };
@@ -175,9 +178,10 @@ fn close_scan(state: tauri::State<'_, Mutex<ScanState>>, scan_id: u32) {
 )]
 fn get_tree_summary(
     state: tauri::State<'_, Mutex<ScanState>>,
+    deletions: tauri::State<'_, Mutex<DeleteState>>,
     scan_id: u32,
 ) -> Result<TreeSummary, TreeError> {
-    scan::tree_summary(&scan::lock(&state), scan_id)
+    scan::tree_summary(&scan::lock(&state), scan_id, &delete::lock(&deletions))
 }
 
 /// The visible blocks from `focus` down, `depth` levels (2 to 5), leaving out the ones narrower
@@ -229,6 +233,41 @@ fn get_children(
     limit: u32,
 ) -> Result<FolderChildren, TreeError> {
     scan::children(&scan::lock(&state), scan_id, node, limit)
+}
+
+/// Deletes folders and large files of a finished scan (RF-DEL-3, 4, 7, 9; add-folder-deletion):
+/// to the Trash (never for good) or for good, as `mode` says, with no default. Checks the whole
+/// request first (protected paths always, RF-PRT-2) and refuses it with a [`DeleteError`] code
+/// without touching anything; then deletes item by item, sending a [`DeleteProgress`] after each
+/// one, and updates the tree without scanning the disk again. One deletion at a time; views
+/// keep answering meanwhile.
+#[tauri::command]
+#[specta::specta]
+async fn delete_nodes(
+    app: tauri::AppHandle,
+    scan_id: u32,
+    nodes: Vec<NodeId>,
+    mode: DeleteMode,
+    on_progress: Channel<DeleteProgress>,
+) -> Result<DeleteReport, DeleteError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        delete::delete(
+            &app.state::<Mutex<ScanState>>(),
+            &app.state::<Mutex<DeleteState>>(),
+            scan_id,
+            &nodes,
+            mode,
+            &SystemTrash,
+            &|progress| {
+                // The UI may have gone away; the deletion still ends and updates the tree.
+                let _ = on_progress.send(progress);
+            },
+        )
+    })
+    .await
+    .map_err(|error| DeleteError::Failed {
+        detail: error.to_string(),
+    })?
 }
 
 /// Opens Finder or File Explorer with the node selected (RF-EXP-6). The path comes from the
@@ -325,6 +364,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             get_view,
             get_node,
             get_children,
+            delete_nodes,
             reveal_in_file_manager,
             copy_path
         ])
@@ -359,6 +399,7 @@ pub fn run() {
         // Used only from Rust (`copy_path`): the window's capability grants it nothing (RNF-6).
         .plugin(tauri_plugin_clipboard_manager::init())
         .manage(Mutex::new(ScanState::default()))
+        .manage(Mutex::new(DeleteState::default()))
         .invoke_handler(builder.invoke_handler())
         .setup(move |app| {
             builder.mount_events(app);

@@ -17,6 +17,8 @@ use barrendero_core::tree::{Flags, NodeId, Tree};
 use barrendero_core::view::{self, View, ViewError, ViewRequest};
 use serde::{Deserialize, Serialize};
 
+use crate::delete::DeleteState;
+
 /// Why `start_scan` refused to start a scan. A code, not a text: the UI says it in the active
 /// language (add-i18n-foundation, D6).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
@@ -210,6 +212,10 @@ pub struct TreeSummary {
     /// Version of the tree; views carry the one they were computed from.
     #[specta(type = specta_typescript::Number)]
     pub generation: u64,
+    /// Bytes Barrendero has moved to the Trash from this drive while the app is open
+    /// (RF-DEL-9, add-folder-deletion).
+    #[specta(type = specta_typescript::Number)]
+    pub trashed_bytes: u64,
 }
 
 /// One folder or large file (`get_node`).
@@ -248,6 +254,9 @@ struct Running {
 #[derive(Debug, Clone)]
 pub struct Begun {
     pub id: u32,
+    drive_id: String,
+    /// How the drive is scanned; a partial deletion scans what is left the same way.
+    options: ScanOptions,
     /// Rules for the content type of its folders, kept with its tree.
     classifier: Classifier,
     /// Rules for the protected paths, resolved against its tree when it ends.
@@ -259,11 +268,15 @@ pub struct Begun {
 
 /// A finished scan whose tree can be read.
 #[derive(Debug)]
-struct Open {
+pub(crate) struct Open {
     id: u32,
-    tree: Tree,
+    pub(crate) drive_id: String,
+    pub(crate) tree: Tree,
     classifier: Classifier,
-    protected: ProtectedNodes,
+    pub(crate) protected: ProtectedNodes,
+    /// The rules of the guard, checked again by every deletion (add-folder-deletion).
+    pub(crate) protector: Arc<Protector>,
+    pub(crate) options: ScanOptions,
 }
 
 /// The scan sessions of the app: at most one running, and the tree of the last one.
@@ -295,6 +308,8 @@ impl ScanState {
         self.next_id += 1;
         let begun = Begun {
             id: self.next_id,
+            drive_id: drive_id.to_owned(),
+            options: ScanOptions::default(),
             classifier,
             protector,
             cancel: Arc::new(AtomicBool::new(false)),
@@ -349,9 +364,12 @@ impl ScanState {
         }
         self.last = tree.map(|tree| Open {
             id: begun.id,
+            drive_id: begun.drive_id.clone(),
             protected: ProtectedNodes::resolve(&begun.protector, &tree),
             tree,
             classifier: begun.classifier.clone(),
+            protector: Arc::clone(&begun.protector),
+            options: begun.options,
         });
     }
 
@@ -365,7 +383,15 @@ impl ScanState {
         self.open(id).ok().map(|open| &open.tree)
     }
 
-    fn open(&self, id: u32) -> Result<&Open, TreeError> {
+    /// The open scan `id`, to delete from its tree (add-folder-deletion).
+    pub(crate) fn open_mut(&mut self, id: u32) -> Result<&mut Open, TreeError> {
+        self.last
+            .as_mut()
+            .filter(|open| open.id == id)
+            .ok_or(TreeError::ScanNotOpen)
+    }
+
+    pub(crate) fn open(&self, id: u32) -> Result<&Open, TreeError> {
         self.last
             .as_ref()
             .filter(|open| open.id == id)
@@ -373,13 +399,19 @@ impl ScanState {
     }
 }
 
-/// The totals of the tree of scan `scan_id`.
+/// The totals of the tree of scan `scan_id`, with the bytes moved to the Trash from its drive
+/// according to `deletions`.
 ///
 /// # Errors
 ///
 /// [`TreeError::ScanNotOpen`] if the scan is running, closed or replaced.
-pub fn tree_summary(state: &ScanState, scan_id: u32) -> Result<TreeSummary, TreeError> {
-    let tree = &state.open(scan_id)?.tree;
+pub fn tree_summary(
+    state: &ScanState,
+    scan_id: u32,
+    deletions: &DeleteState,
+) -> Result<TreeSummary, TreeError> {
+    let open = state.open(scan_id)?;
+    let tree = &open.tree;
     let root = tree.node(tree.root());
     Ok(TreeSummary {
         root: tree.root(),
@@ -390,6 +422,7 @@ pub fn tree_summary(state: &ScanState, scan_id: u32) -> Result<TreeSummary, Tree
         dirs: u64::from(root.dirs),
         unreadable: tree.unreadable().len() as u64,
         generation: tree.generation(),
+        trashed_bytes: deletions.trashed_bytes(&open.drive_id),
     })
 }
 
@@ -589,7 +622,7 @@ pub fn run(
             *last.lock().unwrap_or_else(PoisonError::into_inner) = Some(progress.clone());
         }
     };
-    let result = scanner::scan(root, &ScanOptions::default(), &sink, &begun.cancel);
+    let result = scanner::scan(root, &begun.options, &sink, &begun.cancel);
 
     let unmounted = begun.unmounted.load(Ordering::SeqCst) || !still_mounted();
     let failure = |reason, message: String| ScanEvent::Failed(ScanFailed { reason, message });
@@ -981,7 +1014,7 @@ mod tests {
         let dir = sample_dir();
         let (state, begun, events) = scanned(dir.path());
         let done = finished(&events);
-        let summary = tree_summary(&lock(&state), begun.id).unwrap();
+        let summary = tree_summary(&lock(&state), begun.id, &DeleteState::default()).unwrap();
         assert_eq!(summary.root, NodeId::from_index(0));
         assert_eq!(summary.root_path, text(dir.path()));
         assert!(summary.complete);
@@ -1002,7 +1035,7 @@ mod tests {
         let dir = sample_dir();
         let (state, begun, _) = scanned(dir.path());
         let state = lock(&state);
-        let summary = tree_summary(&state, begun.id).unwrap();
+        let summary = tree_summary(&state, begun.id, &DeleteState::default()).unwrap();
         let root_view = view(&state, begun.id, summary.root, 4, 0.003).unwrap();
         assert_eq!(root_view.nodes[0].id, Some(summary.root));
         assert_eq!(root_view.nodes[0].bytes, summary.bytes);
@@ -1036,7 +1069,10 @@ mod tests {
         {
             let mut state = lock(&state);
             state.close(begun.id);
-            assert_eq!(tree_summary(&state, begun.id), Err(TreeError::ScanNotOpen));
+            assert_eq!(
+                tree_summary(&state, begun.id, &DeleteState::default()),
+                Err(TreeError::ScanNotOpen)
+            );
             assert_eq!(
                 view(&state, begun.id, root, 4, 0.003),
                 Err(TreeError::ScanNotOpen)
@@ -1051,9 +1087,18 @@ mod tests {
         let second = lock(&state).begin("/", classifier(), protector()).unwrap();
         let state = lock(&state);
         // Replaced by a new scan, which is still running.
-        assert_eq!(tree_summary(&state, first.id), Err(TreeError::ScanNotOpen));
-        assert_eq!(tree_summary(&state, second.id), Err(TreeError::ScanNotOpen));
-        assert_eq!(tree_summary(&state, 999), Err(TreeError::ScanNotOpen));
+        assert_eq!(
+            tree_summary(&state, first.id, &DeleteState::default()),
+            Err(TreeError::ScanNotOpen)
+        );
+        assert_eq!(
+            tree_summary(&state, second.id, &DeleteState::default()),
+            Err(TreeError::ScanNotOpen)
+        );
+        assert_eq!(
+            tree_summary(&state, 999, &DeleteState::default()),
+            Err(TreeError::ScanNotOpen)
+        );
     }
 
     #[test]
@@ -1149,7 +1194,9 @@ mod tests {
         assert_eq!(list.node, root);
         assert_eq!(
             list.generation,
-            tree_summary(&state, begun.id).unwrap().generation
+            tree_summary(&state, begun.id, &DeleteState::default())
+                .unwrap()
+                .generation
         );
         let a = list.items.iter().find(|item| item.name == "a").unwrap();
         assert!(a.has_children);

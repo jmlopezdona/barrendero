@@ -51,6 +51,15 @@ export const commands = {
 	 */
 	getChildren: (scanId: number, node: NodeId, limit: number, options?: InvokeOptions) => __TAURI_INVOKE<FolderChildren>("get_children", { scanId, node, limit }, options),
 	/**
+	 *  Deletes folders and large files of a finished scan (RF-DEL-3, 4, 7, 9; add-folder-deletion):
+	 *  to the Trash (never for good) or for good, as `mode` says, with no default. Checks the whole
+	 *  request first (protected paths always, RF-PRT-2) and refuses it with a [`DeleteError`] code
+	 *  without touching anything; then deletes item by item, sending a [`DeleteProgress`] after each
+	 *  one, and updates the tree without scanning the disk again. One deletion at a time; views
+	 *  keep answering meanwhile.
+	 */
+	deleteNodes: (scanId: number, nodes: NodeId[], mode: DeleteMode, onProgress: Channel<DeleteProgress>, options?: InvokeOptions) => __TAURI_INVOKE<DeleteReport_Serialize>("delete_nodes", { scanId, nodes, mode, onProgress }, options),
+	/**
 	 *  Opens Finder or File Explorer with the node selected (RF-EXP-6). The path comes from the
 	 *  tree, never from the UI. Rejects with an [`ActionError`] code (`pathGone` if it is no longer
 	 *  on the disk). Synchronous, so it runs on the main thread, as `AppKit` expects.
@@ -131,6 +140,107 @@ export type ChildEntry = {
 export type Crumb = {
 	id: NodeId,
 	name: string,
+};
+
+/**  Why `delete_nodes` refused the whole request, before touching the disk. A code, not a text. */
+export type DeleteError = 
+/**  The scan was closed, replaced by another one, or has not finished. */
+{ code: "scanNotOpen" } | 
+/**  Another deletion is running. */
+{ code: "alreadyDeleting" } | 
+/**  No nodes to delete. */
+{ code: "empty" } | 
+/**  A node is not in the tree, or was already deleted. */
+{ code: "noSuchNode"; node: NodeId } | 
+/**  A node is protected (RF-PRT-1, 2), including the scanned root. */
+{ code: "protected"; node: NodeId; protection: Protection } | 
+/**  The name of a node, or of a folder above it, could not be read without loss. */
+{ code: "unreadableName"; node: NodeId } | 
+/**  The deletion stopped unexpectedly (a bug), with what the system said. */
+{ code: "failed"; detail: string };
+
+/**  Why an item, or something inside it, was not deleted. A code, not a text: the UI says it. */
+export type DeleteFailure = 
+/**
+ *  The drive has no Trash (or it is turned off, or the item does not fit): nothing was
+ *  touched.
+ */
+{ code: "noTrash" } | 
+/**
+ *  The path is a different kind of thing than in the scan (a folder that is now a file, or
+ *  a link).
+ */
+{ code: "changed" } | 
+/**  A file is open in another program. */
+{ code: "inUse" } | 
+/**  The system does not let Barrendero delete it. */
+{ code: "permissionDenied" } | 
+/**  Another volume is mounted there: it was left alone. */
+{ code: "otherVolume" } | 
+/**  The guard refused it right before deleting. */
+{ code: "protected"; protection: Protection } | 
+/**  Anything else, with the system's own message (shown as it comes). */
+{ code: "failed"; detail: string };
+
+/**
+ *  How to delete. There is no default in the backend: the Trash is the option the
+ *  confirmation dialog selects first (2.3b).
+ */
+export type DeleteMode = 
+/**  Move to the Trash (Recycle Bin on Windows). Never deletes permanently. */
+"trash" | 
+/**  Delete for good, freeing the space at once. */
+"permanent";
+
+/**  After each item: how many are done, of how many, and the bytes of those done. */
+export type DeleteProgress = {
+	done: number,
+	total: number,
+	bytes: number,
+};
+
+/**  What a deletion did. */
+export type DeleteReport = DeleteReport_Serialize | DeleteReport_Deserialize;
+
+/**  What a deletion did. */
+export type DeleteReport_Deserialize = {
+	mode: DeleteMode,
+	/**
+	 *  Version of the tree after the deletion; `null` if the scan was closed meanwhile and the
+	 *  tree was not updated.
+	 */
+	generation?: number | null,
+	/**  Bytes freed or moved to the Trash by this deletion. */
+	freedBytes: number,
+	/**  Bytes moved to the Trash from this drive so far, this deletion included (RF-DEL-9). */
+	trashedBytes: number,
+	/**  One per item deleted, in the order asked (items inside another one are left out). */
+	items: DeletedItem[],
+};
+
+/**  What a deletion did. */
+export type DeleteReport_Serialize = {
+	mode: DeleteMode,
+	/**
+	 *  Version of the tree after the deletion; `null` if the scan was closed meanwhile and the
+	 *  tree was not updated.
+	 */
+	generation: number | null,
+	/**  Bytes freed or moved to the Trash by this deletion. */
+	freedBytes: number,
+	/**  Bytes moved to the Trash from this drive so far, this deletion included (RF-DEL-9). */
+	trashedBytes: number,
+	/**  One per item deleted, in the order asked (items inside another one are left out). */
+	items: DeletedItem[],
+};
+
+/**  One item of a deletion and what happened to it. */
+export type DeletedItem = {
+	node: NodeId,
+	name: string,
+	/**  Full path on disk. */
+	path: string,
+	outcome: Outcome,
 };
 
 /**  A mounted drive the user can choose to analyse. */
@@ -214,6 +324,12 @@ export type DrivesChanged_Deserialize = Drive_Deserialize[];
  */
 export type DrivesChanged_Serialize = Drive_Serialize[];
 
+/**  A file or folder that could not be deleted, with its full path. */
+export type FailedEntry = {
+	path: string,
+	reason: DeleteFailure,
+};
+
 /**  The largest children of a folder and what is left out. */
 export type FolderChildren = {
 	/**  Version of the tree the list was computed from. */
@@ -260,6 +376,28 @@ export type NodeDetail = {
 
 /**  Index of a node in its [`Tree`]. Travels to the UI as a plain number. */
 export type NodeId = number;
+
+/**  What happened to one item (D5). */
+export type Outcome = 
+/**  Deleted whole: `bytes` were freed (or moved to the Trash). */
+{ status: "deleted"; bytes: number } | 
+/**  It was no longer on the disk: taken out of the tree, not counted as freed. */
+{ status: "gone"; bytes: number } | 
+/**  Only part of it was deleted (RF-DEL-7). */
+{ status: "partial"; freedBytes: number; remainingBytes: number; errorCount: number; 
+/**  The first [`MAX_ERRORS`] errors. */
+errors: FailedEntry[] } | 
+/**  Nothing was deleted. */
+{ status: "failed"; reason: DeleteFailure };
+
+/**  Why a path is protected. The rule is shown as it was written (`/System`, `C:\Windows`). */
+export type Protection = 
+/**  The path is protected itself: a drive's root, a rule or a child of a `Children` rule. */
+{ code: "itself" } | 
+/**  The path is inside a folder protected with everything it holds. */
+{ code: "inside"; rule: string } | 
+/**  The path holds a protected path, which deleting it would delete. */
+{ code: "contains"; rule: string };
 
 /**
  *  Everything a scan sends through its channel, in order: one `started`, any number of
@@ -372,6 +510,11 @@ export type TreeSummary = {
 	unreadable: number,
 	/**  Version of the tree; views carry the one they were computed from. */
 	generation: number,
+	/**
+	 *  Bytes Barrendero has moved to the Trash from this drive while the app is open
+	 *  (RF-DEL-9, add-folder-deletion).
+	 */
+	trashedBytes: number,
 };
 
 export type View = View_Serialize | View_Deserialize;

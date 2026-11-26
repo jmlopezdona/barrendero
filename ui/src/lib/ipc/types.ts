@@ -3,14 +3,23 @@ import type {
 	AppInfo_Serialize as AppInfo,
 	ChildEntry,
 	Crumb,
+	DeletedItem,
+	DeleteError,
+	DeleteFailure,
+	DeleteMode,
+	DeleteProgress,
+	DeleteReport_Serialize as DeleteReport,
 	DriveKind,
 	DriveMedia,
 	DriveSpace,
+	FailedEntry,
 	FolderChildren,
 	Kind,
 	Language,
 	NodeDetail,
 	NodeId,
+	Outcome,
+	Protection,
 	Drive_Serialize as Drive,
 	ScanEvent,
 	ScanFailed,
@@ -27,23 +36,32 @@ import type {
 } from './bindings.ts';
 
 /**
- * `AppInfo`, `Drive`, `View` and `ViewNode` are the shapes Rust serializes (`*_Serialize` in the
- * generated bindings).
+ * `AppInfo`, `DeleteReport`, `Drive`, `View` and `ViewNode` are the shapes Rust serializes
+ * (`*_Serialize` in the generated bindings).
  */
 export type {
 	ActionError,
 	AppInfo,
 	ChildEntry,
 	Crumb,
+	DeletedItem,
+	DeleteError,
+	DeleteFailure,
+	DeleteMode,
+	DeleteProgress,
+	DeleteReport,
 	Drive,
 	DriveKind,
 	DriveMedia,
 	DriveSpace,
+	FailedEntry,
 	FolderChildren,
 	Kind,
 	Language,
 	NodeDetail,
 	NodeId,
+	Outcome,
+	Protection,
 	ScanEvent,
 	ScanFailed,
 	ScanFailure,
@@ -106,6 +124,20 @@ export interface Backend {
 	revealInFileManager(scanId: number, node: NodeId): Promise<void>;
 	/** Copies the node's full path to the clipboard. Rejects with an `ActionError` code. */
 	copyPath(scanId: number, node: NodeId): Promise<void>;
+	/**
+	 * Deletes folders and large files of a finished scan (add-folder-deletion): to the Trash
+	 * (never for good) or for good, as `mode` says (there is no default). The backend checks the
+	 * whole request first and rejects it with a `DeleteError` code, touching nothing, if a node is
+	 * protected, missing or unreadable. Then it deletes item by item, calling `onProgress` after
+	 * each one, and resolves with what happened to each (`deleted`, `gone`, `partial`, `failed`)
+	 * and the new `generation` of the tree, already updated without scanning again.
+	 */
+	deleteNodes(
+		scanId: number,
+		nodes: NodeId[],
+		mode: DeleteMode,
+		onProgress: (progress: DeleteProgress) => void
+	): Promise<DeleteReport>;
 }
 
 export type BackendKind = 'tauri' | 'mock';

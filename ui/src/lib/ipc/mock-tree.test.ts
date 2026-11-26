@@ -9,6 +9,7 @@ import {
 	MIN_FRACTION,
 	MockTree,
 	TREE_FIXTURES,
+	treeFor,
 	type FixtureNode
 } from './mock-tree.ts';
 import type { Kind, ScanEvent, View } from './types.ts';
@@ -226,7 +227,8 @@ describe('simulated tree commands', () => {
 			files: SCAN_FIXTURES.normal.totals.files,
 			dirs: SCAN_FIXTURES.normal.totals.dirs,
 			unreadable: 0,
-			generation: 0
+			generation: 0,
+			trashedBytes: 0
 		});
 		const view = await backend.getView(id, summary.root, 4, MIN_FRACTION);
 		expect(view.generation).toBe(summary.generation);
@@ -489,5 +491,187 @@ describe('simulated protected paths (add-protected-paths, D7)', () => {
 			expect(item.protected).toBe(tree.detail(item.id).protected);
 		}
 		expect(tree.detail(tree.root).protected).toBe(true);
+	});
+});
+
+// add-folder-deletion (D9): deleting from a simulated tree with the real backend's contract.
+
+/** The id of the node at `names` below the root. */
+function idOf(tree: MockTree, ...names: string[]): number {
+	let id = tree.root;
+	for (const name of names) {
+		const next = [...tree.nodes[id].children].find((child) => tree.nodes[child].name === name);
+		if (next === undefined) throw new Error(`${names.join('/')} is not in the tree`);
+		id = next;
+	}
+	return id;
+}
+
+const LIBRARY = ['Users', 'jomalopez', 'Library'];
+
+describe('deleting from a simulated tree', () => {
+	it('subtracts from every ancestor, keeps children sorted and bumps the generation', () => {
+		const tree = new MockTree(structuredClone(TREE_FIXTURES.macos));
+		const library = idOf(tree, ...LIBRARY);
+		const caches = idOf(tree, ...LIBRARY, 'Caches');
+		const [libraryBytes, rootBytes] = [tree.nodes[library].totalBytes, tree.summary(true).bytes];
+		const cachesBytes = tree.nodes[caches].totalBytes;
+		const items = tree.plan([caches]).map((id) => tree.outcome(id, 'trash'));
+		expect(items).toEqual([
+			{
+				node: caches,
+				name: 'Caches',
+				path: '/Users/jomalopez/Library/Caches',
+				outcome: { status: 'deleted', bytes: cachesBytes }
+			}
+		]);
+		// Nothing changes until the deletion is applied.
+		expect(tree.generation).toBe(0);
+		tree.apply(items);
+		expect(tree.generation).toBe(1);
+		expect(tree.nodes[library].totalBytes).toBe(libraryBytes - cachesBytes);
+		expect(tree.summary(true).bytes).toBe(rootBytes - cachesBytes);
+		expect(tree.contains(caches)).toBe(false);
+		expect(() => tree.detail(caches)).toThrow(expect.objectContaining({ code: 'noSuchNode' }));
+		const list = tree.children(library, 200);
+		expect(list.generation).toBe(1);
+		expect(list.items.map((item) => item.name)).not.toContain('Caches');
+		const sizes = list.items.map((item) => item.bytes);
+		expect(sizes).toEqual([...sizes].sort((a, b) => b - a));
+		const view = tree.view(library, 4, MIN_FRACTION);
+		expect(view.generation).toBe(1);
+		assertView(tree, view, library, 4, MIN_FRACTION);
+	});
+
+	it('refuses the whole request like the real backend', () => {
+		const tree = new MockTree(structuredClone(TREE_FIXTURES.macos));
+		const system = idOf(tree, 'System');
+		const developer = idOf(tree, ...LIBRARY, 'Developer');
+		const derived = idOf(tree, ...LIBRARY, 'Developer', 'DerivedData');
+		expect(() => tree.plan([])).toThrow(expect.objectContaining({ code: 'empty' }));
+		expect(() => tree.plan([developer, 99_999])).toThrow(
+			expect.objectContaining({ code: 'noSuchNode', node: 99_999 })
+		);
+		expect(() => tree.plan([developer, system])).toThrow(
+			expect.objectContaining({ code: 'protected', node: system })
+		);
+		expect(() => tree.plan([tree.root])).toThrow(
+			expect.objectContaining({ code: 'protected', node: tree.root })
+		);
+		expect(tree.plan([derived, developer])).toEqual([developer]);
+		tree.apply([tree.outcome(developer, 'permanent')]);
+		expect(() => tree.plan([derived])).toThrow(
+			expect.objectContaining({ code: 'noSuchNode', node: derived })
+		);
+	});
+
+	it('gives each item the outcome its fixture asks for', () => {
+		const tree = new MockTree(structuredClone(TREE_FIXTURES['edge-cases']));
+		const long = tree.nodes[tree.root].children[0];
+		const video = idOf(tree, 'Boda de Begoña e Íñigo', 'vídeo-ñandú-🎉.mov');
+		const locked = idOf(tree, 'Sin permiso');
+		const partial = idOf(tree, 'Una sola carpeta');
+		const outcome = (id: number, mode: 'trash' | 'permanent') => tree.outcome(id, mode).outcome;
+		expect(outcome(long, 'trash')).toEqual({ status: 'failed', reason: { code: 'noTrash' } });
+		expect(outcome(long, 'permanent').status).toBe('deleted');
+		expect(outcome(video, 'trash')).toEqual({ status: 'failed', reason: { code: 'inUse' } });
+		expect(outcome(locked, 'permanent')).toEqual({
+			status: 'failed',
+			reason: { code: 'permissionDenied' }
+		});
+		const before = tree.summary(true).bytes;
+		const items = [partial, video].map((id) => tree.outcome(id, 'trash'));
+		expect(items[0].outcome).toEqual({
+			status: 'partial',
+			freedBytes: 8e9,
+			remainingBytes: 2e9,
+			errorCount: 1,
+			errors: [
+				{
+					path: '/Volumes/Casos extremos/Una sola carpeta/bloqueado',
+					reason: { code: 'inUse' }
+				}
+			]
+		});
+		tree.apply(items);
+		// The partial one keeps its id with only what is left; the failed one is untouched.
+		expect(tree.contains(partial)).toBe(true);
+		expect(tree.detail(partial).bytes).toBe(2e9);
+		expect(tree.children(partial, 10)).toMatchObject({ items: [], looseBytes: 2e9 });
+		expect(tree.contains(video)).toBe(true);
+		expect(tree.summary(true).bytes).toBe(before - 8e9);
+		expect(tree.generation).toBe(1);
+	});
+
+	it('the huge tree does not delete', () => {
+		const huge = treeFor('huge', '/');
+		expect(() => huge.plan([1])).toThrow(/cannot be deleted/);
+	});
+});
+
+describe('deleteNodes of the simulated backend', () => {
+	async function libraryScan(settings: { deleteDelayMs?: number } = {}) {
+		const { clock, flush } = instantClock();
+		const backend = createMockBackend('macos', { scenario: 'instant', clock, ...settings });
+		const id = await backend.startScan('/', () => {});
+		flush();
+		const node = async (...names: string[]) => {
+			let current = (await backend.getTreeSummary(id)).root;
+			for (const name of names) {
+				const list = await backend.getChildren(id, current, 200);
+				current = list.items.find((item) => item.name === name)!.id;
+			}
+			return current;
+		};
+		return { backend, id, node };
+	}
+
+	it('reports progress per item, updates the tree and adds up the Trash', async () => {
+		const { backend, id, node } = await libraryScan();
+		const caches = await node(...LIBRARY, 'Caches');
+		const developer = await node(...LIBRARY, 'Developer');
+		const progress: unknown[] = [];
+		const report = await backend.deleteNodes(id, [caches, developer], 'trash', (p) =>
+			progress.push(p)
+		);
+		expect(report.items.map((item) => item.outcome.status)).toEqual(['deleted', 'deleted']);
+		expect(report.freedBytes).toBe(29.4e9 + 78.7e9);
+		expect(report.trashedBytes).toBe(report.freedBytes);
+		expect(report.generation).toBe(2);
+		expect(progress).toEqual([
+			{ done: 1, total: 2, bytes: 29.4e9 },
+			{ done: 2, total: 2, bytes: 29.4e9 + 78.7e9 }
+		]);
+		const summary = await backend.getTreeSummary(id);
+		expect(summary.generation).toBe(2);
+		expect(summary.trashedBytes).toBe(report.freedBytes);
+		await expect(backend.getNode(id, caches)).rejects.toEqual({ code: 'noSuchNode' });
+		// For good does not add to the Trash.
+		const containers = await node(...LIBRARY, 'Containers');
+		const permanent = await backend.deleteNodes(id, [containers], 'permanent', () => {});
+		expect(permanent.trashedBytes).toBe(report.freedBytes);
+	});
+
+	it('refuses a protected node, a closed scan and a second deletion at once', async () => {
+		const { backend, id, node } = await libraryScan({ deleteDelayMs: 1 });
+		const system = await node('System');
+		await expect(backend.deleteNodes(id, [system], 'trash', () => {})).rejects.toMatchObject({
+			code: 'protected',
+			node: system
+		});
+		const caches = await node(...LIBRARY, 'Caches');
+		const first = backend.deleteNodes(id, [caches], 'trash', () => {});
+		await expect(backend.deleteNodes(id, [caches], 'trash', () => {})).rejects.toEqual({
+			code: 'alreadyDeleting'
+		});
+		// Views answer with the tree as it was until the deletion ends.
+		expect((await backend.getTreeSummary(id)).generation).toBe(0);
+		await backend.closeScan(id);
+		const report = await first;
+		expect(report.generation).toBeNull();
+		expect(report.trashedBytes).toBe(29.4e9);
+		await expect(backend.deleteNodes(id, [caches], 'trash', () => {})).rejects.toEqual({
+			code: 'scanNotOpen'
+		});
 	});
 });

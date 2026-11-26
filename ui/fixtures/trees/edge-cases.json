@@ -1,11 +1,12 @@
 {
-	"description": "Casos extremos (unidad externa): nombre de 200 caracteres, tildes, eñes y emoji, una carpeta con una sola hija, otra con 2.000 hijas pequeñas, un foco a 12 niveles, una carpeta vacía y una carpeta sin permiso",
+	"description": "Casos extremos (unidad externa): nombre de 200 caracteres, tildes, eñes y emoji, una carpeta con una sola hija, otra con 2.000 hijas pequeñas, un foco a 12 niveles, una carpeta vacía y una carpeta sin permiso. Borrar (add-folder-deletion): la carpeta del nombre largo no tiene Papelera, el vídeo está en uso, «Una sola carpeta» se borra en parte (quedan 2 GB) y «Sin permiso» no se puede borrar",
 	"root": {
 		"name": "/Volumes/Casos extremos",
 		"kind": "docs",
 		"children": [
 			{
 				"name": "Carpeta con un nombre larguísimo para comprobar que nada se desborda en la interfaz Carpeta con un nombre larguísimo para comprobar que nada se desborda en la interfaz Carpeta con un nombre larguísimo",
+				"deleteFails": "noTrash",
 				"bytes": 30000000000,
 				"files": 1200,
 				"dirs": 40
@@ -15,6 +16,7 @@
 				"children": [
 					{
 						"name": "vídeo-ñandú-🎉.mov",
+						"deleteFails": "inUse",
 						"kind": "media",
 						"file": true,
 						"bytes": 4000000000,
@@ -36,6 +38,7 @@
 			},
 			{
 				"name": "Una sola carpeta",
+				"deletePartial": 2000000000,
 				"children": [
 					{
 						"name": "única hija",
@@ -2122,6 +2125,7 @@
 			},
 			{
 				"name": "Sin permiso",
+				"deleteFails": "permissionDenied",
 				"unreadable": true,
 				"bytes": 1500000000,
 				"files": 0,

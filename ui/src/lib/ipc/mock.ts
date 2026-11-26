@@ -18,6 +18,8 @@ import type {
 	ActionError,
 	AppInfo,
 	Backend,
+	DeletedItem,
+	DeleteError,
 	Drive,
 	Language,
 	NodeId,
@@ -80,12 +82,17 @@ export interface MockScanSettings {
 	treeDelayMs?: number | null;
 	/** «Show in Finder» and «Copy path» reject with `pathGone` for nodes with this name (`&gone=`). */
 	gone?: string | null;
+	/** How long each deleted item takes, in ms (`&deleteDelay=`, to see the deletion in progress). */
+	deleteDelayMs?: number | null;
 	clock?: Clock;
 }
 
-/** «Show in Finder» or «Copy path» as the mock received it, with the path the backend built. */
+/**
+ * «Show in Finder», «Copy path» or one deleted item as the mock received it, with the path the
+ * backend built (`delete` from add-folder-deletion, so that tests can prove nothing was deleted).
+ */
 export interface MockAction {
-	action: 'reveal' | 'copy';
+	action: 'reveal' | 'copy' | 'delete';
 	path: string;
 }
 
@@ -112,7 +119,8 @@ function scanSettingsFromUrl(): MockScanSettings {
 		stopDelayMs: number('stop'),
 		tree: params.get('tree'),
 		treeDelayMs: number('load'),
-		gone: params.get('gone')
+		gone: params.get('gone'),
+		deleteDelayMs: number('deleteDelay')
 	};
 }
 
@@ -123,6 +131,7 @@ const ACTION_SCAN_NOT_OPEN: ActionError = { code: 'scanNotOpen' };
 /** The tree of the last finished simulated scan, until it is closed or replaced. */
 interface OpenTree {
 	scanId: number;
+	driveId: string;
 	tree: MockTree;
 	finished: ScanFinished;
 }
@@ -132,9 +141,9 @@ interface OpenTree {
  * views still show the whole tree, D4). The unreadable folders are the ones the scan reported, or
  * the tree's if it has more.
  */
-function summaryOf(open: OpenTree): TreeSummary {
+function summaryOf(open: OpenTree, trashedBytes: number): TreeSummary {
 	const { tree, finished } = open;
-	const summary = tree.summary(finished.complete);
+	const summary = { ...tree.summary(finished.complete), trashedBytes };
 	const unreadable = Math.max(finished.unreadable, summary.unreadable);
 	if (finished.complete) return { ...summary, unreadable };
 	const { bytes, files, dirs } = finished;
@@ -182,6 +191,9 @@ export function createMockBackend(
 	let nextScanId = 0;
 	let scan: MockScan | null = null;
 	let open: OpenTree | null = null;
+	let deleting = false;
+	/** Bytes moved to the Trash per drive while the app is open (RF-DEL-9). */
+	const trashed = new Map<string, number>();
 	const clock = scanSettings.clock ?? realClock;
 	const openTree = (scanId: number) => {
 		if (open?.scanId !== scanId) throw SCAN_NOT_OPEN;
@@ -249,7 +261,12 @@ export function createMockBackend(
 					clock.after(0, () => {
 						// Like the real backend, the tree is there when the UI sees `finished`.
 						if (event.kind === 'finished' && scan?.scanId === scanId) {
-							open = { scanId, tree: treeFor(scanSettings.tree, root), finished: event };
+							open = {
+								scanId,
+								driveId,
+								tree: treeFor(scanSettings.tree, root),
+								finished: event
+							};
 						}
 						onEvent(event);
 					})
@@ -269,7 +286,8 @@ export function createMockBackend(
 		async getTreeSummary(scanId) {
 			const delay = scanSettings.treeDelayMs;
 			if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
-			return summaryOf(openTree(scanId));
+			const current = openTree(scanId);
+			return summaryOf(current, trashed.get(current.driveId) ?? 0);
 		},
 		async getView(scanId, focus, depth, minFraction) {
 			return openTree(scanId).tree.view(focus, depth, minFraction);
@@ -287,8 +305,52 @@ export function createMockBackend(
 			const path = act('copy', scanId, node);
 			// In the development browser the real clipboard is harmless (and may be refused).
 			await navigator.clipboard?.writeText(path).catch(() => undefined);
+		},
+		async deleteNodes(scanId, nodes, mode, onProgress) {
+			// Like the real backend (D7): one at a time, the whole request checked first, the tree
+			// updated at the end, so views answer with the tree as it was meanwhile.
+			if (deleting) throw { code: 'alreadyDeleting' } satisfies DeleteError;
+			if (open?.scanId !== scanId) throw { code: 'scanNotOpen' } satisfies DeleteError;
+			const current = open;
+			const ids = current.tree.plan(nodes);
+			deleting = true;
+			try {
+				const items: DeletedItem[] = [];
+				let bytes = 0;
+				for (const id of ids) {
+					const delay = scanSettings.deleteDelayMs;
+					if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+					const item = current.tree.outcome(id, mode);
+					items.push(item);
+					record('delete', item.path);
+					bytes += current.tree.detail(id).bytes;
+					onProgress({ done: items.length, total: ids.length, bytes });
+				}
+				const stillOpen = open?.scanId === scanId;
+				if (stillOpen) current.tree.apply(items);
+				const freedBytes = items.reduce((sum, { outcome }) => sum + freedOf(outcome), 0);
+				const total = (trashed.get(current.driveId) ?? 0) + (mode === 'trash' ? freedBytes : 0);
+				trashed.set(current.driveId, total);
+				return {
+					mode,
+					generation: stillOpen ? current.tree.generation : null,
+					freedBytes,
+					trashedBytes: total,
+					items
+				};
+			} finally {
+				deleting = false;
+			}
 		}
 	};
+
+	/** Records an action for the end-to-end tests. */
+	function record(action: MockAction['action'], path: string): void {
+		if (typeof window !== 'undefined') {
+			window.__barrenderoMockActions ??= [];
+			window.__barrenderoMockActions.push({ action, path });
+		}
+	}
 
 	/** Resolves the path like the real backend and records the action, or throws its code. */
 	function act(action: MockAction['action'], scanId: number, node: NodeId): string {
@@ -299,10 +361,14 @@ export function createMockBackend(
 			throw { code: 'pathGone' } satisfies ActionError;
 		}
 		const path = tree.path(node);
-		if (typeof window !== 'undefined') {
-			window.__barrenderoMockActions ??= [];
-			window.__barrenderoMockActions.push({ action, path });
-		}
+		record(action, path);
 		return path;
 	}
+}
+
+/** Bytes an outcome freed or moved to the Trash. */
+function freedOf(outcome: DeletedItem['outcome']): number {
+	if (outcome.status === 'deleted') return outcome.bytes;
+	if (outcome.status === 'partial') return outcome.freedBytes;
+	return 0;
 }

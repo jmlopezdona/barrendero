@@ -4,6 +4,12 @@
 // `crates/barrendero-core/src/view.rs`, the same list as `children.rs`, and the same rejection
 // codes. The kinds and the protected paths come from the fixture: the mock does not duplicate
 // the classification rules nor the protected paths (add-protected-paths, D7).
+//
+// From add-folder-deletion (D9) a fixture tree can also be deleted from: the request is checked
+// like `delete::plan` (same rejection codes), each item gets the outcome its fixture asks for
+// (`deleteFails`, `deletePartial`) and the tree is updated like `Tree::remove` /
+// `Tree::replace_contents`, with a `generation` that goes up. The 2-million-folder tree does not
+// delete: it only measures navigation.
 
 import edgeCases from '../../../fixtures/trees/edge-cases.json' with { type: 'json' };
 import macos from '../../../fixtures/trees/macos.json' with { type: 'json' };
@@ -11,6 +17,10 @@ import windows from '../../../fixtures/trees/windows.json' with { type: 'json' }
 import { hugeStore } from './mock-huge.ts';
 import type {
 	ChildEntry,
+	DeletedItem,
+	DeleteError,
+	DeleteFailure,
+	DeleteMode,
 	FolderChildren,
 	Kind,
 	NodeDetail,
@@ -45,6 +55,10 @@ export interface FixtureNode {
 	files?: number;
 	dirs?: number;
 	children?: FixtureNode[];
+	/** Deleting it fails with this code (`noTrash` only in the Trash mode), touching nothing. */
+	deleteFails?: 'inUse' | 'permissionDenied' | 'noTrash';
+	/** Deleting it removes only part of it: these bytes are left (a partial deletion). */
+	deletePartial?: number;
 }
 
 export interface TreeFixture {
@@ -83,6 +97,9 @@ export interface ArenaNode {
 	protected: boolean;
 	/** A leaf folder whose content is not detailed in the fixture. */
 	undetailed: boolean;
+	/** How deleting it goes, from the fixture (add-folder-deletion). */
+	deleteFails?: FixtureNode['deleteFails'];
+	deletePartial?: number;
 }
 
 /**
@@ -94,6 +111,8 @@ export interface NodeStore {
 	readonly rootPath: string;
 	/** Unreadable folders in the whole tree. */
 	readonly unreadable: number;
+	/** Whether `node()` returns the stored nodes, so that a deletion can change them. */
+	readonly mutable?: boolean;
 	node(id: number): ArenaNode;
 }
 
@@ -101,6 +120,7 @@ export interface NodeStore {
 class FixtureStore implements NodeStore {
 	readonly nodes: ArenaNode[] = [];
 	readonly rootPath: string;
+	readonly mutable = true;
 
 	constructor(fixture: TreeFixture) {
 		const root = fixture.root;
@@ -135,7 +155,9 @@ class FixtureStore implements NodeStore {
 			isFile,
 			unreadable: entry.unreadable === true,
 			protected: parent === null || inside || entry.protected !== undefined,
-			undetailed: false
+			undetailed: false,
+			deleteFails: entry.deleteFails,
+			deletePartial: entry.deletePartial
 		};
 		this.nodes.push(node);
 		if (!entry.children) {
@@ -169,7 +191,9 @@ class FixtureStore implements NodeStore {
 /** A simulated scanned tree with the same contract as the core's views and details. */
 export class MockTree {
 	readonly rootPath: string;
-	readonly generation = 0;
+	private version = 0;
+	/** Nodes taken out by a deletion (only the top one of each removed subtree). */
+	private readonly removed = new Set<number>();
 	private readonly separator: string;
 	private readonly store: NodeStore;
 
@@ -192,8 +216,22 @@ export class MockTree {
 		return 0;
 	}
 
+	/** Version of the tree: goes up with every change a deletion makes. */
+	get generation(): number {
+		return this.version;
+	}
+
+	/** Whether `id` is a node of the tree that has not been deleted. */
 	contains(id: NodeId): boolean {
-		return Number.isInteger(id) && id >= 0 && id < this.store.count;
+		if (!Number.isInteger(id) || id < 0 || id >= this.store.count) return false;
+		for (
+			let current: number | null = id;
+			current !== null;
+			current = this.store.node(current).parent
+		) {
+			if (this.removed.has(current)) return false;
+		}
+		return true;
 	}
 
 	path(id: NodeId): string {
@@ -224,8 +262,127 @@ export class MockTree {
 			files: root.files,
 			dirs: root.dirs,
 			unreadable: this.unreadable,
-			generation: this.generation
+			generation: this.generation,
+			trashedBytes: 0
 		};
+	}
+
+	/**
+	 * The nodes a deletion would delete, like `delete::plan`: the whole request is refused with a
+	 * `DeleteError` (thrown) if it is empty, a node is missing or protected; nodes inside another
+	 * one of the request are dropped. The mock knows no rules: a protected node is `itself`.
+	 */
+	plan(nodes: NodeId[]): NodeId[] {
+		if (nodes.length === 0) throw { code: 'empty' } satisfies DeleteError;
+		const missing = nodes.find((id) => !this.contains(id));
+		if (missing !== undefined) throw { code: 'noSuchNode', node: missing } satisfies DeleteError;
+		const asked = new Set(nodes);
+		const items: NodeId[] = [];
+		for (const id of nodes) {
+			if (items.includes(id)) continue;
+			let inside = false;
+			for (let up = this.store.node(id).parent; up !== null; up = this.store.node(up).parent) {
+				if (asked.has(up)) inside = true;
+			}
+			if (inside) continue;
+			if (this.store.node(id).protected) {
+				throw {
+					code: 'protected',
+					node: id,
+					protection: { code: 'itself' }
+				} satisfies DeleteError;
+			}
+			items.push(id);
+		}
+		if (!this.store.mutable) throw new Error('This simulated tree cannot be deleted from');
+		return items;
+	}
+
+	/** What deleting `id` does, as its fixture says, without changing the tree. */
+	outcome(id: NodeId, mode: DeleteMode): DeletedItem {
+		const node = this.store.node(id);
+		const base = { node: id, name: node.name, path: this.path(id) };
+		const failed = (code: Exclude<DeleteFailure['code'], 'protected' | 'failed'>) => ({
+			...base,
+			outcome: { status: 'failed' as const, reason: { code } }
+		});
+		if (node.deleteFails === 'noTrash') {
+			if (mode === 'trash') return failed('noTrash');
+		} else if (node.deleteFails) {
+			return failed(node.deleteFails);
+		}
+		if (node.deletePartial !== undefined && !node.isFile) {
+			const remainingBytes = Math.min(node.deletePartial, node.totalBytes);
+			return {
+				...base,
+				outcome: {
+					status: 'partial',
+					freedBytes: node.totalBytes - remainingBytes,
+					remainingBytes,
+					errorCount: 1,
+					errors: [{ path: `${base.path}${this.separator}bloqueado`, reason: { code: 'inUse' } }]
+				}
+			};
+		}
+		return { ...base, outcome: { status: 'deleted', bytes: node.totalBytes } };
+	}
+
+	/** Updates the tree with what a deletion did, like `delete::apply`, without scanning. */
+	apply(items: DeletedItem[]): void {
+		for (const { node: id, outcome } of items) {
+			if (!this.contains(id)) continue;
+			if (outcome.status === 'deleted' || outcome.status === 'gone') this.remove(id);
+			if (outcome.status === 'partial') this.keepOnly(id, outcome.remainingBytes);
+		}
+	}
+
+	/** Takes `id` out, subtracting it from every ancestor (`Tree::remove`). */
+	private remove(id: NodeId): void {
+		const node = this.store.node(id);
+		const parent = this.store.node(node.parent ?? 0);
+		const siblings = parent.children as number[];
+		siblings.splice(siblings.indexOf(id), 1);
+		this.removed.add(id);
+		this.change(id, -node.totalBytes, -node.files, -(node.dirs + (node.isFile ? 0 : 1)));
+	}
+
+	/**
+	 * What is left of `id` after a partial deletion: `remaining` bytes of loose files, its
+	 * subfolders gone (the mock's version of `Tree::replace_contents` with a new scan).
+	 */
+	private keepOnly(id: NodeId, remaining: number): void {
+		const node = this.store.node(id);
+		for (const child of node.children) this.removed.add(child);
+		(node.children as number[]).length = 0;
+		const [bytes, dirs] = [node.totalBytes, node.dirs];
+		node.ownBytes = remaining;
+		node.totalBytes = remaining;
+		node.dirs = 0;
+		node.undetailed = false;
+		this.change(id, remaining - bytes, 0, -dirs);
+	}
+
+	/** Adds the differences to the ancestors of `id`, keeps every list sorted, bumps the version. */
+	private change(id: NodeId, bytes: number, files: number, dirs: number): void {
+		const touched: number[] = [id];
+		for (let up = this.store.node(id).parent; up !== null; up = this.store.node(up).parent) {
+			const node = this.store.node(up);
+			node.totalBytes += bytes;
+			node.files += files;
+			node.dirs += dirs;
+			touched.push(up);
+		}
+		for (const changed of touched) {
+			const parent = this.store.node(changed).parent;
+			if (parent === null) continue;
+			const siblings = this.store.node(parent).children as number[];
+			siblings.sort(
+				(a, b) =>
+					this.store.node(b).totalBytes - this.store.node(a).totalBytes ||
+					compareNames(this.store.node(a).name, this.store.node(b).name)
+			);
+		}
+		this.version += 1;
 	}
 
 	/** Details of one node. Throws `noSuchNode`. */

@@ -314,4 +314,7 @@ test('marking never deletes: the tree is the same after marking and unmarking', 
 	await enter(page, 'Library');
 	expect(await list(page).getByRole('option').allTextContents()).toEqual(before);
 	await expect(page.getByTestId('selection-card')).toContainText(/201\sGB/);
+	// And the simulated backend was never asked to delete anything (add-folder-deletion).
+	const actions = await page.evaluate(() => window.__barrenderoMockActions ?? []);
+	expect(actions.filter((a) => a.action === 'delete')).toEqual([]);
 });
