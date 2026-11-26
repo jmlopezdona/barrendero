@@ -277,6 +277,8 @@ pub(crate) struct Open {
     /// The rules of the guard, checked again by every deletion (add-folder-deletion).
     pub(crate) protector: Arc<Protector>,
     pub(crate) options: ScanOptions,
+    /// How to undo the last deletion to the Trash of this scan (add-undo-delete, D4).
+    pub(crate) undo: Option<crate::delete::PendingUndo>,
 }
 
 /// The scan sessions of the app: at most one running, and the tree of the last one.
@@ -370,6 +372,7 @@ impl ScanState {
             classifier: begun.classifier.clone(),
             protector: Arc::clone(&begun.protector),
             options: begun.options,
+            undo: None,
         });
     }
 

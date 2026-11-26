@@ -25,6 +25,10 @@ struct FakeTrash {
     fail: Vec<(&'static str, TrashError)>,
     /// Deletes these items and then reports an error anyway.
     delete_then_fail: Vec<&'static str>,
+    /// Fails restoring every item whose name is a key, with that error, without touching it.
+    fail_restore: Vec<(&'static str, RestoreError)>,
+    /// Moves these items but does not say where they went.
+    no_location: Vec<&'static str>,
     moved: Mutex<Vec<PathBuf>>,
 }
 
@@ -35,6 +39,8 @@ impl FakeTrash {
             bin: bin.to_path_buf(),
             fail: Vec::new(),
             delete_then_fail: Vec::new(),
+            fail_restore: Vec::new(),
+            no_location: Vec::new(),
             moved: Mutex::new(Vec::new()),
         }
     }
@@ -52,7 +58,19 @@ impl TrashBin for FakeTrash {
         if self.delete_then_fail.contains(&name) {
             return Err(TrashError::Other("reported after moving".to_owned()));
         }
-        Ok(Some(target))
+        Ok((!self.no_location.contains(&name)).then_some(target))
+    }
+
+    fn restore(&self, from: &Path, to: &Path) -> Result<(), RestoreError> {
+        let name = to.file_name().unwrap().to_str().unwrap();
+        if let Some((_, error)) = self.fail_restore.iter().find(|(n, _)| *n == name) {
+            return Err(error.clone());
+        }
+        // Like the systems' moves: never over something that is there.
+        if fs::symlink_metadata(to).is_ok() {
+            return Err(RestoreError::Occupied);
+        }
+        fs::rename(from, to).map_err(|e| RestoreError::Other(e.to_string()))
     }
 }
 
@@ -109,6 +127,26 @@ impl Run<'_> {
         let results = execute(&items, self.ctx(mode), |_, _, _| {});
         apply(&mut self.tree, &results);
         results.into_iter().map(|(item, _)| item).collect()
+    }
+
+    /// Deletes and keeps the record to undo it, as the app does.
+    fn execute_undoable(
+        &mut self,
+        mode: DeleteMode,
+        nodes: &[NodeId],
+    ) -> (Vec<DeletedItem>, Option<UndoRecord>) {
+        let items = self.plan(nodes).unwrap();
+        let results = execute(&items, self.ctx(mode), |_, _, _| {});
+        let forgotten = apply(&mut self.tree, &results);
+        let record = undo_record(mode, &results, forgotten);
+        (results.into_iter().map(|(item, _)| item).collect(), record)
+    }
+
+    /// Undoes `record` and puts back in the tree what came back.
+    fn undo(&mut self, record: &UndoRecord) -> (Vec<UndoneItem>, u64) {
+        let results = undo(record, self.trash);
+        let bytes = apply_undo(&mut self.tree, record, &results);
+        (results, bytes)
     }
 
     fn ctx(&self, mode: DeleteMode) -> Context<'_> {
@@ -408,13 +446,35 @@ fn trash_moves_a_temporary_file_to_the_system_trash() {
     let name = format!("barrendero-test-{}.txt", std::process::id());
     let file = fs::canonicalize(dir.path()).unwrap().join(&name);
     write(&file, KB);
+    let folder = fs::canonicalize(dir.path())
+        .unwrap()
+        .join(format!("barrendero-test-{}", std::process::id()));
+    write(&folder.join("dentro.txt"), KB);
     let resulting = SystemTrash.trash(&file).unwrap();
     assert!(!file.exists());
+    let resulting = resulting.expect("the system says where it went");
+    assert!(resulting.exists(), "{}", resulting.display());
     if cfg!(target_os = "macos") {
-        let resulting = resulting.expect("macOS says where it went");
-        assert!(resulting.exists(), "{}", resulting.display());
         assert!(resulting.to_string_lossy().contains(".Trash"));
+    } else {
+        assert!(resulting.to_string_lossy().contains("$Recycle.Bin"));
     }
+    // Back to its place (add-undo-delete).
+    SystemTrash.restore(&resulting, &file).unwrap();
+    assert!(file.exists() && !resulting.exists());
+
+    // A folder, and never over something that took its place.
+    let in_trash = SystemTrash.trash(&folder).unwrap().unwrap();
+    write(&folder, 10);
+    assert_eq!(
+        SystemTrash.restore(&in_trash, &folder),
+        Err(RestoreError::Occupied)
+    );
+    assert_eq!(fs::read(&folder).unwrap().len(), 10);
+    assert!(in_trash.join("dentro.txt").exists());
+    fs::remove_file(&folder).unwrap();
+    SystemTrash.restore(&in_trash, &folder).unwrap();
+    assert!(folder.join("dentro.txt").exists());
 }
 
 /// A folder on a drive without a Trash, given by hand in `BARRENDERO_NO_TRASH_DIR` (on Windows
@@ -752,5 +812,352 @@ fn codes_serialize_as_the_ui_expects() {
     assert_eq!(
         serde_json::to_value(DeleteMode::Permanent).unwrap(),
         "permanent"
+    );
+}
+
+// add-undo-delete · Undoing a deletion to the Trash (D1–D3)
+
+fn undone(items: &[UndoneItem], name: &str) -> UndoOutcome {
+    items
+        .iter()
+        .find(|i| i.name == name)
+        .unwrap()
+        .outcome
+        .clone()
+}
+
+/// Everything a reader sees of the tree: paths, sizes and counts, largest first.
+fn tree_snapshot(tree: &Tree) -> Vec<(PathBuf, u64, u32, u32)> {
+    let mut out = Vec::new();
+    let mut stack = vec![tree.root()];
+    while let Some(n) = stack.pop() {
+        let info = tree.node(n);
+        out.push((tree.path(n), info.total_bytes, info.files, info.dirs));
+        let children: Vec<NodeId> = tree.children(n).collect();
+        stack.extend(children.into_iter().rev());
+    }
+    out
+}
+
+#[test]
+fn undo_puts_everything_back_on_the_disk_and_in_the_tree() {
+    let (_dir, temp_root, protector) = temp();
+    let root = temp_root.join("analizada");
+    let trash = FakeTrash::new(&temp_root.join("papelera"));
+    let mut run = Run {
+        tree: sample(&root),
+        protector: &protector,
+        trash: &trash,
+    };
+    let before = tree_snapshot(&run.tree);
+    let (a, big) = (find(&run.tree, "a"), find(&run.tree, "big.bin"));
+    let (a_bytes, big_bytes) = (run.tree.total_bytes(a), run.tree.total_bytes(big));
+    let (_, record) = run.execute_undoable(DeleteMode::Trash, &[a, big]);
+    let record = record.expect("a deletion to the Trash can be undone");
+    assert_eq!(record.items.len(), 2);
+    assert_eq!(record.items[0].trashed_at, temp_root.join("papelera/a"));
+
+    let (items, bytes) = run.undo(&record);
+    assert_eq!(
+        undone(&items, "a"),
+        UndoOutcome::Restored { bytes: a_bytes }
+    );
+    assert_eq!(
+        undone(&items, "big.bin"),
+        UndoOutcome::Restored { bytes: big_bytes }
+    );
+    assert_eq!(bytes, a_bytes + big_bytes);
+    assert!(root.join("a/1.txt").exists() && root.join("big.bin").exists());
+    assert!(!temp_root.join("papelera/a").exists());
+    assert_eq!(tree_snapshot(&run.tree), before);
+    assert_eq!(run.tree.generation(), 4);
+}
+
+#[test]
+fn an_unreadable_folder_is_listed_again_after_undoing() {
+    let (_dir, temp_root, protector) = temp();
+    let root = temp_root.join("analizada");
+    let trash = FakeTrash::new(&temp_root.join("papelera"));
+    let mut tree = sample(&root);
+    // Pretend b/bloqueada could not be read when scanning.
+    let mut builder = crate::tree::TreeBuilder::new(&root);
+    let b = builder.add_dir(builder.root(), OsStr::new("b"));
+    let locked = builder.add_dir(b, OsStr::new("bloqueada"));
+    builder.mark_unreadable(locked);
+    let fresh = builder.finish(true);
+    tree.replace_contents(tree.root(), &fresh);
+    let b_node = find(&tree, "b");
+    let locked_node = find(&tree, "b/bloqueada");
+    assert_eq!(tree.unreadable(), [locked_node]);
+    let mut run = Run {
+        tree,
+        protector: &protector,
+        trash: &trash,
+    };
+    let (_, record) = run.execute_undoable(DeleteMode::Trash, &[b_node]);
+    let record = record.unwrap();
+    assert_eq!(record.unreadable, [locked_node]);
+    assert_eq!(run.tree.unreadable(), []);
+    run.undo(&record);
+    assert_eq!(run.tree.unreadable(), [locked_node]);
+}
+
+#[test]
+fn what_cannot_be_undone_has_no_record() {
+    let (_dir, temp_root, protector) = temp();
+    let root = temp_root.join("analizada");
+    let mut trash = FakeTrash::new(&temp_root.join("papelera"));
+    trash.no_location.push("c");
+    let mut run = Run {
+        tree: sample(&root),
+        protector: &protector,
+        trash: &trash,
+    };
+    // For good: nothing to undo.
+    let a = find(&run.tree, "a");
+    assert!(
+        run.execute_undoable(DeleteMode::Permanent, &[a])
+            .1
+            .is_none()
+    );
+    // The system did not say where one item went: no undo at all, not half of one.
+    let (big, c) = (find(&run.tree, "big.bin"), find(&run.tree, "c"));
+    assert!(
+        run.execute_undoable(DeleteMode::Trash, &[big, c])
+            .1
+            .is_none()
+    );
+}
+
+#[test]
+fn an_item_already_gone_is_left_out_of_the_record() {
+    let (_dir, temp_root, protector) = temp();
+    let root = temp_root.join("analizada");
+    let trash = FakeTrash::new(&temp_root.join("papelera"));
+    let mut run = Run {
+        tree: sample(&root),
+        protector: &protector,
+        trash: &trash,
+    };
+    let (a, c) = (find(&run.tree, "a"), find(&run.tree, "c"));
+    fs::remove_dir_all(root.join("c")).unwrap();
+    let (items, record) = run.execute_undoable(DeleteMode::Trash, &[a, c]);
+    assert!(matches!(outcome(&items, "c"), Outcome::Gone { .. }));
+    let record = record.unwrap();
+    assert_eq!(record.items.len(), 1);
+    assert_eq!(record.items[0].name, "a");
+    // Nothing moved at all: nothing to undo.
+    let none_moved = undo_record(DeleteMode::Trash, &[], Vec::new());
+    assert!(none_moved.is_none());
+}
+
+#[test]
+fn a_partial_deletion_to_the_trash_has_no_record() {
+    let item = DeletedItem {
+        node: NodeId::from_index(1),
+        name: "b".to_owned(),
+        path: "/x/b".to_owned(),
+        outcome: Outcome::Partial {
+            freed_bytes: 1,
+            remaining_bytes: 1,
+            error_count: 1,
+            errors: Vec::new(),
+        },
+    };
+    let deleted = DeletedItem {
+        node: NodeId::from_index(2),
+        name: "c".to_owned(),
+        path: "/x/c".to_owned(),
+        outcome: Outcome::Deleted { bytes: 1 },
+    };
+    let results = [
+        (
+            deleted,
+            TreeChange::Remove {
+                trashed_at: Some(PathBuf::from("/t/c")),
+            },
+        ),
+        (item, TreeChange::None),
+    ];
+    assert!(undo_record(DeleteMode::Trash, &results, Vec::new()).is_none());
+}
+
+#[cfg(unix)]
+#[test]
+fn undo_never_overwrites_what_took_the_place() {
+    let (_dir, temp_root, protector) = temp();
+    let root = temp_root.join("analizada");
+    let trash = FakeTrash::new(&temp_root.join("papelera"));
+    let mut run = Run {
+        tree: sample(&root),
+        protector: &protector,
+        trash: &trash,
+    };
+    let (a, c, big) = (
+        find(&run.tree, "a"),
+        find(&run.tree, "c"),
+        find(&run.tree, "big.bin"),
+    );
+    let (_, record) = run.execute_undoable(DeleteMode::Trash, &[a, c, big]);
+    let after = run.tree.total_bytes(run.tree.root());
+    let record = record.unwrap();
+    // A new file, an empty folder and a link took the places.
+    write(&root.join("a"), 10);
+    fs::create_dir(root.join("c")).unwrap();
+    std::os::unix::fs::symlink(temp_root.join("nada"), root.join("big.bin")).unwrap();
+    let generation = run.tree.generation();
+    let (items, bytes) = run.undo(&record);
+    for name in ["a", "c", "big.bin"] {
+        assert_eq!(
+            undone(&items, name),
+            UndoOutcome::Failed {
+                reason: UndoFailure::Occupied
+            },
+            "{name}"
+        );
+    }
+    assert_eq!(bytes, 0);
+    assert_eq!(fs::read(root.join("a")).unwrap().len(), 10);
+    assert!(fs::read_dir(root.join("c")).unwrap().next().is_none());
+    assert!(
+        fs::symlink_metadata(root.join("big.bin"))
+            .unwrap()
+            .file_type()
+            .is_symlink()
+    );
+    // They stay in the Trash, whole, and out of the tree.
+    assert!(temp_root.join("papelera/a/1.txt").exists());
+    assert!(temp_root.join("papelera/big.bin").exists());
+    assert!(!run.tree.contains(a));
+    assert_eq!(run.tree.generation(), generation);
+    assert_eq!(run.tree.total_bytes(run.tree.root()), after);
+}
+
+#[test]
+fn undo_reports_items_gone_from_the_trash_or_without_their_folder() {
+    let (_dir, temp_root, protector) = temp();
+    let root = temp_root.join("analizada");
+    let trash = FakeTrash::new(&temp_root.join("papelera"));
+    write(&root.join("sub/dentro/1.txt"), 4 * KB);
+    let mut run = Run {
+        tree: sample(&root),
+        protector: &protector,
+        trash: &trash,
+    };
+    let (a, inner, c) = (
+        find(&run.tree, "a"),
+        find(&run.tree, "sub/dentro"),
+        find(&run.tree, "c"),
+    );
+    let c_bytes = run.tree.total_bytes(c);
+    let (_, record) = run.execute_undoable(DeleteMode::Trash, &[a, inner, c]);
+    let record = record.unwrap();
+    // The Trash was emptied of `a`, and the folder `dentro` was in is gone.
+    fs::remove_dir_all(temp_root.join("papelera/a")).unwrap();
+    fs::remove_dir_all(root.join("sub")).unwrap();
+    let (items, bytes) = run.undo(&record);
+    assert_eq!(
+        undone(&items, "a"),
+        UndoOutcome::Failed {
+            reason: UndoFailure::NotInTrash
+        }
+    );
+    assert_eq!(
+        undone(&items, "dentro"),
+        UndoOutcome::Failed {
+            reason: UndoFailure::ParentGone
+        }
+    );
+    assert!(temp_root.join("papelera/dentro/1.txt").exists());
+    // The rest goes on: c is back, on the disk and in the tree.
+    assert_eq!(
+        undone(&items, "c"),
+        UndoOutcome::Restored { bytes: c_bytes }
+    );
+    assert_eq!(bytes, c_bytes);
+    assert!(root.join("c/1.txt").exists());
+    assert!(run.tree.contains(c) && !run.tree.contains(a));
+}
+
+#[test]
+fn a_restore_error_of_the_system_is_reported_and_nothing_is_touched() {
+    let (_dir, temp_root, protector) = temp();
+    let root = temp_root.join("analizada");
+    let mut trash = FakeTrash::new(&temp_root.join("papelera"));
+    trash.fail_restore.push(("a", RestoreError::InUse));
+    trash
+        .fail_restore
+        .push(("c", RestoreError::Other("boom".to_owned())));
+    let mut run = Run {
+        tree: sample(&root),
+        protector: &protector,
+        trash: &trash,
+    };
+    let (a, c) = (find(&run.tree, "a"), find(&run.tree, "c"));
+    let (_, record) = run.execute_undoable(DeleteMode::Trash, &[a, c]);
+    let (items, _) = run.undo(&record.unwrap());
+    assert_eq!(
+        undone(&items, "a"),
+        UndoOutcome::Failed {
+            reason: UndoFailure::InUse
+        }
+    );
+    assert_eq!(
+        undone(&items, "c"),
+        UndoOutcome::Failed {
+            reason: UndoFailure::Failed {
+                detail: "boom".to_owned()
+            }
+        }
+    );
+    assert!(temp_root.join("papelera/a/1.txt").exists());
+    assert!(!root.join("a").exists());
+}
+
+#[test]
+fn a_protected_path_refused_before_deleting_leaves_nothing_to_undo() {
+    let (_dir, temp_root, protector) = temp();
+    let root = temp_root.join("protegida");
+    write(&root.join("dentro/1.txt"), 4 * KB);
+    let trash = FakeTrash::new(&temp_root.join("papelera"));
+    let run = Run {
+        tree: scan(&temp_root),
+        protector: &protector,
+        trash: &trash,
+    };
+    let inner = find(&run.tree, "protegida/dentro");
+    assert!(matches!(
+        run.plan(&[inner]),
+        Err(PlanError::Protected { .. })
+    ));
+    // Refused before anything: no results, so no record, and nothing moved.
+    assert!(trash.moved.lock().unwrap().is_empty());
+    assert!(root.join("dentro/1.txt").exists());
+}
+
+#[test]
+fn undo_codes_serialize_as_the_ui_expects() {
+    let item = UndoneItem {
+        node: NodeId::from_index(3),
+        name: "Caches".to_owned(),
+        path: "/Users/ana/Library/Caches".to_owned(),
+        outcome: UndoOutcome::Failed {
+            reason: UndoFailure::Occupied,
+        },
+    };
+    assert_eq!(
+        serde_json::to_value(&item).unwrap(),
+        serde_json::json!({
+            "node": 3, "name": "Caches", "path": "/Users/ana/Library/Caches",
+            "outcome": { "status": "failed", "reason": { "code": "occupied" } }
+        })
+    );
+    assert_eq!(
+        serde_json::to_value(UndoOutcome::Restored { bytes: 5 }).unwrap(),
+        serde_json::json!({ "status": "restored", "bytes": 5 })
+    );
+    assert_eq!(
+        serde_json::to_value(UndoFailure::NotInTrash).unwrap(),
+        serde_json::json!({ "code": "notInTrash" })
     );
 }

@@ -16,7 +16,7 @@ use barrendero_core::language::{Language, pick_language};
 use barrendero_core::protected::{ProtectedInputs, Protector, app_dir_of};
 use barrendero_core::tree::NodeId;
 use barrendero_core::view::View;
-use delete::{DeleteError, DeleteProgress, DeleteReport, DeleteState};
+use delete::{DeleteError, DeleteProgress, DeleteReport, DeleteState, UndoError, UndoReport};
 use scan::{
     ActionError, Fraction, NodeDetail, ScanEvent, ScanState, StartScanError, TreeError, TreeSummary,
 };
@@ -270,6 +270,33 @@ async fn delete_nodes(
     })?
 }
 
+/// Undoes the last deletion to the Trash of a scan (RF-DEL-6; add-undo-delete): moves each item
+/// back to its place, never over something that took it (that one stays in the Trash), and puts
+/// it back in the tree without scanning. `undo_id` is the one `delete_nodes` gave; the paths come
+/// from the backend, never from the UI. Refuses with an [`UndoError`] code without touching
+/// anything.
+#[tauri::command]
+#[specta::specta]
+async fn undo_delete(
+    app: tauri::AppHandle,
+    scan_id: u32,
+    undo_id: u32,
+) -> Result<UndoReport, UndoError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        delete::undo(
+            &app.state::<Mutex<ScanState>>(),
+            &app.state::<Mutex<DeleteState>>(),
+            scan_id,
+            undo_id,
+            &SystemTrash,
+        )
+    })
+    .await
+    .map_err(|error| UndoError::Failed {
+        detail: error.to_string(),
+    })?
+}
+
 /// Opens Finder or File Explorer with the node selected (RF-EXP-6). The path comes from the
 /// tree, never from the UI. Rejects with an [`ActionError`] code (`pathGone` if it is no longer
 /// on the disk). Synchronous, so it runs on the main thread, as `AppKit` expects.
@@ -365,6 +392,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             get_node,
             get_children,
             delete_nodes,
+            undo_delete,
             reveal_in_file_manager,
             copy_path
         ])

@@ -1,13 +1,17 @@
 //! Deletion sessions (design D7 of `add-folder-deletion`): one deletion at a time, planned
 //! with the scan's lock, run on the disk **without** it (views keep answering with the tree as it
 //! was), and applied to the tree at the end if the scan is still open. Also the bytes moved to
-//! the Trash per drive while the app is open (RF-DEL-9). No deleting logic lives here: that is
-//! `barrendero_core::delete`.
+//! the Trash per drive while the app is open (RF-DEL-9), and undoing the last deletion to the
+//! Trash of the open scan (RF-DEL-6, add-undo-delete D4, D5), which counts as a deletion: it never
+//! runs at the same time as one. No deleting logic lives here: that is `barrendero_core::delete`.
 
 use std::collections::HashMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use barrendero_core::delete::{self, Context, DeleteMode, DeletedItem, PlanError, TrashBin};
+use barrendero_core::delete::{
+    self, Context, DeleteMode, DeletedItem, PlanError, TrashBin, UndoOutcome, UndoRecord,
+    UndoneItem,
+};
 use barrendero_core::protected::Protection;
 use barrendero_core::scanner::OsDirSource;
 use barrendero_core::tree::NodeId;
@@ -82,6 +86,51 @@ pub struct DeleteReport {
     pub trashed_bytes: u64,
     /// One per item deleted, in the order asked (items inside another one are left out).
     pub items: Vec<DeletedItem>,
+    /// To undo this deletion with `undo_delete`; `null` if it cannot be undone: for good, nothing
+    /// moved, something moved in part, or the system did not say where an item went
+    /// (add-undo-delete).
+    pub undo_id: Option<u32>,
+}
+
+/// Why `undo_delete` refused, before touching the disk. A code, not a text.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(tag = "code", rename_all = "camelCase")]
+pub enum UndoError {
+    /// The scan was closed or replaced by another one.
+    ScanNotOpen,
+    /// A deletion (or another undo) is running.
+    AlreadyDeleting,
+    /// The id is not the last deletion to the Trash of the open scan, it was already undone, or
+    /// the tree changed since.
+    NothingToUndo,
+    /// It stopped unexpectedly (a bug), with what the system said.
+    Failed { detail: String },
+}
+
+/// What undoing did.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct UndoReport {
+    /// Version of the tree after undoing; `null` if the scan was closed meanwhile.
+    #[specta(type = Option<specta_typescript::Number>)]
+    pub generation: Option<u64>,
+    /// Bytes back in their place.
+    #[specta(type = specta_typescript::Number)]
+    pub restored_bytes: u64,
+    /// Bytes moved to the Trash from this drive that are still there (RF-DEL-9).
+    #[specta(type = specta_typescript::Number)]
+    pub trashed_bytes: u64,
+    /// One per item of the deletion, in its order.
+    pub items: Vec<UndoneItem>,
+}
+
+/// The record to undo the last deletion to the Trash of a scan, valid while its tree stays at
+/// `generation` (D4).
+#[derive(Debug, Clone)]
+pub struct PendingUndo {
+    id: u32,
+    generation: u64,
+    record: UndoRecord,
 }
 
 /// The deletions of the app: at most one running, and what went to the Trash per drive.
@@ -89,6 +138,8 @@ pub struct DeleteReport {
 pub struct DeleteState {
     running: bool,
     trashed: HashMap<String, u64>,
+    /// The last id given to undo a deletion.
+    last_undo_id: u32,
 }
 
 impl DeleteState {
@@ -141,6 +192,9 @@ pub fn delete(
         let mut scans = crate::scan::lock(scans);
         let open = scans.open_mut(scan_id)?;
         let items = delete::plan(&open.tree, &open.protected, &open.protector, nodes)?;
+        // Another deletion: the previous one can no longer be undone (D4). A refused request
+        // leaves it as it was.
+        open.undo = None;
         (
             items,
             open.drive_id.clone(),
@@ -165,10 +219,24 @@ pub fn delete(
         });
     });
 
+    let mut undo_id = None;
     let generation = {
         let mut scans = crate::scan::lock(scans);
         scans.open_mut(scan_id).ok().map(|open| {
-            delete::apply(&mut open.tree, &results);
+            let forgotten = delete::apply(&mut open.tree, &results);
+            if let Some(record) = delete::undo_record(mode, &results, forgotten) {
+                let id = {
+                    let mut state = lock(deletions);
+                    state.last_undo_id += 1;
+                    state.last_undo_id
+                };
+                undo_id = Some(id);
+                open.undo = Some(PendingUndo {
+                    id,
+                    generation: open.tree.generation(),
+                    record,
+                });
+            }
             open.tree.generation()
         })
     };
@@ -190,6 +258,76 @@ pub fn delete(
         freed_bytes,
         trashed_bytes,
         items: results.into_iter().map(|(item, _)| item).collect(),
+        undo_id,
+    })
+}
+
+/// Undoes deletion `undo_id` of scan `scan_id` (D5): takes its record with the scan's lock (so it
+/// is undone only once), moves the items back without it, then puts them back in the tree if the
+/// scan is still open and takes what came back off the drive's bytes in the Trash.
+///
+/// # Errors
+///
+/// [`UndoError`] if refused; nothing is touched then.
+pub fn undo(
+    scans: &Mutex<ScanState>,
+    deletions: &Mutex<DeleteState>,
+    scan_id: u32,
+    undo_id: u32,
+    trash: &dyn TrashBin,
+) -> Result<UndoReport, UndoError> {
+    {
+        let mut state = lock(deletions);
+        if state.running {
+            return Err(UndoError::AlreadyDeleting);
+        }
+        state.running = true;
+    }
+    let _running = Running(deletions);
+
+    let (pending, drive_id) = {
+        let mut scans = crate::scan::lock(scans);
+        let open = scans
+            .open_mut(scan_id)
+            .map_err(|_| UndoError::ScanNotOpen)?;
+        let valid = open
+            .undo
+            .as_ref()
+            .is_some_and(|p| p.id == undo_id && p.generation == open.tree.generation());
+        if !valid {
+            return Err(UndoError::NothingToUndo);
+        }
+        (open.undo.take(), open.drive_id.clone())
+    };
+    let pending = pending.ok_or(UndoError::NothingToUndo)?;
+
+    let items = delete::undo(&pending.record, trash);
+
+    let generation = {
+        let mut scans = crate::scan::lock(scans);
+        scans.open_mut(scan_id).ok().map(|open| {
+            delete::apply_undo(&mut open.tree, &pending.record, &items);
+            open.tree.generation()
+        })
+    };
+    let restored_bytes = items
+        .iter()
+        .map(|item| match item.outcome {
+            UndoOutcome::Restored { bytes } => bytes,
+            UndoOutcome::Failed { .. } => 0,
+        })
+        .sum();
+    let trashed_bytes = {
+        let mut state = lock(deletions);
+        let trashed = state.trashed.entry(drive_id).or_default();
+        *trashed = trashed.saturating_sub(restored_bytes);
+        *trashed
+    };
+    Ok(UndoReport {
+        generation,
+        restored_bytes,
+        trashed_bytes,
+        items,
     })
 }
 
@@ -200,7 +338,7 @@ mod tests {
     use std::sync::mpsc::{Receiver, Sender, channel};
     use std::sync::{Arc, Mutex};
 
-    use barrendero_core::delete::{Outcome, TrashError};
+    use barrendero_core::delete::{Outcome, RestoreError, TrashError, UndoFailure};
     use barrendero_core::kind::{Classifier, Os};
     use barrendero_core::protected::Protector;
     use barrendero_core::tree::Tree;
@@ -227,6 +365,17 @@ mod tests {
             let target = self.bin.join(path.file_name().unwrap());
             fs::rename(path, &target).unwrap();
             Ok(Some(target))
+        }
+
+        fn restore(&self, from: &Path, to: &Path) -> Result<(), RestoreError> {
+            if let Some((entered, go)) = &self.gate {
+                entered.lock().unwrap().send(()).unwrap();
+                go.lock().unwrap().recv().unwrap();
+            }
+            if to.exists() {
+                return Err(RestoreError::Occupied);
+            }
+            fs::rename(from, to).map_err(|e| RestoreError::Other(e.to_string()))
         }
     }
 
@@ -459,8 +608,155 @@ mod tests {
         assert!(!lock(&f.deletions).running);
     }
 
+    fn undo_it(f: &Fixture, id: u32, undo_id: u32) -> Result<UndoReport, UndoError> {
+        undo(&f.scans, &f.deletions, id, undo_id, &f.trash)
+    }
+
+    #[test]
+    fn undo_puts_back_the_last_deletion_to_the_trash() {
+        let (f, id) = fixture("/Volumes/T7");
+        let before = summary(&f, id);
+        let (a, b) = (node(&f, id, "a"), node(&f, id, "b"));
+        let report = run(&f, id, &[a, b], DeleteMode::Trash);
+        let undo_id = report
+            .undo_id
+            .expect("a deletion to the Trash can be undone");
+        assert_eq!(summary(&f, id).trashed_bytes, report.freed_bytes);
+
+        let undone = undo_it(&f, id, undo_id).unwrap();
+        assert_eq!(undone.restored_bytes, report.freed_bytes);
+        assert_eq!(undone.trashed_bytes, 0);
+        // Two items out, two back.
+        assert_eq!(undone.generation, Some(4));
+        assert!(
+            undone
+                .items
+                .iter()
+                .all(|i| matches!(i.outcome, UndoOutcome::Restored { .. }))
+        );
+        assert!(f.root.join("a/x.bin").exists() && f.root.join("b/x.bin").exists());
+        let after = summary(&f, id);
+        assert_eq!(after.bytes, before.bytes);
+        assert_eq!((after.generation, after.trashed_bytes), (4, 0));
+        let v = view(&scan::lock(&f.scans), id, after.root, 3, 0.003).unwrap();
+        assert!(v.nodes.iter().any(|n| n.name == "a"));
+        // Only once.
+        assert_eq!(undo_it(&f, id, undo_id), Err(UndoError::NothingToUndo));
+    }
+
+    #[test]
+    fn only_the_last_deletion_to_the_trash_can_be_undone() {
+        let (f, id) = fixture("/Volumes/T7");
+        let first = run(&f, id, &[node(&f, id, "a")], DeleteMode::Trash);
+        // A refused request leaves the record as it was.
+        let root = summary(&f, id).root;
+        assert!(
+            delete(
+                &f.scans,
+                &f.deletions,
+                id,
+                &[root],
+                DeleteMode::Trash,
+                &f.trash,
+                &|_| {}
+            )
+            .is_err()
+        );
+        let first_id = first.undo_id.unwrap();
+        assert_eq!(undo_it(&f, id, first_id + 7), Err(UndoError::NothingToUndo));
+        // Another deletion replaces it; one for good leaves nothing to undo.
+        let second = run(&f, id, &[node(&f, id, "b")], DeleteMode::Trash);
+        assert_ne!(second.undo_id, Some(first_id));
+        assert_eq!(undo_it(&f, id, first_id), Err(UndoError::NothingToUndo));
+        let third = run(&f, id, &[node(&f, id, "c")], DeleteMode::Permanent);
+        assert_eq!(third.undo_id, None);
+        assert_eq!(
+            undo_it(&f, id, second.undo_id.unwrap()),
+            Err(UndoError::NothingToUndo)
+        );
+        assert!(!f.root.join("a").exists() && !f.root.join("b").exists());
+    }
+
+    #[test]
+    fn undo_after_closing_or_replacing_the_scan_is_refused() {
+        let (f, id) = fixture("/Volumes/T7");
+        let report = run(&f, id, &[node(&f, id, "a")], DeleteMode::Trash);
+        let again = rescan(&f, "/Volumes/T7");
+        assert_eq!(
+            undo_it(&f, id, report.undo_id.unwrap()),
+            Err(UndoError::ScanNotOpen)
+        );
+        assert_eq!(
+            undo_it(&f, again, report.undo_id.unwrap()),
+            Err(UndoError::NothingToUndo)
+        );
+        assert!(!f.root.join("a").exists());
+    }
+
+    #[test]
+    fn an_occupied_place_stays_in_the_trash_and_the_rest_comes_back() {
+        let (f, id) = fixture("/Volumes/T7");
+        let (a, b) = (node(&f, id, "a"), node(&f, id, "b"));
+        let report = run(&f, id, &[a, b], DeleteMode::Trash);
+        fs::create_dir(f.root.join("b")).unwrap();
+        let undone = undo_it(&f, id, report.undo_id.unwrap()).unwrap();
+        let b_item = undone.items.iter().find(|i| i.name == "b").unwrap();
+        assert_eq!(
+            b_item.outcome,
+            UndoOutcome::Failed {
+                reason: UndoFailure::Occupied
+            }
+        );
+        let Outcome::Deleted { bytes: b_bytes } = report.items[1].outcome else {
+            panic!("{report:?}")
+        };
+        assert_eq!(undone.restored_bytes, report.freed_bytes - b_bytes);
+        assert_eq!(undone.trashed_bytes, b_bytes);
+        assert_eq!(summary(&f, id).trashed_bytes, b_bytes);
+        assert!(f.trash.bin.join("b/x.bin").exists());
+    }
+
+    /// Undoing counts as a deletion: neither runs while the other does.
+    #[test]
+    fn undo_and_delete_never_overlap() {
+        let (mut f, id) = fixture("/Volumes/T7");
+        let report = run(&f, id, &[node(&f, id, "a")], DeleteMode::Trash);
+        let (entered_tx, entered) = channel();
+        let (go, go_rx) = channel();
+        f.trash.gate = Some((Mutex::new(entered_tx), Mutex::new(go_rx)));
+        let b = node(&f, id, "b");
+        std::thread::scope(|scope| {
+            let undoing = scope.spawn(|| undo_it(&f, id, report.undo_id.unwrap()));
+            entered.recv().unwrap();
+            let deleting = delete(
+                &f.scans,
+                &f.deletions,
+                id,
+                &[b],
+                DeleteMode::Trash,
+                &f.trash,
+                &|_| {},
+            );
+            assert_eq!(deleting, Err(DeleteError::AlreadyDeleting));
+            go.send(()).unwrap();
+            assert!(undoing.join().unwrap().is_ok());
+        });
+        // And undoing while deleting.
+        std::thread::scope(|scope| {
+            let deleting = scope.spawn(|| run(&f, id, &[b], DeleteMode::Trash));
+            entered.recv().unwrap();
+            assert_eq!(undo_it(&f, id, 99), Err(UndoError::AlreadyDeleting));
+            go.send(()).unwrap();
+            deleting.join().unwrap();
+        });
+    }
+
     #[test]
     fn errors_are_codes() {
+        assert_eq!(
+            serde_json::to_string(&UndoError::NothingToUndo).unwrap(),
+            r#"{"code":"nothingToUndo"}"#
+        );
         let error = DeleteError::Protected {
             node: NodeId::from_index(0),
             protection: Protection::Itself,

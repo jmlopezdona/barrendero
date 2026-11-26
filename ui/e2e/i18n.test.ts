@@ -365,6 +365,20 @@ test.describe('Scanning in English', () => {
 		).toBeVisible();
 		await expect(page.getByTestId('legend-trash')).toHaveText(/In Trash\s*108\sGB/);
 		await expectEnglish(page);
+		// Undoing it (add-undo-delete).
+		const undo = page.getByTestId('explore-notice').getByRole('button', { name: 'Undo' });
+		await expect(undo).toBeVisible();
+		await expectNoOverflow(page);
+		await page.mouse.move(0, 0);
+		await screenshot(page, 'en-undo-offer.png');
+		await undo.click();
+		await expect(
+			page.getByRole('status').filter({ hasText: /Restored from the Trash: 108\sGB/ })
+		).toBeVisible();
+		await expect(page.getByTestId('legend-trash')).toHaveText(/In Trash\s*0\sB/);
+		await expectEnglish(page);
+		await page.mouse.move(0, 0);
+		await screenshot(page, 'en-undo-restored.png');
 	});
 
 	test('Explorer: a deletion with problems (add-deletion-dialog)', async ({ page }) => {

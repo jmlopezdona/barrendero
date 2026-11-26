@@ -11,11 +11,16 @@
 //!    is still there, only that is scanned again.
 //! 3. [`apply`] brings the tree up to date without scanning the disk ([`Tree::remove`] or
 //!    [`Tree::replace_contents`]).
+//!
+//! A deletion to the Trash can be undone ([`undo`], add-undo-delete): [`undo_record`] keeps where
+//! each item went, [`undo`] moves them back without ever overwriting, and [`apply_undo`] puts them
+//! back in the tree ([`Tree::restore`]).
 
 mod permanent;
 mod sys;
 #[cfg(test)]
 mod tests;
+mod undo;
 
 use std::collections::HashSet;
 use std::io;
@@ -26,6 +31,10 @@ use serde::{Deserialize, Serialize};
 
 pub use permanent::{Removal, remove_permanently};
 pub use sys::SystemTrash;
+pub use undo::{
+    RestoreError, UndoFailure, UndoItem, UndoOutcome, UndoRecord, UndoneItem, apply_undo, undo,
+    undo_record,
+};
 
 use crate::protected::{ProtectedNodes, Protection, Protector};
 use crate::scanner::{self, DirSource, NoProgress, ScanOptions};
@@ -231,12 +240,21 @@ pub enum TrashError {
 /// never fill the user's Trash.
 pub trait TrashBin: Send + Sync {
     /// Moves `path` to the Trash of its volume, never deleting it for good. Returns where it is
-    /// now in the Trash, when the system says (for undoing, 2.4).
+    /// now in the Trash, when the system says (for undoing, add-undo-delete).
     ///
     /// # Errors
     ///
     /// [`TrashError::NoTrash`] if it would not go to a Trash, without touching it.
     fn trash(&self, path: &Path) -> Result<Option<PathBuf>, TrashError>;
+
+    /// Moves `from`, an item in the Trash, back to `to`, its original path. It never overwrites
+    /// nor merges with anything at `to`, and never deletes anything.
+    ///
+    /// # Errors
+    ///
+    /// [`RestoreError::Occupied`] if something is at `to`; the others with the system's reason.
+    /// Nothing is touched then.
+    fn restore(&self, from: &Path, to: &Path) -> Result<(), RestoreError>;
 }
 
 /// What a deletion does to the tree, applied later with [`apply`].
@@ -244,8 +262,9 @@ pub trait TrashBin: Send + Sync {
 pub enum TreeChange {
     /// Nothing changed for this item.
     None,
-    /// The item is gone: [`Tree::remove`].
-    Remove,
+    /// The item is gone: [`Tree::remove`]. `trashed_at`: where it is now in the Trash, when it
+    /// went there whole and the system said where (to undo it).
+    Remove { trashed_at: Option<PathBuf> },
     /// Part of it is left: [`Tree::replace_contents`] with a new scan of its path.
     Replace(Box<Tree>),
 }
@@ -295,12 +314,14 @@ pub fn execute(
         .collect()
 }
 
-/// Brings `tree` up to date with what [`execute`] did, without scanning the disk.
-pub fn apply(tree: &mut Tree, results: &[(DeletedItem, TreeChange)]) {
+/// Brings `tree` up to date with what [`execute`] did, without scanning the disk. Returns the
+/// unreadable folders the tree no longer lists, for [`undo_record`].
+pub fn apply(tree: &mut Tree, results: &[(DeletedItem, TreeChange)]) -> Vec<NodeId> {
+    let before = tree.unreadable().to_vec();
     for (item, change) in results {
         match change {
             TreeChange::None => {}
-            TreeChange::Remove => {
+            TreeChange::Remove { .. } => {
                 tree.remove(item.node);
             }
             TreeChange::Replace(fresh) => {
@@ -308,6 +329,10 @@ pub fn apply(tree: &mut Tree, results: &[(DeletedItem, TreeChange)]) {
             }
         }
     }
+    before
+        .into_iter()
+        .filter(|n| !tree.unreadable().contains(n))
+        .collect()
 }
 
 /// Deletes one item (D5, D6).
@@ -320,23 +345,33 @@ fn delete_item(item: &PlanItem, ctx: Context<'_>) -> (Outcome, TreeChange) {
     }
     match std::fs::symlink_metadata(&item.path) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
-            return (Outcome::Gone { bytes: item.bytes }, TreeChange::Remove);
+            return (
+                Outcome::Gone { bytes: item.bytes },
+                TreeChange::Remove { trashed_at: None },
+            );
         }
         Ok(meta) if meta.file_type().is_symlink() || meta.is_dir() == item.is_file => {
             return failed(DeleteFailure::Changed);
         }
         _ => {}
     }
+    let mut trashed_at = None;
     let errors = match ctx.mode {
         DeleteMode::Trash => match ctx.trash.trash(&item.path) {
-            Ok(_) => Removal::default(),
+            Ok(at) => {
+                trashed_at = at;
+                Removal::default()
+            }
             Err(TrashError::NoTrash) => return failed(DeleteFailure::NoTrash),
             Err(error) => Removal::one(&item.path, trash_failure(error)),
         },
         DeleteMode::Permanent => remove_permanently(ctx.source, &item.path, item.is_file),
     };
     if !exists(&item.path) {
-        return (Outcome::Deleted { bytes: item.bytes }, TreeChange::Remove);
+        return (
+            Outcome::Deleted { bytes: item.bytes },
+            TreeChange::Remove { trashed_at },
+        );
     }
     let reason = errors.errors.first().map_or_else(
         || DeleteFailure::Failed {

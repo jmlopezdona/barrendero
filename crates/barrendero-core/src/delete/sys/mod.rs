@@ -25,4 +25,14 @@ impl super::TrashBin for SystemTrash {
     ) -> Result<Option<std::path::PathBuf>, super::TrashError> {
         Err(super::TrashError::NoTrash)
     }
+
+    fn restore(
+        &self,
+        _from: &std::path::Path,
+        _to: &std::path::Path,
+    ) -> Result<(), super::RestoreError> {
+        Err(super::RestoreError::Other(
+            "no Trash on this system".to_owned(),
+        ))
+    }
 }

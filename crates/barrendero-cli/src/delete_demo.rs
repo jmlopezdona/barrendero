@@ -6,6 +6,11 @@
 //! The temporary folder is in `~/Library/Caches` on macOS, because the system's temporary
 //! folder is under `/private`, which is protected with everything inside; on Windows it is in
 //! `%TEMP%` (`AppData\Local\Temp`, free).
+//!
+//! With `--undo` (only with `--mode trash`; add-undo-delete, D8) it then undoes the deletion with
+//! the same code as the app, after putting a new folder where `<prefix>-cache` was, so that one
+//! item has its place taken and must stay in the Trash, untouched. No item is locked then: an item
+//! moved only in part cannot be undone.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -13,7 +18,8 @@ use std::process::ExitCode;
 use std::sync::atomic::AtomicBool;
 
 use barrendero_core::delete::{
-    self, Context, DeleteFailure, DeleteMode, Outcome, PlanError, SystemTrash,
+    self, Context, DeleteFailure, DeleteMode, Outcome, PlanError, SystemTrash, UndoFailure,
+    UndoOutcome,
 };
 use barrendero_core::protected::{ProtectedNodes, Protector};
 use barrendero_core::scanner::{self, NoProgress, OsDirSource, ScanOptions};
@@ -30,8 +36,12 @@ pub enum Mode {
 const PREFIX: &str = "barrendero-demo";
 const KB: usize = 1024;
 
-pub fn run(mode: Mode) -> ExitCode {
-    match demo(mode) {
+pub fn run(mode: Mode, undo: bool) -> ExitCode {
+    if undo && mode != Mode::Trash {
+        eprintln!("error: --undo solo vale con --mode trash");
+        return ExitCode::FAILURE;
+    }
+    match demo(mode, undo) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("error: {error}");
@@ -40,7 +50,7 @@ pub fn run(mode: Mode) -> ExitCode {
     }
 }
 
-fn demo(mode: Mode) -> Result<(), String> {
+fn demo(mode: Mode, undo: bool) -> Result<(), String> {
     let mode = match mode {
         Mode::Trash => DeleteMode::Trash,
         Mode::Permanent => DeleteMode::Permanent,
@@ -65,7 +75,8 @@ fn demo(mode: Mode) -> Result<(), String> {
         ));
     }
     println!("Carpeta de la demostración: {}", root.display());
-    let layout = create(&root, mode).map_err(|e| format!("no se puede crear el árbol: {e}"))?;
+    let layout =
+        create(&root, mode, !undo).map_err(|e| format!("no se puede crear el árbol: {e}"))?;
 
     let options = ScanOptions {
         large_file_threshold: 1_000_000,
@@ -102,9 +113,41 @@ fn demo(mode: Mode) -> Result<(), String> {
     for (item, _) in &results {
         println!("  {} → {}", item.name, describe(&item.outcome));
     }
-    delete::apply(&mut tree, &results);
+    let forgotten = delete::apply(&mut tree, &results);
     println!("\nDespués (sin reanalizar, versión {}):", tree.generation());
     print(&tree);
+    if undo {
+        let record = delete::undo_record(mode, &results, forgotten)
+            .ok_or("el sistema no dijo dónde quedó algún elemento: no se puede deshacer")?;
+        // Something takes the place of the cache: it must stay in the Trash.
+        let taken = root.join(format!("{PREFIX}-cache"));
+        fs::create_dir(&taken).map_err(|e| e.to_string())?;
+        fs::write(taken.join("nuevo.txt"), b"nuevo").map_err(|e| e.to_string())?;
+        println!(
+            "\nDeshaciendo (con {} ocupado por una carpeta nueva):",
+            taken.display()
+        );
+        let undone = delete::undo(&record, &SystemTrash);
+        for item in &undone {
+            println!("  {} → {}", item.name, describe_undo(&item.outcome));
+        }
+        let back = delete::apply_undo(&mut tree, &record, &undone);
+        println!(
+            "\nTras deshacer (sin reanalizar, versión {}, {} de vuelta):",
+            tree.generation(),
+            kib(back)
+        );
+        print(&tree);
+        if undone
+            .iter()
+            .any(|i| matches!(i.outcome, UndoOutcome::Failed { .. }))
+        {
+            println!(
+                "\nLo que no volvió sigue en la Papelera con nombres que empiezan por «{PREFIX}»."
+            );
+        }
+        return Ok(());
+    }
     if mode == DeleteMode::Trash {
         println!("\nLo movido está en la Papelera con nombres que empiezan por «{PREFIX}».");
     }
@@ -124,7 +167,7 @@ fn base_dir() -> Option<PathBuf> {
 /// `<prefix>-bloqueada/` with a file that cannot be deleted while the returned guard lives: a
 /// read-only folder on macOS (only for good: moved to the Trash it would stay read-only there),
 /// a file open without sharing deletion on Windows.
-fn create(root: &Path, mode: DeleteMode) -> std::io::Result<Option<Locked>> {
+fn create(root: &Path, mode: DeleteMode, lock: bool) -> std::io::Result<Option<Locked>> {
     let cache = root.join(format!("{PREFIX}-cache"));
     fs::create_dir_all(&cache)?;
     for name in ["a.bin", "b.bin", "c.bin"] {
@@ -138,7 +181,7 @@ fn create(root: &Path, mode: DeleteMode) -> std::io::Result<Option<Locked>> {
     fs::create_dir_all(locked.join("dentro"))?;
     fs::write(locked.join("libre.bin"), vec![3u8; 64 * KB])?;
     fs::write(locked.join("dentro/fijo.bin"), vec![4u8; 64 * KB])?;
-    if cfg!(unix) && mode == DeleteMode::Trash {
+    if !lock || (cfg!(unix) && mode == DeleteMode::Trash) {
         return Ok(None);
     }
     Locked::new(&locked.join("dentro")).map(Some)
@@ -217,6 +260,23 @@ fn describe(outcome: &Outcome) -> String {
             )
         }
         Outcome::Failed { reason } => format!("no se borró: {}", failure(reason)),
+    }
+}
+
+fn describe_undo(outcome: &UndoOutcome) -> String {
+    match outcome {
+        UndoOutcome::Restored { bytes } => format!("restaurado, {}", kib(*bytes)),
+        UndoOutcome::Failed { reason } => {
+            let why = match reason {
+                UndoFailure::Occupied => "ya hay algo con ese nombre en su sitio".to_owned(),
+                UndoFailure::NotInTrash => "ya no está en la Papelera".to_owned(),
+                UndoFailure::ParentGone => "su carpeta ya no existe".to_owned(),
+                UndoFailure::InUse => "en uso".to_owned(),
+                UndoFailure::PermissionDenied => "sin permiso".to_owned(),
+                UndoFailure::Failed { detail } => detail.clone(),
+            };
+            format!("no se restauró: {why}")
+        }
     }
 }
 

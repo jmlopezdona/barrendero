@@ -12,6 +12,9 @@
 //
 // From add-deletion-dialog (D1, D5) it runs the deletion: the steps of the dialog, the report, the
 // cart after it and the new views, without scanning again.
+//
+// From add-undo-delete (D6) it also undoes the last deletion to the Trash: the new views, without
+// moving the focus, and the cart untouched.
 
 import {
 	EMPTY_CART,
@@ -32,6 +35,7 @@ import {
 	noTrashOffer,
 	rejectionOf,
 	remainingCart,
+	undoRejectionOf,
 	type ConfirmItem,
 	type DeletionState
 } from './deletion.ts';
@@ -45,6 +49,8 @@ import type {
 	NodeId,
 	TreeError,
 	TreeSummary,
+	UndoError,
+	UndoReport,
 	View
 } from '#lib/ipc/types.ts';
 
@@ -107,6 +113,8 @@ export class Explorer {
 	readonly markedBytes = $derived(total(this.cart));
 	/** The step of the deletion dialog (add-deletion-dialog). */
 	deletion = $state<DeletionState>(CLOSED);
+	/** While the backend undoes a deletion (add-undo-delete): nothing else can be deleted. */
+	undoing = $state(false);
 
 	private request = 0;
 
@@ -211,7 +219,7 @@ export class Explorer {
 	 * A mark that is no longer in the scan is taken out of the cart; their names are returned.
 	 */
 	async openReview(): Promise<string[]> {
-		if (this.cart.marks.length === 0 || this.deletion.step !== 'closed') return [];
+		if (this.cart.marks.length === 0 || this.deletion.step !== 'closed' || this.undoing) return [];
 		const marks = this.cart.marks;
 		const details = await Promise.allSettled(
 			marks.map((m) => this.backend.getNode(this.scanId, m.id))
@@ -272,7 +280,7 @@ export class Explorer {
 			this.lost();
 			return undefined;
 		}
-		await this.refresh(report);
+		await this.refresh(this.view && jumpTarget(this.view, report));
 		if (afterReport(report) === 'done') {
 			this.deletion = CLOSED;
 			return report;
@@ -295,10 +303,38 @@ export class Explorer {
 	}
 
 	/**
-	 * The tree changed in the backend: the new summary (generation, bytes in the Trash), the drive
-	 * as the system lists it now, and the view of the closest focus that still exists (D5).
+	 * Undoes the last deletion to the Trash (add-undo-delete, D6): once at a time, then the new
+	 * summary, drive and views, keeping the focus (only its ancestors grow). The cart does not
+	 * change: what comes back is not marked again. Returns the report, or why it was refused.
 	 */
-	private async refresh(report: DeleteReport): Promise<void> {
+	async undo(undoId: number): Promise<{ report: UndoReport } | { error: UndoError } | undefined> {
+		if (this.undoing || this.deletion.step !== 'closed') return undefined;
+		this.undoing = true;
+		try {
+			let report: UndoReport;
+			try {
+				report = await this.backend.undoDelete(this.scanId, undoId);
+			} catch (error) {
+				return { error: undoRejectionOf(error) };
+			}
+			if (report.generation === null) {
+				// The scan was closed meanwhile: there is no tree left to show.
+				this.lost();
+				return { report };
+			}
+			await this.refresh(this.view?.focus);
+			return { report };
+		} finally {
+			this.undoing = false;
+		}
+	}
+
+	/**
+	 * The tree changed in the backend: the new summary (generation, bytes in the Trash), the drive
+	 * as the system lists it now, and the view of `target`, the closest focus that still exists
+	 * (D5).
+	 */
+	private async refresh(target: NodeId | undefined): Promise<void> {
 		const view = this.view;
 		const before = this.selection;
 		try {
@@ -312,8 +348,8 @@ export class Explorer {
 			this.fail(error);
 			return;
 		}
-		if (!view) return;
-		await this.focus(jumpTarget(view, report));
+		if (!view || target === undefined) return;
+		await this.focus(target);
 		if (this.view) this.selection = keptSelection(before, view.focus, this.view, this.children);
 	}
 

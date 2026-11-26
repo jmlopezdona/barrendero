@@ -16,6 +16,8 @@ import type {
 	FolderChildren,
 	Language,
 	NodeId,
+	UndoError,
+	UndoReport,
 	View
 } from '#lib/ipc/types.ts';
 import type { Selection } from './state.svelte.ts';
@@ -244,4 +246,60 @@ export function rejectionText(
 		default:
 			return texts.rejected[error.code];
 	}
+}
+
+// Undoing a deletion to the Trash (add-undo-delete, D6).
+
+/**
+ * Whether the notice after a deletion offers «Deshacer»: a deletion to the Trash without
+ * problems that the backend can undo.
+ */
+export function canUndo(report: DeleteReport): boolean {
+	return report.mode === 'trash' && afterReport(report) === 'done' && report.undoId !== null;
+}
+
+/** Whether everything came back (`done`) or something stayed in the Trash (`failed`). */
+export function afterUndo(report: UndoReport): 'done' | 'failed' {
+	return report.items.every(({ outcome }) => outcome.status === 'restored') ? 'done' : 'failed';
+}
+
+const UNDO_ERROR_CODES = new Set<string>([
+	'scanNotOpen',
+	'alreadyDeleting',
+	'nothingToUndo',
+	'failed'
+]);
+
+/** The `UndoError` a rejected `undoDelete` carries, or `failed` with what was thrown. */
+export function undoRejectionOf(error: unknown): UndoError {
+	const code = (error as { code?: unknown } | null)?.code;
+	if (typeof code === 'string' && UNDO_ERROR_CODES.has(code)) return error as UndoError;
+	return { code: 'failed', detail: error instanceof Error ? error.message : String(error) };
+}
+
+/** The error notice after undoing with items that stayed in the Trash: a title and one line each. */
+export function undoFailureNotice(
+	report: UndoReport,
+	texts: Texts,
+	trash: string,
+	language: Language
+): { title: string; detail: string } {
+	const failed = report.items.flatMap((item) =>
+		item.outcome.status === 'failed'
+			? [texts.undoFailedItem(item.name, texts.undoReasons[item.outcome.reason.code](trash))]
+			: []
+	);
+	return {
+		title: texts.undoFailedTitle(failed.length, formatCount(failed.length, language)),
+		detail: failed.join(' ')
+	};
+}
+
+/** The error notice when the backend refused to undo. */
+export function undoRejectionNotice(
+	error: UndoError,
+	texts: Texts,
+	trash: string
+): { title: string; detail: string } {
+	return { title: texts.undoRejectedTitle, detail: texts.undoRejected[error.code](trash) };
 }

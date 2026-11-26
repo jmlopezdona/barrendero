@@ -57,10 +57,13 @@ enum Command {
     /// (`~/Library/Caches` on macOS, `%TEMP%` on Windows) that must pass the real guard: the
     /// scanned root refused, a folder, a large file and a partial deletion. Never touches
     /// anything outside that folder; in the Trash mode, what is moved starts with
-    /// `barrendero-demo`.
+    /// `barrendero-demo`. With `--undo`, it then moves it back, with one item's place taken.
     DeleteDemo {
         #[arg(long, value_enum)]
         mode: delete_demo::Mode,
+        /// Then undo it, as the app does (only with --mode trash).
+        #[arg(long)]
+        undo: bool,
     },
 }
 
@@ -80,7 +83,7 @@ fn main() -> ExitCode {
         } => scan::run(&path, threshold, top, depth),
         Command::Bench(bench) => bench::run(&bench),
         Command::Protected { paths } => protected::run(&paths),
-        Command::DeleteDemo { mode } => delete_demo::run(mode),
+        Command::DeleteDemo { mode, undo } => delete_demo::run(mode, undo),
         Command::Drives { raw } => {
             let result = if raw {
                 drives::list_volumes().map(|volumes| volumes.iter().for_each(print_volume))

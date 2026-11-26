@@ -17,6 +17,10 @@
   the confirmation (paths and Trash / permanent); the same dialog shows the progress, the result
   with problems or why nothing was deleted. A deletion without problems ends in a toast. The
   drive bar gains «En Papelera». States: docs/design-hifi/03.42–03.53.
+
+  Undoing (add-undo-delete, D6): the toast after moving to the Trash offers «Deshacer» and stays
+  until closed; undoing ends in «Restaurado desde la Papelera» or an error toast that says what
+  stayed in the Trash. States: docs/design-hifi/03.54–03.58.
 -->
 <script lang="ts" module>
 	/** `kind.cache` → `var(--bz-kind-cache)`. */
@@ -79,7 +83,15 @@
 		markedBlocks,
 		type MarkTarget
 	} from '#lib/explore/cart.ts';
-	import { rejectionText, resultRows, resultSummary } from '#lib/explore/deletion.ts';
+	import {
+		afterUndo,
+		canUndo,
+		rejectionText,
+		resultRows,
+		resultSummary,
+		undoFailureNotice,
+		undoRejectionNotice
+	} from '#lib/explore/deletion.ts';
 	import { listKey } from '#lib/explore/list-keys.ts';
 	import {
 		blockTarget,
@@ -268,7 +280,10 @@
 		detail?: string;
 		/** The detail is a path (monospace). */
 		mono?: boolean;
+		/** «Deshacer» undoes this deletion (add-undo-delete); the notice stays until closed. */
+		undoId?: number;
 	}>();
+	let noticeBox = $state<HTMLElement>();
 	let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 
 	onMount(() => {
@@ -378,11 +393,12 @@
 		title: string;
 		detail?: string;
 		mono?: boolean;
+		undoId?: number;
 	}) {
 		clearTimeout(noticeTimer);
 		notice = next;
-		// Errors stay until closed; a success goes away by itself.
-		if (next.variant === 'success') {
+		// Errors and a notice with «Deshacer» stay until closed; a success goes away by itself.
+		if (next.variant === 'success' && next.undoId === undefined) {
 			noticeTimer = setTimeout(() => (notice = undefined), tokens.motion.toast.duration);
 		}
 	}
@@ -449,7 +465,8 @@
 				? {
 						variant: 'success',
 						title: d.toastTrash(trashName, freed),
-						detail: d.toastTrashDetail(trashName)
+						detail: d.toastTrashDetail(trashName),
+						undoId: canUndo(report) ? (report.undoId ?? undefined) : undefined
 					}
 				: {
 						variant: 'success',
@@ -458,6 +475,31 @@
 							free === undefined ? undefined : d.toastPermanentDetail(formatBytes(free, language))
 					}
 		);
+	}
+
+	/**
+	 * «Deshacer» in the notice (add-undo-delete, D6): the only way to undo. The button stays busy
+	 * until the backend answers; then the notice says what came back or what stayed in the Trash.
+	 */
+	async function undo() {
+		const undoId = notice?.undoId;
+		if (undoId === undefined || !explorer || explorer.undoing) return;
+		const result = await explorer.undo(undoId);
+		if (!result) return;
+		const hadFocus = !!noticeBox?.contains(document.activeElement);
+		if ('error' in result) {
+			tell({ variant: 'error', ...undoRejectionNotice(result.error, d, trashName) });
+		} else if (afterUndo(result.report) === 'done') {
+			const size = formatBytes(result.report.restoredBytes, language);
+			tell({ variant: 'success', title: d.restored(trashName, size) });
+		} else {
+			tell({ variant: 'error', ...undoFailureNotice(result.report, d, trashName, language) });
+		}
+		// The button is gone with the notice it was in: the focus goes to the selection.
+		if (hadFocus) {
+			await tick();
+			focusFallback()?.focus();
+		}
 	}
 
 	/** Where the focus goes after the dialog if what opened it is gone: the selection. */
@@ -972,6 +1014,7 @@
 	<div
 		class="notice"
 		data-testid="explore-notice"
+		bind:this={noticeBox}
 		aria-live="polite"
 		style:bottom={cartHeight
 			? `calc(${cartHeight}px + var(--bz-space-40) + var(--bz-space-12))`
@@ -983,6 +1026,11 @@
 						{notice.detail}
 					</span>{/if}
 				{#snippet actions()}
+					{#if notice?.undoId !== undefined}
+						<Button tone="inverse" size="dense" loading={explorer?.undoing} onclick={undo}>
+							{d.undo}
+						</Button>
+					{/if}
 					<IconButton icon={X} label={t.explore.closeNotice} onclick={() => (notice = undefined)} />
 				{/snippet}
 			</Toast>

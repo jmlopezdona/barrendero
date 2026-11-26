@@ -447,4 +447,64 @@ describe('Explorer deletion (add-deletion-dialog)', () => {
 		const step = explorer.deletion;
 		expect(step.step === 'confirm' && step.items.map((i) => i.name)).toEqual(['Caches']);
 	});
+	it('undoes a deletion to the Trash: the views as before, the focus kept, nothing marked', async () => {
+		const { explorer } = await opened();
+		await go(explorer, 'Users', 'jomalopez', 'Library');
+		const before = explorer.view!.nodes.map((n) => [n.name, n.bytes]);
+		mark(explorer, 'Developer', 'Caches');
+		await explorer.openReview();
+		const report = await explorer.confirm();
+		expect(report?.undoId).not.toBeNull();
+		mark(explorer, 'Containers');
+		const result = await explorer.undo(report!.undoId!);
+		expect(result && 'report' in result && result.report.restoredBytes).toBe(report!.freedBytes);
+		expect(explorer.undoing).toBe(false);
+		expect(explorer.view!.nodes.map((n) => [n.name, n.bytes])).toEqual(before);
+		expect(explorer.view!.ancestors.at(-1)!.name).toBe('Library');
+		expect(explorer.summary!.trashedBytes).toBe(0);
+		expect(explorer.cart.marks.map((m) => m.name)).toEqual(['Containers']);
+		// Once.
+		expect(await explorer.undo(report!.undoId!)).toEqual({ error: { code: 'nothingToUndo' } });
+	});
+
+	it('blocks the review while undoing and undoes only once at a time', async () => {
+		let release = () => {};
+		const { explorer } = await opened(null, (backend) => ({
+			...backend,
+			undoDelete: async (...args) => {
+				await new Promise<void>((resolve) => (release = resolve));
+				return backend.undoDelete(...args);
+			}
+		}));
+		await go(explorer, 'Users', 'jomalopez', 'Library');
+		mark(explorer, 'Caches');
+		await explorer.openReview();
+		const report = await explorer.confirm();
+		mark(explorer, 'Developer');
+		const first = explorer.undo(report!.undoId!);
+		expect(explorer.undoing).toBe(true);
+		expect(await explorer.undo(report!.undoId!)).toBeUndefined();
+		expect(await explorer.openReview()).toEqual([]);
+		expect(explorer.deletion.step).toBe('closed');
+		release();
+		expect(await first).toMatchObject({ report: { restoredBytes: 29.4e9 } });
+	});
+
+	it.each([[{ code: 'nothingToUndo' }], [{ code: 'scanNotOpen' }]])(
+		'changes nothing when the backend refuses to undo (%o)',
+		async (error) => {
+			const { explorer } = await opened(null, (backend) => ({
+				...backend,
+				undoDelete: () => Promise.reject(error)
+			}));
+			await go(explorer, 'Users', 'jomalopez', 'Library');
+			mark(explorer, 'Caches');
+			await explorer.openReview();
+			const report = await explorer.confirm();
+			const view = explorer.view;
+			expect(await explorer.undo(report!.undoId!)).toEqual({ error });
+			expect(explorer.view).toBe(view);
+			expect(explorer.undoing).toBe(false);
+		}
+	);
 });

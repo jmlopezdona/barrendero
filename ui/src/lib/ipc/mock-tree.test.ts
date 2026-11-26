@@ -700,3 +700,111 @@ describe('deleteNodes of the simulated backend', () => {
 		});
 	});
 });
+
+describe('undoDelete of the simulated backend (add-undo-delete, D7)', () => {
+	async function libraryScan(settings: { deleteDelayMs?: number; undoFail?: string } = {}) {
+		const { clock, flush } = instantClock();
+		const backend = createMockBackend('macos', { scenario: 'instant', clock, ...settings });
+		const id = await backend.startScan('/', () => {});
+		flush();
+		const node = async (...names: string[]) => {
+			let current = (await backend.getTreeSummary(id)).root;
+			for (const name of names) {
+				const list = await backend.getChildren(id, current, 200);
+				current = list.items.find((item) => item.name === name)!.id;
+			}
+			return current;
+		};
+		return { backend, id, node };
+	}
+
+	it('puts the last deletion to the Trash back in the tree and takes it off the Trash', async () => {
+		const { backend, id, node } = await libraryScan();
+		const library = await node(...LIBRARY);
+		const before = await backend.getNode(id, library);
+		const caches = await node(...LIBRARY, 'Caches');
+		const developer = await node(...LIBRARY, 'Developer');
+		const report = await backend.deleteNodes(id, [caches, developer], 'trash', () => {});
+		expect(report.undoId).not.toBeNull();
+		const undone = await backend.undoDelete(id, report.undoId!);
+		expect(undone.items.map((i) => i.outcome)).toEqual([
+			{ status: 'restored', bytes: 29.4e9 },
+			{ status: 'restored', bytes: 78.7e9 }
+		]);
+		expect(undone.restoredBytes).toBe(report.freedBytes);
+		expect(undone.trashedBytes).toBe(0);
+		expect(undone.generation).toBe(4);
+		const summary = await backend.getTreeSummary(id);
+		expect(summary.generation).toBe(4);
+		expect(summary.trashedBytes).toBe(0);
+		expect(await backend.getNode(id, library)).toEqual(before);
+		const list = await backend.getChildren(id, library, 200);
+		expect(list.items.map((i) => i.name).slice(0, 2)).toEqual(['Developer', 'Application Support']);
+		// Only once.
+		await expect(backend.undoDelete(id, report.undoId!)).rejects.toEqual({ code: 'nothingToUndo' });
+	});
+
+	it('only the last deletion to the Trash, and never one for good', async () => {
+		const { backend, id, node } = await libraryScan();
+		const first = await backend.deleteNodes(
+			id,
+			[await node(...LIBRARY, 'Caches')],
+			'trash',
+			() => {}
+		);
+		const permanent = await backend.deleteNodes(
+			id,
+			[await node(...LIBRARY, 'Developer')],
+			'permanent',
+			() => {}
+		);
+		expect(permanent.undoId).toBeNull();
+		await expect(backend.undoDelete(id, first.undoId!)).rejects.toEqual({ code: 'nothingToUndo' });
+	});
+
+	it('&undoFail= keeps the last item in the Trash with its reason', async () => {
+		for (const code of ['occupied', 'notInTrash', 'parentGone'] as const) {
+			const { backend, id, node } = await libraryScan({ undoFail: code });
+			const caches = await node(...LIBRARY, 'Caches');
+			const developer = await node(...LIBRARY, 'Developer');
+			const report = await backend.deleteNodes(id, [caches, developer], 'trash', () => {});
+			const undone = await backend.undoDelete(id, report.undoId!);
+			expect(undone.items[1].outcome).toEqual({ status: 'failed', reason: { code } });
+			expect(undone.restoredBytes).toBe(29.4e9);
+			expect(undone.trashedBytes).toBe(78.7e9);
+			await expect(backend.getNode(id, developer)).rejects.toEqual({ code: 'noSuchNode' });
+			await expect(backend.getNode(id, caches)).resolves.toMatchObject({ name: 'Caches' });
+		}
+		const { backend, id, node } = await libraryScan({ undoFail: 'nothing' });
+		const report = await backend.deleteNodes(
+			id,
+			[await node(...LIBRARY, 'Caches')],
+			'trash',
+			() => {}
+		);
+		await expect(backend.undoDelete(id, report.undoId!)).rejects.toEqual({ code: 'nothingToUndo' });
+		expect((await backend.getTreeSummary(id)).generation).toBe(1);
+	});
+
+	it('refuses while deleting and after closing the scan', async () => {
+		const { backend, id, node } = await libraryScan({ deleteDelayMs: 1 });
+		const report = await backend.deleteNodes(
+			id,
+			[await node(...LIBRARY, 'Caches')],
+			'trash',
+			() => {}
+		);
+		const second = backend.deleteNodes(
+			id,
+			[await node(...LIBRARY, 'Developer')],
+			'trash',
+			() => {}
+		);
+		await expect(backend.undoDelete(id, report.undoId!)).rejects.toEqual({
+			code: 'alreadyDeleting'
+		});
+		await second;
+		await backend.closeScan(id);
+		await expect(backend.undoDelete(id, 1)).rejects.toEqual({ code: 'scanNotOpen' });
+	});
+});

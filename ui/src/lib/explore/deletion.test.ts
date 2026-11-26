@@ -2,10 +2,22 @@ import { describe, expect, it } from 'vitest';
 import { en } from '#lib/i18n/messages/en.ts';
 import { es } from '#lib/i18n/messages/es.ts';
 import { MIN_FRACTION, MockTree, TREE_FIXTURES } from '#lib/ipc/mock-tree.ts';
-import type { DeletedItem, DeleteReport, NodeId, View } from '#lib/ipc/types.ts';
+import type {
+	DeletedItem,
+	DeleteReport,
+	NodeId,
+	UndoneItem,
+	UndoReport,
+	View
+} from '#lib/ipc/types.ts';
 import { EMPTY_CART, toggle, type Cart } from './cart.ts';
 import {
 	afterReport,
+	afterUndo,
+	canUndo,
+	undoFailureNotice,
+	undoRejectionNotice,
+	undoRejectionOf,
 	jumpTarget,
 	keptSelection,
 	noTrashOffer,
@@ -37,12 +49,18 @@ const item = (node: NodeId, name: string, outcome: DeletedItem['outcome']): Dele
 	outcome
 });
 
-const report = (mode: DeleteReport['mode'], items: DeletedItem[], freed = 0): DeleteReport => ({
+const report = (
+	mode: DeleteReport['mode'],
+	items: DeletedItem[],
+	freed = 0,
+	undoId: number | null = null
+): DeleteReport => ({
 	mode,
 	generation: 1,
 	freedBytes: freed,
 	trashedBytes: mode === 'trash' ? freed : 0,
-	items
+	items,
+	undoId
 });
 
 const confirm = (id: NodeId, name: string, bytes: number): ConfirmItem => ({
@@ -241,5 +259,71 @@ describe('rejections', () => {
 	it('turns anything unexpected into a failure', () => {
 		expect(rejectionOf(new Error('boom'))).toEqual({ code: 'failed', detail: 'boom' });
 		expect(rejectionOf({ code: 'nope' })).toEqual({ code: 'failed', detail: '[object Object]' });
+	});
+});
+
+describe('undoing (add-undo-delete)', () => {
+	const moved = [
+		item(1, 'Developer', { status: 'deleted', bytes: 78.7 * GB }),
+		item(2, 'Caches', { status: 'deleted', bytes: 29.4 * GB })
+	];
+
+	it('offers «Deshacer» only after a deletion to the Trash without problems that can be undone', () => {
+		expect(canUndo(report('trash', moved, 108.1 * GB, 7))).toBe(true);
+		expect(canUndo(report('trash', moved, 108.1 * GB, null))).toBe(false);
+		expect(canUndo(report('permanent', moved, 108.1 * GB, 7))).toBe(false);
+		const failed = [moved[0], item(2, 'Caches', { status: 'failed', reason: { code: 'inUse' } })];
+		expect(canUndo(report('trash', failed, 78.7 * GB, 7))).toBe(false);
+	});
+
+	const undone = (node: NodeId, name: string, outcome: UndoneItem['outcome']): UndoneItem => ({
+		node,
+		name,
+		path: `/x/${name}`,
+		outcome
+	});
+	const undoReport = (items: UndoneItem[]): UndoReport => ({
+		generation: 4,
+		restoredBytes: 0,
+		trashedBytes: 0,
+		items
+	});
+
+	it('tells what came back from what stayed in the Trash', () => {
+		const all = undoReport([undone(1, 'Developer', { status: 'restored', bytes: 1 })]);
+		expect(afterUndo(all)).toBe('done');
+		const some = undoReport([
+			undone(1, 'Developer', { status: 'restored', bytes: 1 }),
+			undone(2, 'Caches', { status: 'failed', reason: { code: 'occupied' } })
+		]);
+		expect(afterUndo(some)).toBe('failed');
+		expect(undoFailureNotice(some, es.explore.deletion, 'Papelera', 'es')).toEqual({
+			title: 'No se ha restaurado 1 elemento',
+			detail: 'Caches: ya hay algo con ese nombre en su sitio. Sigue en la Papelera.'
+		});
+		expect(undoFailureNotice(some, en.explore.deletion, 'Trash', 'en')).toEqual({
+			title: '1 item wasn’t restored',
+			detail: 'Caches: something with that name is already in its place. It’s still in the Trash.'
+		});
+		const two = undoReport([
+			undone(1, 'Developer', { status: 'failed', reason: { code: 'notInTrash' } }),
+			undone(2, 'Caches', { status: 'failed', reason: { code: 'failed', detail: 'boom' } })
+		]);
+		expect(undoFailureNotice(two, es.explore.deletion, 'Papelera de reciclaje', 'es')).toEqual({
+			title: 'No se han restaurado 2 elementos',
+			detail:
+				'Developer: ya no está en la Papelera de reciclaje. Caches: error del sistema. Sigue en la Papelera de reciclaje.'
+		});
+	});
+
+	it('explains a refusal of the backend', () => {
+		expect(undoRejectionOf({ code: 'nothingToUndo' })).toEqual({ code: 'nothingToUndo' });
+		expect(undoRejectionOf(new Error('boom'))).toEqual({ code: 'failed', detail: 'boom' });
+		expect(undoRejectionNotice({ code: 'nothingToUndo' }, es.explore.deletion, 'Papelera')).toEqual(
+			{
+				title: 'No se ha podido deshacer',
+				detail: 'Este borrado ya no se puede deshacer desde aquí. Lo movido sigue en la Papelera.'
+			}
+		);
 	});
 });

@@ -25,7 +25,9 @@ import type {
 	NodeId,
 	ScanFinished,
 	StartScanError,
-	TreeSummary
+	TreeSummary,
+	UndoError,
+	UndoneItem
 } from './types.ts';
 
 /** Fixed data returned by the simulated backend. */
@@ -90,6 +92,12 @@ export interface MockScanSettings {
 	 * link to a protected folder). Add-deletion-dialog.
 	 */
 	protect?: string | null;
+	/**
+	 * Undoing fails (add-undo-delete, `&undoFail=`): `occupied`, `notInTrash` or `parentGone`
+	 * make the last item of the deletion stay in the Trash with that reason; `nothing` rejects
+	 * the request with `nothingToUndo`.
+	 */
+	undoFail?: string | null;
 	clock?: Clock;
 }
 
@@ -98,7 +106,7 @@ export interface MockScanSettings {
  * backend built (`delete` from add-folder-deletion, so that tests can prove nothing was deleted).
  */
 export interface MockAction {
-	action: 'reveal' | 'copy' | 'delete';
+	action: 'reveal' | 'copy' | 'delete' | 'undo';
 	path: string;
 }
 
@@ -127,7 +135,8 @@ function scanSettingsFromUrl(): MockScanSettings {
 		treeDelayMs: number('load'),
 		gone: params.get('gone'),
 		deleteDelayMs: number('deleteDelay'),
-		protect: params.get('protect')
+		protect: params.get('protect'),
+		undoFail: params.get('undoFail')
 	};
 }
 
@@ -199,6 +208,10 @@ export function createMockBackend(
 	let scan: MockScan | null = null;
 	let open: OpenTree | null = null;
 	let deleting = false;
+	/** The last deletion to the Trash of the open scan, to undo it (add-undo-delete, D4). */
+	let undoable: { id: number; scanId: number; generation: number; items: DeletedItem[] } | null =
+		null;
+	let lastUndoId = 0;
 	/** Bytes moved to the Trash per drive while the app is open (RF-DEL-9). */
 	const trashed = new Map<string, number>();
 	/** Bytes deleted for good per drive: the free space the system would report grows by them. */
@@ -341,6 +354,7 @@ export function createMockBackend(
 				} satisfies DeleteError;
 			}
 			deleting = true;
+			undoable = null;
 			try {
 				const items: DeletedItem[] = [];
 				let bytes = 0;
@@ -361,11 +375,80 @@ export function createMockBackend(
 				if (mode === 'permanent') {
 					freed.set(current.driveId, (freed.get(current.driveId) ?? 0) + freedBytes);
 				}
+				const moved = items.filter((i) => i.outcome.status === 'deleted');
+				const canUndo =
+					stillOpen &&
+					mode === 'trash' &&
+					moved.length > 0 &&
+					!items.some((i) => i.outcome.status === 'partial');
+				if (canUndo) {
+					lastUndoId += 1;
+					undoable = {
+						id: lastUndoId,
+						scanId,
+						generation: current.tree.generation,
+						items: moved
+					};
+				}
 				return {
 					mode,
 					generation: stillOpen ? current.tree.generation : null,
 					freedBytes,
 					trashedBytes: total,
+					items,
+					undoId: canUndo ? lastUndoId : null
+				};
+			} finally {
+				deleting = false;
+			}
+		},
+		async undoDelete(scanId, undoId) {
+			// Like the real backend (D4, D5): it counts as a deletion, only the last deletion to the
+			// Trash of the open scan, once, and while the tree has not changed.
+			if (deleting) throw { code: 'alreadyDeleting' } satisfies UndoError;
+			if (open?.scanId !== scanId) throw { code: 'scanNotOpen' } satisfies UndoError;
+			const current = open;
+			const pending = undoable;
+			if (
+				scanSettings.undoFail === 'nothing' ||
+				!pending ||
+				pending.id !== undoId ||
+				pending.scanId !== scanId ||
+				pending.generation !== current.tree.generation
+			) {
+				throw { code: 'nothingToUndo' } satisfies UndoError;
+			}
+			undoable = null;
+			deleting = true;
+			try {
+				const delay = scanSettings.deleteDelayMs;
+				if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+				const fail = scanSettings.undoFail;
+				const items: UndoneItem[] = pending.items.map((item, index) => {
+					const { node, name, path } = item;
+					record('undo', path);
+					if (
+						index === pending.items.length - 1 &&
+						(fail === 'occupied' || fail === 'notInTrash' || fail === 'parentGone')
+					) {
+						return { node, name, path, outcome: { status: 'failed', reason: { code: fail } } };
+					}
+					const bytes = freedOf(item.outcome);
+					return { node, name, path, outcome: { status: 'restored', bytes } };
+				});
+				const stillOpen = open?.scanId === scanId;
+				let restoredBytes = 0;
+				for (const item of items) {
+					if (item.outcome.status !== 'restored') continue;
+					restoredBytes += item.outcome.bytes;
+					if (stillOpen) current.tree.restore(item.node);
+				}
+				const left = Math.max(0, (trashed.get(current.driveId) ?? 0) - restoredBytes);
+				trashed.set(current.driveId, left);
+				return {
+					generation: stillOpen ? current.tree.generation : null,
+					restoredBytes,
+					trashedBytes: left,
 					items
 				};
 			} finally {

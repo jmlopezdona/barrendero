@@ -60,6 +60,14 @@ export const commands = {
 	 */
 	deleteNodes: (scanId: number, nodes: NodeId[], mode: DeleteMode, onProgress: Channel<DeleteProgress>, options?: InvokeOptions) => __TAURI_INVOKE<DeleteReport_Serialize>("delete_nodes", { scanId, nodes, mode, onProgress }, options),
 	/**
+	 *  Undoes the last deletion to the Trash of a scan (RF-DEL-6; add-undo-delete): moves each item
+	 *  back to its place, never over something that took it (that one stays in the Trash), and puts
+	 *  it back in the tree without scanning. `undo_id` is the one `delete_nodes` gave; the paths come
+	 *  from the backend, never from the UI. Refuses with an [`UndoError`] code without touching
+	 *  anything.
+	 */
+	undoDelete: (scanId: number, undoId: number, options?: InvokeOptions) => __TAURI_INVOKE<UndoReport_Serialize>("undo_delete", { scanId, undoId }, options),
+	/**
 	 *  Opens Finder or File Explorer with the node selected (RF-EXP-6). The path comes from the
 	 *  tree, never from the UI. Rejects with an [`ActionError`] code (`pathGone` if it is no longer
 	 *  on the disk). Synchronous, so it runs on the main thread, as `AppKit` expects.
@@ -216,6 +224,12 @@ export type DeleteReport_Deserialize = {
 	trashedBytes: number,
 	/**  One per item deleted, in the order asked (items inside another one are left out). */
 	items: DeletedItem[],
+	/**
+	 *  To undo this deletion with `undo_delete`; `null` if it cannot be undone: for good, nothing
+	 *  moved, something moved in part, or the system did not say where an item went
+	 *  (add-undo-delete).
+	 */
+	undoId?: number | null,
 };
 
 /**  What a deletion did. */
@@ -232,6 +246,12 @@ export type DeleteReport_Serialize = {
 	trashedBytes: number,
 	/**  One per item deleted, in the order asked (items inside another one are left out). */
 	items: DeletedItem[],
+	/**
+	 *  To undo this deletion with `undo_delete`; `null` if it cannot be undone: for good, nothing
+	 *  moved, something moved in part, or the system did not say where an item went
+	 *  (add-undo-delete).
+	 */
+	undoId: number | null,
 };
 
 /**  One item of a deletion and what happened to it. */
@@ -515,6 +535,74 @@ export type TreeSummary = {
 	 *  (RF-DEL-9, add-folder-deletion).
 	 */
 	trashedBytes: number,
+};
+
+/**  Why `undo_delete` refused, before touching the disk. A code, not a text. */
+export type UndoError = 
+/**  The scan was closed or replaced by another one. */
+{ code: "scanNotOpen" } | 
+/**  A deletion (or another undo) is running. */
+{ code: "alreadyDeleting" } | 
+/**
+ *  The id is not the last deletion to the Trash of the open scan, it was already undone, or
+ *  the tree changed since.
+ */
+{ code: "nothingToUndo" } | 
+/**  It stopped unexpectedly (a bug), with what the system said. */
+{ code: "failed"; detail: string };
+
+/**  Why an item was not restored. A code, not a text: the UI says it. */
+export type UndoFailure = 
+/**  Something with that name is already in its place. It stays in the Trash. */
+{ code: "occupied" } | 
+/**  It is no longer in the Trash. */
+{ code: "notInTrash" } | 
+/**  The folder it was in no longer exists. It stays in the Trash. */
+{ code: "parentGone" } | { code: "inUse" } | { code: "permissionDenied" } | 
+/**  Anything else, with the system's own message. */
+{ code: "failed"; detail: string };
+
+/**  What happened to one item when undoing. */
+export type UndoOutcome = 
+/**  Back in its place, with the `bytes` it had in the tree. */
+{ status: "restored"; bytes: number } | 
+/**  Still in the Trash (or no longer anywhere Barrendero knows). */
+{ status: "failed"; reason: UndoFailure };
+
+/**  What undoing did. */
+export type UndoReport = UndoReport_Serialize | UndoReport_Deserialize;
+
+/**  What undoing did. */
+export type UndoReport_Deserialize = {
+	/**  Version of the tree after undoing; `null` if the scan was closed meanwhile. */
+	generation?: number | null,
+	/**  Bytes back in their place. */
+	restoredBytes: number,
+	/**  Bytes moved to the Trash from this drive that are still there (RF-DEL-9). */
+	trashedBytes: number,
+	/**  One per item of the deletion, in its order. */
+	items: UndoneItem[],
+};
+
+/**  What undoing did. */
+export type UndoReport_Serialize = {
+	/**  Version of the tree after undoing; `null` if the scan was closed meanwhile. */
+	generation: number | null,
+	/**  Bytes back in their place. */
+	restoredBytes: number,
+	/**  Bytes moved to the Trash from this drive that are still there (RF-DEL-9). */
+	trashedBytes: number,
+	/**  One per item of the deletion, in its order. */
+	items: UndoneItem[],
+};
+
+/**  One item of an undo and what happened to it. */
+export type UndoneItem = {
+	node: NodeId,
+	name: string,
+	/**  Original full path on disk. */
+	path: string,
+	outcome: UndoOutcome,
 };
 
 export type View = View_Serialize | View_Deserialize;

@@ -347,6 +347,20 @@ export class MockTree {
 	}
 
 	/**
+	 * Puts back `id`, taken out by a deletion, adding it to every ancestor again (`Tree::restore`,
+	 * add-undo-delete). `false` if it was not taken out by itself or its parent is not in the tree.
+	 */
+	restore(id: NodeId): boolean {
+		if (!this.removed.has(id)) return false;
+		const node = this.store.node(id);
+		if (node.parent === null || !this.contains(node.parent)) return false;
+		this.removed.delete(id);
+		(this.store.node(node.parent).children as number[]).push(id);
+		this.change(id, node.totalBytes, node.files, node.dirs + (node.isFile ? 0 : 1));
+		return true;
+	}
+
+	/**
 	 * What is left of `id` after a partial deletion: `remaining` bytes of loose files, its
 	 * subfolders gone (the mock's version of `Tree::replace_contents` with a new scan).
 	 */

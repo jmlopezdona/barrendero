@@ -31,12 +31,17 @@ import type {
 	StartScanError,
 	TreeError,
 	TreeSummary,
+	UndoError,
+	UndoFailure,
+	UndoneItem,
+	UndoOutcome,
+	UndoReport_Serialize as UndoReport,
 	View_Serialize as View,
 	ViewNode_Serialize as ViewNode
 } from './bindings.ts';
 
 /**
- * `AppInfo`, `DeleteReport`, `Drive`, `View` and `ViewNode` are the shapes Rust serializes
+ * `AppInfo`, `DeleteReport`, `Drive`, `UndoReport`, `View` and `ViewNode` are the shapes Rust serializes
  * (`*_Serialize` in the generated bindings).
  */
 export type {
@@ -72,6 +77,11 @@ export type {
 	StartScanError,
 	TreeError,
 	TreeSummary,
+	UndoError,
+	UndoFailure,
+	UndoneItem,
+	UndoOutcome,
+	UndoReport,
 	View,
 	ViewNode
 };
@@ -138,6 +148,13 @@ export interface Backend {
 		mode: DeleteMode,
 		onProgress: (progress: DeleteProgress) => void
 	): Promise<DeleteReport>;
+	/**
+	 * Undoes the last deletion to the Trash of the scan (add-undo-delete): `undoId` is the one
+	 * its report gave. Each item goes back to its place, never over something that took it (that
+	 * one stays in the Trash with its reason), and back into the tree without scanning; resolves
+	 * with the new `generation`. Rejects with an `UndoError` code, touching nothing.
+	 */
+	undoDelete(scanId: number, undoId: number): Promise<UndoReport>;
 }
 
 export type BackendKind = 'tauri' | 'mock';

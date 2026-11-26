@@ -228,7 +228,7 @@ export const es = {
 			how: 'Cómo borrar',
 			trash: (trash: string) => `Mover a la ${trash}`,
 			trashHelp: (trash: string) =>
-				`Se puede recuperar desde la ${trash}. Sigue ocupando espacio hasta que la vacíes.`,
+				`Se puede deshacer. Sigue ocupando espacio hasta que vacíes la ${trash}.`,
 			permanent: 'Eliminar definitivamente',
 			permanentHelp: 'Libera el espacio al momento. No se puede deshacer.',
 			cancel: 'Cancelar',
@@ -294,6 +294,33 @@ export const es = {
 			toastTrashDetail: (trash: string) => `Seguirá ocupando espacio hasta que vacíes la ${trash}.`,
 			toastPermanent: (size: string) => `Eliminado definitivamente: ${size}`,
 			toastPermanentDetail: (free: string) => `Ahora tienes ${free} libres.`,
+			/** «Deshacer» in the notice after the Trash, and what it says after (add-undo-delete). */
+			undo: 'Deshacer',
+			restored: (trash: string, size: string) => `Restaurado desde la ${trash}: ${size}`,
+			undoFailedTitle: (n: number, count: string) =>
+				n === 1 ? 'No se ha restaurado 1 elemento' : `No se han restaurado ${count} elementos`,
+			undoFailedItem: (name: string, reason: string) => `${name}: ${reason}.`,
+			/** Why an item was not restored (`UndoFailure`). */
+			undoReasons: {
+				occupied: (trash: string) => `ya hay algo con ese nombre en su sitio. Sigue en la ${trash}`,
+				notInTrash: (trash: string) => `ya no está en la ${trash}`,
+				parentGone: (trash: string) => `su carpeta ya no existe. Sigue en la ${trash}`,
+				inUse: (trash: string) => `está en uso. Sigue en la ${trash}`,
+				permissionDenied: (trash: string) => `sin permiso. Sigue en la ${trash}`,
+				failed: (trash: string) => `error del sistema. Sigue en la ${trash}`
+			},
+			undoRejectedTitle: 'No se ha podido deshacer',
+			/** Why the backend refused to undo (`UndoError`). */
+			undoRejected: {
+				nothingToUndo: (trash: string) =>
+					`Este borrado ya no se puede deshacer desde aquí. Lo movido sigue en la ${trash}.`,
+				scanNotOpen: (trash: string) =>
+					`El análisis ya no está abierto. Lo movido sigue en la ${trash}.`,
+				alreadyDeleting: () =>
+					'Ya hay un borrado en curso. Espera a que termine y vuelve a intentarlo.',
+				failed: (trash: string) =>
+					`Se detuvo por un error inesperado. Lo que no se restauró sigue en la ${trash}.`
+			},
 			/** Segment and legend of the drive bar: «En Papelera». */
 			inTrash: (trash: string) => `En ${trash}`,
 			freeAfterTrash: (free: string, trash: string) =>

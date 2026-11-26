@@ -60,6 +60,10 @@ impl Flags {
     fn insert(&mut self, other: Self) {
         self.0 |= other.0;
     }
+
+    fn remove(&mut self, other: Self) {
+        self.0 &= !other.0;
+    }
 }
 
 impl fmt::Debug for Flags {
@@ -308,6 +312,45 @@ impl Tree {
         });
         self.after_change();
         Some(removed)
+    }
+
+    /// Puts back a subtree taken out by [`Tree::remove`] (undoing a deletion, RF-DEL-6;
+    /// add-undo-delete, D3): `id` is linked again among its siblings, largest first, and its size,
+    /// files and folders are added to every ancestor. O(depth + siblings), without scanning. The
+    /// removed nodes never left the arena, so what was inside comes back as it was. Each node of
+    /// `unreadable` (the folders [`Tree::unreadable`] forgot when `id` was removed) that is in the
+    /// tree again is listed again. `None` if `id` was not removed by itself or its parent is not
+    /// in the tree.
+    pub fn restore(&mut self, id: NodeId, unreadable: &[NodeId]) -> Option<Removed> {
+        if id.index() >= self.nodes.len() || id == self.root() {
+            return None;
+        }
+        let node = self.raw(id).clone();
+        if !node.flags.contains(Flags::DELETED) || !self.contains(NodeId(node.parent)) {
+            return None;
+        }
+        let restored = Removed {
+            bytes: node.total_bytes,
+            files: node.files,
+            dirs: node.dirs + u32::from(!node.flags.contains(Flags::FILE)),
+        };
+        self.nodes[id.index()].flags.remove(Flags::DELETED);
+        // Link it first among its siblings, then move it to its place.
+        self.link_after(node.parent, NONE, id.0);
+        self.nodes[node.parent as usize].child_count += 1;
+        self.reposition(id);
+        self.add_to_ancestors(id, |n| {
+            n.total_bytes += restored.bytes;
+            n.files += restored.files;
+            n.dirs += restored.dirs;
+        });
+        for &folder in unreadable {
+            if self.contains(folder) && !self.unreadable.contains(&folder) {
+                self.unreadable.push(folder);
+            }
+        }
+        self.after_change();
+        Some(restored)
     }
 
     /// Replaces what is inside the folder `id` by `fresh`, a new scan of its path (after a
@@ -835,6 +878,74 @@ mod tests {
         assert_eq!(tree.unreadable(), []);
         assert_eq!(tree.generation(), 2);
         assert!(tree.contains(derived));
+    }
+
+    /// Everything a reader sees of the subtree of `id`: names, sizes and counts in order.
+    fn snapshot(tree: &Tree, id: NodeId) -> Vec<(String, u64, u32, u32, u32, u64)> {
+        let mut out = Vec::new();
+        let mut stack = vec![id];
+        while let Some(n) = stack.pop() {
+            let info = tree.node(n);
+            out.push((
+                tree.path(n).to_string_lossy().into_owned(),
+                info.total_bytes,
+                info.files,
+                info.dirs,
+                tree.child_count(n),
+                info.own_bytes,
+            ));
+            let children: Vec<NodeId> = tree.children(n).collect();
+            stack.extend(children.into_iter().rev());
+        }
+        out
+    }
+
+    #[test]
+    fn restore_undoes_remove_exactly() {
+        let (mut tree, [root, library, caches, developer, derived, logs, _]) = home();
+        let before = snapshot(&tree, root);
+        let unreadable_before = tree.unreadable().to_vec();
+        let removed = tree.remove(developer).unwrap();
+        assert_eq!(tree.restore(developer, &[]), Some(removed));
+        assert_eq!(snapshot(&tree, root), before);
+        tree.assert_links(root);
+        assert!(tree.contains(derived));
+        assert_eq!(tree.generation(), 2);
+
+        // Two siblings back in either order, and an unreadable folder listed again.
+        tree.remove(caches).unwrap();
+        let before_logs: Vec<NodeId> = tree.unreadable().to_vec();
+        tree.remove(logs).unwrap();
+        let forgotten: Vec<NodeId> = before_logs
+            .iter()
+            .copied()
+            .filter(|n| !tree.unreadable().contains(n))
+            .collect();
+        assert_eq!(forgotten, [logs]);
+        assert!(tree.restore(logs, &forgotten).is_some());
+        assert!(tree.restore(caches, &[]).is_some());
+        assert_eq!(snapshot(&tree, root), before);
+        assert_eq!(tree.unreadable(), unreadable_before);
+        tree.assert_links(root);
+        assert_eq!(names(&tree, library), ["Developer", "Caches", "Logs"]);
+    }
+
+    #[test]
+    fn restore_refuses_what_was_not_removed() {
+        let (mut tree, [root, library, _, developer, derived, ..]) = home();
+        assert_eq!(tree.restore(developer, &[]), None);
+        assert_eq!(tree.restore(root, &[]), None);
+        assert_eq!(tree.restore(NodeId::from_index(999), &[]), None);
+        tree.remove(developer).unwrap();
+        // Only the top of a removed subtree comes back, and only once.
+        assert_eq!(tree.restore(derived, &[]), None);
+        assert!(tree.restore(developer, &[]).is_some());
+        assert_eq!(tree.restore(developer, &[]), None);
+        // Not while its parent is out of the tree.
+        tree.remove(developer).unwrap();
+        tree.remove(library).unwrap();
+        assert_eq!(tree.restore(developer, &[]), None);
+        assert_eq!(tree.generation(), 4);
     }
 
     #[test]

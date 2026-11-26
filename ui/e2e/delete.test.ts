@@ -168,7 +168,8 @@ test('moving to the Trash recalculates without scanning and fills «En Papelera�
 	await expect(notice(page)).toContainText(
 		'Seguirá ocupando espacio hasta que vacíes la Papelera.'
 	);
-	await expect(notice(page).getByRole('button', { name: 'Deshacer' })).toHaveCount(0);
+	// «Deshacer» arrived with add-undo-delete (ui/e2e/undo.test.ts).
+	await expect(notice(page).getByRole('button', { name: 'Deshacer' })).toHaveCount(1);
 	await expect(page.getByTestId('selection-card')).toContainText(/92,4\sGB/);
 	await expect(row(page, 'Developer')).toHaveCount(0);
 	await expect(chips(page)).toHaveCount(0);

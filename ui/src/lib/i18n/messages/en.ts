@@ -199,7 +199,7 @@ export const en: Messages = {
 			how: 'How to delete',
 			trash: (trash) => `Move to ${trash}`,
 			trashHelp: (trash) =>
-				`You can restore it from the ${trash}. It still takes up space until you empty it.`,
+				`You can undo it. It still takes up space until you empty the ${trash}.`,
 			permanent: 'Delete permanently',
 			permanentHelp: 'Frees the space right away. Can’t be undone.',
 			cancel: 'Cancel',
@@ -254,6 +254,31 @@ export const en: Messages = {
 			toastTrashDetail: (trash) => `It still takes up space until you empty the ${trash}.`,
 			toastPermanent: (size) => `Deleted permanently: ${size}`,
 			toastPermanentDetail: (free) => `You now have ${free} free.`,
+			undo: 'Undo',
+			restored: (trash, size) => `Restored from the ${trash}: ${size}`,
+			undoFailedTitle: (n, count) =>
+				n === 1 ? '1 item wasn’t restored' : `${count} items weren’t restored`,
+			undoFailedItem: (name, reason) => `${name}: ${reason}.`,
+			undoReasons: {
+				occupied: (trash) =>
+					`something with that name is already in its place. It’s still in the ${trash}`,
+				notInTrash: (trash) => `it’s no longer in the ${trash}`,
+				parentGone: (trash) => `its folder no longer exists. It’s still in the ${trash}`,
+				inUse: (trash) => `it’s in use. It’s still in the ${trash}`,
+				permissionDenied: (trash) => `no permission. It’s still in the ${trash}`,
+				failed: (trash) => `system error. It’s still in the ${trash}`
+			},
+			undoRejectedTitle: 'Couldn’t undo',
+			undoRejected: {
+				nothingToUndo: (trash) =>
+					`This deletion can no longer be undone from here. What was moved is still in the ${trash}.`,
+				scanNotOpen: (trash) =>
+					`The scan is no longer open. What was moved is still in the ${trash}.`,
+				alreadyDeleting: () =>
+					'A deletion is already running. Wait for it to finish and try again.',
+				failed: (trash) =>
+					`It stopped because of an unexpected error. What wasn’t restored is still in the ${trash}.`
+			},
 			inTrash: (trash) => `In ${trash}`,
 			freeAfterTrash: (free, trash) =>
 				`→ up to ${free} free after deleting what’s marked and emptying the ${trash}`,

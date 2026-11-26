@@ -31,6 +31,7 @@ export function createTauriBackend(): Backend {
 			const channel = new Channel<DeleteProgress>();
 			channel.onmessage = onProgress;
 			return commands.deleteNodes(scanId, nodes, mode, channel);
-		}
+		},
+		undoDelete: (scanId, undoId) => commands.undoDelete(scanId, undoId)
 	};
 }
