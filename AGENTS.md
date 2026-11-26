@@ -106,6 +106,8 @@ cargo run --release -p barrendero-cli -- bench view   # RNF-2: vistas del árbol
 cargo run -p barrendero-cli -- delete-demo --mode trash|permanent  # borrado de demostración, solo en su carpeta temporal (la Papelera real en modo trash)
 cargo run -p barrendero-cli -- delete-demo --mode trash --undo     # y deshacerlo (un elemento con el sitio ocupado se queda en la Papelera)
 cargo test -p barrendero-core --lib -- --ignored trash  # Papelera real (a mano), también restaurar; BARRENDERO_NO_TRASH_DIR=<unidad sin Papelera> para la que nunca debe borrar
+cargo run -p barrendero-cli -- trash <unidad>      # Papelera de una unidad: dónde está, si se fía de ella y su tamaño (solo lectura)
+BARRENDERO_EMPTY_TRASH_DRIVE=<unidad de prueba> cargo test -p barrendero-core --lib -- --ignored trash_of_the_test  # vacía de verdad la Papelera de una imagen de disco / VHD de prueba (nunca la de arranque)
 
 openspec list                     # changes en curso
 openspec validate <id> --strict   # validar un change
