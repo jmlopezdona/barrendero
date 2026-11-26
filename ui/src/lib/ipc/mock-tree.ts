@@ -27,6 +27,9 @@ import type {
 	NodeId,
 	TreeError,
 	TreeSummary,
+	UnreadableCounts,
+	UnreadableFolder,
+	UnreadableReason,
 	View,
 	ViewNode
 } from './types.ts';
@@ -44,6 +47,8 @@ export interface FixtureNode {
 	file?: boolean;
 	loose?: boolean;
 	unreadable?: boolean;
+	/** Why an `unreadable` folder could not be read (add-explorer-scan-notices); `other` if missing. */
+	reason?: UnreadableReason;
 	/**
 	 * Protected (RF-PRT-1): `self` the entry itself, `tree` the entry and everything inside. The
 	 * root is always protected. Folders that hold a protected entry must say so too.
@@ -93,6 +98,7 @@ export interface ArenaNode {
 	kind: Kind;
 	isFile: boolean;
 	unreadable: boolean;
+	reason?: UnreadableReason;
 	/** Barrendero never deletes it (RF-PRT-1). */
 	protected: boolean;
 	/** A leaf folder whose content is not detailed in the fixture. */
@@ -154,6 +160,7 @@ class FixtureStore implements NodeStore {
 			kind,
 			isFile,
 			unreadable: entry.unreadable === true,
+			reason: entry.unreadable === true ? (entry.reason ?? 'other') : undefined,
 			protected: parent === null || inside || entry.protected !== undefined,
 			undetailed: false,
 			deleteFails: entry.deleteFails,
@@ -247,9 +254,38 @@ export class MockTree {
 			: this.rootPath + this.separator + tail;
 	}
 
-	/** Unreadable folders in the tree. */
+	/** Unreadable folders in the tree, without the ones deleted since. */
 	get unreadable(): number {
-		return this.store.unreadable;
+		return this.store.mutable ? this.unreadableFolders().length : this.store.unreadable;
+	}
+
+	/**
+	 * The unreadable folders of the tree that are still in it, with their reason, in id order
+	 * (add-explorer-scan-notices). The generated huge tree has none.
+	 */
+	unreadableFolders(): UnreadableFolder[] {
+		if (!this.store.mutable) return [];
+		const folders: UnreadableFolder[] = [];
+		for (let id = 0; id < this.store.count; id += 1) {
+			const node = this.store.node(id);
+			if (node.unreadable && this.contains(id)) {
+				folders.push({ path: this.path(id), reason: node.reason ?? 'other' });
+			}
+		}
+		return folders;
+	}
+
+	/**
+	 * Whether `path`, one the scan reported but the fixture does not list, was inside something
+	 * deleted since: the tree would have dropped it, like `Tree::remove`.
+	 */
+	isGone(path: string): boolean {
+		for (const id of this.removed) {
+			const gone = this.path(id);
+			const prefix = gone.endsWith(this.separator) ? gone : gone + this.separator;
+			if (path === gone || path.startsWith(prefix)) return true;
+		}
+		return false;
 	}
 
 	summary(complete: boolean): TreeSummary {
@@ -262,6 +298,7 @@ export class MockTree {
 			files: root.files,
 			dirs: root.dirs,
 			unreadable: this.unreadable,
+			unreadableByReason: countReasons(this.unreadableFolders()),
 			generation: this.generation,
 			trashedBytes: 0,
 			scannedAt: 0
@@ -617,4 +654,11 @@ export function treeFor(name: string | null | undefined, root: string): MockTree
 	if (name === 'huge') return new MockTree(hugeStore());
 	const fallback = /^[A-Za-z]:\\/.test(root) ? 'windows' : 'macos';
 	return new MockTree(TREE_FIXTURES[name ?? ''] ?? TREE_FIXTURES[fallback]);
+}
+
+/** How many folders there are for each reason. */
+export function countReasons(folders: readonly UnreadableFolder[]): UnreadableCounts {
+	const counts: UnreadableCounts = { restricted: 0, denied: 0, other: 0 };
+	for (const folder of folders) counts[folder.reason] += 1;
+	return counts;
 }

@@ -13,7 +13,7 @@ import {
 	type Clock,
 	type ScanFixture
 } from './mock-scan.ts';
-import { treeError, treeFor, type MockTree } from './mock-tree.ts';
+import { countReasons, treeError, treeFor, type MockTree } from './mock-tree.ts';
 import { pickLanguage } from '#lib/i18n/pick.ts';
 import type {
 	ActionError,
@@ -35,7 +35,8 @@ import type {
 	StartScanError,
 	TreeSummary,
 	UndoError,
-	UndoneItem
+	UndoneItem,
+	UnreadableFolder
 } from './types.ts';
 
 /** Fixed data returned by the simulated backend. */
@@ -87,6 +88,11 @@ export interface MockControls {
 export interface MockScanSettings {
 	/** A fixture of `ui/fixtures/scan/` (by default, `windows` for `C:\…` and `normal` otherwise), `error` (`startScan` is rejected: the drive does not respond), `running` (rejected: another scan is running) or `instant` (finishes at once). */
 	scenario?: string | null;
+	/**
+	 * The scan of `scenario` finishes at once, like `instant` but with that fixture (`&instant`):
+	 * to open the Explorer of `no-access` or `many-unreadable` (add-explorer-scan-notices).
+	 */
+	instant?: boolean;
 	/** Freeze at this percentage (0: only `started`). */
 	at?: number | null;
 	/** How long «Cancelar» takes to end the scan, in ms (`&stop=`, to capture «Cancelando…»). */
@@ -214,7 +220,8 @@ function scanSettingsFromUrl(): MockScanSettings {
 		trashBefore: params.has('trashBefore'),
 		saved: params.get('saved'),
 		perm: params.get('perm'),
-		permFail: params.get('permFail')
+		permFail: params.get('permFail'),
+		instant: params.has('instant')
 	};
 }
 
@@ -230,6 +237,27 @@ interface OpenTree {
 	finished: ScanFinished;
 	/** When the scan ended (ms since 1970), also for one opened from its saved copy. */
 	scannedAt: number;
+	/**
+	 * The unreadable folders the simulated scan reported (add-explorer-scan-notices): the scan
+	 * fixtures list paths the tree fixtures do not have, so they travel beside the tree.
+	 */
+	reported: UnreadableFolder[];
+}
+
+/** Most unreadable folders that may be asked for at once, like the core. */
+const MAX_UNREADABLE = 1000;
+
+/**
+ * The unreadable folders of an open simulated scan: the tree's own and the ones its scan
+ * reported, without the ones inside something deleted since. Sorted by path, like the core.
+ */
+function unreadableOf(open: OpenTree): UnreadableFolder[] {
+	const { tree } = open;
+	const byPath = new Map<string, UnreadableFolder>();
+	for (const folder of open.reported)
+		if (!tree.isGone(folder.path)) byPath.set(folder.path, folder);
+	for (const folder of tree.unreadableFolders()) byPath.set(folder.path, folder);
+	return [...byPath.values()].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
 }
 
 /**
@@ -239,11 +267,17 @@ interface OpenTree {
  */
 function summaryOf(open: OpenTree, trashedBytes: number): TreeSummary {
 	const { tree, finished } = open;
-	const summary = { ...tree.summary(finished.complete), trashedBytes, scannedAt: open.scannedAt };
-	const unreadable = Math.max(finished.unreadable, summary.unreadable);
-	if (finished.complete) return { ...summary, unreadable };
+	const folders = unreadableOf(open);
+	const summary = {
+		...tree.summary(finished.complete),
+		trashedBytes,
+		scannedAt: open.scannedAt,
+		unreadable: folders.length,
+		unreadableByReason: countReasons(folders)
+	};
+	if (finished.complete) return summary;
 	const { bytes, files, dirs } = finished;
-	return { ...summary, bytes, files, dirs, unreadable };
+	return { ...summary, bytes, files, dirs };
 }
 const DRIVE_GONE: StartScanError = { code: 'driveGone' };
 
@@ -315,6 +349,8 @@ export function createMockBackend(
 				])
 			: []
 	);
+	/** The unreadable folders each saved scan's scan reported (add-explorer-scan-notices). */
+	const savedUnreadable = new Map<string, UnreadableFolder[]>();
 	/** With `?saved=damaged`, the saved scan of the first listed drive is damaged. */
 	let damaged = scanSettings.saved === 'damaged' ? (drives[0]?.id ?? null) : null;
 	const openTree = (scanId: number) => {
@@ -381,13 +417,14 @@ export function createMockBackend(
 			// A new scan releases the tree of the previous one.
 			open = null;
 			const root = drive.mountPoint;
+			const fixture = scanFixture(scanSettings.scenario, drive.mountPoint);
 			scan = new MockScan({
 				scanId,
 				root,
 				usedBytes: drive.space.usedBytes,
-				fixture: scanFixture(scanSettings.scenario, drive.mountPoint),
+				fixture,
 				at: scanSettings.at,
-				instant: scanSettings.scenario === 'instant',
+				instant: scanSettings.scenario === 'instant' || scanSettings.instant === true,
 				stopDelayMs: scanSettings.stopDelayMs,
 				clock,
 				// Asynchronous, like a channel: the id is known before the first event.
@@ -396,15 +433,19 @@ export function createMockBackend(
 						// Like the real backend, the tree is there when the UI sees `finished`.
 						if (event.kind === 'finished' && scan?.scanId === scanId) {
 							const scannedAt = now();
+							// The ones reported until it ended (all of them if it is complete).
+							const reported = fixture.unreadable.slice(0, event.unreadable);
 							open = {
 								scanId,
 								driveId,
 								tree: treeFor(scanSettings.tree, root),
 								finished: event,
-								scannedAt
+								scannedAt,
+								reported
 							};
 							// Saved, partial ones too (add-scan-cache).
 							saved.set(driveId, { scannedAt, complete: event.complete });
+							savedUnreadable.set(driveId, reported);
 							if (damaged === driveId) damaged = null;
 						}
 						onEvent(event);
@@ -447,11 +488,12 @@ export function createMockBackend(
 					files: totals.files,
 					dirs: totals.dirs,
 					unreadable: totals.unreadable,
-					// The simulated trees do not keep the reason.
-					unreadableByReason: { restricted: 0, denied: 0, other: totals.unreadable },
+					unreadableByReason: totals.unreadableByReason,
 					elapsedMs: 0
 				},
-				scannedAt: entry.scannedAt
+				scannedAt: entry.scannedAt,
+				// Like the saved file, it keeps the unreadable folders and their reason.
+				reported: savedUnreadable.get(driveId) ?? []
 			};
 			return nextScanId;
 		},
@@ -477,6 +519,18 @@ export function createMockBackend(
 		},
 		async getChildren(scanId, node, limit) {
 			return openTree(scanId).tree.children(node, limit);
+		},
+		async getUnreadableFolders(scanId, limit) {
+			const current = openTree(scanId);
+			if (!Number.isInteger(limit) || limit < 1 || limit > MAX_UNREADABLE) {
+				throw treeError('invalidLimit');
+			}
+			const folders = unreadableOf(current);
+			return {
+				generation: current.tree.generation,
+				folders: folders.slice(0, limit),
+				total: folders.length
+			};
 		},
 		async revealInFileManager(scanId, node) {
 			act('reveal', scanId, node);

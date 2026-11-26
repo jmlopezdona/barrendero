@@ -62,6 +62,12 @@ export const commands = {
 	 */
 	getChildren: (scanId: number, node: NodeId, limit: number, options?: InvokeOptions) => __TAURI_INVOKE<FolderChildren>("get_children", { scanId, node, limit }, options),
 	/**
+	 *  The unreadable folders of a finished scan, sorted by path, and how many there are, for the
+	 *  Explorer's notices (RF-SCN-7, add-explorer-scan-notices). Rejects with `scanNotOpen` or
+	 *  `invalidLimit` (1 to 1 000).
+	 */
+	getUnreadableFolders: (scanId: number, limit: number, options?: InvokeOptions) => __TAURI_INVOKE<UnreadableList>("get_unreadable_folders", { scanId, limit }, options),
+	/**
 	 *  Deletes folders and large files of a finished scan (RF-DEL-3, 4, 7, 9; add-folder-deletion):
 	 *  to the Trash (never for good) or for good, as `mode` says, with no default. Checks the whole
 	 *  request first (protected paths always, RF-PRT-2) and refuses it with a [`DeleteError`] code
@@ -683,7 +689,10 @@ export type TreeError =
 { code: "invalidFraction" } | 
 /**  A view or a list of children was asked for a large file. */
 { code: "notAFolder" } | 
-/**  The list of children asked for fewer than 1 or more than 1 000 (add-folder-panel). */
+/**
+ *  A list (of children or of unreadable folders) asked for fewer than 1 or more than 1 000
+ *  items (add-folder-panel, add-explorer-scan-notices).
+ */
 { code: "invalidLimit" };
 
 /**  The scanned tree as a whole (`get_tree_summary`). */
@@ -697,6 +706,8 @@ export type TreeSummary = {
 	files: number,
 	dirs: number,
 	unreadable: number,
+	/**  The same, by reason (add-explorer-scan-notices, D2). */
+	unreadableByReason: UnreadableCounts,
 	/**  Version of the tree; views carry the one they were computed from. */
 	generation: number,
 	/**
@@ -790,6 +801,18 @@ export type UnreadableCounts = {
 export type UnreadableFolder = {
 	path: string,
 	reason: UnreadableReason,
+};
+
+/**
+ *  The unreadable folders of a finished scan (`get_unreadable_folders`): up to `limit`, sorted
+ *  by path, with the total (RF-SCN-7, add-explorer-scan-notices).
+ */
+export type UnreadableList = {
+	/**  Version of the tree the list was computed from. */
+	generation: number,
+	folders: UnreadableFolder[],
+	/**  Every unreadable folder, the ones left out by the limit included. */
+	total: number,
 };
 
 /**  Why a folder could not be read (add-permissions-onboarding, D1). */

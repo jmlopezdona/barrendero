@@ -39,6 +39,7 @@ import type {
 	TreeSummary,
 	UnreadableCounts,
 	UnreadableFolder,
+	UnreadableList,
 	UnreadableReason,
 	FullDiskAccess,
 	PermissionError,
@@ -99,6 +100,7 @@ export type {
 	TreeSummary,
 	UnreadableCounts,
 	UnreadableFolder,
+	UnreadableList,
 	UnreadableReason,
 	FullDiskAccess,
 	PermissionError,
@@ -164,6 +166,11 @@ export interface Backend {
 	 * much are left out and the size of its loose files (add-folder-panel).
 	 */
 	getChildren(scanId: number, node: NodeId, limit: number): Promise<FolderChildren>;
+	/**
+	 * Up to `limit` (1 to 1 000) unreadable folders of a finished scan, sorted by path, with the
+	 * total (add-explorer-scan-notices). Rejects with `scanNotOpen` or `invalidLimit`.
+	 */
+	getUnreadableFolders(scanId: number, limit: number): Promise<UnreadableList>;
 	/**
 	 * Opens Finder or File Explorer with the node selected. The backend builds the path from the
 	 * tree. Rejects with an `ActionError` code (`pathGone` if it is no longer on the disk).

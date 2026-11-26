@@ -28,6 +28,13 @@
   freed), which shows «Vaciando…» while it runs and cannot be closed, and ends in a notice. When
   the Trash cannot be read (macOS without Full Disk Access) it offers to open it in Finder
   instead. States: docs/design-hifi/03.4, 03.5, 03.8 and 03.59–03.63.
+
+  The scan's notices (add-explorer-scan-notices, D4): with unreadable folders, the header shows
+  «N carpetas sin acceso», which opens «Avisos del análisis»: the notices of Analizando by reason,
+  with the permission that may open them (System Settings on macOS, administrator on Windows, with
+  its confirmation) or the suggestion to rescan once it is granted, the folders by reason and what
+  the scan does not walk. Without unreadable folders the header shows nothing. States:
+  docs/design-hifi/03.64–03.68.
 -->
 <script lang="ts" module>
 	/** `kind.cache` → `var(--bz-kind-cache)`. */
@@ -61,6 +68,7 @@
 	import Folder from '@lucide/svelte/icons/folder';
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 	import Lock from '@lucide/svelte/icons/lock';
+	import Shield from '@lucide/svelte/icons/shield';
 	import SquareCheck from '@lucide/svelte/icons/square-check';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import X from '@lucide/svelte/icons/x';
@@ -77,9 +85,11 @@
 		Icon,
 		IconButton,
 		Legend,
+		Notice,
 		ProgressBar,
 		RadioGroup,
 		Toast,
+		UnreadableList,
 		UsageBar,
 		type MenuItem
 	} from '#lib/components/index.ts';
@@ -133,7 +143,20 @@
 	import { formatBytes } from '#lib/format/size.ts';
 	import { i18n } from '#lib/i18n/index.svelte.ts';
 	import { getBackend, type NodeId } from '#lib/ipc/index.ts';
-	import type { ActionError, Backend } from '#lib/ipc/types.ts';
+	import type {
+		ActionError,
+		Backend,
+		PermissionStatus,
+		RelaunchError,
+		UnreadableList as UnreadableFolders
+	} from '#lib/ipc/types.ts';
+	import { displayPath } from '#lib/scan/paths.ts';
+	import { skippedNotice } from '#lib/scan/texts.ts';
+	import {
+		unreadableListGroups,
+		unreadableNotices,
+		type PermissionAction
+	} from '#lib/scan/unreadable.ts';
 	import Icicle from '#lib/viz/icicle/Icicle.svelte';
 
 	const t = $derived(i18n.t);
@@ -207,6 +230,42 @@
 	});
 	/** «Mostrar en Finder» or «Mostrar en el Explorador», after the scanned drive. */
 	const os = $derived(summary && isWindowsPath(summary.rootPath) ? 'windows' : 'macos');
+
+	/** Most unreadable folders the notices list (add-explorer-scan-notices). */
+	const UNREADABLE_LIMIT = 200;
+	/** The user's home, to show paths under it as `~/…` on macOS. */
+	let home = $state<string | null>(null);
+	/** The permissions of the process now (add-permissions-onboarding); `null` until known. */
+	let permissions = $state<PermissionStatus | null>(null);
+	let noticesOpen = $state(false);
+	/** The unreadable folders, asked for when the notices open and again if the tree changes. */
+	let unreadable = $state<UnreadableFolders>();
+	let relaunchOpen = $state(false);
+	let relaunching = $state(false);
+	const unreadableCount = $derived(summary?.unreadable ?? 0);
+	const unreadableCounts = $derived(
+		summary?.unreadableByReason ?? { restricted: 0, denied: 0, other: 0 }
+	);
+	const accessText = $derived(
+		t.explore.notices.access(unreadableCount, formatCount(unreadableCount, language))
+	);
+	const scanNotices = $derived(
+		unreadableNotices(t, language, os === 'windows', unreadableCounts, permissions, 'explorer')
+	);
+	const unreadableGroups = $derived(
+		unreadable
+			? unreadableListGroups(
+					t,
+					language,
+					os === 'windows',
+					unreadable.folders,
+					unreadableCounts,
+					'restricted',
+					(path) => displayPath(path, home)
+				).map((group) => ({ ...group, id: group.group }))
+			: []
+	);
+	const skipped = $derived(skippedNotice(t, os === 'windows'));
 	const space = $derived(drive?.space);
 	/** Blocks of the view that are marked or inside a marked folder (striped). */
 	const marked = $derived(view && explorer ? markedBlocks(explorer.cart, view) : new Set<number>());
@@ -299,7 +358,7 @@
 	/** Height of the «Para borrar» bar, so that a toast goes above it. */
 	let cartHeight = $state(0);
 	let notice = $state<{
-		variant: 'success' | 'error';
+		variant: 'success' | 'info' | 'error';
 		title: string;
 		detail?: string;
 		/** The detail is a path (monospace). */
@@ -317,9 +376,76 @@
 			backend = await getBackend();
 			const next = new Explorer(backend, scanId);
 			explorer = next;
+			checkPermissions();
+			backend
+				.appInfo()
+				.then((info) => (home = info.homeDir ?? null))
+				.catch(() => undefined);
 			await next.load();
 		})();
+		// Back from System Settings: the permission may have been granted meanwhile.
+		const recheck = () => {
+			if (document.visibilityState === 'visible') checkPermissions();
+		};
+		window.addEventListener('focus', recheck);
+		document.addEventListener('visibilitychange', recheck);
+		return () => {
+			window.removeEventListener('focus', recheck);
+			document.removeEventListener('visibilitychange', recheck);
+		};
 	});
+
+	// The list of the notices: when they open, and again if a deletion changed the tree.
+	$effect(() => {
+		const generation = summary?.generation;
+		if (!noticesOpen || generation === undefined || !backend) return;
+		if (unreadable?.generation === generation) return;
+		backend
+			.getUnreadableFolders(scanId, UNREADABLE_LIMIT)
+			.then((list) => (unreadable = list))
+			.catch(() => undefined);
+	});
+
+	// A deletion took the last unreadable folder: the access goes, and so do the notices.
+	$effect(() => {
+		if (unreadableCount === 0 && noticesOpen) noticesOpen = false;
+	});
+
+	async function checkPermissions() {
+		try {
+			permissions = await (backend ?? (await getBackend())).checkPermissions();
+		} catch {
+			// Without an answer the notices offer nothing.
+		}
+	}
+
+	/** System Settings (macOS) or the confirmation to relaunch as administrator (Windows). */
+	async function runPermission(action: PermissionAction) {
+		if (action === 'runAsAdmin') {
+			relaunchOpen = true;
+			return;
+		}
+		try {
+			await (backend ?? (await getBackend())).openPermissionSettings();
+		} catch {
+			tell({ variant: 'error', title: t.permissions.settingsFailed });
+		}
+	}
+
+	/** Asks for the UAC prompt; this window closes only if the elevated one starts (RF-PER-2). */
+	async function relaunch() {
+		relaunching = true;
+		try {
+			await (backend ?? (await getBackend())).relaunchElevated();
+		} catch (error) {
+			const code = (error as RelaunchError | undefined)?.code;
+			relaunchOpen = false;
+			if (code === 'cancelled') tell({ variant: 'info', title: t.permissions.relaunchCancelled });
+			else tell({ variant: 'error', title: t.permissions.relaunchFailed });
+		} finally {
+			relaunching = false;
+		}
+	}
 
 	// Time from asking for a view to having it, for the same measurement.
 	$effect(() => {
@@ -415,7 +541,7 @@
 	}
 
 	function tell(next: {
-		variant: 'success' | 'error';
+		variant: 'success' | 'info' | 'error';
 		title: string;
 		detail?: string;
 		mono?: boolean;
@@ -426,7 +552,7 @@
 		notice = next;
 		// Errors and a notice with «Deshacer» or «Vaciar Papelera…» stay until closed; a success
 		// goes away by itself.
-		if (next.variant === 'success' && next.undoId === undefined && !next.emptyOffer) {
+		if (next.variant !== 'error' && next.undoId === undefined && !next.emptyOffer) {
 			noticeTimer = setTimeout(() => (notice = undefined), tokens.motion.toast.duration);
 		}
 	}
@@ -652,6 +778,20 @@
 				<span class="meta" data-testid="explore-meta">{meta}</span>
 				{#if !summary.complete}
 					<Badge variant="review">{t.explore.partial}</Badge>
+				{/if}
+				{#if unreadableCount > 0}
+					<Button
+						variant="ghost"
+						size="dense"
+						icon={CircleAlert}
+						iconTone="accent"
+						aria-label={t.explore.notices.accessLabel(accessText)}
+						aria-haspopup="dialog"
+						data-testid="explore-notices-access"
+						onclick={() => (noticesOpen = true)}
+					>
+						{accessText}
+					</Button>
 				{/if}
 			{:else if explorer?.status !== 'error'}
 				<span class="skeleton-line title" aria-hidden="true"></span>
@@ -1086,6 +1226,67 @@
 			{/if}
 		</Dialog>
 
+		<Dialog
+			bind:open={noticesOpen}
+			size="md"
+			title={t.explore.notices.title}
+			description={t.explore.notices.intro}
+			initialFocus="[data-close]"
+			onclose={() => (noticesOpen = false)}
+		>
+			<div class="scan-notices" data-testid="explore-notices">
+				{#each scanNotices as item (item.group)}
+					{#if item.action}
+						{@const action = item.action}
+						<Notice data-testid={`explore-notice-${item.group}`} title={item.title}>
+							{item.text}
+							{#snippet extra()}
+								<Button tone="accent" size="dense" onclick={() => runPermission(action)}>
+									{action === 'openSettings'
+										? t.permissions.openSettings
+										: t.permissions.runAsAdmin}
+								</Button>
+							{/snippet}
+						</Notice>
+					{:else}
+						<Notice data-testid={`explore-notice-${item.group}`} title={item.title}>
+							{item.text}
+						</Notice>
+					{/if}
+				{/each}
+				<UnreadableList
+					data-testid="explore-unreadable"
+					label={t.scan.unreadableListLabel}
+					groups={unreadableGroups}
+				/>
+				<Notice variant="info" title={skipped.title}>{skipped.text}</Notice>
+			</div>
+			{#snippet actions()}
+				<Button data-close onclick={() => (noticesOpen = false)}>{t.common.close}</Button>
+			{/snippet}
+		</Dialog>
+
+		<Dialog
+			bind:open={relaunchOpen}
+			size="sm"
+			icon={Shield}
+			iconTone="accent"
+			title={t.permissions.relaunchTitle}
+			description={t.explore.notices.relaunchText}
+			initialFocus="[data-cancel]"
+			locked={relaunching}
+			onclose={() => (relaunchOpen = false)}
+		>
+			{#snippet actions()}
+				<Button data-cancel disabled={relaunching} onclick={() => (relaunchOpen = false)}>
+					{t.permissions.cancel}
+				</Button>
+				<Button variant="primary" loading={relaunching} onclick={relaunch}>
+					{t.permissions.relaunchConfirm}
+				</Button>
+			{/snippet}
+		</Dialog>
+
 		{#if menu}
 			<ContextMenu
 				data-testid="context-menu"
@@ -1230,6 +1431,12 @@
 		font-weight: var(--bz-type-weight-semibold);
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+
+	.scan-notices {
+		display: flex;
+		flex-direction: column;
+		gap: var(--bz-space-18);
 	}
 
 	.meta {

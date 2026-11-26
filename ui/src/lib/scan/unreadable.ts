@@ -14,6 +14,13 @@ import type {
 /** `restricted`: macOS protects them; `rest`: denied or any other error. */
 export type UnreadableGroup = 'restricted' | 'rest';
 
+/**
+ * Where the notices are shown: on Analizando, during the scan, or in the Explorer, about a scan
+ * already made (add-explorer-scan-notices, D3): there, with the permission at hand, they suggest
+ * scanning again instead of offering it.
+ */
+export type NoticeContext = 'scan' | 'explorer';
+
 /** What a notice offers to read the folders: System Settings (macOS) or administrator (Windows). */
 export type PermissionAction = 'openSettings' | 'runAsAdmin';
 
@@ -69,7 +76,8 @@ export function unreadableNotices(
 	language: Language,
 	windows: boolean,
 	counts: UnreadableCounts,
-	status: PermissionStatus | null
+	status: PermissionStatus | null,
+	context: NoticeContext = 'scan'
 ): UnreadableNotice[] {
 	const notices: UnreadableNotice[] = [];
 	const groups: UnreadableGroup[] = ['restricted', 'rest'];
@@ -80,20 +88,37 @@ export function unreadableNotices(
 				? counts.restricted + countOf(counts, group)
 				: countOf(counts, group);
 		if (count === 0 || (windows && group === 'restricted')) continue;
-		const missing = status?.os === 'macos' && status.fullDiskAccess === 'missing';
 		notices.push({
 			group,
 			title: titleOf(t, language, group, count),
-			text:
-				group === 'restricted'
-					? t.scan.restrictedText[missing ? 'missing' : 'granted']
-					: windows
-						? t.scan.unreadableText.windows
-						: t.scan.unreadableText.macos,
+			text: noticeText(t, group, windows, status, context),
 			action: actionFor(group, status)
 		});
 	}
 	return notices;
+}
+
+function noticeText(
+	t: Messages,
+	group: UnreadableGroup,
+	windows: boolean,
+	status: PermissionStatus | null,
+	context: NoticeContext
+): string {
+	const missing = status?.os === 'macos' && status.fullDiskAccess === 'missing';
+	if (context === 'explorer') {
+		const texts = t.explore.notices;
+		if (group === 'restricted') {
+			if (missing) return texts.restrictedText.missing;
+			if (status?.os === 'macos' && status.fullDiskAccess === 'granted') {
+				return texts.restrictedText.granted;
+			}
+		} else if (windows && status?.os === 'windows') {
+			return texts.windowsText[status.elevated ? 'elevated' : 'notElevated'];
+		}
+	}
+	if (group === 'restricted') return t.scan.restrictedText[missing ? 'missing' : 'granted'];
+	return windows ? t.scan.unreadableText.windows : t.scan.unreadableText.macos;
 }
 
 /**

@@ -288,6 +288,23 @@ fn get_children(
     scan::children(&scan::lock(&state), scan_id, node, limit)
 }
 
+/// The unreadable folders of a finished scan, sorted by path, and how many there are, for the
+/// Explorer's notices (RF-SCN-7, add-explorer-scan-notices). Rejects with `scanNotOpen` or
+/// `invalidLimit` (1 to 1 000).
+#[tauri::command]
+#[specta::specta]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri injects State by value"
+)]
+fn get_unreadable_folders(
+    state: tauri::State<'_, Mutex<ScanState>>,
+    scan_id: u32,
+    limit: u32,
+) -> Result<scan::UnreadableList, TreeError> {
+    scan::unreadable_folders(&scan::lock(&state), scan_id, limit)
+}
+
 /// Deletes folders and large files of a finished scan (RF-DEL-3, 4, 7, 9; add-folder-deletion):
 /// to the Trash (never for good) or for good, as `mode` says, with no default. Checks the whole
 /// request first (protected paths always, RF-PRT-2) and refuses it with a [`DeleteError`] code
@@ -534,6 +551,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             get_view,
             get_node,
             get_children,
+            get_unreadable_folders,
             delete_nodes,
             undo_delete,
             get_trash_info,

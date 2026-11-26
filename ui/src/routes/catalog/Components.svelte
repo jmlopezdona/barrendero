@@ -6,6 +6,7 @@
 <script lang="ts">
 	import ArrowUp from '@lucide/svelte/icons/arrow-up';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import CircleAlert from '@lucide/svelte/icons/circle-alert';
 	import CircleHelp from '@lucide/svelte/icons/circle-help';
 	import Copy from '@lucide/svelte/icons/copy';
 	import Folder from '@lucide/svelte/icons/folder';
@@ -28,6 +29,7 @@
 		FolderRow,
 		CartBar,
 		DeletePathList,
+		UnreadableList,
 		DeleteResult,
 		IconButton,
 		Legend,
@@ -245,6 +247,38 @@
 		{ label: 'Caches', detail: '29,4 GB' },
 		{ label: 'DerivedData', detail: '41,2 GB' }
 	]);
+
+	// UnreadableList (add-explorer-scan-notices): two reasons with «Y N más.», and one alone.
+	const unreadableTwo = [
+		{
+			id: 'restricted',
+			title: '193 carpetas protegidas por macOS',
+			items: ['Mail', 'Messages', 'Safari', 'Containers/com.apple.Safari'].map((name) => ({
+				path: `/Users/jomalopez/Library/${name}`,
+				label: `~/Library/${name}`
+			})),
+			more: 'Y 189 más.'
+		},
+		{
+			id: 'rest',
+			title: '21 carpetas sin permiso de lectura',
+			items: ['/Users/invitado', '/private/var/root', '/private/var/db/sudo'].map((path) => ({
+				path,
+				label: path
+			})),
+			more: 'Y 18 más.'
+		}
+	];
+	const unreadableOne = [
+		{
+			id: 'rest',
+			title: '12 carpetas sin permiso de lectura',
+			items: ['C:\\System Volume Information', 'C:\\Windows\\CSC', 'C:\\Users\\Default User'].map(
+				(path) => ({ path, label: path })
+			),
+			more: null
+		}
+	];
 </script>
 
 <section aria-labelledby="components" class="components">
@@ -289,6 +323,22 @@
 					</Button>
 				</span>
 				<span class="note">Button · ghost denso con icono (y recortado)</span>
+			</div>
+			<div class="row" data-testid="icon-button-accent-row">
+				<Button
+					variant="ghost"
+					size="dense"
+					icon={CircleAlert}
+					iconTone="accent"
+					data-testid="icon-button-accent"
+					aria-label="214 carpetas sin acceso. Ver avisos del análisis"
+					onclick={() => record('214 carpetas sin acceso')}
+				>
+					214 carpetas sin acceso
+				</Button>
+				<span class="note">
+					Button · ghost denso con el icono en acento (avisos del análisis, 3.3b)
+				</span>
 			</div>
 			<div class="row">
 				<IconButton
@@ -695,6 +745,25 @@
 					summary="Se han liberado 38,0 GB. 1 elemento se borró en parte y 1 elemento no se borró."
 					label="Resultado con muchos errores"
 					rows={manyErrors}
+				/>
+			</div>
+		</article>
+		<article class="card wide" data-testid="unreadable-lists">
+			<h3>UnreadableList</h3>
+			<span class="note">
+				UnreadableList · dos motivos con su título y «Y N más.»; uno solo, sin título (el del
+				diálogo lo nombra); con scroll y foco de teclado (3.3b)
+			</span>
+			<div class="delete-grid">
+				<UnreadableList
+					data-testid="unreadable-two"
+					label="Carpetas sin permiso de lectura"
+					groups={unreadableTwo}
+				/>
+				<UnreadableList
+					data-testid="unreadable-one"
+					label="12 carpetas sin permiso de lectura"
+					groups={unreadableOne}
 				/>
 			</div>
 		</article>

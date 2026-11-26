@@ -3,7 +3,8 @@
   the button to the surface it sits on (accent banner, error toast, light toast).
   While `loading`, it keeps its width, is announced as busy and ignores activation.
   `icon` puts a decorative icon before the text (update-panel-navigation, D3); the text is cut
-  with an ellipsis when the button is narrower than it.
+  with an ellipsis when the button is narrower than it. `iconTone="accent"` paints the icon in
+  the accent colour, as in the Explorer's access to the scan's notices (add-explorer-scan-notices).
 -->
 <script lang="ts">
 	import type { Component, Snippet } from 'svelte';
@@ -20,6 +21,8 @@
 		loading?: boolean;
 		/** A Lucide icon shown before the text; decorative (hidden from screen readers). */
 		icon?: Component<{ size?: number; strokeWidth?: number; class?: string }>;
+		/** Colour of the icon: the text's (default) or the accent. */
+		iconTone?: 'default' | 'accent';
 		children: Snippet;
 	};
 
@@ -29,6 +32,7 @@
 		size = 'default',
 		loading = false,
 		icon,
+		iconTone = 'default',
 		disabled = false,
 		type = 'button',
 		onclick,
@@ -58,7 +62,9 @@
 	onclick={handleClick}
 >
 	<span class="label" class:hidden={loading} class:with-icon={icon}>
-		{#if icon}<Icon {icon} size="14" />{/if}
+		{#if icon && iconTone === 'accent'}<span class="icon-accent">
+				<Icon {icon} size="14" />
+			</span>{:else if icon}<Icon {icon} size="14" />{/if}
 		<span class="text">{@render children()}</span>
 	</span>
 	{#if loading}
@@ -67,6 +73,11 @@
 </button>
 
 <style>
+	.icon-accent {
+		display: inline-flex;
+		color: var(--bz-accent);
+	}
+
 	.button {
 		position: relative;
 		display: inline-flex;

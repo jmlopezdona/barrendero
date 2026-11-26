@@ -10,6 +10,7 @@ pub mod permissions;
 pub mod protected;
 pub mod scanner;
 pub mod tree;
+pub mod unreadable;
 pub mod view;
 
 use serde::{Deserialize, Serialize};

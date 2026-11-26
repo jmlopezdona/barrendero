@@ -182,6 +182,31 @@ export const es = {
 		},
 		files: (n: number, count: string) => (n === 1 ? '1 fichero' : `${count} ficheros`),
 		rescan: 'Reanalizar',
+		/** The scan's notices, in the Explorer (add-explorer-scan-notices). */
+		notices: {
+			/** Header access: «214 carpetas sin acceso». */
+			access: (n: number, count: string) =>
+				n === 1 ? '1 carpeta sin acceso' : `${count} carpetas sin acceso`,
+			accessLabel: (access: string) => `${access}. Ver avisos del análisis`,
+			title: 'Avisos del análisis',
+			intro: 'Lo que este análisis no pudo leer o no recorre, y su tamaño no está en el total.',
+			/** By Full Disk Access now: the scan was made before. */
+			restrictedText: {
+				missing:
+					'Su tamaño no se cuenta. Muchas se pueden leer si concedes «Acceso total al disco» a Barrendero y vuelves a analizar.',
+				granted:
+					'Su tamaño no se cuenta. Si el análisis se hizo sin «Acceso total al disco», reanaliza para leer las que ahora se pueden abrir; las que protege SIP no se abren con ningún permiso.'
+			},
+			/** Windows, by whether Barrendero runs as administrator now. */
+			windowsText: {
+				notElevated:
+					'Su tamaño no se cuenta. Suelen ser carpetas del sistema o de otros usuarios. Como administrador se pueden leer las restringidas si vuelves a analizar.',
+				elevated:
+					'Su tamaño no se cuenta. Suelen ser carpetas del sistema o de otros usuarios. Si el análisis se hizo sin permisos de administrador, reanaliza para leer las restringidas.'
+			},
+			relaunchText:
+				'Barrendero se cerrará y se volverá a abrir como administrador. Podrás volver a abrir este análisis desde Unidades y reanalizar la unidad para leer las carpetas restringidas. Las unidades de red conectadas pueden no aparecer.'
+		},
 		map: 'Mapa de carpetas',
 		hint: 'Clic: entrar · clic derecho: acciones · Espacio: marcar',
 		/** «78,0 % del disco · Sistema». */

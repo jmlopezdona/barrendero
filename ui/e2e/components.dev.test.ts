@@ -316,6 +316,47 @@ test.describe('Dialog', () => {
 	});
 });
 
+test.describe('UnreadableList (add-explorer-scan-notices)', () => {
+	test('a ghost button can paint its icon in the accent colour', async ({ page }) => {
+		const button = page.getByTestId('icon-button-accent');
+		await expect(button).toHaveAccessibleName('214 carpetas sin acceso. Ver avisos del análisis');
+		await expect(button.locator('.icon-accent')).toHaveCSS('color', 'rgb(245, 181, 68)');
+		await button.click();
+		await expect(lastAction(page)).toHaveText('214 carpetas sin acceso');
+	});
+
+	test('groups with titles only when there are several, full paths in the tooltip', async ({
+		page
+	}) => {
+		const two = page.getByRole('group', { name: 'Carpetas sin permiso de lectura', exact: true });
+		await expect(two.getByRole('heading', { level: 3 })).toHaveText([
+			'193 carpetas protegidas por macOS',
+			'21 carpetas sin permiso de lectura'
+		]);
+		const first = two.getByRole('listitem').first();
+		await expect(first).toHaveText('~/Library/Mail');
+		await expect(first).toHaveAttribute('title', '/Users/jomalopez/Library/Mail');
+		await expect(two).toContainText('Y 189 más.');
+		const one = page.getByTestId('unreadable-one');
+		await expect(one.getByRole('heading')).toHaveCount(0);
+		await expect(one.getByRole('listitem')).toHaveCount(3);
+		await expect(one).not.toContainText('más.');
+	});
+
+	test('it can be reached with the keyboard to scroll it', async ({ page }) => {
+		const two = page.getByTestId('unreadable-two');
+		await two.focus();
+		await expect(two).toBeFocused();
+		await expect(two).toHaveAttribute('tabindex', '0');
+	});
+
+	test('visual reference', async ({ page }) => {
+		await expect(page.getByTestId('unreadable-lists')).toHaveScreenshot('unreadable-lists.png', {
+			animations: 'disabled'
+		});
+	});
+});
+
 test.describe('DeletePathList and DeleteResult (add-deletion-dialog)', () => {
 	test('the path list gives full paths to screen readers and scrolls with many', async ({
 		page

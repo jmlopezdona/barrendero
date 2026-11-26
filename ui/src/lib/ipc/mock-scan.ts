@@ -49,7 +49,19 @@ export const SCAN_FIXTURES = {
 	warnings,
 	windows,
 	unmounted,
-	'no-access': noAccess
+	'no-access': noAccess,
+	// add-explorer-scan-notices: more unreadable folders than the Explorer's list shows (200).
+	'many-unreadable': {
+		...noAccess,
+		description: 'Como `no-access`, con 250 carpetas sin permiso más (447 en total)',
+		unreadable: [
+			...noAccess.unreadable,
+			...Array.from({ length: 250 }, (_, i) => ({
+				path: `/private/var/folders/zz/locked-${String(i + 1).padStart(3, '0')}`,
+				reason: 'denied'
+			}))
+		]
+	}
 } as Record<string, ScanFixture>;
 
 /** How many of `folders` there are for each reason. Pure. */

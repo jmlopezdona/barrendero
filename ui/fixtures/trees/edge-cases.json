@@ -2127,6 +2127,7 @@
 				"name": "Sin permiso",
 				"deleteFails": "permissionDenied",
 				"unreadable": true,
+				"reason": "denied",
 				"bytes": 1500000000,
 				"files": 0,
 				"dirs": 0

@@ -23,6 +23,7 @@ export function createTauriBackend(): Backend {
 			commands.getView(scanId, focus, depth, minFraction),
 		getNode: (scanId, node) => commands.getNode(scanId, node),
 		getChildren: (scanId, node, limit) => commands.getChildren(scanId, node, limit),
+		getUnreadableFolders: (scanId, limit) => commands.getUnreadableFolders(scanId, limit),
 		revealInFileManager: async (scanId, node) => {
 			await commands.revealInFileManager(scanId, node);
 		},

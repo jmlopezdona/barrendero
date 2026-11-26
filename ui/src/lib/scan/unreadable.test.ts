@@ -144,3 +144,69 @@ describe('list of the unreadable folders', () => {
 		]);
 	});
 });
+
+describe('the same notices in the Explorer (add-explorer-scan-notices, D3)', () => {
+	const counts = { restricted: 193, denied: 21, other: 0 };
+
+	it('scan context: the same texts as before', () => {
+		expect(unreadableNotices(es, 'es', false, counts, MISSING, 'scan')).toEqual(
+			unreadableNotices(es, 'es', false, counts, MISSING)
+		);
+	});
+
+	it('macOS without the permission: System Settings, and scan again', () => {
+		const [restricted, rest] = unreadableNotices(es, 'es', false, counts, MISSING, 'explorer');
+		expect(restricted).toEqual({
+			group: 'restricted',
+			title: '193 carpetas protegidas por macOS',
+			text: es.explore.notices.restrictedText.missing,
+			action: 'openSettings'
+		});
+		expect(restricted.text).toContain('vuelves a analizar');
+		expect(rest.text).toBe(es.scan.unreadableText.macos);
+		expect(rest.action).toBeNull();
+	});
+
+	it('macOS with the permission now: suggests rescanning, without an action', () => {
+		const [restricted] = unreadableNotices(en, 'en', false, counts, GRANTED, 'explorer');
+		expect(restricted.text).toBe(en.explore.notices.restrictedText.granted);
+		expect(restricted.text).toContain('rescan');
+		expect(restricted.action).toBeNull();
+	});
+
+	it('macOS without an answer: the text of Analizando', () => {
+		for (const status of [UNKNOWN, null]) {
+			const [restricted] = unreadableNotices(es, 'es', false, counts, status, 'explorer');
+			expect(restricted.text).toBe(es.scan.restrictedText.granted);
+			expect(restricted.action).toBeNull();
+		}
+	});
+
+	it('Windows not elevated offers administrator; elevated suggests rescanning', () => {
+		const windowsCounts = { restricted: 0, denied: 12, other: 0 };
+		const [user] = unreadableNotices(es, 'es', true, windowsCounts, USER, 'explorer');
+		expect(user).toEqual({
+			group: 'rest',
+			title: '12 carpetas sin permiso de lectura',
+			text: es.explore.notices.windowsText.notElevated,
+			action: 'runAsAdmin'
+		});
+		const [admin] = unreadableNotices(es, 'es', true, windowsCounts, ADMIN, 'explorer');
+		expect(admin.text).toBe(es.explore.notices.windowsText.elevated);
+		expect(admin.action).toBeNull();
+		const [none] = unreadableNotices(es, 'es', true, windowsCounts, null, 'explorer');
+		expect(none.text).toBe(es.scan.unreadableText.windows);
+	});
+
+	it('«Y N más.» counts what the list leaves out, from the summary', () => {
+		const listed = [
+			folder('/Users/ana/Library/Mail', 'restricted'),
+			folder('/Users/invitado', 'denied')
+		];
+		const groups = unreadableListGroups(es, 'es', false, listed, counts, 'restricted');
+		expect(groups.map((g) => [g.title, g.items.length, g.more])).toEqual([
+			['193 carpetas protegidas por macOS', 1, 'Y 192 más.'],
+			['21 carpetas sin permiso de lectura', 1, 'Y 20 más.']
+		]);
+	});
+});

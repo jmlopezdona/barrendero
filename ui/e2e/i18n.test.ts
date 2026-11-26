@@ -503,3 +503,31 @@ test.describe('Permissions in English (add-permissions-onboarding)', () => {
 		await expectNoOverflow(page);
 	});
 });
+
+test.describe('Scan notices in the Explorer in English (add-explorer-scan-notices)', () => {
+	test('macOS: the access, the notices and the list', async ({ page }) => {
+		await page.goto(`${MAC}?scan=no-access&instant&perm=missing&lang=en`);
+		await expect(page).toHaveURL(/\/explore\/1$/);
+		const access = page.getByTestId('explore-notices-access');
+		await expect(access).toHaveText('197 folders not accessible');
+		await expect(access).toHaveAccessibleName('197 folders not accessible. Show scan notices');
+		await access.click();
+		const dialog = page.getByRole('dialog', { name: 'Scan notices' });
+		await expect(dialog.getByTestId('explore-notice-restricted')).toContainText('and scan again');
+		await expect(dialog.getByRole('button', { name: 'Open System Settings' })).toBeVisible();
+		await expect(dialog.getByRole('button', { name: 'Close' })).toBeVisible();
+		await expectEnglish(page);
+		await expectNoOverflow(page);
+	});
+
+	test('Windows not elevated: run as administrator, with its own confirmation', async ({
+		page
+	}) => {
+		await page.goto(`${WINDOWS_C}?scan=instant&drives=windows&perm=missing&lang=en`);
+		await page.getByTestId('explore-notices-access').click();
+		await page.getByRole('button', { name: 'Run as administrator' }).click();
+		const confirm = page.getByRole('dialog', { name: /as administrator\?/ });
+		await expect(confirm).toContainText('You can open this scan again from Drives');
+		await expectEnglish(page);
+	});
+});

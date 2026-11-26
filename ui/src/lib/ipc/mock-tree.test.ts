@@ -227,6 +227,7 @@ describe('simulated tree commands', () => {
 			files: SCAN_FIXTURES.normal.totals.files,
 			dirs: SCAN_FIXTURES.normal.totals.dirs,
 			unreadable: 0,
+			unreadableByReason: { restricted: 0, denied: 0, other: 0 },
 			generation: 0,
 			trashedBytes: 0,
 			scannedAt: expect.any(Number)

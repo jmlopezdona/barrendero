@@ -37,3 +37,5 @@ export { fitCount } from './cart-bar.ts';
 // Deletion dialog (add-deletion-dialog).
 export { default as DeletePathList } from './DeletePathList.svelte';
 export { default as DeleteResult } from './DeleteResult.svelte';
+// Unreadable folders by reason, on Analizando and in the Explorer (add-explorer-scan-notices).
+export { default as UnreadableList } from './UnreadableList.svelte';

@@ -172,6 +172,27 @@ export const en: Messages = {
 		},
 		files: (n, count) => (n === 1 ? '1 file' : `${count} files`),
 		rescan: 'Rescan',
+		notices: {
+			access: (n, count) =>
+				n === 1 ? '1 folder not accessible' : `${count} folders not accessible`,
+			accessLabel: (access) => `${access}. Show scan notices`,
+			title: 'Scan notices',
+			intro: 'What this scan couldn’t read or doesn’t walk; its size isn’t in the total.',
+			restrictedText: {
+				missing:
+					'Their size isn’t counted. Many can be read if you give Barrendero Full Disk Access and scan again.',
+				granted:
+					'Their size isn’t counted. If the scan was made without Full Disk Access, rescan to read the ones that can be opened now; the ones SIP protects can’t be opened with any permission.'
+			},
+			windowsText: {
+				notElevated:
+					'Their size isn’t counted. They’re usually system folders or other users’ folders. As administrator, the restricted ones can be read if you scan again.',
+				elevated:
+					'Their size isn’t counted. They’re usually system folders or other users’ folders. If the scan was made without administrator rights, rescan to read the restricted ones.'
+			},
+			relaunchText:
+				'Barrendero will close and open again as administrator. You can open this scan again from Drives and rescan the drive to read the restricted folders. Connected network drives may not appear.'
+		},
 		map: 'Folder map',
 		hint: 'Click: open · right-click: actions · Space: mark',
 		share: (percent, kind) => `${percent} of disk · ${kind}`,

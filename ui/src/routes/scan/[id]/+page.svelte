@@ -24,7 +24,8 @@
 		ProgressBar,
 		SizeRow,
 		StatTile,
-		Toast
+		Toast,
+		UnreadableList
 	} from '#lib/components/index.ts';
 	import { tokens } from '#lib/design/tokens.ts';
 	import { driveName } from '#lib/drives/labels.ts';
@@ -443,25 +444,11 @@
 	initialFocus="[data-close]"
 	onclose={() => (listOpen = false)}
 >
-	<!-- Focusable so the list can be scrolled with the keyboard. -->
-	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-	<div class="unreadable" data-testid="unreadable-list" tabindex="0" aria-label={listTitle}>
-		{#each listGroups as group (group.group)}
-			<section class="group" aria-label={group.title} data-testid={`unreadable-${group.group}`}>
-				{#if listGroups.length > 1}
-					<h3 class="group-title">{group.title}</h3>
-				{/if}
-				<ul class="paths bz-mono">
-					{#each group.items as item (item.path)}
-						<li title={item.path}>{item.label}</li>
-					{/each}
-				</ul>
-				{#if group.more}
-					<p class="more">{group.more}</p>
-				{/if}
-			</section>
-		{/each}
-	</div>
+	<UnreadableList
+		data-testid="unreadable-list"
+		label={listTitle}
+		groups={listGroups.map((group) => ({ ...group, id: group.group }))}
+	/>
 	{#snippet actions()}
 		{#if listAction}
 			<Button tone="accent" onclick={() => runAction(listAction)}>
@@ -604,8 +591,7 @@
 	}
 
 	.hint,
-	.waiting,
-	.more {
+	.waiting {
 		font-size: var(--bz-type-size-13);
 		color: var(--bz-text-secondary);
 	}
@@ -673,51 +659,6 @@
 		font-size: var(--bz-type-size-13);
 		color: var(--bz-text-secondary);
 		overflow-wrap: anywhere;
-	}
-
-	.unreadable {
-		display: flex;
-		flex-direction: column;
-		gap: var(--bz-space-8);
-		max-height: var(--bz-dialog-list-max);
-		padding: var(--bz-space-12) var(--bz-space-16);
-		overflow-y: auto;
-		border-radius: var(--bz-radius-10);
-		background: var(--bz-bg-code);
-		font-size: var(--bz-type-size-13);
-		color: var(--bz-text-body);
-	}
-
-	.group,
-	.paths {
-		display: flex;
-		flex-direction: column;
-		gap: var(--bz-space-8);
-	}
-
-	.paths {
-		margin: 0;
-		padding: 0;
-		list-style: none;
-	}
-
-	.group-title {
-		margin: var(--bz-space-4) 0 0;
-		font-size: var(--bz-type-size-13);
-		font-weight: var(--bz-type-weight-semibold);
-		color: var(--bz-text-primary);
-	}
-
-	.paths li {
-		flex: none;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-
-	.more {
-		margin: 0;
-		color: var(--bz-text-secondary);
 	}
 
 	.toast {

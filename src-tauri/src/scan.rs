@@ -17,6 +17,7 @@ use barrendero_core::kind::{Classifier, Kind};
 use barrendero_core::protected::{ProtectedNodes, Protector};
 use barrendero_core::scanner::{self, Progress, ScanError, ScanOptions};
 use barrendero_core::tree::{Flags, NodeId, Tree, UnreadableCounts, UnreadableReason};
+use barrendero_core::unreadable::{self, InvalidLimit};
 use barrendero_core::view::{self, View, ViewError, ViewRequest};
 use serde::{Deserialize, Serialize};
 
@@ -153,8 +154,15 @@ pub enum TreeError {
     InvalidFraction,
     /// A view or a list of children was asked for a large file.
     NotAFolder,
-    /// The list of children asked for fewer than 1 or more than 1 000 (add-folder-panel).
+    /// A list (of children or of unreadable folders) asked for fewer than 1 or more than 1 000
+    /// items (add-folder-panel, add-explorer-scan-notices).
     InvalidLimit,
+}
+
+impl From<InvalidLimit> for TreeError {
+    fn from(_: InvalidLimit) -> Self {
+        Self::InvalidLimit
+    }
 }
 
 impl From<ViewError> for TreeError {
@@ -225,6 +233,8 @@ pub struct TreeSummary {
     pub dirs: u64,
     #[specta(type = specta_typescript::Number)]
     pub unreadable: u64,
+    /// The same, by reason (add-explorer-scan-notices, D2).
+    pub unreadable_by_reason: UnreadableCounts,
     /// Version of the tree; views carry the one they were computed from.
     #[specta(type = specta_typescript::Number)]
     pub generation: u64,
@@ -536,6 +546,7 @@ pub fn tree_summary(
         files: u64::from(root.files),
         dirs: u64::from(root.dirs),
         unreadable: tree.unreadable().len() as u64,
+        unreadable_by_reason: tree.unreadable_counts(),
         generation: tree.generation(),
         trashed_bytes: deletions.trashed_bytes(&open.drive_id),
         scanned_at: open.scanned_at,
@@ -612,6 +623,46 @@ pub fn children(
         &open.protected,
         request,
     )?)
+}
+
+/// The unreadable folders of a finished scan (`get_unreadable_folders`): up to `limit`, sorted
+/// by path, with the total (RF-SCN-7, add-explorer-scan-notices).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct UnreadableList {
+    /// Version of the tree the list was computed from.
+    #[specta(type = specta_typescript::Number)]
+    pub generation: u64,
+    pub folders: Vec<UnreadableFolder>,
+    /// Every unreadable folder, the ones left out by the limit included.
+    pub total: u32,
+}
+
+/// Up to `limit` unreadable folders of scan `scan_id`, sorted by path (design D1 of
+/// `add-explorer-scan-notices`).
+///
+/// # Errors
+///
+/// [`TreeError::ScanNotOpen`] or [`TreeError::InvalidLimit`] (1 to 1 000).
+pub fn unreadable_folders(
+    state: &ScanState,
+    scan_id: u32,
+    limit: u32,
+) -> Result<UnreadableList, TreeError> {
+    let tree = &state.open(scan_id)?.tree;
+    let page = unreadable::unreadable_folders(tree, limit)?;
+    Ok(UnreadableList {
+        generation: tree.generation(),
+        folders: page
+            .folders
+            .into_iter()
+            .map(|f| UnreadableFolder {
+                path: text(&f.path),
+                reason: f.reason,
+            })
+            .collect(),
+        total: page.total,
+    })
 }
 
 /// The full path of `node` in the tree of scan `scan_id`, built from the tree: the UI never
@@ -1534,5 +1585,131 @@ mod tests {
         assert_eq!(modules.kind, Kind::Dev);
         let json = serde_json::to_value(modules).unwrap();
         assert_eq!(json["kind"], "dev");
+    }
+
+    /// /Volumes/T7/{Library/{Mail (restricted), Messages (restricted)}, other (denied), zeta
+    /// (other)}, finished in `state`.
+    fn with_unreadable(state: &mut ScanState) -> (Begun, NodeId) {
+        let os = std::ffi::OsStr::new;
+        let mut b = TreeBuilder::new(Path::new("/Volumes/T7"));
+        let root = b.root();
+        let library = b.add_dir(root, os("Library"));
+        let mail = b.add_dir(library, os("Mail"));
+        b.mark_unreadable_for(mail, UnreadableReason::Restricted);
+        let messages = b.add_dir(library, os("Messages"));
+        b.mark_unreadable_for(messages, UnreadableReason::Restricted);
+        let other = b.add_dir(root, os("other"));
+        b.mark_unreadable_for(other, UnreadableReason::Denied);
+        let zeta = b.add_dir(root, os("zeta"));
+        b.mark_unreadable(zeta);
+        let begun = state
+            .begin("/Volumes/T7", classifier(), protector())
+            .unwrap();
+        state.finish(&begun, Some(b.finish(true)));
+        (begun, library)
+    }
+
+    #[test]
+    fn the_summary_and_the_list_of_unreadable_folders_by_reason() {
+        let mut state = ScanState::default();
+        let (begun, library) = with_unreadable(&mut state);
+        let summary = tree_summary(&state, begun.id, &DeleteState::default()).unwrap();
+        assert_eq!(summary.unreadable, 4);
+        assert_eq!(
+            summary.unreadable_by_reason,
+            UnreadableCounts {
+                restricted: 2,
+                denied: 1,
+                other: 1
+            }
+        );
+        let json = serde_json::to_value(&summary).unwrap();
+        assert_eq!(json["unreadableByReason"]["restricted"], 2);
+
+        let list = unreadable_folders(&state, begun.id, 3).unwrap();
+        assert_eq!(list.total, 4);
+        assert_eq!(list.generation, summary.generation);
+        assert_eq!(
+            list.folders,
+            [
+                UnreadableFolder {
+                    path: "/Volumes/T7/Library/Mail".into(),
+                    reason: UnreadableReason::Restricted
+                },
+                UnreadableFolder {
+                    path: "/Volumes/T7/Library/Messages".into(),
+                    reason: UnreadableReason::Restricted
+                },
+                UnreadableFolder {
+                    path: "/Volumes/T7/other".into(),
+                    reason: UnreadableReason::Denied
+                },
+            ]
+        );
+        let json = serde_json::to_value(&list).unwrap();
+        assert_eq!(json["folders"][0]["reason"], "restricted");
+        assert_eq!(json["total"], 4);
+
+        // A deletion (in memory: nothing on disk) takes the two in Library with it.
+        assert!(
+            state
+                .open_mut(begun.id)
+                .unwrap()
+                .tree
+                .remove(library)
+                .is_some()
+        );
+        let summary = tree_summary(&state, begun.id, &DeleteState::default()).unwrap();
+        assert_eq!(summary.unreadable, 2);
+        assert_eq!(summary.unreadable_by_reason.restricted, 0);
+        let list = unreadable_folders(&state, begun.id, 200).unwrap();
+        assert_eq!(list.total, 2);
+        assert_eq!(list.generation, summary.generation);
+    }
+
+    #[test]
+    fn the_list_of_unreadable_folders_refuses_bad_limits_and_closed_scans() {
+        let mut state = ScanState::default();
+        let (begun, _) = with_unreadable(&mut state);
+        assert_eq!(
+            unreadable_folders(&state, begun.id, 0),
+            Err(TreeError::InvalidLimit)
+        );
+        assert_eq!(
+            unreadable_folders(&state, begun.id, 1_001),
+            Err(TreeError::InvalidLimit)
+        );
+        assert!(unreadable_folders(&state, begun.id, 1_000).is_ok());
+        // Still running: a new scan replaces it.
+        let running = state
+            .begin("/Volumes/T7", classifier(), protector())
+            .unwrap();
+        assert_eq!(
+            unreadable_folders(&state, running.id, 10),
+            Err(TreeError::ScanNotOpen)
+        );
+        assert_eq!(
+            unreadable_folders(&state, begun.id, 10),
+            Err(TreeError::ScanNotOpen)
+        );
+        state.close(running.id);
+        assert_eq!(
+            unreadable_folders(&state, running.id, 10),
+            Err(TreeError::ScanNotOpen)
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn unreadable_folders_use_backslashes_on_windows() {
+        let mut builder = TreeBuilder::new(Path::new("C:\\"));
+        let root = builder.root();
+        let svi = builder.add_dir(root, std::ffi::OsStr::new("System Volume Information"));
+        builder.mark_unreadable_for(svi, UnreadableReason::Denied);
+        let mut state = ScanState::default();
+        let begun = state.begin("C:\\", classifier(), protector()).unwrap();
+        state.finish(&begun, Some(builder.finish(true)));
+        let list = unreadable_folders(&state, begun.id, 10).unwrap();
+        assert_eq!(list.folders[0].path, "C:\\System Volume Information");
     }
 }
