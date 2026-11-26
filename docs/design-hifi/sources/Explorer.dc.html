@@ -117,7 +117,7 @@ a{color:#F5B544}a:hover{color:#FFD27A}
     <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px;">
       <div style="display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 13px; color: #C3C8CF;">
         <span style="display: flex; align-items: center; gap: 6px;"><span style="width: 10px; height: 10px; border-radius: 3px; background: #5B9BF8;"></span>En uso {{usedLabel}}</span>
-        <sc-if value="{{full}}" hint-placeholder-val="{{ true }}">
+        <sc-if value="{{trashOn}}" hint-placeholder-val="{{ true }}">
         <span style="display: flex; align-items: center; gap: 6px;"><span style="width: 10px; height: 10px; border-radius: 3px; background: repeating-linear-gradient(135deg, #6B717A 0 2px, #4A4F59 2px 4px);"></span>En {{P.trash}} {{trashLabel}}</span>
         </sc-if>
         <sc-if value="{{cartOn}}" hint-placeholder-val="{{ true }}">
@@ -382,7 +382,7 @@ a{color:#F5B544}a:hover{color:#FFD27A}
     <div style="position: absolute; inset: 0; background: rgba(5,6,8,.72); display: flex; align-items: flex-start; justify-content: center; padding: 120px 24px 24px; z-index: 30;">
       <div role="dialog" aria-modal="true" aria-labelledby="bz-confirm-title" style="width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 18px; padding: 26px; border-radius: 16px; background: #1A1D23; border: 1px solid #3A3F49; box-shadow: 0 24px 64px rgba(0,0,0,.5);">
         <div style="display: flex; flex-direction: column; gap: 6px;">
-          <h2 id="bz-confirm-title" style="margin: 0; font-size: 20px; font-weight: 700;">Borrar {{cartCount}} elementos · {{markedLabel}}</h2>
+          <h2 id="bz-confirm-title" style="margin: 0; font-size: 20px; font-weight: 700;">{{confirmTitle}}</h2>
           <p style="margin: 0; font-size: 14px; color: #9AA0A6;">Revisa la lista antes de confirmar.</p>
         </div>
         <ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; max-height: 220px; overflow: auto; border-radius: 10px; background: #14161A;">
@@ -397,7 +397,7 @@ a{color:#F5B544}a:hover{color:#FFD27A}
           <legend style="font-size: 13px; color: #9AA0A6; margin-bottom: 8px;">Cómo borrar</legend>
           <label style="display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 10px; border: 1px solid {{trashBorder}}; cursor: pointer;">
             <input type="radio" name="bz-mode" checked="{{isTrash}}" onChange="{{setTrash}}" style="width: 18px; height: 18px; accent-color: #F5B544; margin: 1px 0 0;">
-            <span style="display: flex; flex-direction: column; gap: 2px;"><strong style="font-size: 14px; font-weight: 600;">Mover a la {{P.trash}}</strong><span style="font-size: 13px; color: #9AA0A6;">Se puede deshacer. Sigue ocupando espacio hasta que vacíes la {{P.trash}}.</span></span>
+            <span style="display: flex; flex-direction: column; gap: 2px;"><strong style="font-size: 14px; font-weight: 600;">Mover a la {{P.trash}}</strong><span style="font-size: 13px; color: #9AA0A6;">{{trashHelp}}</span></span>
           </label>
           <label style="display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 10px; border: 1px solid {{permBorder}}; cursor: pointer;">
             <input type="radio" name="bz-mode" checked="{{isPerm}}" onChange="{{setPerm}}" style="width: 18px; height: 18px; accent-color: #F07167; margin: 1px 0 0;">
@@ -407,6 +407,99 @@ a{color:#F5B544}a:hover{color:#FFD27A}
         <div style="display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap;">
           <button type="button" onClick="{{closeConfirm}}" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid #3A3F49; background: transparent; color: #E8EAED; font: 500 14px Inter, sans-serif; cursor: pointer;">Cancelar</button>
           <button type="button" onClick="{{doDelete}}" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: none; background: {{confirmBg}}; color: #111317; font: 600 14px Inter, sans-serif; cursor: pointer;">{{confirmLabel}}</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+
+  <sc-if value="{{del.show}}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; inset: 0; background: rgba(5,6,8,.72); display: flex; align-items: flex-start; justify-content: center; padding: 120px 24px 24px; z-index: 30;">
+      <div role="dialog" aria-modal="true" aria-labelledby="bz-del-title" aria-busy="true" style="width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 18px; padding: 26px; border-radius: 16px; background: #1A1D23; border: 1px solid #3A3F49; box-shadow: 0 24px 64px rgba(0,0,0,.5);">
+        <div style="display: flex; flex-direction: column; gap: 6px;">
+          <h2 id="bz-del-title" style="margin: 0; font-size: 20px; font-weight: 700;">{{del.title}}</h2>
+          <p style="margin: 0; font-size: 14px; color: #9AA0A6;">Puedes seguir mirando el disco; el diálogo se cierra al terminar.</p>
+        </div>
+        <div role="status" style="display: flex; flex-direction: column; gap: 10px;">
+          <span style="font-size: 14px; font-family: 'JetBrains Mono', monospace; color: #C3C8CF;">{{del.line}}</span>
+          <div role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{del.pct}}" aria-label="Avance del borrado" style="height: 8px; border-radius: 4px; background: #262A31; overflow: hidden;">
+            <div class="bz-bar" style="height: 100%; width: {{del.pct}}%; background: #F5B544; border-radius: 4px;"></div>
+          </div>
+        </div>
+        <ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; max-height: 220px; overflow: auto; border-radius: 10px; background: #14161A; opacity: 0.7;">
+          <sc-for list="{{cart}}" as="m" hint-placeholder-count="2">
+            <li style="display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; font-size: 13px;">
+              <span style="font-family: 'JetBrains Mono', monospace; color: #C3C8CF; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;">{{m.path}}</span>
+              <span style="font-family: 'JetBrains Mono', monospace; flex: 0 0 auto;">{{m.size}}</span>
+            </li>
+          </sc-for>
+        </ul>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{res.show}}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; inset: 0; background: rgba(5,6,8,.72); display: flex; align-items: flex-start; justify-content: center; padding: 120px 24px 24px; z-index: 30;">
+      <div role="dialog" aria-modal="true" aria-labelledby="bz-res-title" style="width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 18px; padding: 26px; border-radius: 16px; background: #1A1D23; border: 1px solid #3A3F49; box-shadow: 0 24px 64px rgba(0,0,0,.5);">
+        <div style="display: flex; gap: 14px; align-items: flex-start;">
+          <div style="width: 44px; height: 44px; border-radius: 12px; background: #2E1A18; display: flex; align-items: center; justify-content: center; flex: 0 0 auto;">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F07167" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v6"></path><path d="M12 16h.01"></path></svg>
+          </div>
+          <div role="alert" style="display: flex; flex-direction: column; gap: 6px; min-width: 0;">
+            <h2 id="bz-res-title" style="margin: 0; font-size: 20px; font-weight: 700;">Borrado con fallos</h2>
+            <p style="margin: 0; font-size: 14px; color: #9AA0A6; line-height: 1.45;">{{res.summary}}</p>
+          </div>
+        </div>
+        <ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; max-height: 300px; overflow: auto; border-radius: 10px; background: #14161A;">
+          <sc-for list="{{res.rows}}" as="r" hint-placeholder-count="3">
+            <li style="display: flex; gap: 12px; padding: 12px 14px; border-top: 1px solid #23272F;">
+              <span style="flex: 0 0 auto; padding-top: 1px;">
+                <sc-if value="{{r.ok}}" hint-placeholder-val="{{ true }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7EE0B5" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Borrado"><circle cx="12" cy="12" r="9"></circle><path d="m8 12 3 3 5-6"></path></svg></sc-if>
+                <sc-if value="{{r.part}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F5B544" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Borrado en parte"><circle cx="12" cy="12" r="9"></circle><path d="M12 3a9 9 0 0 1 0 18z" fill="#F5B544"></path></svg></sc-if>
+                <sc-if value="{{r.fail}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F07167" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="No borrado"><circle cx="12" cy="12" r="9"></circle><path d="m9 9 6 6M15 9l-6 6"></path></svg></sc-if>
+              </span>
+              <span style="display: flex; flex-direction: column; gap: 4px; flex: 1 1 auto; min-width: 0;">
+                <span style="display: flex; justify-content: space-between; gap: 12px; font-size: 14px;">
+                  <strong title="{{r.name}}" style="font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;">{{r.name}}</strong>
+                  <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; flex: 0 0 auto;">{{r.size}}</span>
+                </span>
+                <span style="font-size: 13px; color: #9AA0A6; line-height: 1.4;">{{r.detail}}</span>
+                <sc-if value="{{r.hasErrors}}" hint-placeholder-val="{{ false }}">
+                  <ul style="margin: 2px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px;">
+                    <sc-for list="{{r.errors}}" as="e" hint-placeholder-count="1">
+                      <li style="display: flex; flex-wrap: wrap; gap: 2px 8px; font-size: 12px;"><span style="font-family: 'JetBrains Mono', monospace; color: #C3C8CF; overflow-wrap: anywhere;">{{e.path}}</span><span style="color: #E3A9A2;">{{e.reason}}</span></li>
+                    </sc-for>
+                  </ul>
+                </sc-if>
+                <sc-if value="{{r.hasMore}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: #9AA0A6;">{{r.more}}</span></sc-if>
+              </span>
+            </li>
+          </sc-for>
+        </ul>
+        <div style="display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap;">
+          <sc-if value="{{res.offer}}" hint-placeholder-val="{{ false }}">
+            <button type="button" onClick="{{offerPerm}}" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid #6B2F2A; background: transparent; color: #F07167; font: 600 14px Inter, sans-serif; cursor: pointer;">Eliminar definitivamente…</button>
+          </sc-if>
+          <button type="button" onClick="{{closeResult}}" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid #3A3F49; background: transparent; color: #E8EAED; font: 500 14px Inter, sans-serif; cursor: pointer;">Cerrar</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{rej.show}}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; inset: 0; background: rgba(5,6,8,.72); display: flex; align-items: flex-start; justify-content: center; padding: 120px 24px 24px; z-index: 30;">
+      <div role="dialog" aria-modal="true" aria-labelledby="bz-rej-title" style="width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 18px; padding: 26px; border-radius: 16px; background: #1A1D23; border: 1px solid #3A3F49; box-shadow: 0 24px 64px rgba(0,0,0,.5);">
+        <div style="display: flex; gap: 14px; align-items: flex-start;">
+          <div style="width: 44px; height: 44px; border-radius: 12px; background: #2E1A18; display: flex; align-items: center; justify-content: center; flex: 0 0 auto;">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F07167" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>
+          </div>
+          <div role="alert" style="display: flex; flex-direction: column; gap: 6px;">
+            <h2 id="bz-rej-title" style="margin: 0; font-size: 20px; font-weight: 700;">No se ha borrado nada</h2>
+            <p style="margin: 0; font-size: 14px; color: #9AA0A6; line-height: 1.45;">{{rej.text}}</p>
+          </div>
+        </div>
+        <div style="display: flex; justify-content: flex-end; gap: 10px;">
+          <button type="button" onClick="{{closeRejected}}" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid #3A3F49; background: transparent; color: #E8EAED; font: 500 14px Inter, sans-serif; cursor: pointer;">Cerrar</button>
         </div>
       </div>
     </div>
@@ -438,16 +531,20 @@ a{color:#F5B544}a:hover{color:#FFD27A}
   </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"platform":{"editor":"enum","options":["macOS","Windows"],"default":"macOS","section":"Vista"},"scenario":{"editor":"enum","options":["inicial","marcadas","menu","confirmar","papelera","vaciar","definitivo","ficheros","nombres","profundo","un-hijo","miles","tooltip","cargando","parcial","sin-analisis","menu-fila","miles-fila","copiada","ya-no-esta","vacia","protegida","personal","menu-protegida","dentro","muchas","muchas-abierta"],"default":"inicial","section":"Vista"},"alcance":{"editor":"enum","options":["completo","1.4b","1.5","2.1","2.2"],"default":"completo","section":"Vista"},"depth":{"editor":"range","min":2,"max":5,"step":1,"default":4,"section":"Icicle"},"ai":{"editor":"boolean","default":false,"section":"Vista"},"$preview":{"width":1440,"height":1060}}'>
+<script type="text/x-dc" data-dc-script data-props='{"platform":{"editor":"enum","options":["macOS","Windows"],"default":"macOS","section":"Vista"},"scenario":{"editor":"enum","options":["inicial","marcadas","menu","confirmar","papelera","vaciar","definitivo","ficheros","nombres","profundo","un-hijo","miles","tooltip","cargando","parcial","sin-analisis","menu-fila","miles-fila","copiada","ya-no-esta","vacia","protegida","personal","menu-protegida","dentro","muchas","muchas-abierta","confirmar-definitivo","borrando","borrado-parcial","sin-papelera","oferta","rechazada","foco-borrado"],"default":"inicial","section":"Vista"},"alcance":{"editor":"enum","options":["completo","1.4b","1.5","2.1","2.2","2.3b"],"default":"completo","section":"Vista"},"depth":{"editor":"range","min":2,"max":5,"step":1,"default":4,"section":"Icicle"},"ai":{"editor":"boolean","default":false,"section":"Vista"},"$preview":{"width":1440,"height":1060}}'>
 class Component extends DCLogic {
   constructor(props) {
     super(props);
     const win = (props.platform ?? 'macOS') === 'Windows';
-    this.edge = ['nombres', 'profundo', 'un-hijo', 'miles', 'miles-fila', 'vacia'].includes(props.scenario);
-    const base = { tree: this.edge ? this.seedEdge() : win ? this.seedWin() : this.seedMac(), focus: 'root', sel: 'root', marked: {}, confirming: false, emptying: false, mode: 'trash', toast: null, hist: null, trash: this.edge ? 0 : win ? 4.1 : 6.8, ours: 0, menu: null };
+    this.edge = ['nombres', 'profundo', 'un-hijo', 'miles', 'miles-fila', 'vacia', 'borrado-parcial', 'sin-papelera', 'oferta'].includes(props.scenario);
+    // add-deletion-dialog (2.3b): «En Papelera» is what Barrendero moved in this session, so it starts at zero.
+    const session = (props.alcance ?? 'completo') === '2.3b';
+    const base = { tree: this.edge ? this.seedEdge() : win ? this.seedWin() : this.seedMac(), focus: 'root', sel: 'root', marked: {}, confirming: false, emptying: false, mode: 'trash', toast: null, hist: null, trash: this.edge || session ? 0 : win ? 4.1 : 6.8, ours: 0,
+      // 2.3b: what was already in the system's Trash is not known until 2.5, so it stays in «En uso».
+      osTrash: session && !this.edge ? (win ? 4.1 : 6.8) : 0, menu: null, deleting: null, result: null, rejected: null };
     this.state = this.scenario(base, props.scenario ?? 'inicial', win);
     // Before the deletion cart (2.2) nothing can be marked.
-    if (!['completo', '2.2'].includes(props.alcance ?? 'completo')) this.state.marked = {};
+    if (!['completo', '2.2', '2.3b'].includes(props.alcance ?? 'completo')) this.state.marked = {};
   }
   scenario(st, sc, win) {
     const focus = win ? 'local' : 'lib';
@@ -469,6 +566,15 @@ class Component extends DCLogic {
       many.forEach((id) => { marked[id] = true; });
       return { ...st, focus, sel: focus, marked, cartOpen: sc === 'muchas-abierta' };
     }
+    // add-deletion-dialog (2.3b): the steps of the deletion dialog. The failures use the same nodes
+    // as ui/fixtures/trees/edge-cases.json (deletePartial, deleteFails) so the app can be compared.
+    if (sc === 'borrado-parcial') return this.partialScenario(st);
+    if (sc === 'sin-papelera') return this.noTrashScenario(st);
+    if (sc === 'oferta') return { ...this.noTrashScenario(st), result: null, confirming: true, mode: 'perm' };
+    if (sc === 'foco-borrado') {
+      const s0 = win ? { ...st, focus: 'source', sel: 'wmono', marked: { source: true } } : { ...st, focus: 'dev', sel: 'derived', marked: { dev: true } };
+      return { ...s0, ...this.deletePatch(s0) };
+    }
     if (sc === 'dentro') return { ...st, focus: win ? 'source' : 'dev', sel: win ? 'wmono' : 'derived', marked: win ? { source: true } : { dev: true } };
     if (sc === 'copiada') return { ...st, focus, sel: win ? 'temp' : 'derived', toast: { kind: 'copied', amount: 0, path: win ? 'C:\\Users\\jomalopez\\AppData\\Local\\Temp' : '/Users/jomalopez/Library/Developer/DerivedData' } };
     if (sc === 'ya-no-esta') return { ...st, focus, sel: win ? 'msft' : 'containers', toast: { kind: 'gone', name: win ? 'Microsoft' : 'Containers' } };
@@ -480,9 +586,47 @@ class Component extends DCLogic {
     if (sc === 'tooltip') return { ...st, tip: win ? 'pagefile' : 'private' };
     let s = { ...st, focus, sel: focus, marked: marks };
     if (sc === 'confirmar') return { ...s, confirming: true };
+    if (sc === 'confirmar-definitivo') return { ...s, confirming: true, mode: 'perm' };
+    if (sc === 'borrando') return { ...s, deleting: { done: 1, total: 2, bytes: win ? 9.8 : 78.7 } };
+    if (sc === 'rechazada') return { ...s, rejected: { name: win ? 'Temp' : 'Caches' } };
     if (sc === 'papelera' || sc === 'vaciar') { s = { ...s, ...this.deletePatch(s) }; return sc === 'vaciar' ? { ...s, emptying: true, toast: null } : s; }
     if (sc === 'definitivo') { s = { ...s, mode: 'perm' }; return { ...s, ...this.deletePatch(s) }; }
     return s;
+  }
+  partialScenario(st) {
+    // Delete for good «Una sola carpeta» (2 GB stay: a file in use), «Sin permiso» (fails whole)
+    // and «Boda de Begoña e Íñigo» (deleted). The tree behind is already recalculated.
+    const tree = JSON.parse(JSON.stringify(st.tree));
+    tree.c = tree.c.filter((n) => n.id !== 'boda');
+    tree.c.forEach((n) => { if (n.id === 'una') n.c = [{ id: 'unica', n: 'única hija', s: 2.0 }]; });
+    return {
+      ...st, tree, mode: 'perm', marked: { noperm: true },
+      result: {
+        summary: 'Se han liberado 15,9 GB. 1 elemento se borró en parte y 1 no se borró.',
+        rows: [
+          { icon: 'part', name: 'Una sola carpeta', size: '8,0 GB', detail: 'Borrada en parte: liberados 8,0 GB, quedan 2,0 GB.', errors: [{ path: '/Volumes/Casos extremos/Una sola carpeta/bloqueado', reason: 'En uso por otra app' }], more: '' },
+          { icon: 'fail', name: 'Sin permiso', size: '1,5 GB', detail: 'No se borró: sin permiso. Sigue marcada.', errors: [], more: '' },
+          { icon: 'ok', name: 'Boda de Begoña e Íñigo', size: '7,9 GB', detail: 'Eliminada definitivamente.', errors: [], more: '' }
+        ],
+        offer: false
+      }
+    };
+  }
+  noTrashScenario(st) {
+    // Move to the Trash the long-named folder (it has no Trash: the mock's noTrash) and the wedding.
+    const tree = JSON.parse(JSON.stringify(st.tree));
+    tree.c = tree.c.filter((n) => n.id !== 'boda');
+    return {
+      ...st, tree, mode: 'trash', marked: { long: true }, trash: 7.9, ours: 7.9,
+      result: {
+        summary: 'Se han movido 7,9 GB a la Papelera. 1 elemento no se movió.',
+        rows: [
+          { icon: 'fail', name: 'Carpeta con un nombre larguísimo para comprobar que nada se desborda en la interfaz Carpeta con un nombre larguísimo para comprobar que nada se desborda en la interfaz Carpeta con un nombre larguísimo', size: '30,0 GB', detail: 'No se movió: esta unidad no tiene Papelera (o no cabe en ella). No se ha tocado.', errors: [], more: '' },
+          { icon: 'ok', name: 'Boda de Begoña e Íñigo', size: '7,9 GB', detail: 'Movida a la Papelera.', errors: [], more: '' }
+        ],
+        offer: true
+      }
+    };
   }
   seedMac() {
     return {id:'root', n:'Macintosh HD', k:'sys', pe:true, c:[
@@ -685,10 +829,15 @@ class Component extends DCLogic {
     // From 1.5 on the right column has the list of children; marking arrives with 2.2.
     const panel = alcance !== '1.4b';
     // Padlocks arrive with 2.1 (add-protected-paths).
-    const lock = full || alcance === '2.1' || alcance === '2.2';
+    const t23 = alcance === '2.3b';
+    const lock = full || alcance === '2.1' || alcance === '2.2' || t23;
     // Marking, the «Para borrar» panel and the «Marcado» segment arrive with 2.2 (add-deletion-cart);
     // in 2.2 «Revisar y borrar…» stays disabled until the confirmation dialog (2.3).
-    const cartOn = full || alcance === '2.2';
+    const cartOn = full || alcance === '2.2' || t23;
+    // The confirmation and the «En Papelera» segment arrive with 2.3b (add-deletion-dialog); Undo
+    // (2.4) and «Vaciar Papelera…» (2.5) do not.
+    const canDelete = full || t23;
+    const trashOn = full || t23;
     const loading = sc === 'cargando', noScan = sc === 'sin-analisis', ready = !loading && !noScan;
     const KC = { sys: '#8A919C', docs: '#E879A6', cache: '#F08A3C', dev: '#5B9BF8', media: '#A78BFA', apps: '#34C3B0' };
     const KN = { sys: 'Sistema', docs: 'Documentos', cache: 'Cachés', dev: 'Desarrollo', media: 'Multimedia', apps: 'Aplicaciones' };
@@ -850,8 +999,8 @@ class Component extends DCLogic {
       max: open ? '148px' : '44px',
       align: open ? 'flex-start' : 'center'
     };
-    const free = P.total - tree._s - st.trash;
-    const used = full ? tree._s : P.total - free;
+    const free = P.total - tree._s - st.trash - (st.osTrash || 0);
+    const used = canDelete ? tree._s + (st.osTrash || 0) : P.total - free;
     const has = cartIds.length > 0;
     const isTrash = st.mode === 'trash';
 
@@ -876,7 +1025,7 @@ class Component extends DCLogic {
     let toast = { show: false, title: '', sub: '', canUndo: false, canEmpty: false };
     if (st.toast) {
       const t = st.toast;
-      if (t.kind === 'trash') toast = { show: true, title: 'Movido a la ' + P.trash + ': ' + this.fmt(t.amount), sub: 'Seguirá ocupando espacio hasta que vacíes la ' + P.trash + '.', canUndo: !!st.hist, canEmpty: st.trash > 0 };
+      if (t.kind === 'trash') toast = { show: true, title: 'Movido a la ' + P.trash + ': ' + this.fmt(t.amount), sub: 'Seguirá ocupando espacio hasta que vacíes la ' + P.trash + '.', canUndo: full && !!st.hist, canEmpty: full && st.trash > 0 };
       if (t.kind === 'perm') toast = { show: true, title: 'Eliminado definitivamente: ' + this.fmt(t.amount), sub: 'Ahora tienes ' + this.fmt(free) + ' libres.', canUndo: false, canEmpty: false };
       if (t.kind === 'emptied') toast = { show: true, title: P.trash + ' vaciada: ' + this.fmt(t.amount) + ' liberados', sub: 'Ahora tienes ' + this.fmt(free) + ' libres.', canUndo: false, canEmpty: false };
       if (t.kind === 'copied') toast = { show: true, title: 'Ruta copiada', sub: t.path, canUndo: false, canEmpty: false };
@@ -921,13 +1070,14 @@ class Component extends DCLogic {
         pct: ((sel._s / P.total) * 100).toFixed(1).replace('.', ',') + ' %'
       },
       usedPct: (((used - markedG) / P.total) * 100).toFixed(2),
-      trashPct: full ? ((st.trash / P.total) * 100).toFixed(2) : '0',
+      trashPct: trashOn ? ((st.trash / P.total) * 100).toFixed(2) : '0',
       markedPct: ((markedG / P.total) * 100).toFixed(2),
       usedLabel: this.fmt(used),
       totalLabel: this.fmt(P.total),
       freeLabel: this.fmt(free),
-      freeAfterLabel: this.fmt(free + markedG + (full ? st.trash : 0)),
-      freeAfterTrash: full ? ' y vaciar la ' + P.trash : '',
+      freeAfterLabel: this.fmt(free + markedG + (trashOn ? st.trash : 0)),
+      freeAfterTrash: full || (t23 && st.trash > 0.0001) ? ' y vaciar la ' + P.trash : '',
+      trashOn,
       markedLabel: this.fmt(markedG),
       trashLabel: this.fmt(st.trash),
       oursLabel: this.fmt(st.ours),
@@ -941,12 +1091,26 @@ class Component extends DCLogic {
       bar,
       // The bar is always there (add-deletion-cart, canvas version 24): toasts go above it.
       toastBottom: cartOn ? (open ? 24 + 174 + 12 : 24 + 70 + 12) : 24,
-      ctaDisabled: !has || !full,
-      cta: has && full ? { bg: '#F5B544', color: '#111317', cursor: 'pointer' } : { bg: '#3A3326', color: '#9C8F74', cursor: 'not-allowed' },
+      ctaDisabled: !has || !canDelete,
+      cta: has && canDelete ? { bg: '#F5B544', color: '#111317', cursor: 'pointer' } : { bg: '#3A3326', color: '#9C8F74', cursor: 'not-allowed' },
       menu,
       closeMenu: () => this.setState({ menu: null }),
       closeMenuCtx: (e) => { if (e && e.preventDefault) e.preventDefault(); this.setState({ menu: null }); },
-      openConfirm: () => { if (full) this.setState({ confirming: true, menu: null }); },
+      openConfirm: () => { if (canDelete) this.setState({ confirming: true, menu: null }); },
+      confirmTitle: (cart.length === 1 ? 'Borrar 1 elemento · ' : 'Borrar ' + cart.length + ' elementos · ') + this.fmt(markedG),
+      trashHelp: t23 ? 'Se puede recuperar desde la ' + P.trash + '. Sigue ocupando espacio hasta que la vacíes.' : 'Se puede deshacer. Sigue ocupando espacio hasta que vacíes la ' + P.trash + '.',
+      del: st.deleting
+        ? { show: true, title: isTrash ? 'Moviendo a la ' + P.trash + '…' : 'Eliminando definitivamente…', line: 'Borrando ' + st.deleting.done + ' de ' + st.deleting.total + '… · ' + this.fmt(st.deleting.bytes) + ' de ' + this.fmt(markedG), pct: ((st.deleting.done / st.deleting.total) * 100).toFixed(1) }
+        : { show: false, title: '', line: '', pct: '0' },
+      res: st.result
+        ? { show: true, summary: st.result.summary, offer: st.result.offer, rows: st.result.rows.map((r) => ({ ...r, ok: r.icon === 'ok', part: r.icon === 'part', fail: r.icon === 'fail', hasErrors: r.errors.length > 0, hasMore: !!r.more })) }
+        : { show: false, summary: '', offer: false, rows: [] },
+      closeResult: () => this.setState({ result: null }),
+      offerPerm: () => this.setState({ result: null, confirming: true, mode: 'perm' }),
+      rej: st.rejected
+        ? { show: true, text: '«' + st.rejected.name + '» está protegida: Barrendero no la borra. No se ha tocado ningún elemento; tus marcas siguen como estaban.' }
+        : { show: false, text: '' },
+      closeRejected: () => this.setState({ rejected: null }),
       closeConfirm: () => this.setState({ confirming: false }),
       confirming: st.confirming,
       isTrash, isPerm: !isTrash,
