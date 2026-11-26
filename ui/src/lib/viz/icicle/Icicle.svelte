@@ -236,7 +236,7 @@
 			menuFromKeyboard(event, index);
 			return;
 		}
-		const action = keyAction(view, index, event.key);
+		const action = keyAction(view, index, event.key, event.metaKey);
 		if (!action) return;
 		event.preventDefault();
 		hovered = undefined;

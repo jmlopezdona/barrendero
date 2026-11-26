@@ -84,6 +84,12 @@ export interface MockScanSettings {
 	gone?: string | null;
 	/** How long each deleted item takes, in ms (`&deleteDelay=`, to see the deletion in progress). */
 	deleteDelayMs?: number | null;
+	/**
+	 * `deleteNodes` rejects the whole request with `protected` if it has a node with this name
+	 * (`&protect=`): the guard of the real backend, which also sees what the UI cannot (e.g. a
+	 * link to a protected folder). Add-deletion-dialog.
+	 */
+	protect?: string | null;
 	clock?: Clock;
 }
 
@@ -120,7 +126,8 @@ function scanSettingsFromUrl(): MockScanSettings {
 		tree: params.get('tree'),
 		treeDelayMs: number('load'),
 		gone: params.get('gone'),
-		deleteDelayMs: number('deleteDelay')
+		deleteDelayMs: number('deleteDelay'),
+		protect: params.get('protect')
 	};
 }
 
@@ -194,6 +201,8 @@ export function createMockBackend(
 	let deleting = false;
 	/** Bytes moved to the Trash per drive while the app is open (RF-DEL-9). */
 	const trashed = new Map<string, number>();
+	/** Bytes deleted for good per drive: the free space the system would report grows by them. */
+	const freed = new Map<string, number>();
 	const clock = scanSettings.clock ?? realClock;
 	const openTree = (scanId: number) => {
 		if (open?.scanId !== scanId) throw SCAN_NOT_OPEN;
@@ -229,7 +238,15 @@ export function createMockBackend(
 				failNext = false;
 				return Promise.reject(new Error(MOCK_DRIVES_ERROR));
 			}
-			return Promise.resolve(structuredClone(drives));
+			const listed = structuredClone(drives);
+			for (const drive of listed) {
+				const gain = freed.get(drive.id) ?? 0;
+				if (drive.space && gain > 0) {
+					drive.space.usedBytes = Math.max(drive.space.usedBytes - gain, 0);
+					drive.space.availableBytes += gain;
+				}
+			}
+			return Promise.resolve(listed);
 		},
 		async onDrivesChanged(listener) {
 			listeners.add(listener);
@@ -313,6 +330,16 @@ export function createMockBackend(
 			if (open?.scanId !== scanId) throw { code: 'scanNotOpen' } satisfies DeleteError;
 			const current = open;
 			const ids = current.tree.plan(nodes);
+			const guarded = scanSettings.protect
+				? ids.find((id) => current.tree.detail(id).name === scanSettings.protect)
+				: undefined;
+			if (guarded !== undefined) {
+				throw {
+					code: 'protected',
+					node: guarded,
+					protection: { code: 'itself' }
+				} satisfies DeleteError;
+			}
 			deleting = true;
 			try {
 				const items: DeletedItem[] = [];
@@ -331,6 +358,9 @@ export function createMockBackend(
 				const freedBytes = items.reduce((sum, { outcome }) => sum + freedOf(outcome), 0);
 				const total = (trashed.get(current.driveId) ?? 0) + (mode === 'trash' ? freedBytes : 0);
 				trashed.set(current.driveId, total);
+				if (mode === 'permanent') {
+					freed.set(current.driveId, (freed.get(current.driveId) ?? 0) + freedBytes);
+				}
 				return {
 					mode,
 					generation: stillOpen ? current.tree.generation : null,

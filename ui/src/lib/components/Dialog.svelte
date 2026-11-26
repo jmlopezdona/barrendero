@@ -3,9 +3,14 @@
   of the page is inert and Esc fires `cancel`. On top of that, Tab cycles inside the dialog, the
   focus goes back to the element that opened it, and clicking the scrim does NOT close it, so a
   deletion confirmation is never lost by accident.
+
+  add-deletion-dialog (D3): `locked` keeps it open on Esc while an operation that cannot be
+  stopped runs (the focus goes to the dialog itself); `returnFocus` gives the element to focus on
+  close when the one that opened it is gone; a new `contentKey` puts the focus back on
+  `initialFocus` (or the first element) when the content changes.
 -->
 <script lang="ts">
-	import type { Component, Snippet } from 'svelte';
+	import { tick, type Component, type Snippet } from 'svelte';
 	import Icon from './Icon.svelte';
 
 	type Props = {
@@ -20,6 +25,12 @@
 		initialFocus?: string;
 		/** Called when the dialog asks to close (Esc). The owner sets `open` to false. */
 		onclose?: () => void;
+		/** Esc does nothing (e.g. while deleting). */
+		locked?: boolean;
+		/** Where the focus goes on close if the element that opened the dialog is gone. */
+		returnFocus?: () => HTMLElement | null | undefined;
+		/** Changing it while open moves the focus as on opening (the content changed). */
+		contentKey?: unknown;
 		children?: Snippet;
 		actions?: Snippet;
 	};
@@ -32,6 +43,9 @@
 		size = 'md',
 		initialFocus,
 		onclose,
+		locked = false,
+		returnFocus,
+		contentKey,
 		children,
 		actions
 	}: Props = $props();
@@ -54,28 +68,49 @@
 		);
 	}
 
+	function focusInside() {
+		if (!dialog) return;
+		const target =
+			(initialFocus && dialog.querySelector<HTMLElement>(initialFocus)) ||
+			focusables()[0] ||
+			dialog;
+		target.focus();
+	}
+
 	$effect(() => {
 		if (!dialog) return;
 		if (open && !dialog.open) {
 			opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 			dialog.showModal();
-			const target =
-				(initialFocus && dialog.querySelector<HTMLElement>(initialFocus)) || focusables()[0];
-			target?.focus();
+			focusInside();
 		} else if (!open && dialog.open) {
 			dialog.close();
 		}
 	});
 
+	// New content (another step of the same dialog): the focused element may be gone.
+	let lastKey: { value: unknown } | undefined;
+	$effect(() => {
+		const key = contentKey;
+		const changed = lastKey !== undefined && lastKey.value !== key;
+		lastKey = { value: key };
+		if (changed && open && dialog?.open) void tick().then(focusInside);
+	});
+
 	function handleClose() {
-		// Fired by dialog.close(): give the focus back to whoever opened it.
-		opener?.focus();
+		// Fired by dialog.close(): give the focus back to whoever opened it, or to the fallback.
+		// A button disabled meanwhile (e.g. «Revisar y borrar…» with nothing left) cannot take it.
+		const known =
+			opener && opener !== document.body && opener.isConnected && !opener.matches(':disabled');
+		const target = known ? opener : returnFocus?.();
+		target?.focus();
 		opener = null;
 	}
 
 	function handleCancel(event: Event) {
 		// Esc: let the owner decide, so `open` stays the single source of truth.
 		event.preventDefault();
+		if (locked) return;
 		open = false;
 		onclose?.();
 	}
@@ -102,6 +137,8 @@
 	data-size={size}
 	aria-labelledby={`${id}-title`}
 	aria-describedby={description ? `${id}-description` : undefined}
+	aria-busy={locked || undefined}
+	tabindex="-1"
 	oncancel={handleCancel}
 	onclose={handleClose}
 	onkeydown={handleKeydown}
@@ -132,6 +169,11 @@
 		border: var(--bz-stroke-1) solid var(--bz-border-strong);
 		box-shadow: var(--bz-shadow-dialog);
 		color: var(--bz-text-primary);
+	}
+
+	/* Focused only while locked, with nothing else to focus: the title is what is announced. */
+	.dialog:focus {
+		outline: none;
 	}
 
 	.dialog[open] {

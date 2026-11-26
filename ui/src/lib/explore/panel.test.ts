@@ -248,6 +248,7 @@ describe('keyboard of the list', () => {
 		expect(listKey('Enter', 2, 5, true)).toEqual({ type: 'enter', index: 2 });
 		expect(listKey('Enter', 2, 5, false)).toBeUndefined();
 		expect(listKey('Backspace', 2, 5, false)).toEqual({ type: 'up' });
+		expect(listKey('Backspace', 2, 5, false, true)).toBeUndefined();
 		expect(listKey('a', 2, 5, true)).toBeUndefined();
 		expect(listKey('ArrowDown', 0, 0, true)).toBeUndefined();
 	});

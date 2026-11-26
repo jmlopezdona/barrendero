@@ -191,6 +191,75 @@ export const en: Messages = {
 			announceMarked: (name, total) => `${name} marked for deletion. Total: ${total}`,
 			announceUnmarked: (name, total) => `${name} removed from “To delete”. Total: ${total}`
 		},
+		deletion: {
+			title: (n, count, size) =>
+				n === 1 ? `Delete 1 item · ${size}` : `Delete ${count} items · ${size}`,
+			description: 'Check the list before you confirm.',
+			paths: 'Items to delete',
+			how: 'How to delete',
+			trash: (trash) => `Move to ${trash}`,
+			trashHelp: (trash) =>
+				`You can restore it from the ${trash}. It still takes up space until you empty it.`,
+			permanent: 'Delete permanently',
+			permanentHelp: 'Frees the space right away. Can’t be undone.',
+			cancel: 'Cancel',
+			deletingTrash: (trash) => `Moving to ${trash}…`,
+			deletingPermanent: 'Deleting permanently…',
+			deletingHelp: 'You can keep looking at the disk; this closes when it’s done.',
+			progress: (done, total, bytes, all) => `Deleting ${done} of ${total}… · ${bytes} of ${all}`,
+			progressLabel: 'Deletion progress',
+			resultTitle: 'Deleted with problems',
+			freed: (size) => `${size} freed.`,
+			moved: (size, trash) => `${size} moved to ${trash}.`,
+			partialCount: (n, count) =>
+				n === 1 ? '1 item was partly deleted' : `${count} items were partly deleted`,
+			failedCount: (n, count, toTrash) =>
+				n === 1
+					? `1 item wasn’t ${toTrash ? 'moved' : 'deleted'}`
+					: `${count} items weren’t ${toTrash ? 'moved' : 'deleted'}`,
+			and: (parts) => `${parts.join(' and ')}.`,
+			deleted: (trash) => (trash ? `Moved to ${trash}.` : 'Deleted permanently.'),
+			gone: 'It was no longer on the disk.',
+			partial: (freed, remaining) => `Partly deleted: ${freed} freed, ${remaining} left.`,
+			failed: (toTrash, reason) =>
+				`Not ${toTrash ? 'moved' : 'deleted'}. ${reason}. Still in “To delete”.`,
+			more: (count) => `and ${count} more`,
+			reasons: {
+				noTrash: (trash) => `This drive has no ${trash}, or it doesn’t fit`,
+				changed: 'It changed after the scan',
+				inUse: 'In use by another app',
+				permissionDenied: 'No permission',
+				otherVolume: 'Another volume is mounted inside',
+				protected: 'It’s protected',
+				failed: 'System error'
+			},
+			status: { deleted: 'Deleted', partial: 'Partly deleted', failed: 'Not deleted' },
+			offer: 'Delete permanently…',
+			close: 'Close',
+			rejectedTitle: 'Nothing was deleted',
+			rejected: {
+				protected: (name) =>
+					`“${name}” is protected: Barrendero won’t delete it. Nothing was touched; your marks are as they were.`,
+				noSuchNode: (name) => `“${name}” is no longer in the scan. Nothing was touched.`,
+				unreadableName: (name) =>
+					`The name of “${name}” couldn’t be read exactly, so Barrendero won’t risk deleting it. Nothing was touched.`,
+				scanNotOpen: 'The scan is no longer open. Go back to Drives and scan the drive again.',
+				alreadyDeleting: 'Another deletion is running. Wait for it to finish and try again.',
+				empty: 'Nothing is marked.',
+				failed: 'The deletion stopped because of an unexpected error. Nothing else was touched.'
+			},
+			goneTitle: 'It’s no longer in the scan',
+			goneText: (name) => `“${name}” was removed from “To delete”.`,
+			toastTrash: (trash, size) => `Moved to ${trash}: ${size}`,
+			toastTrashDetail: (trash) => `It still takes up space until you empty the ${trash}.`,
+			toastPermanent: (size) => `Deleted permanently: ${size}`,
+			toastPermanentDetail: (free) => `You now have ${free} free.`,
+			inTrash: (trash) => `In ${trash}`,
+			freeAfterTrash: (free, trash) =>
+				`→ up to ${free} free after deleting what’s marked and emptying the ${trash}`,
+			usageSummary: (used, trash, inTrash, marked, free, total) =>
+				`Used ${used}, in ${trash} ${inTrash}, marked ${marked}, free ${free} of ${total}`
+		},
 		copied: 'Path copied',
 		closeNotice: 'Close notice',
 		actionErrors: {

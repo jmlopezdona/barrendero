@@ -230,6 +230,8 @@ describe('keys', () => {
 		expect(keyAction(view, users, 'Backspace')).toBeNull();
 		const inner = viewOf(mac, view.nodes[users].id!);
 		expect(keyAction(inner, 0, 'Backspace')).toEqual({ type: 'up' });
+		// ⌘⌫ is the shortcut to review and delete (add-deletion-dialog), not «go up».
+		expect(keyAction(inner, 0, 'Backspace', true)).toBeNull();
 	});
 
 	it('Espacio asks to mark the active block, whatever it is (add-deletion-cart)', () => {

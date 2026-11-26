@@ -320,7 +320,7 @@ test.describe('Scanning in English', () => {
 		const cart = page.getByRole('region', { name: 'To delete' });
 		await expect(cart.getByTestId('cart-total')).toHaveText(/^108\sGB$/);
 		await expect(cart.getByRole('button', { name: 'Remove Caches' })).toBeVisible();
-		await expect(cart.getByRole('button', { name: 'Review and delete…' })).toBeDisabled();
+		await expect(cart.getByRole('button', { name: 'Review and delete…' })).toBeEnabled();
 		await expect(page.getByTestId('free-after')).toHaveText(
 			/→ up to 321\sGB free after deleting what’s marked/
 		);
@@ -338,6 +338,59 @@ test.describe('Scanning in English', () => {
 		await expectNoOverflow(page);
 		await page.mouse.move(0, 0);
 		await screenshot(page, 'en-explore-cart.png');
+	});
+
+	test('Explorer: the deletion dialog (add-deletion-dialog)', async ({ page }) => {
+		await page.setViewportSize({ width: 1440, height: 1060 });
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await page.goto(`${MAC}?scan=instant&lang=en`);
+		const panel = page.getByTestId('children-panel');
+		for (const name of ['Users', 'jomalopez', 'Library']) {
+			await panel.getByRole('option', { name: new RegExp(`^${name},`) }).click();
+			await expect(panel.getByRole('heading')).toHaveText(`Inside ${name}`);
+		}
+		await page.getByRole('checkbox', { name: 'Mark Developer for deletion' }).click();
+		await page.getByRole('checkbox', { name: 'Mark Caches for deletion' }).click();
+		await page.getByRole('button', { name: 'Review and delete…' }).click();
+		const dialog = page.getByRole('dialog');
+		await expect(dialog).toHaveAccessibleName(/^Delete 2 items · 108\sGB$/);
+		await expect(dialog.getByRole('radio', { name: /Move to Trash/ })).toBeChecked();
+		await expect(dialog.getByRole('radio', { name: /Delete permanently/ })).toBeVisible();
+		await expectEnglish(page);
+		await page.mouse.move(0, 0);
+		await screenshot(page, 'en-delete-confirm.png');
+		await dialog.getByRole('button', { name: 'Move to Trash' }).click();
+		await expect(
+			page.getByRole('status').filter({ hasText: /Moved to Trash: 108\sGB/ })
+		).toBeVisible();
+		await expect(page.getByTestId('legend-trash')).toHaveText(/In Trash\s*108\sGB/);
+		await expectEnglish(page);
+	});
+
+	test('Explorer: a deletion with problems (add-deletion-dialog)', async ({ page }) => {
+		await page.setViewportSize({ width: 1440, height: 1060 });
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await page.goto(
+			'/scan/%2FVolumes%2FCasos%20extremos?scan=instant&drives=edge-cases&tree=edge-cases&lang=en'
+		);
+		for (const name of ['Una sola carpeta', 'Sin permiso', 'Boda de Begoña e Íñigo']) {
+			await page.getByRole('checkbox', { name: `Mark ${name} for deletion` }).click();
+		}
+		await page.getByRole('button', { name: 'Review and delete…' }).click();
+		const dialog = page.getByRole('dialog');
+		await dialog.getByRole('radio', { name: /Delete permanently/ }).check();
+		await dialog.getByRole('button', { name: 'Delete permanently' }).click();
+		await expect(dialog).toHaveAccessibleName('Deleted with problems');
+		const result = page.getByTestId('delete-result');
+		await expect(result.getByRole('alert')).toHaveText(
+			/15\.9\sGB freed\. 1 item was partly deleted and 1 item wasn’t deleted\./
+		);
+		await expect(result).toContainText('Not deleted. No permission. Still in “To delete”.');
+		await expect(result).toContainText('In use by another app');
+		await expectEnglish(page);
+		await expectNoOverflow(page);
+		await page.mouse.move(0, 0);
+		await screenshot(page, 'en-delete-partial.png');
 	});
 
 	test('Explorer: no scan open', async ({ page }) => {

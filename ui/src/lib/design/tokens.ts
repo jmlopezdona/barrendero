@@ -48,7 +48,8 @@ export const tokens = {
 		"icon-surface": "#2E1A18"
 	},
 	"success": {
-		"default": "#1F7A55"
+		"default": "#1F7A55",
+		"text": "#7EE0B5"
 	},
 	"badge": {
 		"safe": {
@@ -320,7 +321,8 @@ export const tokens = {
 		"swatch": 9
 	},
 	"opacity": {
-		"other": 0.55
+		"other": 0.55,
+		"dim": 0.7
 	}
 } as const;
 
@@ -365,6 +367,7 @@ export const descriptions: Readonly<Record<string, string>> = {
 	"danger.text-muted": "Secundario del toast de error",
 	"danger.icon-surface": "Icono del diálogo de borrado definitivo",
 	"success.default": "Confirmaciones",
+	"success.text": "Icono de «borrado» en el resultado de un borrado, sobre superficie oscura",
 	"badge.safe.surface": "Badge «Seguro»",
 	"badge.review.surface": "Badge «Revisar»",
 	"badge.neutral.surface": "Badges «Protegida», «Fichero» e «IA»",
@@ -434,7 +437,7 @@ export const descriptions: Readonly<Record<string, string>> = {
 	"cart.open-max": "Alto máximo de los chips de la barra «Para borrar» desplegada (con scroll)",
 	"dialog.sm": "Diálogo de vaciar Papelera",
 	"dialog.md": "Diálogo de confirmar borrado",
-	"dialog.list-max": "Alto máximo de una lista con scroll dentro de un diálogo (carpetas sin permiso)",
+	"dialog.list-max": "Alto máximo de una lista con scroll dentro de un diálogo (carpetas sin permiso, rutas a borrar, resultado del borrado)",
 	"bar.xs": "Barra fina de la fila de tamaño (lista «Lo más grande» de Analizando)",
 	"bar.sm": "Barra simple de la unidad",
 	"bar.md": "Barra apilada y de progreso",
@@ -454,7 +457,8 @@ export const descriptions: Readonly<Record<string, string>> = {
 	"menu.width": "Ancho del menú contextual",
 	"row.bar": "Barra de proporción de una fila de carpeta",
 	"row.swatch": "Muestra de color de una fila de carpeta",
-	"opacity.other": "Bloque «Otros ficheros» del icicle (atenuado)"
+	"opacity.other": "Bloque «Otros ficheros» del icicle (atenuado)",
+	"opacity.dim": "Lista de rutas del diálogo mientras se borra (add-deletion-dialog)"
 };
 
 /** Duration of size transitions in ms: 0 when the system asks to reduce motion. */

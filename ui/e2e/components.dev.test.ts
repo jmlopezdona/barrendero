@@ -283,6 +283,28 @@ test.describe('Dialog', () => {
 		await expect(lastAction(page)).toHaveText('—');
 	});
 
+	test('a locked dialog stays open on Esc (add-deletion-dialog)', async ({ page }) => {
+		await page.getByRole('button', { name: 'Bloqueado (borrando)' }).click();
+		const dialog = page.getByRole('dialog', { name: 'Moviendo a la Papelera…' });
+		await expect(dialog).toBeVisible();
+		await expect(dialog).toHaveAttribute('aria-busy', 'true');
+		await page.keyboard.press('Escape');
+		await expect(dialog).toBeVisible();
+		await expect(lastAction(page)).toHaveText('—');
+		await dialog.getByRole('button', { name: /Terminar/ }).click();
+		await expect(dialog).toBeHidden();
+		await expect(lastAction(page)).toHaveText('Borrado terminado');
+	});
+
+	test('the focus goes to the fallback when the opener is gone', async ({ page }) => {
+		await page.getByRole('button', { name: 'Abrir y desaparecer' }).click();
+		const dialog = page.getByRole('dialog', { name: 'Quien lo abrió ya no está' });
+		await expect(dialog).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(dialog).toBeHidden();
+		await expect(page.getByRole('button', { name: 'Foco alternativo' })).toBeFocused();
+	});
+
 	test('the danger option turns the confirm button into danger', async ({ page }) => {
 		const { dialog } = await openConfirm(page);
 		await dialog.getByRole('radio', { name: /Eliminar definitivamente/ }).check();
@@ -291,6 +313,48 @@ test.describe('Dialog', () => {
 		await confirm.click();
 		await expect(dialog).toBeHidden();
 		await expect(lastAction(page)).toHaveText('Eliminar definitivamente');
+	});
+});
+
+test.describe('DeletePathList and DeleteResult (add-deletion-dialog)', () => {
+	test('the path list gives full paths to screen readers and scrolls with many', async ({
+		page
+	}) => {
+		const long = page.getByTestId('paths-long');
+		const full =
+			'/Users/jomalopez/Library/Developer/CoreSimulator/Devices/4F1C2B7E-93A0-4D5C-8E61-0B2F7A9C1D34/data/Containers/Data/Application';
+		const first = long.getByRole('listitem').first();
+		await expect(first).toHaveAttribute('title', full);
+		await expect(first).toContainText(`${full}, 12,4 GB`);
+		await expect(
+			page.getByRole('list', { name: 'Diecisiete rutas' }).getByRole('listitem')
+		).toHaveCount(17);
+		const many = page.getByTestId('paths-many');
+		const box = await many.boundingBox();
+		expect(box!.height).toBeLessThanOrEqual(300);
+		expect(await many.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+	});
+
+	test('each result row says its state with an icon name, not only its colour', async ({
+		page
+	}) => {
+		const result = page.getByTestId('result-three');
+		await expect(result.getByRole('alert')).toHaveText(/Se han liberado 15,9 GB/);
+		const names = await result
+			.getByRole('img')
+			.evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')));
+		expect(names).toEqual(['Borrado en parte', 'No borrado', 'Borrado']);
+		await expect(result).toContainText('/Volumes/Casos extremos/Una sola carpeta/bloqueado');
+		await expect(page.getByTestId('result-many')).toContainText('y 136 más');
+		await expect(page.getByTestId('result-many')).toContainText(
+			'Operation not permitted (os error 1)'
+		);
+	});
+
+	test('visual reference', async ({ page }) => {
+		await expect(page.getByTestId('delete-lists')).toHaveScreenshot('delete-lists.png', {
+			animations: 'disabled'
+		});
 	});
 });
 

@@ -610,7 +610,7 @@ describe('deleting from a simulated tree', () => {
 });
 
 describe('deleteNodes of the simulated backend', () => {
-	async function libraryScan(settings: { deleteDelayMs?: number } = {}) {
+	async function libraryScan(settings: { deleteDelayMs?: number; protect?: string } = {}) {
 		const { clock, flush } = instantClock();
 		const backend = createMockBackend('macos', { scenario: 'instant', clock, ...settings });
 		const id = await backend.startScan('/', () => {});
@@ -650,6 +650,31 @@ describe('deleteNodes of the simulated backend', () => {
 		const containers = await node(...LIBRARY, 'Containers');
 		const permanent = await backend.deleteNodes(id, [containers], 'permanent', () => {});
 		expect(permanent.trashedBytes).toBe(report.freedBytes);
+	});
+
+	it('frees the drive space after deleting for good, not after the Trash', async () => {
+		const { backend, id, node } = await libraryScan();
+		const free = async () => (await backend.listDrives()).find((d) => d.mountPoint === '/')!.space!;
+		const before = await free();
+		await backend.deleteNodes(id, [await node(...LIBRARY, 'Caches')], 'trash', () => {});
+		expect((await free()).availableBytes).toBe(before.availableBytes);
+		await backend.deleteNodes(id, [await node(...LIBRARY, 'Developer')], 'permanent', () => {});
+		const after = await free();
+		expect(after.availableBytes).toBe(before.availableBytes + 78.7e9);
+		expect(after.usedBytes).toBe(before.usedBytes - 78.7e9);
+	});
+
+	it('simulates the guard of the backend with &protect=, touching nothing', async () => {
+		const { backend, id, node } = await libraryScan({ protect: 'Caches' });
+		const caches = await node(...LIBRARY, 'Caches');
+		const developer = await node(...LIBRARY, 'Developer');
+		await expect(backend.deleteNodes(id, [developer, caches], 'trash', () => {})).rejects.toEqual({
+			code: 'protected',
+			node: caches,
+			protection: { code: 'itself' }
+		});
+		expect((await backend.getTreeSummary(id)).generation).toBe(0);
+		await expect(backend.getNode(id, developer)).resolves.toMatchObject({ name: 'Developer' });
 	});
 
 	it('refuses a protected node, a closed scan and a second deletion at once', async () => {

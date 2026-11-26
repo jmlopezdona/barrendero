@@ -38,6 +38,7 @@
 	--bz-danger-text-muted: #E3A9A2;
 	--bz-danger-icon-surface: #2E1A18;
 	--bz-success: #1F7A55;
+	--bz-success-text: #7EE0B5;
 	--bz-badge-safe-surface: #16302A;
 	--bz-badge-safe-text: #7EE0B5;
 	--bz-badge-review-surface: #33261A;
@@ -170,6 +171,7 @@
 	--bz-row-bar: 4px;
 	--bz-row-swatch: 9px;
 	--bz-opacity-other: 0.55;
+	--bz-opacity-dim: 0.7;
 }
 
 @media (prefers-reduced-motion: reduce) {

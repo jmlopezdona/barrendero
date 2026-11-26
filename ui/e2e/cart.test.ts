@@ -103,7 +103,8 @@ test('the checkbox marks without entering; the bar, the stripes and the drive ba
 	).toHaveCount(0);
 	await expect(cart(page).getByTestId('cart-total')).toHaveText(/^108\sGB$/);
 	await expect(chips(page)).toHaveText([/^Developer · 78,7\sGB/, /^Caches · 29,4\sGB/]);
-	await expect(cart(page).getByRole('button', { name: 'Revisar y borrar…' })).toBeDisabled();
+	// Enabled with something marked since add-deletion-dialog.
+	await expect(cart(page).getByRole('button', { name: 'Revisar y borrar…' })).toBeEnabled();
 	await expect(page.getByTestId('free-after')).toHaveText(
 		/→ hasta 321\sGB libres al borrar lo marcado/
 	);
@@ -307,7 +308,12 @@ test('marking never deletes: the tree is the same after marking and unmarking', 
 	await checkbox(page, 'Developer').click();
 	await block(page, 'Containers').click({ button: 'right' });
 	await menu(page).getByRole('menuitem', { name: 'Marcar para borrar' }).click();
-	await cart(page).getByRole('button', { name: 'Revisar y borrar…' }).click({ force: true });
+	// «Revisar y borrar…» only opens the confirmation (add-deletion-dialog); cancelling it deletes
+	// nothing.
+	await cart(page).getByRole('button', { name: 'Revisar y borrar…' }).click();
+	await expect(page.getByRole('dialog')).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('dialog')).toBeHidden();
 	await cart(page).getByRole('button', { name: 'Quitar Developer' }).click();
 	await cart(page).getByRole('button', { name: 'Quitar Containers' }).click();
 	await crumbsTo(page, 'jomalopez');

@@ -3,7 +3,7 @@ import { en } from '#lib/i18n/messages/en.ts';
 import { es } from '#lib/i18n/messages/es.ts';
 import { createMockBackend } from '#lib/ipc/mock.ts';
 import { MIN_FRACTION, MockTree, TREE_FIXTURES } from '#lib/ipc/mock-tree.ts';
-import type { ScanEvent, View } from '#lib/ipc/types.ts';
+import type { Backend, ScanEvent, View } from '#lib/ipc/types.ts';
 import { Explorer } from './state.svelte.ts';
 import {
 	blockLabel,
@@ -279,5 +279,172 @@ describe('Explorer state', () => {
 		const { explorer } = await opened('edge-cases');
 		expect(explorer.status).toBe('ready');
 		expect(explorer.drive).toBeUndefined();
+	});
+});
+
+describe('Explorer deletion (add-deletion-dialog)', () => {
+	async function opened(tree: string | null = null, wrap?: (backend: Backend) => Backend) {
+		const queue: (() => void)[] = [];
+		const mock = createMockBackend('macos', {
+			scenario: 'instant',
+			tree,
+			clock: {
+				every: () => () => {},
+				after: (_ms, run) => {
+					queue.push(run);
+					return () => {};
+				}
+			}
+		});
+		const id = await mock.startScan('/', () => {});
+		while (queue.length) queue.shift()?.();
+		const backend = wrap ? wrap(mock) : mock;
+		const explorer = new Explorer(backend, id);
+		await explorer.load();
+		return { backend, explorer };
+	}
+
+	/** Focus on `names` from the root, by the view's blocks. */
+	async function go(explorer: Explorer, ...names: string[]) {
+		for (const name of names) await explorer.focus(idOf(explorer.view!, name));
+	}
+
+	function mark(explorer: Explorer, ...names: string[]) {
+		for (const name of names) {
+			const child = explorer.children!.items.find((i) => i.name === name)!;
+			expect(explorer.toggleMark(explorer.childTarget(child)!)).toBe(true);
+		}
+	}
+
+	it('confirms with the paths, moves to the Trash and recalculates without scanning', async () => {
+		const { explorer } = await opened();
+		await go(explorer, 'Users', 'jomalopez', 'Library');
+		const before = explorer.view!.nodes[0].bytes;
+		mark(explorer, 'Developer', 'Caches');
+		const marked = explorer.markedBytes;
+		expect(await explorer.openReview()).toEqual([]);
+		const step = explorer.deletion;
+		expect(step.step).toBe('confirm');
+		if (step.step !== 'confirm') return;
+		expect(step.mode).toBe('trash');
+		expect(step.items.map((i) => i.path)).toEqual([
+			'/Users/jomalopez/Library/Developer',
+			'/Users/jomalopez/Library/Caches'
+		]);
+		const report = await explorer.confirm();
+		expect(report?.mode).toBe('trash');
+		expect(explorer.deletion.step).toBe('closed');
+		expect(explorer.cart.marks).toEqual([]);
+		expect(explorer.view!.nodes[0].bytes).toBe(before - marked);
+		expect(explorer.view!.nodes.some((n) => n.name === 'Developer')).toBe(false);
+		expect(explorer.summary!.trashedBytes).toBe(marked);
+		expect(explorer.summary!.generation).toBe(report!.generation);
+	});
+
+	it('jumps to the closest ancestor when the focus is deleted', async () => {
+		const { explorer } = await opened();
+		await go(explorer, 'Users', 'jomalopez', 'Library');
+		const library = explorer.view!.focus;
+		mark(explorer, 'Developer');
+		await go(explorer, 'Developer', 'DerivedData');
+		await explorer.openReview();
+		explorer.setMode('permanent');
+		const report = await explorer.confirm();
+		expect(report?.mode).toBe('permanent');
+		expect(explorer.view!.focus).toBe(library);
+		expect(explorer.selection).toEqual({ node: library });
+		expect(explorer.summary!.trashedBytes).toBe(0);
+	});
+
+	it('shows the result of a partial deletion and keeps marked what failed', async () => {
+		const { explorer } = await opened('edge-cases');
+		mark(explorer, 'Una sola carpeta', 'Sin permiso', 'Boda de Begoña e Íñigo');
+		await explorer.openReview();
+		explorer.setMode('permanent');
+		expect(await explorer.confirm()).toBeUndefined();
+		const step = explorer.deletion;
+		expect(step.step).toBe('result');
+		if (step.step !== 'result') return;
+		expect(step.report.items.map((i) => i.outcome.status)).toEqual([
+			'partial',
+			'failed',
+			'deleted'
+		]);
+		expect(step.offer).toEqual([]);
+		expect(explorer.cart.marks.map((m) => m.name)).toEqual(['Sin permiso']);
+		const una = explorer.children!.items.find((i) => i.name === 'Una sola carpeta')!;
+		expect(una.bytes).toBe(2_000_000_000);
+		explorer.closeDeletion();
+		expect(explorer.deletion.step).toBe('closed');
+	});
+
+	it('offers deleting for good what had no Trash, and deletes nothing until confirmed', async () => {
+		const { explorer } = await opened('edge-cases');
+		const long = explorer.children!.items.find((i) => i.name.startsWith('Carpeta con un nombre'))!;
+		expect(explorer.toggleMark(explorer.childTarget(long)!)).toBe(true);
+		await explorer.openReview();
+		await explorer.confirm();
+		const step = explorer.deletion;
+		expect(step.step === 'result' && step.offer.map((i) => i.id)).toEqual([long.id]);
+		explorer.offerPermanent();
+		const confirm = explorer.deletion;
+		expect(confirm.step === 'confirm' && confirm.mode).toBe('permanent');
+		expect(explorer.children!.items.some((i) => i.id === long.id)).toBe(true);
+		await explorer.confirm();
+		expect(explorer.deletion.step).toBe('closed');
+		expect(explorer.children!.items.some((i) => i.id === long.id)).toBe(false);
+	});
+
+	it.each([
+		[{ code: 'protected', node: 0, protection: { code: 'itself' } }],
+		[{ code: 'alreadyDeleting' }],
+		[{ code: 'scanNotOpen' }]
+	])('changes nothing when the backend refuses the request (%o)', async (error) => {
+		const { explorer } = await opened(null, (backend) => ({
+			...backend,
+			deleteNodes: () => Promise.reject(error)
+		}));
+		await go(explorer, 'Users', 'jomalopez', 'Library');
+		mark(explorer, 'Caches');
+		const view = explorer.view;
+		await explorer.openReview();
+		await explorer.confirm();
+		const step = explorer.deletion;
+		expect(step.step === 'rejected' && step.error).toEqual(error);
+		expect(explorer.cart.marks.map((m) => m.name)).toEqual(['Caches']);
+		expect(explorer.view).toBe(view);
+	});
+
+	it('shows «no scan» when the scan was closed during the deletion', async () => {
+		const { explorer } = await opened(null, (backend) => ({
+			...backend,
+			deleteNodes: async (...args) => ({
+				...(await backend.deleteNodes(...args)),
+				generation: null
+			})
+		}));
+		await go(explorer, 'Users', 'jomalopez', 'Library');
+		mark(explorer, 'Caches');
+		await explorer.openReview();
+		await explorer.confirm();
+		expect(explorer.status).toBe('error');
+		expect(explorer.error).toBe('scanNotOpen');
+		expect(explorer.deletion.step).toBe('closed');
+	});
+
+	it('takes out of the cart a mark that is no longer in the scan', async () => {
+		const { explorer } = await opened(null, (backend) => ({
+			...backend,
+			getNode: (scanId, node) =>
+				explorer.cart.marks[0].id === node
+					? Promise.reject({ code: 'noSuchNode' })
+					: backend.getNode(scanId, node)
+		}));
+		await go(explorer, 'Users', 'jomalopez', 'Library');
+		mark(explorer, 'Developer', 'Caches');
+		expect(await explorer.openReview()).toEqual(['Developer']);
+		expect(explorer.cart.marks.map((m) => m.name)).toEqual(['Caches']);
+		const step = explorer.deletion;
+		expect(step.step === 'confirm' && step.items.map((i) => i.name)).toEqual(['Caches']);
 	});
 });

@@ -9,6 +9,9 @@
 //
 // From add-deletion-cart (D2) it also keeps the deletion cart: what is marked lives only here,
 // across focus changes, until the scan is closed.
+//
+// From add-deletion-dialog (D1, D5) it runs the deletion: the steps of the dialog, the report, the
+// cart after it and the new views, without scanning again.
 
 import {
 	EMPTY_CART,
@@ -21,8 +24,21 @@ import {
 	type Cart,
 	type MarkTarget
 } from './cart.ts';
+import {
+	CLOSED,
+	afterReport,
+	jumpTarget,
+	keptSelection,
+	noTrashOffer,
+	rejectionOf,
+	remainingCart,
+	type ConfirmItem,
+	type DeletionState
+} from './deletion.ts';
 import type {
 	Backend,
+	DeleteMode,
+	DeleteReport,
 	ChildEntry,
 	Drive,
 	FolderChildren,
@@ -89,6 +105,8 @@ export class Explorer {
 	/** What is marked for deletion (add-deletion-cart). */
 	cart = $state<Cart>(EMPTY_CART);
 	readonly markedBytes = $derived(total(this.cart));
+	/** The step of the deletion dialog (add-deletion-dialog). */
+	deletion = $state<DeletionState>(CLOSED);
 
 	private request = 0;
 
@@ -186,6 +204,117 @@ export class Explorer {
 	/** The mark target of a child of the focus (a row of the list); `undefined` for loose files. */
 	childTarget(child: ChildEntry): MarkTarget | undefined {
 		return this.view ? { ...child, chain: chainOfChild(this.view) } : undefined;
+	}
+
+	/**
+	 * Opens the confirmation with the marked items and their full paths, the Trash selected (D2).
+	 * A mark that is no longer in the scan is taken out of the cart; their names are returned.
+	 */
+	async openReview(): Promise<string[]> {
+		if (this.cart.marks.length === 0 || this.deletion.step !== 'closed') return [];
+		const marks = this.cart.marks;
+		const details = await Promise.allSettled(
+			marks.map((m) => this.backend.getNode(this.scanId, m.id))
+		);
+		const items: ConfirmItem[] = [];
+		const gone: string[] = [];
+		details.forEach((detail, i) => {
+			if (detail.status === 'fulfilled') {
+				const { id, name, path, bytes } = detail.value;
+				items.push({ id, name, path, bytes });
+			} else {
+				gone.push(marks[i].name);
+				this.cart = remove(this.cart, marks[i].id);
+			}
+		});
+		if (items.length > 0) this.deletion = { step: 'confirm', items, mode: 'trash' };
+		return gone;
+	}
+
+	/** Picks the Trash or the permanent deletion in the confirmation. */
+	setMode(mode: DeleteMode): void {
+		if (this.deletion.step === 'confirm') this.deletion = { ...this.deletion, mode };
+	}
+
+	/**
+	 * Deletes what the confirmation lists, the only way anything is deleted. Returns the report
+	 * when everything went well (the screen shows its toast); otherwise the dialog shows the
+	 * result or why nothing was deleted.
+	 */
+	async confirm(): Promise<DeleteReport | undefined> {
+		const step = this.deletion;
+		if (step.step !== 'confirm') return undefined;
+		const { items, mode } = step;
+		this.deletion = {
+			step: 'deleting',
+			items,
+			mode,
+			progress: { done: 0, total: items.length, bytes: 0 }
+		};
+		let report: DeleteReport;
+		try {
+			report = await this.backend.deleteNodes(
+				this.scanId,
+				items.map((i) => i.id),
+				mode,
+				(progress) => {
+					if (this.deletion.step === 'deleting') this.deletion = { ...this.deletion, progress };
+				}
+			);
+		} catch (error) {
+			this.deletion = { step: 'rejected', error: rejectionOf(error), items };
+			return undefined;
+		}
+		this.cart = remainingCart(this.cart, report);
+		if (report.generation === null) {
+			// The scan was closed meanwhile: there is no tree left to show.
+			this.deletion = CLOSED;
+			this.lost();
+			return undefined;
+		}
+		await this.refresh(report);
+		if (afterReport(report) === 'done') {
+			this.deletion = CLOSED;
+			return report;
+		}
+		this.deletion = { step: 'result', report, items, offer: noTrashOffer(report, items) };
+		return undefined;
+	}
+
+	/** «Eliminar definitivamente…» in the result: back to the confirmation with what had no Trash. */
+	offerPermanent(): void {
+		const step = this.deletion;
+		if (step.step === 'result' && step.offer.length > 0) {
+			this.deletion = { step: 'confirm', items: step.offer, mode: 'permanent' };
+		}
+	}
+
+	/** Closes the dialog, except while deleting (it cannot be stopped). */
+	closeDeletion(): void {
+		if (this.deletion.step !== 'deleting') this.deletion = CLOSED;
+	}
+
+	/**
+	 * The tree changed in the backend: the new summary (generation, bytes in the Trash), the drive
+	 * as the system lists it now, and the view of the closest focus that still exists (D5).
+	 */
+	private async refresh(report: DeleteReport): Promise<void> {
+		const view = this.view;
+		const before = this.selection;
+		try {
+			const [summary, drives] = await Promise.all([
+				this.backend.getTreeSummary(this.scanId),
+				this.backend.listDrives().catch(() => undefined)
+			]);
+			this.summary = summary;
+			if (drives) this.drive = drives.find((d) => d.mountPoint === summary.rootPath);
+		} catch (error) {
+			this.fail(error);
+			return;
+		}
+		if (!view) return;
+		await this.focus(jumpTarget(view, report));
+		if (this.view) this.selection = keptSelection(before, view.focus, this.view, this.children);
 	}
 
 	/** An action of the menu found the scan closed: show «No hay ningún análisis abierto». */

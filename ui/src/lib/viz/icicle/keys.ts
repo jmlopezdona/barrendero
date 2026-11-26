@@ -16,8 +16,11 @@ export function canEnter(view: View, index: number): boolean {
 	return !!n && n.level > 0 && n.id !== null && !n.isFile && !n.other && n.hasChildren;
 }
 
-/** `null`: the key does nothing here (and the caller lets it through). */
-export function keyAction(view: View, index: number, key: string): KeyAction | null {
+/**
+ * `null`: the key does nothing here (and the caller lets it through). `meta`: ⌘ is held, so ⌘⌫
+ * is the shortcut to review and delete (add-deletion-dialog, D7), not «go up».
+ */
+export function keyAction(view: View, index: number, key: string, meta = false): KeyAction | null {
 	const nodes = view.nodes;
 	const node = nodes[index];
 	if (!node) return null;
@@ -41,7 +44,7 @@ export function keyAction(view: View, index: number, key: string): KeyAction | n
 			return canEnter(view, index) && id !== null ? { type: 'enter', id } : null;
 		}
 		case 'Backspace':
-			return view.ancestors.length > 1 ? { type: 'up' } : null;
+			return !meta && view.ancestors.length > 1 ? { type: 'up' } : null;
 		case ' ':
 			// Whether it can be marked is the screen's decision: it also says why not.
 			return { type: 'mark', index };

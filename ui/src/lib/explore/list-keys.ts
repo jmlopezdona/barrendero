@@ -10,9 +10,16 @@ export type ListAction =
 
 /**
  * What `key` does on row `index` of a list of `count` rows; `canEnter` says whether that row is
- * a folder with something inside.
+ * a folder with something inside. With ⌘ held (`meta`), ⌘⌫ is the shortcut to review and
+ * delete (add-deletion-dialog, D7), not «go up».
  */
-export function listKey(key: string, index: number, count: number, canEnter: boolean): ListAction {
+export function listKey(
+	key: string,
+	index: number,
+	count: number,
+	canEnter: boolean,
+	meta = false
+): ListAction {
 	if (count === 0) return undefined;
 	switch (key) {
 		case 'ArrowDown':
@@ -26,7 +33,7 @@ export function listKey(key: string, index: number, count: number, canEnter: boo
 		case 'Enter':
 			return canEnter ? { type: 'enter', index } : undefined;
 		case 'Backspace':
-			return { type: 'up' };
+			return meta ? undefined : { type: 'up' };
 		case ' ':
 			return { type: 'mark', index };
 		default:

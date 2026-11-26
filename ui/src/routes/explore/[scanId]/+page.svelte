@@ -12,6 +12,11 @@
   striped, marked rows struck through, the drive bar gains «Marcado» and «libre tras borrar», and
   the «Para borrar» bar is always at the foot (with how to mark while it is empty, so that the
   list never changes size). Nothing is deleted here.
+
+  The deletion (add-deletion-dialog): «Revisar y borrar…», ⌘⌫ on macOS and Supr on Windows open
+  the confirmation (paths and Trash / permanent); the same dialog shows the progress, the result
+  with problems or why nothing was deleted. A deletion without problems ends in a toast. The
+  drive bar gains «En Papelera». States: docs/design-hifi/03.42–03.53.
 -->
 <script lang="ts" module>
 	/** `kind.cache` → `var(--bz-kind-cache)`. */
@@ -39,6 +44,7 @@
 	import { page } from '$app/state';
 	import { onMount, tick } from 'svelte';
 	import ArrowUp from '@lucide/svelte/icons/arrow-up';
+	import CircleAlert from '@lucide/svelte/icons/circle-alert';
 	import Brush from '@lucide/svelte/icons/brush';
 	import Copy from '@lucide/svelte/icons/copy';
 	import Folder from '@lucide/svelte/icons/folder';
@@ -51,10 +57,15 @@
 		Button,
 		CartBar,
 		ContextMenu,
+		DeletePathList,
+		DeleteResult,
+		Dialog,
 		FolderRow,
 		Icon,
 		IconButton,
 		Legend,
+		ProgressBar,
+		RadioGroup,
 		Toast,
 		UsageBar,
 		type MenuItem
@@ -68,6 +79,7 @@
 		markedBlocks,
 		type MarkTarget
 	} from '#lib/explore/cart.ts';
+	import { rejectionText, resultRows, resultSummary } from '#lib/explore/deletion.ts';
 	import { listKey } from '#lib/explore/list-keys.ts';
 	import {
 		blockTarget,
@@ -88,7 +100,7 @@
 		nodePath,
 		selectionCard
 	} from '#lib/explore/texts.ts';
-	import { isWindowsPath } from '#lib/format/path.ts';
+	import { isWindowsPath, truncateMiddle } from '#lib/format/path.ts';
 	import { formatCount } from '#lib/format/number.ts';
 	import { formatBytes } from '#lib/format/size.ts';
 	import { i18n } from '#lib/i18n/index.svelte.ts';
@@ -171,6 +183,43 @@
 	/** Blocks of the view that are marked or inside a marked folder (striped). */
 	const marked = $derived(view && explorer ? markedBlocks(explorer.cart, view) : new Set<number>());
 	const markedBytes = $derived(explorer?.markedBytes ?? 0);
+	/** «Papelera» or «Papelera de reciclaje», after the scanned drive. */
+	const trashName = $derived(t.os.trash[os]);
+	/** What Barrendero moved to the Trash from this drive in this session (RF-DEL-9). */
+	const trashed = $derived(summary?.trashedBytes ?? 0);
+	/** «En uso» without what is in the Trash or marked. */
+	const usedShown = $derived(space ? Math.max(space.usedBytes - trashed - markedBytes, 0) : 0);
+	/** The step of the deletion dialog, and the texts of each step. */
+	const deletion = $derived(explorer?.deletion ?? { step: 'closed' as const });
+	const d = $derived(t.explore.deletion);
+	const dialogTitle = $derived.by(() => {
+		switch (deletion.step) {
+			case 'confirm': {
+				const n = deletion.items.length;
+				const size = deletion.items.reduce((sum, i) => sum + i.bytes, 0);
+				return d.title(n, formatCount(n, language), formatBytes(size, language));
+			}
+			case 'deleting':
+				return deletion.mode === 'trash' ? d.deletingTrash(trashName) : d.deletingPermanent;
+			case 'result':
+				return d.resultTitle;
+			case 'rejected':
+				return d.rejectedTitle;
+			default:
+				return '';
+		}
+	});
+	/** Paths of the dialog, cut in the middle so that the size stays visible. */
+	const PATH_CHARS = 58;
+	const dialogPaths = $derived(
+		deletion.step === 'confirm' || deletion.step === 'deleting'
+			? deletion.items.map((i) => ({
+					path: i.path,
+					text: truncateMiddle(i.path, PATH_CHARS),
+					size: formatBytes(i.bytes, language)
+				}))
+			: []
+	);
 	/** What the screen reader hears when something is marked or unmarked. */
 	let cartAnnouncement = $state('');
 
@@ -213,7 +262,13 @@
 	});
 	/** Height of the «Para borrar» bar, so that a toast goes above it. */
 	let cartHeight = $state(0);
-	let notice = $state<{ variant: 'success' | 'error'; title: string; detail?: string }>();
+	let notice = $state<{
+		variant: 'success' | 'error';
+		title: string;
+		detail?: string;
+		/** The detail is a path (monospace). */
+		mono?: boolean;
+	}>();
 	let noticeTimer: ReturnType<typeof setTimeout> | undefined;
 
 	onMount(() => {
@@ -318,7 +373,12 @@
 		origin?.focus();
 	}
 
-	function tell(next: { variant: 'success' | 'error'; title: string; detail?: string }) {
+	function tell(next: {
+		variant: 'success' | 'error';
+		title: string;
+		detail?: string;
+		mono?: boolean;
+	}) {
 		clearTimeout(noticeTimer);
 		notice = next;
 		// Errors stay until closed; a success goes away by itself.
@@ -341,7 +401,12 @@
 				await backend.revealInFileManager(scanId, target.node);
 			} else {
 				await backend.copyPath(scanId, target.node);
-				tell({ variant: 'success', title: t.explore.copied, detail: target.header.path });
+				tell({
+					variant: 'success',
+					title: t.explore.copied,
+					detail: target.header.path,
+					mono: true
+				});
 			}
 		} catch (error) {
 			const code = (error as Partial<ActionError> | null)?.code;
@@ -359,6 +424,63 @@
 				tell({ variant: 'error', title: t.explore.actionErrors.failed, detail });
 			}
 		}
+	}
+
+	/**
+	 * «Revisar y borrar…», ⌘⌫ or Supr: opens the confirmation, never deletes (add-deletion-dialog).
+	 * A mark that is no longer in the scan leaves the cart with a notice.
+	 */
+	async function review() {
+		if (!explorer || menu) return;
+		const gone = await explorer.openReview();
+		if (gone.length > 0) {
+			tell({ variant: 'error', title: d.goneTitle, detail: d.goneText(gone.join(', ')) });
+		}
+	}
+
+	/** The only place a deletion starts: «Mover a la Papelera» / «Eliminar definitivamente». */
+	async function confirmDelete() {
+		const report = await explorer?.confirm();
+		if (!report) return;
+		const freed = formatBytes(report.freedBytes, language);
+		const free = explorer?.drive?.space?.availableBytes;
+		tell(
+			report.mode === 'trash'
+				? {
+						variant: 'success',
+						title: d.toastTrash(trashName, freed),
+						detail: d.toastTrashDetail(trashName)
+					}
+				: {
+						variant: 'success',
+						title: d.toastPermanent(freed),
+						detail:
+							free === undefined ? undefined : d.toastPermanentDetail(formatBytes(free, language))
+					}
+		);
+	}
+
+	/** Where the focus goes after the dialog if what opened it is gone: the selection. */
+	function focusFallback(): HTMLElement | null | undefined {
+		return (
+			screen?.querySelector<HTMLElement>('[role="option"][tabindex="0"]') ??
+			screen?.querySelector<HTMLElement>('.block[tabindex="0"]')
+		);
+	}
+
+	/** ⌘⌫ on macOS and Supr on Windows open the confirmation, like «Revisar y borrar…» (D7). */
+	function onshortcut(event: KeyboardEvent) {
+		if (!explorer || explorer.status !== 'ready' || explorer.cart.marks.length === 0) return;
+		if (explorer.deletion.step !== 'closed' || menu) return;
+		const target = event.target as HTMLElement | null;
+		if (target?.closest('input, textarea, [contenteditable="true"]')) return;
+		const mac = os === 'macos';
+		const hit = mac
+			? event.metaKey && event.key === 'Backspace'
+			: event.key === 'Delete' && !event.metaKey && !event.ctrlKey && !event.altKey;
+		if (!hit) return;
+		event.preventDefault();
+		void review();
 	}
 
 	function rowElement(index: number): HTMLElement | null | undefined {
@@ -381,7 +503,13 @@
 			);
 			return;
 		}
-		const action = listKey(event.key, index, panel.rows.length, row.enter !== undefined);
+		const action = listKey(
+			event.key,
+			index,
+			panel.rows.length,
+			row.enter !== undefined,
+			event.metaKey
+		);
 		if (!action) return;
 		event.preventDefault();
 		if (action.type === 'select') {
@@ -401,6 +529,8 @@
 		}
 	}
 </script>
+
+<svelte:window onkeydown={onshortcut} />
 
 <main
 	class="screen"
@@ -451,32 +581,53 @@
 					<span class="secondary">{t.explore.freeOf(formatBytes(space.totalBytes, language))}</span>
 					{#if markedBytes > 0}
 						<span class="free-after" data-testid="free-after">
-							{t.explore.cart.freeAfter(formatBytes(space.availableBytes + markedBytes, language))}
+							{trashed > 0
+								? d.freeAfterTrash(
+										formatBytes(space.availableBytes + markedBytes + trashed, language),
+										trashName
+									)
+								: t.explore.cart.freeAfter(
+										formatBytes(space.availableBytes + markedBytes, language)
+									)}
 						</span>
 					{/if}
 				</div>
 				<UsageBar
 					mode="stacked"
 					total={space.totalBytes}
-					used={Math.max(space.usedBytes - markedBytes, 0)}
+					used={usedShown}
+					trash={trashed}
 					marked={markedBytes}
-					label={markedBytes > 0
-						? t.explore.cart.usageSummary(
-								formatBytes(Math.max(space.usedBytes - markedBytes, 0), language),
+					label={trashed > 0
+						? d.usageSummary(
+								formatBytes(usedShown, language),
+								trashName,
+								formatBytes(trashed, language),
 								formatBytes(markedBytes, language),
 								formatBytes(space.availableBytes, language),
 								formatBytes(space.totalBytes, language)
 							)
-						: t.explore.usageSummary(
-								formatBytes(space.usedBytes, language),
-								formatBytes(space.availableBytes, language),
-								formatBytes(space.totalBytes, language)
-							)}
+						: markedBytes > 0
+							? t.explore.cart.usageSummary(
+									formatBytes(usedShown, language),
+									formatBytes(markedBytes, language),
+									formatBytes(space.availableBytes, language),
+									formatBytes(space.totalBytes, language)
+								)
+							: t.explore.usageSummary(
+									formatBytes(space.usedBytes, language),
+									formatBytes(space.availableBytes, language),
+									formatBytes(space.totalBytes, language)
+								)}
 				/>
 				<div class="space-legend">
 					<span class="key">
 						<span class="swatch used" aria-hidden="true"></span>{t.explore.used}
-						<span>{formatBytes(Math.max(space.usedBytes - markedBytes, 0), language)}</span>
+						<span>{formatBytes(usedShown, language)}</span>
+					</span>
+					<span class="key" data-testid="legend-trash">
+						<span class="swatch trash-swatch" aria-hidden="true"></span>{d.inTrash(trashName)}
+						<span>{formatBytes(trashed, language)}</span>
 					</span>
 					<span class="key">
 						<span class="swatch marked-swatch" aria-hidden="true"></span>{t.explore.cart.marked}
@@ -674,10 +825,103 @@
 				lessLabel={t.explore.cart.less}
 				empty={t.explore.cart.empty}
 				actionLabel={t.explore.cart.review}
-				actionDisabled
+				actionDisabled={explorer.cart.marks.length === 0 || deletion.step !== 'closed'}
+				onaction={review}
 				onremove={(id) => unmark(Number(id))}
 			/>
 		</div>
+
+		<Dialog
+			open={deletion.step !== 'closed'}
+			title={dialogTitle}
+			description={deletion.step === 'confirm'
+				? d.description
+				: deletion.step === 'deleting'
+					? d.deletingHelp
+					: undefined}
+			icon={deletion.step === 'result' || deletion.step === 'rejected' ? CircleAlert : undefined}
+			initialFocus="[data-cancel]"
+			locked={deletion.step === 'deleting'}
+			contentKey={deletion.step}
+			returnFocus={focusFallback}
+			onclose={() => explorer?.closeDeletion()}
+		>
+			{#if deletion.step === 'confirm'}
+				<DeletePathList data-testid="delete-paths" label={d.paths} items={dialogPaths} />
+				<RadioGroup
+					legend={d.how}
+					showLegend
+					appearance="card"
+					name="delete-mode"
+					value={deletion.mode}
+					onchange={(mode) => explorer?.setMode(mode)}
+					options={[
+						{ value: 'trash', label: d.trash(trashName), description: d.trashHelp(trashName) },
+						{
+							value: 'permanent',
+							label: d.permanent,
+							description: d.permanentHelp,
+							variant: 'danger'
+						}
+					]}
+				/>
+			{:else if deletion.step === 'deleting'}
+				<div class="deleting" role="status" data-testid="delete-progress">
+					<span class="bz-mono">
+						{d.progress(
+							// The item being deleted: «Borrando 1 de 2…» from the start.
+							formatCount(Math.min(deletion.progress.done + 1, deletion.progress.total), language),
+							formatCount(deletion.progress.total, language),
+							formatBytes(deletion.progress.bytes, language),
+							formatBytes(
+								deletion.items.reduce((sum, i) => sum + i.bytes, 0),
+								language
+							)
+						)}
+					</span>
+					<ProgressBar
+						value={(deletion.progress.done / Math.max(deletion.progress.total, 1)) * 100}
+						label={d.progressLabel}
+					/>
+				</div>
+				<DeletePathList label={d.paths} items={dialogPaths} dim />
+			{:else if deletion.step === 'result'}
+				<DeleteResult
+					data-testid="delete-result"
+					summary={resultSummary(deletion.report, d, trashName, language)}
+					label={d.resultTitle}
+					rows={resultRows(deletion.report, deletion.items, d, trashName, language)}
+				/>
+			{:else if deletion.step === 'rejected'}
+				<p class="rejected" role="alert" data-testid="delete-rejected">
+					{rejectionText(deletion.error, deletion.items, d)}
+				</p>
+				{#if deletion.error.code === 'failed'}
+					<p class="rejected-detail bz-mono">{deletion.error.detail}</p>
+				{/if}
+			{/if}
+			{#snippet actions()}
+				{#if deletion.step === 'confirm'}
+					<Button data-cancel onclick={() => explorer?.closeDeletion()}>{d.cancel}</Button>
+					<Button
+						variant={deletion.mode === 'trash' ? 'primary' : 'danger'}
+						onclick={confirmDelete}
+					>
+						{deletion.mode === 'trash' ? d.trash(trashName) : d.permanent}
+					</Button>
+				{:else if deletion.step === 'result'}
+					{#if deletion.offer.length > 0}
+						<Button tone="danger" onclick={() => explorer?.offerPermanent()}>{d.offer}</Button>
+					{/if}
+					<Button data-cancel onclick={() => explorer?.closeDeletion()}>{d.close}</Button>
+				{:else if deletion.step === 'rejected'}
+					{#if deletion.error.code === 'scanNotOpen'}
+						<Button onclick={back}>{t.common.backToDrives}</Button>
+					{/if}
+					<Button data-cancel onclick={() => explorer?.closeDeletion()}>{d.close}</Button>
+				{/if}
+			{/snippet}
+		</Dialog>
 
 		{#if menu}
 			<ContextMenu
@@ -735,7 +979,7 @@
 	>
 		{#if notice}
 			<Toast variant={notice.variant} title={notice.title}>
-				{#if notice.detail}<span class:bz-mono={notice.variant === 'success'}>
+				{#if notice.detail}<span class:bz-mono={notice.mono}>
 						{notice.detail}
 					</span>{/if}
 				{#snippet actions()}
@@ -869,6 +1113,36 @@
 		box-sizing: border-box;
 		background: var(--bz-usage-free);
 		border: var(--bz-stroke-1) solid var(--bz-border-hover);
+	}
+
+	.swatch.trash-swatch {
+		background: repeating-linear-gradient(
+			135deg,
+			var(--bz-usage-trash) 0 var(--bz-space-2),
+			var(--bz-usage-trash-stripe) var(--bz-space-2) var(--bz-space-4)
+		);
+	}
+
+	.deleting {
+		display: flex;
+		flex-direction: column;
+		gap: var(--bz-space-10);
+		font-size: var(--bz-type-size-14);
+		color: var(--bz-text-body);
+	}
+
+	.rejected {
+		margin: 0;
+		font-size: var(--bz-type-size-14);
+		line-height: var(--bz-type-line-height-snug);
+		color: var(--bz-text-secondary);
+	}
+
+	.rejected-detail {
+		margin: 0;
+		font-size: var(--bz-type-size-12);
+		color: var(--bz-text-body);
+		overflow-wrap: anywhere;
 	}
 
 	.swatch.marked-swatch {

@@ -34,3 +34,6 @@ export { placeMenu, nextEnabled, type MenuItem } from './menu.ts';
 // Deletion cart (add-deletion-cart).
 export { default as CartBar } from './CartBar.svelte';
 export { fitCount } from './cart-bar.ts';
+// Deletion dialog (add-deletion-dialog).
+export { default as DeletePathList } from './DeletePathList.svelte';
+export { default as DeleteResult } from './DeleteResult.svelte';

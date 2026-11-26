@@ -27,6 +27,8 @@
 		DriveCard,
 		FolderRow,
 		CartBar,
+		DeletePathList,
+		DeleteResult,
 		IconButton,
 		Legend,
 		Notice,
@@ -40,6 +42,7 @@
 		Tooltip,
 		UsageBar
 	} from '#lib/components/index.ts';
+	import { truncateMiddle } from '#lib/format/path.ts';
 
 	let log = $state<string[]>([]);
 	function record(entry: string) {
@@ -57,6 +60,95 @@
 	let confirmOpen = $state(false);
 	let emptyOpen = $state(false);
 	let deleteMode = $state<'trash' | 'permanent'>('trash');
+	// DeletePathList and DeleteResult (add-deletion-dialog): two paths, long paths, seventeen; the
+	// three states of a result and an item with many errors.
+	const twoPaths = [
+		{ path: '/Users/jomalopez/Library/Developer', size: '78,7 GB' },
+		{ path: '/Users/jomalopez/Library/Caches', size: '29,4 GB' }
+	];
+	const longPaths = [
+		{
+			path: '/Users/jomalopez/Library/Developer/CoreSimulator/Devices/4F1C2B7E-93A0-4D5C-8E61-0B2F7A9C1D34/data/Containers/Data/Application',
+			text: truncateMiddle(
+				'/Users/jomalopez/Library/Developer/CoreSimulator/Devices/4F1C2B7E-93A0-4D5C-8E61-0B2F7A9C1D34/data/Containers/Data/Application',
+				52
+			),
+			size: '12,4 GB'
+		},
+		{
+			path: 'C:\\Users\\jomalopez\\AppData\\Local\\Temp',
+			size: '9,8 GB'
+		}
+	];
+	const manyPaths = Array.from({ length: 17 }, (_, i) => ({
+		path: `/Users/jomalopez/Development/work/proyecto-${String(i + 1).padStart(2, '0')}/node_modules`,
+		size: `${((17 - i) * 1.3).toFixed(1).replace('.', ',')} GB`
+	}));
+	const resultRows = [
+		{
+			id: 1,
+			status: 'partial' as const,
+			statusLabel: 'Borrado en parte',
+			name: 'Una sola carpeta',
+			size: '10,0 GB',
+			detail: 'Se borró en parte: liberados 8,0 GB, quedan 2,0 GB.',
+			errors: [
+				{
+					path: '/Volumes/Casos extremos/Una sola carpeta/bloqueado',
+					reason: 'En uso por otra app'
+				}
+			]
+		},
+		{
+			id: 2,
+			status: 'failed' as const,
+			statusLabel: 'No borrado',
+			name: 'Sin permiso',
+			size: '1,5 GB',
+			detail: 'No se borró. Sin permiso. Sigue en «Para borrar».',
+			errors: []
+		},
+		{
+			id: 3,
+			status: 'deleted' as const,
+			statusLabel: 'Borrado',
+			name: 'Boda de Begoña e Íñigo',
+			size: '7,9 GB',
+			detail: 'Se eliminó definitivamente.',
+			errors: []
+		}
+	];
+	const manyErrors = [
+		{
+			id: 1,
+			status: 'partial' as const,
+			statusLabel: 'Borrado en parte',
+			name: 'DerivedData',
+			size: '41,2 GB',
+			detail: 'Se borró en parte: liberados 38,0 GB, quedan 3,2 GB.',
+			errors: Array.from({ length: 4 }, (_, i) => ({
+				path: `/Users/jomalopez/Library/Developer/Xcode/DerivedData/App-${i + 1}/Index.noindex/DataStore/v5/units`,
+				reason: 'En uso por otra app'
+			})),
+			more: 'y 136 más'
+		},
+		{
+			id: 2,
+			status: 'failed' as const,
+			statusLabel: 'No borrado',
+			name: 'Docker.raw',
+			size: '22,6 GB',
+			detail: 'No se borró. Error del sistema. Sigue en «Para borrar».',
+			systemDetail: 'Operation not permitted (os error 1)',
+			errors: []
+		}
+	];
+
+	// Locked dialog and a dialog whose opener goes away (add-deletion-dialog).
+	let lockedOpen = $state(false);
+	let goneOpen = $state(false);
+	let openerGone = $state(false);
+	let fallback: HTMLButtonElement | undefined = $state();
 	const cart = [
 		{ path: '~/Library/Developer/Xcode/DerivedData', size: '41,2 GB' },
 		{ path: '~/Library/Caches', size: '29,4 GB' },
@@ -360,6 +452,18 @@
 			<div class="row">
 				<Button variant="primary" onclick={() => (confirmOpen = true)}>Confirmar borrado</Button>
 				<Button onclick={() => (emptyOpen = true)}>Vaciar Papelera…</Button>
+				<Button onclick={() => (lockedOpen = true)}>Bloqueado (borrando)</Button>
+				{#if !openerGone}
+					<Button
+						onclick={() => {
+							openerGone = true;
+							goneOpen = true;
+						}}
+					>
+						Abrir y desaparecer
+					</Button>
+				{/if}
+				<button type="button" class="fallback" bind:this={fallback}>Foco alternativo</button>
 			</div>
 		</article>
 		<article class="card wide" data-testid="scan-parts">
@@ -545,6 +649,37 @@
 						}}
 					/>
 				{/if}
+			</div>
+		</article>
+		<article class="card wide" data-testid="delete-lists">
+			<h3>DeletePathList · DeleteResult</h3>
+			<span class="note">
+				DeletePathList · dos rutas; rutas largas recortadas por el centro (completas en el título y
+				para el lector); diecisiete, con scroll (2.3b)
+			</span>
+			<div class="delete-grid">
+				<DeletePathList
+					data-testid="paths-two"
+					label="Elementos que se van a borrar"
+					items={twoPaths}
+				/>
+				<DeletePathList data-testid="paths-long" label="Rutas largas" items={longPaths} />
+				<DeletePathList data-testid="paths-many" label="Diecisiete rutas" items={manyPaths} />
+			</div>
+			<span class="note">DeleteResult · tres estados; muchos errores y un mensaje del sistema</span>
+			<div class="delete-grid">
+				<DeleteResult
+					data-testid="result-three"
+					summary="Se han liberado 15,9 GB. 1 elemento se borró en parte y 1 elemento no se borró."
+					label="Resultado del borrado"
+					rows={resultRows}
+				/>
+				<DeleteResult
+					data-testid="result-many"
+					summary="Se han liberado 38,0 GB. 1 elemento se borró en parte y 1 elemento no se borró."
+					label="Resultado con muchos errores"
+					rows={manyErrors}
+				/>
 			</div>
 		</article>
 		<article class="card wide" data-testid="cart-bars">
@@ -771,12 +906,61 @@
 		{/snippet}
 	</Dialog>
 
+	<Dialog
+		bind:open={lockedOpen}
+		locked
+		title="Moviendo a la Papelera…"
+		description="Puedes seguir mirando el disco; el diálogo se cierra al terminar."
+		onclose={() => record('Diálogo cancelado')}
+	>
+		<ProgressBar value={50} label="Avance del borrado" />
+		{#snippet actions()}
+			<Button
+				onclick={() => {
+					lockedOpen = false;
+					record('Borrado terminado');
+				}}
+			>
+				Terminar (solo en el catálogo)
+			</Button>
+		{/snippet}
+	</Dialog>
+
+	<Dialog
+		bind:open={goneOpen}
+		size="sm"
+		title="Quien lo abrió ya no está"
+		returnFocus={() => fallback}
+		onclose={() => {
+			openerGone = false;
+			record('Diálogo cancelado');
+		}}
+	>
+		{#snippet actions()}
+			<Button
+				onclick={() => {
+					goneOpen = false;
+					openerGone = false;
+				}}
+			>
+				Cerrar
+			</Button>
+		{/snippet}
+	</Dialog>
+
 	<p class="bz-type-label secondary">
 		Última acción: <output class="bz-mono" data-testid="action-log">{log.at(-1) ?? '—'}</output>
 	</p>
 </section>
 
 <style>
+	.delete-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(var(--bz-dialog-sm), 1fr));
+		gap: var(--bz-space-18);
+		align-items: start;
+	}
+
 	.rows {
 		display: flex;
 		flex-direction: column;

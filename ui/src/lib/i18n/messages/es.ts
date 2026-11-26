@@ -219,6 +219,94 @@ export const es = {
 			announceUnmarked: (name: string, total: string) =>
 				`${name} quitada de «Para borrar». Total: ${total}`
 		},
+		/** The deletion dialog, its progress, its result and the notice after it (add-deletion-dialog). */
+		deletion: {
+			title: (n: number, count: string, size: string) =>
+				n === 1 ? `Borrar 1 elemento · ${size}` : `Borrar ${count} elementos · ${size}`,
+			description: 'Revisa la lista antes de confirmar.',
+			paths: 'Elementos que se van a borrar',
+			how: 'Cómo borrar',
+			trash: (trash: string) => `Mover a la ${trash}`,
+			trashHelp: (trash: string) =>
+				`Se puede recuperar desde la ${trash}. Sigue ocupando espacio hasta que la vacíes.`,
+			permanent: 'Eliminar definitivamente',
+			permanentHelp: 'Libera el espacio al momento. No se puede deshacer.',
+			cancel: 'Cancelar',
+			deletingTrash: (trash: string) => `Moviendo a la ${trash}…`,
+			deletingPermanent: 'Eliminando definitivamente…',
+			deletingHelp: 'Puedes seguir mirando el disco; el diálogo se cierra al terminar.',
+			progress: (done: string, total: string, bytes: string, all: string) =>
+				`Borrando ${done} de ${total}… · ${bytes} de ${all}`,
+			progressLabel: 'Avance del borrado',
+			resultTitle: 'Borrado con fallos',
+			/** First sentence of the result: what was freed or moved. */
+			freed: (size: string) => `Se han liberado ${size}.`,
+			moved: (size: string, trash: string) => `Se han movido ${size} a la ${trash}.`,
+			partialCount: (n: number, count: string) =>
+				n === 1 ? '1 elemento se borró en parte' : `${count} elementos se borraron en parte`,
+			failedCount: (n: number, count: string, toTrash: boolean) =>
+				n === 1
+					? `1 elemento no se ${toTrash ? 'movió' : 'borró'}`
+					: `${count} elementos no se ${toTrash ? 'movieron' : 'borraron'}`,
+			/** Joins «1 elemento se borró en parte» and «1 no se borró» into one sentence. */
+			and: (parts: string[]) => `${parts.join(' y ')}.`,
+			/** One line per item of the result. */
+			deleted: (trash: string | undefined) =>
+				trash ? `Se movió a la ${trash}.` : 'Se eliminó definitivamente.',
+			gone: 'Ya no estaba en el disco.',
+			partial: (freed: string, remaining: string) =>
+				`Se borró en parte: liberados ${freed}, quedan ${remaining}.`,
+			failed: (toTrash: boolean, reason: string) =>
+				`No se ${toTrash ? 'movió' : 'borró'}. ${reason}. Sigue en «Para borrar».`,
+			more: (count: string) => `y ${count} más`,
+			/** Why an item, or something inside it, was not deleted (`DeleteFailure`). */
+			reasons: {
+				noTrash: (trash: string) => `Esta unidad no tiene ${trash} o no cabe en ella`,
+				changed: 'Ha cambiado desde el análisis',
+				inUse: 'En uso por otra app',
+				permissionDenied: 'Sin permiso',
+				otherVolume: 'Hay otro volumen montado dentro',
+				protected: 'Está protegida',
+				failed: 'Error del sistema'
+			},
+			status: { deleted: 'Borrado', partial: 'Borrado en parte', failed: 'No borrado' },
+			offer: 'Eliminar definitivamente…',
+			close: 'Cerrar',
+			rejectedTitle: 'No se ha borrado nada',
+			/** Why the backend refused the whole request (`DeleteError`). */
+			rejected: {
+				protected: (name: string) =>
+					`«${name}» está protegida: Barrendero no la borra. No se ha tocado ningún elemento; tus marcas siguen como estaban.`,
+				noSuchNode: (name: string) =>
+					`«${name}» ya no está en el análisis. No se ha tocado ningún elemento.`,
+				unreadableName: (name: string) =>
+					`El nombre de «${name}» no se pudo leer bien y Barrendero no se arriesga a borrarlo. No se ha tocado ningún elemento.`,
+				scanNotOpen:
+					'El análisis ya no está abierto. Vuelve a Unidades y analiza la unidad otra vez.',
+				alreadyDeleting: 'Ya hay un borrado en curso. Espera a que termine y vuelve a intentarlo.',
+				empty: 'No hay nada marcado.',
+				failed: 'El borrado se detuvo por un error inesperado. No se ha tocado nada más.'
+			},
+			/** A mark that was gone when the dialog was opened. */
+			goneTitle: 'Ya no está en el análisis',
+			goneText: (name: string) => `«${name}» se ha quitado de «Para borrar».`,
+			toastTrash: (trash: string, size: string) => `Movido a la ${trash}: ${size}`,
+			toastTrashDetail: (trash: string) => `Seguirá ocupando espacio hasta que vacíes la ${trash}.`,
+			toastPermanent: (size: string) => `Eliminado definitivamente: ${size}`,
+			toastPermanentDetail: (free: string) => `Ahora tienes ${free} libres.`,
+			/** Segment and legend of the drive bar: «En Papelera». */
+			inTrash: (trash: string) => `En ${trash}`,
+			freeAfterTrash: (free: string, trash: string) =>
+				`→ hasta ${free} libres al borrar lo marcado y vaciar la ${trash}`,
+			usageSummary: (
+				used: string,
+				trash: string,
+				inTrash: string,
+				marked: string,
+				free: string,
+				total: string
+			) => `En uso ${used}, en ${trash} ${inTrash}, marcado ${marked}, libre ${free} de ${total}`
+		},
 		copied: 'Ruta copiada',
 		closeNotice: 'Cerrar aviso',
 		/** Why «Mostrar en…» or «Copiar ruta» failed. */
