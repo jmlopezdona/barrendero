@@ -1309,14 +1309,11 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--bz-space-8) var(--bz-space-20);
-	}
-
-	/*
-	 * «Vaciar Papelera…» is taller than the legend: it overflows into the panel's padding instead
-	 * of growing the row, so the screen does not jump when the Trash gets something.
-	 */
-	.space-foot > :global(.button) {
-		margin-block: calc(var(--bz-space-10) * -1);
+		/*
+		 * Room for «Vaciar Papelera…» even when it is not offered, so the screen does not jump when
+		 * the Trash gets something, and the button keeps the panel's gap from the usage bar.
+		 */
+		min-height: var(--bz-target-dense);
 	}
 
 	.totals {

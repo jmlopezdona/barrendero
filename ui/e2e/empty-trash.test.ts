@@ -88,6 +88,26 @@ test('after the Trash: «Deshacer» and «Vaciar Papelera…» in the notice and
 	await screenshot(page, 'empty-offer.png');
 });
 
+test('«Vaciar Papelera…» keeps its distance from the usage bar and does not move the screen', async ({
+	page
+}) => {
+	const bar = page.getByTestId('explore-space').getByRole('img');
+	const foot = page.getByTestId('explore-space').locator('.space-foot');
+	await open(page, MAC.replace('&trashBefore', ''));
+	await expect(barEmpty(page)).toBeHidden();
+	const footBefore = await foot.boundingBox();
+	await page.goto(MAC);
+	await expect(barEmpty(page)).toBeVisible();
+	const [barBox, buttonBox, footAfter] = await Promise.all([
+		bar.boundingBox(),
+		barEmpty(page).boundingBox(),
+		foot.boundingBox()
+	]);
+	// The panel's gap (--bz-space-10), as in 03.4.
+	expect(buttonBox!.y - (barBox!.y + barBox!.height)).toBeGreaterThanOrEqual(10);
+	expect(footAfter!.height).toBe(footBefore!.height);
+});
+
 test('the confirmation lists what was moved, what was there and what will be freed (03.5)', async ({
 	page
 }) => {
