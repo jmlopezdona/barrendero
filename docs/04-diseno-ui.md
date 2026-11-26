@@ -149,6 +149,8 @@ Formato numérico según el idioma: `41,2 GB` y `1.284.311` en español, `41.2 G
 
 **Lucide** (`@lucide/svelte`, el paquete para Svelte 5; licencia ISC): trazo de 2 px, coherente con los iconos del concepto. Se importa icono a icono (`@lucide/svelte/icons/x`), así que solo entran en el bundle los usados, y se pinta con el componente `Icon` (tamaño de `icon.*`, decorativo con `aria-hidden` salvo que se le dé `label`). Ningún emoji en la interfaz.
 
+**Logo** (escoba mágica): la única excepción a Lucide, porque su escoba (`broom`) no se lee como la de Barrendero y su `brush` es un pincel. Se dibuja a mano en la misma rejilla de 24 × 24 y con el mismo trazo, en `ui/src/lib/icons/MagicBroom.svelte`, y se pinta igual, con `Icon` (cabecera de Unidades y botón de volver del Explorador, sobre el recuadro `tile.md` de `accent`). Es la escoba de bruja con las cerdas abiertas, una estrella de cuatro puntas y un destello. El icono de la app (`src-tauri/icons/`) es el mismo dibujo en `accent` con margen de icono de macOS; su fuente es `src-tauri/icons/source.svg` y los tamaños se regeneran con `pnpm tauri icon` sobre un PNG de 1024 px de ese SVG.
+
 ### 2.6 Inventario de componentes
 
 Los componentes base viven en `ui/src/lib/components/` (se importan desde `#lib/components/index.ts`) y se revisan en `/catalog`, sección «Componentes», antes de usarse en una pantalla. Son **presentacionales**: no llaman al backend ni guardan estado de dominio, reciben los textos ya formateados (`41,2 GB`, «Papelera» o «Papelera de reciclaje») y comunican las acciones con callbacks (`onclick`, `onremove`, `onselect`, `onclose`).

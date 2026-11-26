@@ -7,7 +7,7 @@
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import Brush from '@lucide/svelte/icons/brush';
+	import MagicBroom from '#lib/icons/MagicBroom.svelte';
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
 	import HardDrive from '@lucide/svelte/icons/hard-drive';
 	import { Button, DriveCard, Icon, Skeleton, Toast } from '#lib/components/index.ts';
@@ -94,7 +94,7 @@
 
 <main class="screen">
 	<header class="header">
-		<div class="logo"><Icon icon={Brush} size="24" /></div>
+		<div class="logo"><Icon icon={MagicBroom} size="24" /></div>
 		<div class="titles">
 			<h1 class="title">{t.common.appName}</h1>
 			<p class="subtitle">{t.drives.subtitle}</p>

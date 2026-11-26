@@ -56,7 +56,7 @@
 	import { onMount, tick } from 'svelte';
 	import ArrowUp from '@lucide/svelte/icons/arrow-up';
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
-	import Brush from '@lucide/svelte/icons/brush';
+	import MagicBroom from '#lib/icons/MagicBroom.svelte';
 	import Copy from '@lucide/svelte/icons/copy';
 	import Folder from '@lucide/svelte/icons/folder';
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
@@ -646,7 +646,7 @@
 	<header class="header">
 		<div class="identity">
 			<button type="button" class="logo" aria-label={t.common.backToDrives} onclick={back}>
-				<Icon icon={Brush} size="22" />
+				<Icon icon={MagicBroom} size="22" />
 			</button>
 			{#if explorer?.status === 'ready' && summary}
 				<h1 class="drive" title={rootName}>{rootName}</h1>
