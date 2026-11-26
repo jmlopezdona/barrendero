@@ -1,0 +1,59 @@
+# Tasks
+
+## 1. Núcleo: motivo de las carpetas sin permiso (`scanner`, `tree`, `cache`)
+
+- [x] 1.1 `UnreadableReason { Restricted, Denied, Other }` y `reason_of(&io::Error, Os)` puro (design D1). Pruebas con errores sintéticos para las dos tablas en cualquier máquina: `EPERM`, `EACCES`, `ERROR_ACCESS_DENIED`, `ERROR_PRIVILEGE_NOT_HELD`, E/S y sin código
+- [x] 1.2 `Flags::RESTRICTED` y `DENIED`, `Tree::unreadable_reason`; `visit` los marca junto a `UNREADABLE`; `Progress.new_unreadable` con motivo y `UnreadableCounts`. Pruebas del recorrido con `DirSource` sintético: motivos por carpeta, recuento por motivo, cada carpeta en un único aviso, la suma igual a `unreadable`
+- [x] 1.3 Análisis guardado: `RESTRICTED` y `DENIED` en `Flags::SAVED`. Pruebas: ida y vuelta con los tres motivos; un fichero con solo `UNREADABLE` (como los de 3.3) se abre con `Other`; un bit desconocido sigue dando `Damaged`
+- [x] 1.4 Prueba de integración en macOS (`tempfile`): una carpeta con `chmod 000` da `Denied`
+
+## 2. Núcleo: estado de los permisos (`permissions`)
+
+- [x] 2.1 Módulo `permissions` con `PermissionStatus` (`specta`) y `full_disk_access(outcomes)` puro (D2). Pruebas: primer `Ok` → `granted`, `EPERM` sin `Ok` → `missing`, todo `NotFound` → `unknown`, otros errores → `unknown`
+- [x] 2.2 macOS: `permissions/sys/macos.rs` con los sondeos de `PROBES` (`read_dir`, sin seguir enlaces); prueba de solo lectura en la máquina real (sin afirmar el resultado)
+- [x] 2.3 Windows: `permissions/sys/windows.rs` con `TokenElevation` y `relaunch_elevated` (`ShellExecuteExW` + `runas`, `ERROR_CANCELLED` → `cancelled`), `#![allow(unsafe_code)]` y `// SAFETY:`; compilar y `cargo clippy -D warnings` en pc-juegos
+  - *Hecho (2026-11-26)*: compila y pasa `cargo clippy -D warnings` y `cargo test -p barrendero-core` (210) en pc-juegos (worktree `C:\Users\Jose\Development\barrendero-perm`). `barrendero-cli permissions` dice «Elevated: yes» por SSH (OpenSSH da el token completo a un administrador); el relanzado y la UAC se prueban a mano en 6.9. Los sondeos de macOS no necesitan `unsafe`: van con `std` en `permissions/sys/mod.rs` (no hay `sys/macos.rs`).
+- [x] 2.4 `barrendero-cli permissions` (estado y cada sondeo en macOS; elevada o no en Windows) y el motivo de cada carpeta sin permiso en `barrendero-cli scan`
+
+## 3. App (`src-tauri`)
+
+- [x] 3.1 `ScanProgress.newUnreadable: UnreadableFolder[]` y `unreadableByReason` en `ScanProgress` y `ScanFinished`; pruebas de `run` con carpetas sin permiso de los dos motivos (`tempfile` + `chmod` en macOS)
+- [x] 3.2 Comandos `check_permissions`, `open_permission_settings` (`opener`, `notSupported` en Windows), `restart_app` y `relaunch_elevated` (cancela el análisis en curso y `app.exit(0)` solo si arrancó la app elevada), con `PermissionError` y `RelaunchError` como códigos. Pruebas sin Tauri de la lógica que decide (ya elevada, no admitido en el SO)
+- [x] 3.3 Registrar en `specta_builder()`, `pnpm bindings` y versionar `ui/src/lib/ipc/bindings.ts`; `bindings_are_up_to_date` pasa
+
+## 4. Canvas
+
+- [x] 4.1 Alcance `3.2` en `Main.dc.html` y `Scan.dc.html`: mesas 1.10 (banner), 1.11 («Reabrir Barrendero»), 2.7 (macOS sin el permiso), 2.8 (lista con dos grupos), 2.9 (Windows sin elevar) y 2.10 (confirmación de relanzar); quitar la variante MFT del banner de Windows; actualizar 2.2, 2.3 y 2.6 con el reparto por motivo (D5). Exportar a `docs/design-hifi/` con un puerto libre comprobado con `curl`, y pedir la validación del usuario
+  - *Hecho (2026-11-26)*: canvas versiones 34 y 35 (en la 35, el icono del diálogo de relanzar usa el token `accent.icon-surface`). `Main.dc.html` gana los escenarios `permission` y `permission-reopen` («Ahora no» en el banner; sin banner en Windows) y `Scan.dc.html` los escenarios `no-access`, `no-access-list` y `relaunch`, con los avisos repartidos por motivo (también en los escenarios con el permiso concedido). Exportadas `01.10-sin-permiso.png`, `01.11-reabrir.png`, `02.7-sin-permiso.png`, `02.8-lista-por-motivo.png`, `02.9-windows-sin-elevar.png` y `02.10-relanzar.png`; reexportadas `01-unidades-macos.png`, `01-unidades-windows.png`, `02.2`, `02.3` y `02.6`. Las mesas de control (`02.1-inicio.png`, `01.3-una-unidad.png`) salieron idénticas píxel a píxel. *Validado por el usuario (2026-11-26)*.
+
+## 5. UI
+
+- [x] 5.1 Mock: `?perm=granted|missing|unknown` (por defecto `granted`; en Windows, elevada), `checkPermissions`, `openPermissionSettings`, `restartApp`, `relaunchElevated` (con `&relaunch=cancelled|failed`) y motivos en los fixtures de análisis; cliente Tauri en `lib/ipc/tauri.ts`. Pruebas vitest del mock
+- [x] 5.2 `lib/permissions/` (`bannerState`, acciones de los avisos) y `lib/scan/progress.ts` / `texts.ts` con los grupos por motivo y «y N más» por grupo; textos nuevos en `es.ts` y `en.ts` con el glosario de §2.9. Pruebas vitest en los dos idiomas
+- [x] 5.3 Unidades: banner en macOS con «Abrir Ajustes del Sistema» y «Ahora no» (recordado en `localStorage`), comprobación al volver a la ventana, estado «Reabrir Barrendero», aviso si Ajustes no se abre, anuncios y orden de Tab; nada en Windows
+- [x] 5.4 Analizando: avisos por motivo con «Abrir Ajustes del Sistema» / «Ejecutar como administrador» según el estado; lista agrupada con la acción; confirmación de relanzar con el botón ocupado y el `Toast` de UAC rechazada. Si `Notice` necesita una segunda acción, añadirla con su entrada en `/catalog` y `e2e/components.dev.test.ts`
+- [x] 5.5 Playwright (`ui/e2e/permissions.test.ts` y casos en inglés en `i18n.test.ts`): banner, «Ahora no» tras recargar, «Reabrir», error al abrir Ajustes, avisos de macOS con y sin permiso, Windows sin elevar y elevada, lista con dos grupos y foco al cerrar, confirmación, Esc y UAC rechazada; capturas comparadas con las mesas 1.10, 1.11, 2.2, 2.3 y 2.6–2.10 (`-darwin`) y regenerar las de 02.2, 02.3 y 02.6
+
+## 6. Documentación y verificación final
+
+- [x] 6.1 `docs/01-funcional.md`: RF-PER-1 (banner cerrable y recordado, reabrir), RF-PER-2 (solo con carpetas sin permiso; el análisis rápido, en 4.3), RF-SCN-7 con el motivo y filas en §7 con las tres decisiones del usuario
+- [x] 6.2 `docs/02-arquitectura.md`: §3 (`permissions/`), §4.2 (`RESTRICTED`, `DENIED`), §4.3 (motivo), §4.8 (banderas guardadas), §5.1 (comandos nuevos, `relaunch_elevated`, `restart_app` y los campos de `ScanProgress` / `ScanFinished`), §5.2 (sondeos, `runas`, perfil elevado), §7 pruebas, §9 riesgos y carpetas con `unsafe`
+- [x] 6.3 `docs/03-planificacion.md`: fila 3.2 con lo que cubre de verdad y su tamaño, y paso en §5 (con la cifra de carpetas `restricted` antes y después del permiso en el MacBook)
+- [x] 6.4 `docs/04-diseno-ui.md`: §2.9 glosario y textos nuevos, §3 (Unidades «sin permisos (3.2)», Analizando por motivo y confirmación de Windows), §4 estado del canvas (alcance `3.2`, versión); `docs/design-hifi/README.md` con las mesas 1.10, 1.11 y 2.7–2.10
+- [x] 6.5 `AGENTS.md` (`permissions/sys/` con `unsafe`, `barrendero-cli permissions`, `?perm=`, el permiso es del terminal en `pnpm tauri dev`) y `README.md`; ejecutar los comandos tal como están escritos
+- [x] 6.6 Ejecutar `pnpm lint`, `pnpm test` y `pnpm test:e2e` en macOS y verificar que pasan
+  - *Hecho (2026-11-26, MacBook)*: `pnpm lint`, `pnpm test` (Rust: 221 del núcleo, 65 de la app; 469 de vitest) y `pnpm test:e2e` (224, dos veces seguidas) pasan.
+- [x] 6.7 Revisar `docs/` frente a lo implementado (`01-funcional`, `02-arquitectura`, `03-planificacion`, `04-diseno-ui`, `design-hifi/`) y confirmar que solo cambia lo previsto en «Impacto en docs/» del design (o anotar las desviaciones allí)
+  - *Hecho*: revisados `01-funcional`, `02-arquitectura`, `03-planificacion`, `04-diseno-ui` y `design-hifi/`; las desviaciones están en «Cambios al implementar» del design (la principal: la delta de `design-system` por `Notice` con `extra`).
+- [x] 6.8 Comprobación manual en macOS (MacBook) con el `.dmg` de `pnpm release` (`--allow-dirty`): sin el permiso, banner, «Abrir Ajustes del Sistema» abre el panel, conceder, volver y ver «Reabrir Barrendero» o el banner desaparecer; «Ahora no» y reabrir; analizar «Macintosh HD» sin y con el permiso y anotar cuántas carpetas `restricted` quedan (las de SIP) y que las de `~/Library/Mail` desaparecen; `barrendero-cli permissions` en una terminal con y sin el permiso; VoiceOver en el banner
+  - *Comprobado por el agente (2026-11-26, MacBook, app de depuración leída con la accesibilidad del sistema; sin el permiso)*: `barrendero-cli scan /` da 446 carpetas sin permiso: 193 protegidas por macOS (la cifra de 1.2), 252 denegadas y 1 de otro error. En la app: banner en Unidades con «Abrir Ajustes del Sistema» y «Ahora no»; «Abrir Ajustes del Sistema» abre el panel «Acceso total al disco»; al volver sin conceder, el banner pasa a «Si ya lo has concedido, reabre Barrendero…» con «Reabrir Barrendero», que relanza la app; Analizando a mitad de «Macintosh HD»: «68 carpetas protegidas por macOS» con «Abrir Ajustes del Sistema» y «Ver lista», y «192 carpetas sin permiso de lectura» solo con «Ver lista». Pendiente del usuario: conceder el permiso al `.dmg` y anotar cuántas protegidas quedan (las de SIP), «Ahora no» tras reabrir (no se probó para no ocultar el banner en la instalación del usuario) y VoiceOver.
+  - *Comprobado por el usuario (2026-11-26, MacBook)*: tras conceder «Acceso total al disco» a Barrendero y reabrirla, `~/Library/Mail` se lee y muestra su tamaño en el Explorador. Analizando «Macintosh HD» con el permiso: quedan 24 carpetas protegidas por macOS (las de SIP, de 193 sin él), con el texto de SIP y sin «Abrir Ajustes del Sistema». «Ahora no» tras reabrir y VoiceOver no se comprobaron a mano («Ahora no» recordado lo cubre `e2e/permissions.test.ts`).
+- [x] 6.9 Comprobación manual en Windows 11 (pc-juegos): `pnpm lint`, `pnpm test` y `pnpm test:e2e` con las capturas `-win32` regeneradas y revisadas; con el `.exe` instalado, analizar `C:` sin elevar, «Ejecutar como administrador», cancelar la confirmación, rechazar la UAC (el análisis sigue), aceptarla (la app elevada abre en Unidades sin la acción, y `C:\System Volume Information` y similares dejan de salir); comprobar si una unidad de red mapeada y los análisis guardados aparecen elevada; Narrador en la confirmación
+  - *Parte automática hecha (2026-11-26, worktree `C:\Users\Jose\Development\barrendero-perm` con el cambio aplicado)*: `pnpm lint`, `pnpm test` (Rust: 210 del núcleo, 64 de la app; 469 de vitest) y `pnpm test:e2e` (224) pasan; capturas `-win32` nuevas (`permissions-*`, `en-permissions-banner`) y regeneradas (`catalog`, `components`, `scan-parts`, `cart-bars*`, `delete-lists`, `scan-unreadable-list`, `en-scan-running`), revisadas. Pendiente: lo manual con el `.exe` instalado.
+  - *Comprobado por el agente (2026-11-26, pc-juegos, app de depuración sin elevar lanzada con una tarea `/IT` y leída con UI Automation)*: Unidades sin banner; analizando `C:`, «2.370 carpetas sin permiso de lectura» con «Ejecutar como administrador» y «Ver lista». Pendiente del usuario: la confirmación, cancelar, rechazar y aceptar la UAC (no se pulsó para no abrir la UAC en el escritorio), la app elevada, unidades de red y análisis guardados elevado, y Narrador.
+  - *Validado por el usuario en pc-juegos (2026-11-26)*: la lista de comprobación de Windows (sin banner, «Ejecutar como administrador», confirmación, UAC rechazada y aceptada, app elevada, unidades de red y análisis guardados) «todo bien».
+- [x] 6.10 Ejecutar `openspec validate add-permissions-onboarding --strict` y verificar que pasa
+
+## Workflow follow-up
+
+- Archivar con `/openspec-archive-change add-permissions-onboarding` cuando se cumpla la definición de terminado (`docs/03-planificacion.md` §1.3). Crea la spec `permissions` y modifica `disk-scan` y `design-system`; marcar 3.2 como hecho en la tabla de hitos.

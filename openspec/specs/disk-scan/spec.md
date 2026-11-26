@@ -93,15 +93,31 @@ Un fichero con varios enlaces duros SHALL contarse una sola vez en todo el anál
 - **THEN** esos ficheros se cuentan una sola vez y el total de `C:\` no supera el usado que informa el sistema
 
 ### Requirement: Carpetas sin permiso
-Una carpeta que no se puede leer SHALL quedar en el árbol marcada como sin permiso, con lo que se haya podido contar de ella, y el análisis MUST continuar con el resto (RF-SCN-7). El resultado MUST incluir la lista de rutas sin permiso.
+Una carpeta que no se puede leer SHALL quedar en el árbol marcada como sin permiso, con lo que se haya podido contar de ella, y el análisis MUST continuar con el resto (RF-SCN-7). El resultado MUST incluir la lista de rutas sin permiso. Cada carpeta sin permiso SHALL llevar su motivo: `restricted` (macOS, `EPERM`: privacidad o SIP), `denied` (acceso denegado) u `other`. El motivo MUST conservarse en el análisis guardado; uno guardado antes MUST abrirse con sus carpetas como `other`.
 
 #### Scenario: Carpeta protegida por la privacidad de macOS
-- **WHEN** en macOS se analiza la carpeta personal sin «Acceso total al disco» y `~/Library/Mail` no se puede leer
-- **THEN** el análisis termina, `Mail` aparece marcada como sin permiso con total 0 y su ruta está en la lista de carpetas sin permiso
+- **WHEN** en macOS se analiza la carpeta personal sin «Acceso total al disco» y `~/Library/Mail` no se puede leer por la privacidad del sistema (`EPERM`)
+- **THEN** el análisis termina, `Mail` aparece marcada como sin permiso con total 0, con el motivo `restricted`, y su ruta está en la lista de carpetas sin permiso
+
+#### Scenario: Carpeta de otro usuario en macOS
+- **WHEN** en macOS se analiza `/Users` y la carpeta personal de otro usuario deniega el acceso (`EACCES`)
+- **THEN** esa carpeta aparece marcada como sin permiso con el motivo `denied`
 
 #### Scenario: Carpeta del sistema en Windows
 - **WHEN** en Windows 11 se analiza `C:\` sin permisos de administrador y `C:\System Volume Information` deniega el acceso
-- **THEN** el análisis termina, esa carpeta aparece marcada como sin permiso y su ruta está en la lista
+- **THEN** el análisis termina, esa carpeta aparece marcada como sin permiso con el motivo `denied` y su ruta está en la lista
+
+#### Scenario: Otro error de lectura
+- **WHEN** una carpeta falla al leerse con un error que no es de permisos (p. ej. un error de E/S)
+- **THEN** aparece marcada como sin permiso con el motivo `other`
+
+#### Scenario: Motivo en el análisis guardado
+- **WHEN** se guarda un análisis con carpetas `restricted` y `denied` y se vuelve a abrir
+- **THEN** cada carpeta conserva su motivo
+
+#### Scenario: Análisis guardado por una versión anterior
+- **WHEN** se abre un análisis guardado antes de este cambio, con carpetas sin permiso
+- **THEN** se abre sin error y esas carpetas tienen el motivo `other`
 
 #### Scenario: Fichero que desaparece durante el análisis
 - **WHEN** un fichero o una carpeta se borra mientras se está analizando su carpeta
@@ -132,7 +148,7 @@ El análisis MUST ser de solo lectura: no SHALL crear, modificar, mover ni borra
 - **THEN** después del análisis la carpeta contiene exactamente los mismos ficheros, con el mismo contenido y la misma fecha de modificación
 
 ### Requirement: Avance del análisis
-Mientras analiza, el motor SHALL informar periódicamente, como máximo 10 veces por segundo, de los bytes en disco contados, los ficheros y carpetas recorridos, la ruta que está leyendo, el tiempo transcurrido, las carpetas más grandes encontradas hasta el momento y las carpetas sin permiso nuevas desde el aviso anterior, y una última vez al terminar (RF-SCN-2, RF-SCN-3, RF-SCN-7).
+Mientras analiza, el motor SHALL informar periódicamente, como máximo 10 veces por segundo, de los bytes en disco contados, los ficheros y carpetas recorridos, la ruta que está leyendo, el tiempo transcurrido, las carpetas más grandes encontradas hasta el momento y las carpetas sin permiso nuevas desde el aviso anterior, cada una con su motivo, y una última vez al terminar (RF-SCN-2, RF-SCN-3, RF-SCN-7). El recuento acumulado de carpetas sin permiso MUST darse también por motivo.
 
 #### Scenario: Análisis largo
 - **WHEN** un análisis dura 3 s
@@ -140,8 +156,8 @@ Mientras analiza, el motor SHALL informar periódicamente, como máximo 10 veces
 - **AND** el último aviso coincide con los totales del árbol resultante
 
 #### Scenario: Carpetas sin permiso en el avance
-- **WHEN** el análisis encuentra 3 carpetas sin permiso de lectura
-- **THEN** cada una aparece en un único aviso de avance, el primero posterior a encontrarla, y el recuento acumulado de los avisos es 3
+- **WHEN** el análisis encuentra 3 carpetas sin permiso de lectura, 2 protegidas por macOS y 1 denegada
+- **THEN** cada una aparece con su motivo en un único aviso de avance, el primero posterior a encontrarla, y el recuento acumulado de los avisos es 3, con 2 `restricted` y 1 `denied`
 
 ### Requirement: Cancelar el análisis
 El análisis SHALL poder cancelarse en cualquier momento; al cancelarlo MUST terminar en menos de 1 s y devolver el árbol parcial, marcado como incompleto, con lo contado hasta entonces y con las mismas invariantes de totales (base de RF-SCN-4).
@@ -208,11 +224,11 @@ La app SHALL ejecutar como mucho un análisis a la vez y conservar en memoria el
 - **THEN** la app libera su árbol y ese identificador deja de ser válido
 
 ### Requirement: Fin del análisis
-Al terminar, el canal SHALL recibir un único mensaje final con los totales (bytes, ficheros, carpetas, nº de carpetas sin permiso, tiempo) y si el árbol está completo, y después ningún mensaje más.
+Al terminar, el canal SHALL recibir un único mensaje final con los totales (bytes, ficheros, carpetas, nº de carpetas sin permiso en total y por motivo, tiempo) y si el árbol está completo, y después ningún mensaje más.
 
 #### Scenario: Análisis completo
 - **WHEN** el análisis recorre toda la unidad
-- **THEN** el mensaje final indica que está completo, con los mismos totales que el último aviso de avance
+- **THEN** el mensaje final indica que está completo, con los mismos totales que el último aviso de avance, también por motivo
 
 #### Scenario: Error al empezar
 - **WHEN** la raíz de la unidad no se puede leer
@@ -298,7 +314,7 @@ La pantalla SHALL mostrar la lista «Lo más grande encontrado hasta ahora» con
 - **THEN** sus barras usan los colores de Desarrollo, Multimedia y Sistema, los mismos que esas carpetas tendrán en el Explorador
 
 ### Requirement: Avisos del análisis
-La pantalla SHALL mostrar una sección «Avisos» con la explicación de lo que no se recorre según el SO y, si hay carpetas sin permiso, el aviso «<n> carpetas sin permiso de lectura» con la acción «Ver lista», que abre un diálogo con sus rutas (RF-SCN-7).
+La pantalla SHALL mostrar una sección «Avisos» con lo que no se recorre según el SO y, si hay carpetas sin permiso, sus avisos con «Ver lista», que abre un diálogo con las rutas agrupadas por motivo (RF-SCN-7). Las carpetas `restricted` de macOS MUST tener su propio aviso. Cada aviso MUST ofrecer el permiso que puede abrir sus carpetas mientras falte (RF-PER-1, RF-PER-2).
 
 #### Scenario: Aviso de otros volúmenes en macOS
 - **WHEN** se analiza una unidad en macOS
@@ -309,13 +325,34 @@ La pantalla SHALL mostrar una sección «Avisos» con la explicación de lo que 
 - **THEN** los avisos explican que no se siguen las unidades montadas en carpetas, los enlaces simbólicos ni las uniones
 
 #### Scenario: Carpetas sin permiso
-- **WHEN** el análisis ha encontrado 37 carpetas sin permiso
+- **WHEN** el análisis ha encontrado 37 carpetas sin permiso, ninguna por privacidad
 - **THEN** se muestra «37 carpetas sin permiso de lectura» con «Ver lista»
 - **AND** «Ver lista» abre un diálogo con las rutas, que se cierra con Esc y devuelve el foco a «Ver lista»
 
+#### Scenario: Carpetas protegidas por macOS sin el permiso
+- **WHEN** en macOS sin «Acceso total al disco» el análisis ha encontrado 193 carpetas `restricted` y 4 `denied`
+- **THEN** se muestran «193 carpetas protegidas por macOS», con «Abrir Ajustes del Sistema» y «Ver lista», y «4 carpetas sin permiso de lectura» con «Ver lista»
+- **AND** «Abrir Ajustes del Sistema» abre el panel «Acceso total al disco» sin parar el análisis
+
+#### Scenario: Carpetas protegidas por macOS con el permiso
+- **WHEN** en macOS con «Acceso total al disco» aparecen carpetas `restricted` (las que protege SIP)
+- **THEN** su aviso explica que las protege SIP y aparece sin «Abrir Ajustes del Sistema»
+
+#### Scenario: Windows sin elevar
+- **WHEN** en Windows 11, sin elevar, el análisis encuentra carpetas sin permiso
+- **THEN** su aviso ofrece «Ejecutar como administrador», que abre la confirmación de relanzar
+
+#### Scenario: Windows elevada
+- **WHEN** en Windows 11, elevada, el análisis encuentra carpetas sin permiso
+- **THEN** su aviso solo ofrece «Ver lista»
+
+#### Scenario: Lista con dos motivos
+- **WHEN** se abre la lista desde cualquiera de los dos avisos de macOS con carpetas de los dos motivos
+- **THEN** el diálogo muestra las rutas en dos grupos con su título, primero el del aviso desde el que se abrió
+
 #### Scenario: Sin carpetas sin permiso
 - **WHEN** no hay carpetas sin permiso
-- **THEN** no aparece ese aviso
+- **THEN** no aparece ningún aviso de carpetas sin permiso
 
 ### Requirement: Cancelar o explorar parciales desde la pantalla
 La pantalla SHALL ofrecer «Cancelar», que para el análisis, descarta el árbol y vuelve a Unidades, y «Explorar resultados parciales», que lo para y abre los resultados con el árbol parcial; mientras se para, MUST mostrar el estado «Cancelando…» con ambos botones deshabilitados (RF-SCN-4).
