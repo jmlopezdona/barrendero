@@ -819,6 +819,46 @@
       "expand": "fill",
       "is_interactive": true,
       "page": "estados"
+    },
+    "UnidadesAbriendo.dc.html": {
+      "x": 2720,
+      "y": 920,
+      "w": 1280,
+      "h": 800,
+      "title": "1.6 · Abriendo el último análisis",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "unidades"
+    },
+    "UnidadesNoSeAbre.dc.html": {
+      "x": 0,
+      "y": 1840,
+      "w": 1280,
+      "h": 800,
+      "title": "1.7 · No se pudo abrir el último análisis",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "unidades"
+    },
+    "UnidadesGuardados.dc.html": {
+      "x": 1360,
+      "y": 1840,
+      "w": 1280,
+      "h": 800,
+      "title": "1.8 · Análisis guardados (uno parcial)",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "unidades"
+    },
+    "UnidadesGuardadosWindows.dc.html": {
+      "x": 2720,
+      "y": 1840,
+      "w": 1280,
+      "h": 800,
+      "title": "1.9 · Windows · análisis guardados",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "unidades"
     }
   },
   "order": [

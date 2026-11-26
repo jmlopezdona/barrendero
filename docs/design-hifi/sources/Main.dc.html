@@ -133,8 +133,14 @@ a{color:#F5B544}a:hover{color:#FFD27A}
               <sc-if value="{{d.unresponsive}}" hint-placeholder-val="{{ false }}">
                 <button type="button" disabled="disabled" style="flex: 1 1 auto; min-height: 44px; border-radius: 10px; border: none; background: #3A3326; color: #9C8F74; font: 600 14px Inter, sans-serif;">Analizar</button>
               </sc-if>
-              <sc-if value="{{d.hasPrev}}" hint-placeholder-val="{{ true }}">
-                <a href="Explorer.dc.html" style="flex: 1 1 auto; min-height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 10px; border: 1px solid #3A3F49; color: #E8EAED; font-weight: 500; font-size: 14px; text-decoration: none;">Ver último análisis</a>
+              <sc-if value="{{d.prevIdle}}" hint-placeholder-val="{{ true }}">
+                <a href="Explorer.dc.html" aria-label="Ver último análisis de {{d.name}}" style="flex: 1 1 auto; min-height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 10px; border: 1px solid #3A3F49; color: #E8EAED; font-weight: 500; font-size: 14px; text-decoration: none;">Ver último análisis</a>
+              </sc-if>
+              <sc-if value="{{d.prevOpening}}" hint-placeholder-val="{{ false }}">
+                <button type="button" aria-busy="true" aria-label="Ver último análisis de {{d.name}}" style="position: relative; flex: 1 1 auto; min-height: 44px; border-radius: 10px; border: 1px solid #3A3F49; background: transparent; color: #E8EAED; font: 500 14px Inter, sans-serif; cursor: progress;"><span style="visibility: hidden;">Ver último análisis</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#E8EAED" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" style="position: absolute; left: calc(50% - 9px); top: calc(50% - 9px);"><path d="M21 12a9 9 0 1 1-6.219-8.56"></path></svg></button>
+              </sc-if>
+              <sc-if value="{{d.prevBlocked}}" hint-placeholder-val="{{ false }}">
+                <button type="button" disabled="disabled" aria-label="Ver último análisis de {{d.name}}" style="flex: 1 1 auto; min-height: 44px; border-radius: 10px; border: 1px solid #2A2E36; background: transparent; color: #6B717A; font: 500 14px Inter, sans-serif;">Ver último análisis</button>
               </sc-if>
             </div>
           </article>
@@ -151,9 +157,19 @@ a{color:#F5B544}a:hover{color:#FFD27A}
       <span style="display: flex; flex-direction: column; gap: 2px;"><strong>Se ha desconectado «Samsung T7»</strong><span style="font-size: 13px; color: #3A3F49;">Ya no aparece en la lista de unidades.</span></span>
     </div>
   </sc-if>
+
+  <sc-if value="{{showOpenError}}" hint-placeholder-val="{{ false }}">
+    <div role="alert" style="position: absolute; left: 48px; bottom: 32px; display: flex; align-items: center; gap: 14px; padding: 12px 12px 12px 18px; border-radius: 12px; background: #3A1D1B; border: 1px solid #6B2F2A; color: #FBD5D1; box-shadow: 0 12px 32px rgba(0,0,0,.45); font-size: 14px; max-width: calc(100% - 96px); flex-wrap: wrap;">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F07167" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v6"></path><path d="M12 16h.01"></path></svg>
+      <span style="display: flex; flex-direction: column; gap: 2px;"><strong>No se pudo abrir el último análisis de «{{openErrorDrive}}»</strong><span style="font-size: 13px; color: #E3A9A2;">El fichero guardado estaba dañado y se ha descartado. Vuelve a analizar la unidad.</span></span>
+      <button type="button" aria-label="Cerrar aviso" style="width: 36px; height: 36px; border: none; border-radius: 8px; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#E3A9A2" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>
+      </button>
+    </div>
+  </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"platform":{"editor":"enum","options":["macOS","Windows"],"default":"macOS"},"scenario":{"editor":"enum","options":["normal","loading","error","single","disconnected","unresponsive"],"default":"normal"},"$preview":{"width":1280,"height":800}}'>
+<script type="text/x-dc" data-dc-script data-props='{"platform":{"editor":"enum","options":["macOS","Windows"],"default":"macOS"},"scenario":{"editor":"enum","options":["normal","loading","error","single","disconnected","unresponsive","saved","opening","open-failed"],"default":"normal"},"$preview":{"width":1280,"height":800}}'>
 class Component extends DCLogic {
   fmt(g) {
     if (g >= 1000) return (g / 1000).toFixed(1).replace('.', ',') + ' TB';
@@ -173,11 +189,19 @@ class Component extends DCLogic {
       { name: 'Samsung T7', sub: 'SSD externo · exFAT', total: 1000.2, used: 640.5, last: 'Sin analizar', hasPrev: false },
       { name: 'Backups', sub: 'Unidad de red · SMB', total: 3998, used: 2710, last: 'Sin analizar', hasPrev: false }
     ];
-    if (!normal) raw = raw.map((d) => ({ ...d, last: 'Sin analizar', hasPrev: false }));
+    // add-scan-cache (3.3): saved scans, a partial one, opening one and one that could not be
+    // opened (damaged: discarded, the card goes back to «Sin analizar»).
+    const savedFamily = ['saved', 'opening', 'open-failed'].includes(scenario);
+    if (savedFamily) {
+      const partial = win ? 2 : 1;
+      raw = raw.map((d, i) => (i === partial ? { ...d, last: win ? 'Analizado hace 1 h (parcial)' : 'Analizado hace 3 h (parcial)', hasPrev: true } : d));
+      if (scenario === 'open-failed') raw = raw.map((d, i) => (i === 0 ? { ...d, last: 'Sin analizar', hasPrev: false } : d));
+    } else if (!normal) raw = raw.map((d) => ({ ...d, last: 'Sin analizar', hasPrev: false }));
+    const opening = scenario === 'opening' ? 0 : -1;
     if (scenario === 'single') raw = raw.slice(0, 1);
     if (scenario === 'disconnected') raw = raw.filter((d, i) => i !== 1);
     if (scenario === 'unresponsive') raw = raw.map((d, i) => (i === 2 ? { ...d, unresponsive: true } : d));
-    const drives = raw.map((d) => {
+    const drives = raw.map((d, i) => {
       const pct = (d.used / d.total) * 100;
       const warn = pct > 85;
       const unresponsive = !!d.unresponsive;
@@ -185,6 +209,9 @@ class Component extends DCLogic {
         ...d,
         unresponsive,
         responds: !unresponsive,
+        prevIdle: d.hasPrev && opening < 0,
+        prevOpening: d.hasPrev && i === opening,
+        prevBlocked: d.hasPrev && opening >= 0 && i !== opening,
         pct: pct.toFixed(1),
         pctLabel: Math.round(pct) + ' %',
         usedLabel: this.fmt(d.used),
@@ -206,6 +233,8 @@ class Component extends DCLogic {
       busy: isLoading ? 'true' : 'false',
       showBanner: normal,
       showToast: scenario === 'disconnected',
+      showOpenError: scenario === 'open-failed',
+      openErrorDrive: raw[0].name,
       errorReason: win ? 'Acceso denegado (os error 5)' : 'No se pudo consultar el sistema de ficheros (os error 5)',
       bannerTitle: win ? 'Reinicia como administrador para el análisis rápido' : 'Concede «Acceso total al disco» a Barrendero',
       bannerText: win
