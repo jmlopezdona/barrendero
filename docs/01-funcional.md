@@ -64,7 +64,7 @@ Cada capacidad corresponde a una **spec de OpenSpec** (`openspec/specs/<capacida
 - **RF-SCN-4** Permitir cancelar (descarta lo analizado y vuelve a Unidades) y permitir abrir el explorador con resultados parciales. Si la unidad se desconecta durante el análisis, se informa y no se conservan resultados. Los resultados (completos o parciales) se abren en el Explorador, que indica «Análisis parcial» cuando el análisis se paró (desde 1.4b `add-icicle-explorer`).
 - **RF-SCN-5** No cruzar a otros volúmenes montados ni seguir enlaces simbólicos, uniones (*junctions*) ni puntos de montaje; en macOS, no contar dos veces los firmlinks de APFS. Los demás volúmenes del contenedor APFS (`VM`, `Preboot`…) no se analizan, así que el total analizado puede quedar algo por debajo del usado que informa el sistema.
 - **RF-SCN-6** Contar una sola vez los ficheros con varios enlaces duros (hardlinks).
-- **RF-SCN-7** Registrar las carpetas sin permiso de lectura, mostrarlas como aviso y no abortar el análisis.
+- **RF-SCN-7** Registrar las carpetas sin permiso de lectura, mostrarlas como aviso y no abortar el análisis. Desde 3.2 `add-permissions-onboarding`, cada una lleva su motivo: **protegida por macOS** (`EPERM`: la privacidad de macOS, que se resuelve con «Acceso total al disco», o SIP, que no se resuelve con nada), **sin permiso** (`EACCES` en macOS, acceso denegado en Windows) u **otro error**. En macOS las protegidas tienen su propio aviso; el análisis guardado conserva el motivo.
 - **RF-SCN-8** (Windows, opcional) Análisis rápido leyendo la MFT de NTFS cuando la app tiene permisos de administrador.
 - **RF-SCN-9** Los ficheros cuyo tamaño en disco es igual o mayor que el umbral (1 GB = 10⁹ bytes por defecto, configurable en Ajustes) se registran como nodos propios; el resto se suma en «Otros ficheros» de su carpeta.
 
@@ -129,8 +129,8 @@ Cada capacidad corresponde a una **spec de OpenSpec** (`openspec/specs/<capacida
 
 ### 4.10 `permissions` — Permisos
 
-- **RF-PER-1** macOS: detectar si falta «Acceso total al disco» y abrir el panel de Ajustes correspondiente.
-- **RF-PER-2** Windows: ofrecer relanzar como administrador para el análisis rápido y para carpetas restringidas.
+- **RF-PER-1** macOS: detectar si falta «Acceso total al disco» y abrir el panel de Ajustes correspondiente. Desde 3.2 `add-permissions-onboarding`: banner en Unidades («Concede «Acceso total al disco» a Barrendero», con «Abrir Ajustes del Sistema» y «Ahora no», que lo oculta y se recuerda); al volver a la ventana se comprueba otra vez y, si sigue faltando tras abrir Ajustes, ofrece «Reabrir Barrendero» (el permiso se aplica al arrancar). En Analizando, el aviso de las carpetas protegidas por macOS ofrece «Abrir Ajustes del Sistema» mientras falte el permiso. Se comprueba leyendo carpetas que macOS oculta sin el permiso (`~/Library/Mail`, `~/Library/Safari`…); si no hay ninguna que leer, no se muestra nada.
+- **RF-PER-2** Windows: ofrecer relanzar como administrador para el análisis rápido y para carpetas restringidas. Desde 3.2, solo para las carpetas restringidas (el análisis rápido llega con 4.3 `add-ntfs-fast-scan`): sin elevar, el aviso de carpetas sin permiso de Analizando y su lista ofrecen «Ejecutar como administrador», con una confirmación que avisa de que se detiene el análisis en curso y de que las unidades de red conectadas pueden no aparecer. Si se rechaza la UAC, nada cambia y se avisa. Sin banner en Unidades.
 
 ## 5. Flujos principales
 
@@ -175,5 +175,6 @@ Unidades ──Analizar──▶ Analizando ──(fin o "parciales")──▶ E
 | 12 | ¿Cómo vaciar la Papelera en macOS sin «Acceso total al disco»? (2026-11-26) | No se vacía desde Barrendero: el diálogo lo explica y ofrece «Abrir la Papelera» en Finder. Se descartó AppleScript a Finder (`empty trash`): vacía las papeleras de todas las unidades y pide permiso de Automatización | RF-DEL-10 |
 | 13 | ¿Qué se guarda de cada unidad? (2026-11-26) | El último análisis, también el parcial (marcado como parcial); se vuelve a guardar tras cada borrado, deshacer o vaciado para que reabrirlo no muestre lo ya borrado; y se reconoce la unidad por el UUID de su volumen, no por el punto de montaje | RF-CCH-1, RF-DRV-5 |
 | 14 | ¿Cómo se distribuye la app? (2026-11-26) | Instaladores construidos **en local** en cada máquina con `pnpm release` (no en GitHub Actions: el repositorio es privado y los minutos de macOS cuestan 10×), **sin firmar** (no hay cuenta de Apple Developer ni certificado de Windows) y **sin actualizaciones automáticas**: comprobarlas sería una llamada de red que RNF-6 no permite, y las Releases de un repositorio privado no se descargan sin token. En Windows, solo el `.exe` x64: no se necesitan el `.msi` (instalación para todo el equipo, con administrador) ni ARM64, aunque RNF-8 lo nombre (decisiones del usuario). Firma, notarización y actualizaciones quedan para un change posterior | RNF-6, RNF-8, RNF-10 |
+| 15 | ¿Dónde se piden los permisos? (2026-11-26) | En macOS, un banner en Unidades que se puede cerrar con «Ahora no» y se recuerda entre arranques, y la acción en el aviso de Analizando. En Windows, sin banner: «Ejecutar como administrador» solo aparece cuando hay carpetas sin permiso. La pantalla «Primer arranque» queda fuera por ahora | RF-PER-1, RF-PER-2 |
 
 No quedan preguntas abiertas.

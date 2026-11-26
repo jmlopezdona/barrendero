@@ -2,6 +2,9 @@
   Analizando screen (add-scan-progress, RF-SCN-2..4, 7): docs/design-hifi/02-analizando.png and
   the mesas 02.1 (start), 02.2 (permission notices), 02.3 (list), 02.4 (cancelling),
   02.5 (unmounted) and 02.6 (Windows). `id` is the drive id (its mount point), URL-encoded.
+  add-permissions-onboarding (RF-PER-1, RF-PER-2): the unreadable folders by reason, with the
+  permission that may open them; mesas 02.7 (macOS without Full Disk Access), 02.8 (list by
+  reason), 02.9 (Windows not elevated) and 02.10 (relaunch as administrator).
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
@@ -9,6 +12,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import Unplug from '@lucide/svelte/icons/unplug';
+	import Shield from '@lucide/svelte/icons/shield';
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
 	import {
 		Breadcrumbs,
@@ -19,13 +23,22 @@
 		PathBox,
 		ProgressBar,
 		SizeRow,
-		StatTile
+		StatTile,
+		Toast
 	} from '#lib/components/index.ts';
+	import { tokens } from '#lib/design/tokens.ts';
 	import { driveName } from '#lib/drives/labels.ts';
 	import { formatBytes, formatPercent } from '#lib/format/size.ts';
 	import { formatCount, formatElapsed, formatRate } from '#lib/format/number.ts';
 	import { i18n } from '#lib/i18n/index.svelte.ts';
-	import { getBackend, type Backend, type Drive, type ScanEvent } from '#lib/ipc/index.ts';
+	import {
+		getBackend,
+		type Backend,
+		type Drive,
+		type PermissionStatus,
+		type RelaunchError,
+		type ScanEvent
+	} from '#lib/ipc/index.ts';
 	import { percentAnnouncement, phaseAnnouncement } from '#lib/scan/announce.ts';
 	import { isWindowsPath, truncateMiddle } from '#lib/format/path.ts';
 	import { displayPath } from '#lib/scan/paths.ts';
@@ -40,7 +53,13 @@
 		type ScanView
 	} from '#lib/scan/progress.ts';
 	import { filesPerSecond, remainingText } from '#lib/scan/rate.ts';
-	import { problemTexts, skippedNotice, unreadableText, unreadableTitle } from '#lib/scan/texts.ts';
+	import { problemTexts, skippedNotice } from '#lib/scan/texts.ts';
+	import {
+		unreadableListGroups,
+		unreadableNotices,
+		type PermissionAction,
+		type UnreadableGroup
+	} from '#lib/scan/unreadable.ts';
 
 	/** How long «100 %» stays before opening the results (0 with reduced motion). */
 	const DONE_PAUSE_MS = 400;
@@ -60,6 +79,15 @@
 	/** What the user asked for: nothing yet, stop and go back, or stop and explore. */
 	let intent = $state<'none' | 'cancel' | 'explore'>('none');
 	let listOpen = $state(false);
+	/** The notice the list was opened from: its group goes first. */
+	let listFrom = $state<UnreadableGroup>('rest');
+	/** The permissions of the process (add-permissions-onboarding); `null` until known. */
+	let permissions = $state<PermissionStatus | null>(null);
+	let relaunchOpen = $state(false);
+	let relaunching = $state(false);
+	/** A short notice about a permission action that did not work. */
+	let permissionNotice = $state<'settingsFailed' | 'relaunchCancelled' | 'relaunchFailed'>();
+	let permissionTimer: ReturnType<typeof setTimeout> | undefined;
 	let announcement = $state('');
 	let lastPercent = 0;
 	let leaving = false;
@@ -71,7 +99,24 @@
 	const failed = $derived(view.phase === 'failed');
 	const problem = $derived(view.problem ? problemTexts(t, view.problem, name) : null);
 	const skipped = $derived(skippedNotice(t, windows));
-	const unreadableHeading = $derived(unreadableTitle(t, language, view.unreadable));
+	const notices = $derived(
+		unreadableNotices(t, language, windows, view.unreadableByReason, permissions)
+	);
+	const listGroups = $derived(
+		unreadableListGroups(
+			t,
+			language,
+			windows,
+			view.unreadableFolders,
+			view.unreadableByReason,
+			listFrom,
+			(path) => displayPath(path, home)
+		)
+	);
+	const listTitle = $derived(
+		listGroups.length === 1 ? listGroups[0].title : t.scan.unreadableListLabel
+	);
+	const listAction = $derived(notices.find((n) => n.group === listFrom)?.action ?? null);
 	const largest = $derived(
 		view.largest.map((folder) => ({
 			path: folder.path,
@@ -88,7 +133,55 @@
 		{ label: t.scan.speed, value: formatRate(filesPerSecond(view.samples), language) },
 		{ label: t.scan.time, value: formatElapsed(view.elapsedMs) }
 	]);
-	const hiddenUnreadable = $derived(Math.max(0, view.unreadable - view.unreadablePaths.length));
+
+	function openList(group: UnreadableGroup) {
+		listFrom = group;
+		listOpen = true;
+	}
+
+	function notifyPermission(kind: NonNullable<typeof permissionNotice>) {
+		permissionNotice = kind;
+		clearTimeout(permissionTimer);
+		permissionTimer = setTimeout(
+			() => (permissionNotice = undefined),
+			tokens.motion.toast.duration
+		);
+	}
+
+	async function checkPermissions() {
+		try {
+			permissions = await (backend ?? (await getBackend())).checkPermissions();
+		} catch {
+			// Without an answer the notices offer nothing.
+		}
+	}
+
+	/** System Settings (macOS) or the confirmation to relaunch as administrator (Windows). */
+	async function runAction(action: PermissionAction) {
+		if (action === 'runAsAdmin') {
+			relaunchOpen = true;
+			return;
+		}
+		try {
+			await (backend ?? (await getBackend())).openPermissionSettings();
+		} catch {
+			notifyPermission('settingsFailed');
+		}
+	}
+
+	/** Asks for the UAC prompt; this window closes only if the elevated one starts (RF-PER-2). */
+	async function relaunch() {
+		relaunching = true;
+		try {
+			await (backend ?? (await getBackend())).relaunchElevated();
+		} catch (error) {
+			const code = (error as RelaunchError | undefined)?.code;
+			relaunchOpen = false;
+			notifyPermission(code === 'cancelled' ? 'relaunchCancelled' : 'relaunchFailed');
+		} finally {
+			relaunching = false;
+		}
+	}
 
 	function announce(text: string | null) {
 		if (text) announcement = text;
@@ -148,6 +241,13 @@
 
 	onMount(() => {
 		let gone = false;
+		checkPermissions();
+		// Back from System Settings: the permission may have been granted meanwhile.
+		const recheck = () => {
+			if (document.visibilityState === 'visible') checkPermissions();
+		};
+		window.addEventListener('focus', recheck);
+		document.addEventListener('visibilitychange', recheck);
 		(async () => {
 			backend = await getBackend();
 			const [drives, info] = await Promise.all([
@@ -175,6 +275,9 @@
 		})();
 		return () => {
 			gone = true;
+			clearTimeout(permissionTimer);
+			window.removeEventListener('focus', recheck);
+			document.removeEventListener('visibilitychange', recheck);
 			// Leaving by other means (history, closing the route): stop it without keeping it.
 			const unfinished = view.phase === 'starting' || view.phase === 'running';
 			if (!leaving && unfinished && view.scanId !== null) backend?.closeScan(view.scanId);
@@ -285,49 +388,108 @@
 
 			<section class="card notices" aria-labelledby="notices-title" data-testid="scan-notices">
 				<h2 id="notices-title" class="section-title">{t.scan.notices}</h2>
-				{#if view.unreadable > 0}
-					<Notice
-						data-testid="notice-unreadable"
-						title={unreadableHeading}
-						actionLabel={t.scan.showList}
-						onaction={() => (listOpen = true)}
-					>
-						{unreadableText(t, windows)}
-					</Notice>
-				{/if}
+				{#each notices as notice (notice.group)}
+					{#if notice.action}
+						{@const action = notice.action}
+						<Notice
+							data-testid={`notice-${notice.group}`}
+							title={notice.title}
+							actionLabel={t.scan.showList}
+							onaction={() => openList(notice.group)}
+						>
+							{notice.text}
+							{#snippet extra()}
+								<Button tone="accent" size="dense" onclick={() => runAction(action)}>
+									{action === 'openSettings'
+										? t.permissions.openSettings
+										: t.permissions.runAsAdmin}
+								</Button>
+							{/snippet}
+						</Notice>
+					{:else}
+						<Notice
+							data-testid={`notice-${notice.group}`}
+							title={notice.title}
+							actionLabel={t.scan.showList}
+							onaction={() => openList(notice.group)}
+						>
+							{notice.text}
+						</Notice>
+					{/if}
+				{/each}
 				<Notice variant="info" title={skipped.title}>{skipped.text}</Notice>
 			</section>
 		</div>
 	{/if}
 
 	<div class="visually-hidden" aria-live="polite" data-testid="scan-announcer">{announcement}</div>
+
+	<div class="toast" data-testid="permission-notice" aria-live="polite">
+		{#if permissionNotice === 'settingsFailed'}
+			<Toast variant="error" title={t.permissions.settingsFailed} />
+		{:else if permissionNotice === 'relaunchCancelled'}
+			<Toast variant="info" title={t.permissions.relaunchCancelled} />
+		{:else if permissionNotice === 'relaunchFailed'}
+			<Toast variant="error" title={t.permissions.relaunchFailed} />
+		{/if}
+	</div>
 </main>
 
 <Dialog
 	bind:open={listOpen}
 	size="sm"
-	title={unreadableHeading}
+	title={listTitle}
 	description={t.scan.unreadableListDescription}
 	initialFocus="[data-close]"
 	onclose={() => (listOpen = false)}
 >
 	<!-- Focusable so the list can be scrolled with the keyboard. -->
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-	<ul
-		class="unreadable bz-mono"
-		data-testid="unreadable-list"
-		tabindex="0"
-		aria-label={t.scan.unreadableListLabel}
-	>
-		{#each view.unreadablePaths as path (path)}
-			<li title={path}>{displayPath(path, home)}</li>
+	<div class="unreadable" data-testid="unreadable-list" tabindex="0" aria-label={listTitle}>
+		{#each listGroups as group (group.group)}
+			<section class="group" aria-label={group.title} data-testid={`unreadable-${group.group}`}>
+				{#if listGroups.length > 1}
+					<h3 class="group-title">{group.title}</h3>
+				{/if}
+				<ul class="paths bz-mono">
+					{#each group.items as item (item.path)}
+						<li title={item.path}>{item.label}</li>
+					{/each}
+				</ul>
+				{#if group.more}
+					<p class="more">{group.more}</p>
+				{/if}
+			</section>
 		{/each}
-	</ul>
-	{#if hiddenUnreadable > 0}
-		<p class="more">{t.scan.andMore(formatCount(hiddenUnreadable, language))}</p>
-	{/if}
+	</div>
 	{#snippet actions()}
+		{#if listAction}
+			<Button tone="accent" onclick={() => runAction(listAction)}>
+				{listAction === 'openSettings' ? t.permissions.openSettings : t.permissions.runAsAdmin}
+			</Button>
+		{/if}
 		<Button data-close onclick={() => (listOpen = false)}>{t.common.close}</Button>
+	{/snippet}
+</Dialog>
+
+<Dialog
+	bind:open={relaunchOpen}
+	size="sm"
+	icon={Shield}
+	iconTone="accent"
+	title={t.permissions.relaunchTitle}
+	description={t.permissions.relaunchText}
+	initialFocus="[data-cancel]"
+	locked={relaunching}
+	onclose={() => (relaunchOpen = false)}
+>
+	{#snippet actions()}
+		<Button data-cancel disabled={relaunching} onclick={() => (relaunchOpen = false)}>
+			{t.permissions.cancel}
+		</Button>
+		<Button variant="primary" loading={relaunching} onclick={relaunch}>
+			{t.permissions.relaunchConfirm}
+		</Button>
 	{/snippet}
 </Dialog>
 
@@ -518,17 +680,35 @@
 		flex-direction: column;
 		gap: var(--bz-space-8);
 		max-height: var(--bz-dialog-list-max);
-		margin: 0;
 		padding: var(--bz-space-12) var(--bz-space-16);
 		overflow-y: auto;
-		list-style: none;
 		border-radius: var(--bz-radius-10);
 		background: var(--bz-bg-code);
 		font-size: var(--bz-type-size-13);
 		color: var(--bz-text-body);
 	}
 
-	.unreadable li {
+	.group,
+	.paths {
+		display: flex;
+		flex-direction: column;
+		gap: var(--bz-space-8);
+	}
+
+	.paths {
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.group-title {
+		margin: var(--bz-space-4) 0 0;
+		font-size: var(--bz-type-size-13);
+		font-weight: var(--bz-type-weight-semibold);
+		color: var(--bz-text-primary);
+	}
+
+	.paths li {
 		flex: none;
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -537,6 +717,13 @@
 
 	.more {
 		margin: 0;
+		color: var(--bz-text-secondary);
+	}
+
+	.toast {
+		position: fixed;
+		left: var(--bz-space-48);
+		bottom: var(--bz-space-32);
 	}
 
 	.visually-hidden {

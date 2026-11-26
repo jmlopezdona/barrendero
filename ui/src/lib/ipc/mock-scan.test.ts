@@ -4,6 +4,7 @@ import {
 	MOCK_SCAN_ERROR,
 	SCAN_FIXTURES,
 	STOP_DELAY_MS,
+	countByReason,
 	progressAt,
 	type Clock,
 	type ScanFixture
@@ -82,12 +83,32 @@ function assertFixture(fixture: ScanFixture) {
 		expect(KINDS).toContain(folder.kind);
 	}
 	expect(fixture.paths.length).toBeGreaterThan(0);
+	for (const folder of fixture.unreadable) {
+		expect(['restricted', 'denied', 'other']).toContain(folder.reason);
+		expect(folder.path).not.toBe('');
+	}
 }
 
 describe('scan fixtures', () => {
 	it('match the expected shape', () => {
 		for (const fixture of Object.values(SCAN_FIXTURES)) assertFixture(fixture);
-		expect(SCAN_FIXTURES.warnings.unreadable).toHaveLength(37);
+		// As in the boards: with Full Disk Access, 6 protected by macOS (SIP) and 31 denied
+		// (02.2); without it, 193 and 4 (02.7); on Windows, 12 denied (02.6).
+		expect(countByReason(SCAN_FIXTURES.warnings.unreadable)).toEqual({
+			restricted: 6,
+			denied: 31,
+			other: 0
+		});
+		expect(countByReason(SCAN_FIXTURES['no-access'].unreadable)).toEqual({
+			restricted: 193,
+			denied: 4,
+			other: 0
+		});
+		expect(countByReason(SCAN_FIXTURES.windows.unreadable)).toEqual({
+			restricted: 0,
+			denied: 12,
+			other: 0
+		});
 		expect(SCAN_FIXTURES.unmounted.failAt).toBe(40);
 	});
 
@@ -141,6 +162,16 @@ describe('simulated scan', () => {
 		assertContract(events);
 		const reported = events.flatMap((e) => (e.kind === 'progress' ? e.newUnreadable : []));
 		expect(reported).toEqual(SCAN_FIXTURES.warnings.unreadable);
+		const progress = events.filter((e) => e.kind === 'progress');
+		for (const event of progress) {
+			const { restricted, denied, other } = event.unreadableByReason;
+			expect(restricted + denied + other).toBe(event.unreadable);
+		}
+		expect(events.at(-1)).toMatchObject({
+			kind: 'finished',
+			unreadable: 37,
+			unreadableByReason: { restricted: 6, denied: 31, other: 0 }
+		});
 	});
 
 	it('windows is chosen for a Windows drive', async () => {

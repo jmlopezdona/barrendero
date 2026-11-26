@@ -41,6 +41,7 @@ function progress(fields: Partial<ScanProgress>): ScanEvent {
 		largest: [],
 		newUnreadable: [],
 		unreadable: 0,
+		unreadableByReason: { restricted: 0, denied: 0, other: 0 },
 		...fields
 	};
 }
@@ -68,6 +69,7 @@ describe('progress over the used space', () => {
 			files: 1,
 			dirs: 1,
 			unreadable: 0,
+			unreadableByReason: { restricted: 0, denied: 0, other: 0 },
 			elapsedMs: 9500
 		});
 		expect(view.phase).toBe('finished');
@@ -84,15 +86,32 @@ describe('progress over the used space', () => {
 });
 
 describe('events', () => {
-	it('accumulates the unreadable folders, up to the limit', () => {
+	it('accumulates the unreadable folders with their reason, up to the limit', () => {
+		const denied = (path: string) => ({ path, reason: 'denied' as const });
+		const restricted = (path: string) => ({ path, reason: 'restricted' as const });
 		let view = started();
-		view = reduce(view, progress({ newUnreadable: ['/a', '/b'], unreadable: 2 }));
-		view = reduce(view, progress({ newUnreadable: ['/c'], unreadable: 3 }));
-		expect(view.unreadablePaths).toEqual(['/a', '/b', '/c']);
+		view = reduce(
+			view,
+			progress({
+				newUnreadable: [restricted('/a'), denied('/b')],
+				unreadable: 2,
+				unreadableByReason: { restricted: 1, denied: 1, other: 0 }
+			})
+		);
+		view = reduce(
+			view,
+			progress({
+				newUnreadable: [denied('/c')],
+				unreadable: 3,
+				unreadableByReason: { restricted: 1, denied: 2, other: 0 }
+			})
+		);
+		expect(view.unreadableFolders).toEqual([restricted('/a'), denied('/b'), denied('/c')]);
 		expect(view.unreadable).toBe(3);
-		const many = Array.from({ length: 300 }, (_, i) => `/x${i}`);
+		expect(view.unreadableByReason).toEqual({ restricted: 1, denied: 2, other: 0 });
+		const many = Array.from({ length: 300 }, (_, i) => denied(`/x${i}`));
 		view = reduce(view, progress({ newUnreadable: many, unreadable: 303 }));
-		expect(view.unreadablePaths).toHaveLength(MAX_UNREADABLE_PATHS);
+		expect(view.unreadableFolders).toHaveLength(MAX_UNREADABLE_PATHS);
 	});
 
 	it('ignores anything after the final message', () => {
@@ -232,7 +251,9 @@ describe('texts in both languages (spec localization)', () => {
 	});
 
 	it('explains the notices per OS', () => {
-		expect(unreadableText(es, false)).toContain('SIP');
+		expect(unreadableText(es, false)).toBe(
+			'Su tamaño no se cuenta. Suelen ser carpetas de otros usuarios o del sistema.'
+		);
 		expect(unreadableText(en, true)).toBe(
 			'Their size isn’t counted. They’re usually system folders or other users’ folders.'
 		);

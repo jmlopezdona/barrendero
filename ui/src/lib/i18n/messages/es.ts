@@ -86,8 +86,18 @@ export const es = {
 		unreadableTitle: (n: number, count: string) =>
 			n === 1 ? '1 carpeta sin permiso de lectura' : `${count} carpetas sin permiso de lectura`,
 		unreadableText: {
-			macos: 'Su tamaño no se cuenta. Suelen ser cachés del sistema protegidas por SIP.',
+			macos: 'Su tamaño no se cuenta. Suelen ser carpetas de otros usuarios o del sistema.',
 			windows: 'Su tamaño no se cuenta. Suelen ser carpetas del sistema o de otros usuarios.'
+		},
+		/** «193 carpetas protegidas por macOS»: `EPERM`, privacy or SIP (add-permissions-onboarding). */
+		restrictedTitle: (n: number, count: string) =>
+			n === 1 ? '1 carpeta protegida por macOS' : `${count} carpetas protegidas por macOS`,
+		/** By whether Barrendero has Full Disk Access. */
+		restrictedText: {
+			missing:
+				'Su tamaño no se cuenta. Muchas se pueden leer si concedes «Acceso total al disco» a Barrendero.',
+			granted:
+				'Su tamaño no se cuenta. Las protege la Protección de la integridad del sistema (SIP); ningún permiso las abre.'
 		},
 		showList: 'Ver lista',
 		skipped: {
@@ -121,6 +131,27 @@ export const es = {
 			stopped: 'Análisis detenido',
 			failed: 'El análisis no se ha podido completar'
 		}
+	},
+	/** Permissions of the process (add-permissions-onboarding, RF-PER-1, RF-PER-2). */
+	permissions: {
+		bannerLabel: 'Permisos',
+		bannerTitle: 'Concede «Acceso total al disco» a Barrendero',
+		bannerText:
+			'Sin este permiso macOS oculta parte de ~/Library, Mail y Mensajes, y el análisis se queda corto en el espacio usado.',
+		reopenText: 'Si ya lo has concedido, reabre Barrendero para que surta efecto.',
+		openSettings: 'Abrir Ajustes del Sistema',
+		notNow: 'Ahora no',
+		reopen: 'Reabrir Barrendero',
+		granted: 'Barrendero ya tiene «Acceso total al disco»',
+		settingsFailed: 'No se pudo abrir Ajustes del Sistema',
+		runAsAdmin: 'Ejecutar como administrador',
+		relaunchTitle: '¿Abrir Barrendero como administrador?',
+		relaunchText:
+			'Barrendero se cerrará y se volverá a abrir como administrador para leer las carpetas restringidas. Se detendrá el análisis en curso, y las unidades de red conectadas pueden no aparecer.',
+		relaunchConfirm: 'Abrir como administrador',
+		cancel: 'Cancelar',
+		relaunchCancelled: 'No se ha concedido el permiso de administrador',
+		relaunchFailed: 'No se pudo abrir Barrendero como administrador'
 	},
 	explore: {
 		kinds: {

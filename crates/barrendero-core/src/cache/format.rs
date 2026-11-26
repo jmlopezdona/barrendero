@@ -312,6 +312,7 @@ mod tests {
     use std::path::PathBuf;
 
     use super::*;
+    use crate::tree::UnreadableReason;
 
     fn os(name: &str) -> &OsStr {
         OsStr::new(name)
@@ -338,7 +339,9 @@ mod tests {
         tree.find_path(&PathBuf::from(path)).unwrap()
     }
 
-    fn snapshot(tree: &Tree) -> Vec<(PathBuf, u64, u64, u32, u32, bool, bool)> {
+    type Row = (PathBuf, u64, u64, u32, u32, bool, Option<UnreadableReason>);
+
+    fn snapshot(tree: &Tree) -> Vec<Row> {
         let mut out = Vec::new();
         let mut stack = vec![tree.root()];
         while let Some(id) = stack.pop() {
@@ -350,7 +353,7 @@ mod tests {
                 n.files,
                 n.dirs,
                 n.flags.contains(Flags::FILE),
-                n.flags.contains(Flags::UNREADABLE),
+                n.flags.unreadable_reason(),
             ));
             stack.extend(tree.children(id));
         }
@@ -543,6 +546,87 @@ mod tests {
             dirs,
             nodes,
             body_len: 0,
+        }
+    }
+
+    #[test]
+    fn round_trip_keeps_the_reason_of_each_unreadable_folder() {
+        let mut b = TreeBuilder::new(Path::new("/r"));
+        let root = b.root();
+        let mail = b.add_dir(root, OsStr::new("Mail"));
+        let other_user = b.add_dir(root, OsStr::new("bea"));
+        let broken = b.add_dir(root, OsStr::new("broken"));
+        b.mark_unreadable_for(mail, UnreadableReason::Restricted);
+        b.mark_unreadable_for(other_user, UnreadableReason::Denied);
+        b.mark_unreadable(broken);
+        let tree = b.finish(true);
+        let (_, back) = round_trip(&tree);
+        assert_eq!(snapshot(&back), snapshot(&tree));
+        assert_eq!(back.unreadable_counts(), tree.unreadable_counts());
+        assert_eq!(
+            back.unreadable_reason(find(&back, "/r/Mail")),
+            Some(UnreadableReason::Restricted)
+        );
+        assert_eq!(
+            back.unreadable_reason(find(&back, "/r/bea")),
+            Some(UnreadableReason::Denied)
+        );
+    }
+
+    #[test]
+    fn a_file_saved_before_the_reasons_reads_them_as_other() {
+        // As written by add-scan-cache: `UNREADABLE` alone.
+        let unreadable = Flags::UNREADABLE.bits();
+        let file = forged(
+            &meta(2, 0, 0, 1),
+            &[node(0, "", 0, 0), node(1, "Mail", unreadable, 0)],
+        );
+        let (_, tree) = decode(&file, Path::new("/r")).unwrap();
+        let mail = find(&tree, "/r/Mail");
+        assert_eq!(tree.unreadable(), [mail]);
+        assert_eq!(tree.unreadable_reason(mail), Some(UnreadableReason::Other));
+    }
+
+    #[test]
+    fn forged_reasons_are_damaged() {
+        let cases: Vec<(&str, Vec<u8>)> = vec![
+            (
+                "a reason on a readable folder",
+                forged(
+                    &meta(2, 0, 0, 1),
+                    &[node(0, "", 0, 0), node(1, "a", Flags::RESTRICTED.bits(), 0)],
+                ),
+            ),
+            (
+                "two reasons",
+                forged(
+                    &meta(2, 0, 0, 1),
+                    &[
+                        node(0, "", 0, 0),
+                        node(
+                            1,
+                            "a",
+                            Flags::UNREADABLE.bits()
+                                | Flags::RESTRICTED.bits()
+                                | Flags::DENIED.bits(),
+                            0,
+                        ),
+                    ],
+                ),
+            ),
+            (
+                "an unknown flag",
+                forged(
+                    &meta(2, 0, 0, 1),
+                    &[node(0, "", 0, 0), node(1, "a", 1 << 6, 0)],
+                ),
+            ),
+        ];
+        for (what, file) in cases {
+            assert!(
+                matches!(decode(&file, Path::new("/r")), Err(CacheError::Damaged(_))),
+                "{what}"
+            );
         }
     }
 

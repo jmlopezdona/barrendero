@@ -16,7 +16,7 @@ use barrendero_core::drives::Drive;
 use barrendero_core::kind::{Classifier, Kind};
 use barrendero_core::protected::{ProtectedNodes, Protector};
 use barrendero_core::scanner::{self, Progress, ScanError, ScanOptions};
-use barrendero_core::tree::{Flags, NodeId, Tree};
+use barrendero_core::tree::{Flags, NodeId, Tree, UnreadableCounts, UnreadableReason};
 use barrendero_core::view::{self, View, ViewError, ViewRequest};
 use serde::{Deserialize, Serialize};
 
@@ -84,10 +84,20 @@ pub struct ScanProgress {
     pub elapsed_ms: u64,
     /// The largest folders so far, largest first.
     pub largest: Vec<ScanFolder>,
-    /// Unreadable folders found since the previous message.
-    pub new_unreadable: Vec<String>,
+    /// Unreadable folders found since the previous message, with their reason.
+    pub new_unreadable: Vec<UnreadableFolder>,
     #[specta(type = specta_typescript::Number)]
     pub unreadable: u64,
+    /// The unreadable folders so far, by reason (add-permissions-onboarding).
+    pub unreadable_by_reason: UnreadableCounts,
+}
+
+/// An unreadable folder and why (RF-SCN-7).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct UnreadableFolder {
+    pub path: String,
+    pub reason: UnreadableReason,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
@@ -103,6 +113,8 @@ pub struct ScanFinished {
     pub dirs: u64,
     #[specta(type = specta_typescript::Number)]
     pub unreadable: u64,
+    /// The same, by reason.
+    pub unreadable_by_reason: UnreadableCounts,
     #[specta(type = specta_typescript::Number)]
     pub elapsed_ms: u64,
 }
@@ -696,8 +708,16 @@ fn progress_event(progress: &Progress, root: &Path, classifier: &Classifier) -> 
                 kind: classifier.of_path(root, &f.path),
             })
             .collect(),
-        new_unreadable: progress.new_unreadable.iter().map(|p| text(p)).collect(),
+        new_unreadable: progress
+            .new_unreadable
+            .iter()
+            .map(|f| UnreadableFolder {
+                path: text(&f.path),
+                reason: f.reason,
+            })
+            .collect(),
         unreadable: progress.unreadable,
+        unreadable_by_reason: progress.unreadable_by_reason,
     }
 }
 
@@ -754,6 +774,7 @@ pub fn run(
                     largest: Vec::new(),
                     new_unreadable: Vec::new(),
                     unreadable: 0,
+                    unreadable_by_reason: UnreadableCounts::default(),
                     done: true,
                 });
             let event = ScanEvent::Finished(ScanFinished {
@@ -762,6 +783,7 @@ pub fn run(
                 files: done.files,
                 dirs: done.dirs,
                 unreadable: done.unreadable,
+                unreadable_by_reason: done.unreadable_by_reason,
                 elapsed_ms: millis(&done),
             });
             let keep = !begun.discard.load(Ordering::SeqCst);
@@ -1010,6 +1032,66 @@ mod tests {
         assert!(!state.is_running());
         let tree = state.tree(begun.id).unwrap();
         assert_eq!(tree.node(tree.root()).total_bytes, finished.bytes);
+    }
+
+    /// `chmod 000` gives EACCES: the folder travels with the reason `denied`, once, and the
+    /// final message counts it by reason. `restricted` (EPERM) cannot be made in a temporary
+    /// folder; the core tests it with synthetic errors.
+    #[cfg(unix)]
+    #[test]
+    fn unreadable_folders_travel_with_their_reason() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = sample_dir();
+        let locked = dir.path().join("c");
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o000)).unwrap();
+        let state = Mutex::new(ScanState::default());
+        let begun = lock(&state).begin("/", classifier(), protector()).unwrap();
+        let events = run_and_record(&state, &begun, dir.path());
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
+
+        let reported: Vec<&UnreadableFolder> = events
+            .iter()
+            .filter_map(|e| match e {
+                ScanEvent::Progress(p) => Some(p.new_unreadable.iter()),
+                _ => None,
+            })
+            .flatten()
+            .collect();
+        assert_eq!(
+            reported,
+            [&UnreadableFolder {
+                path: text(&locked),
+                reason: UnreadableReason::Denied,
+            }]
+        );
+        let ScanEvent::Finished(finished) = events.last().unwrap() else {
+            panic!("last message is {:?}", events.last());
+        };
+        let denied = UnreadableCounts {
+            restricted: 0,
+            denied: 1,
+            other: 0,
+        };
+        assert_eq!(finished.unreadable, 1);
+        assert_eq!(finished.unreadable_by_reason, denied);
+        let json = serde_json::to_value(finished).unwrap();
+        assert_eq!(
+            json["unreadableByReason"],
+            serde_json::json!({ "restricted": 0, "denied": 1, "other": 0 })
+        );
+        let progress = serde_json::to_value(
+            events
+                .iter()
+                .rev()
+                .find_map(|e| match e {
+                    ScanEvent::Progress(p) => Some(p),
+                    _ => None,
+                })
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(progress["unreadableByReason"]["denied"], 1);
     }
 
     #[test]

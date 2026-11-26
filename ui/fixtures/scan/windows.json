@@ -64,17 +64,53 @@
 		"C:\\Users\\jomalopez\\Videos\\Capturas"
 	],
 	"unreadable": [
-		"C:\\System Volume Information",
-		"C:\\Windows\\CSC",
-		"C:\\Windows\\System32\\LogFiles\\WMI\\RtBackup",
-		"C:\\ProgramData\\Microsoft\\Windows\\WER\\Temp",
-		"C:\\Users\\Default User",
-		"C:\\Users\\Invitado",
-		"C:\\$Recycle.Bin\\S-1-5-18",
-		"C:\\Windows\\ServiceProfiles\\NetworkService\\AppData",
-		"C:\\Windows\\ServiceProfiles\\LocalService\\AppData",
-		"C:\\Windows\\Temp\\MsEdgeCrashpad",
-		"C:\\ProgramData\\Microsoft\\Crypto\\SystemKeys",
-		"C:\\Windows\\System32\\config\\systemprofile"
+		{
+			"path": "C:\\System Volume Information",
+			"reason": "denied"
+		},
+		{
+			"path": "C:\\Windows\\CSC",
+			"reason": "denied"
+		},
+		{
+			"path": "C:\\Windows\\System32\\LogFiles\\WMI\\RtBackup",
+			"reason": "denied"
+		},
+		{
+			"path": "C:\\ProgramData\\Microsoft\\Windows\\WER\\Temp",
+			"reason": "denied"
+		},
+		{
+			"path": "C:\\Users\\Default User",
+			"reason": "denied"
+		},
+		{
+			"path": "C:\\Users\\Invitado",
+			"reason": "denied"
+		},
+		{
+			"path": "C:\\$Recycle.Bin\\S-1-5-18",
+			"reason": "denied"
+		},
+		{
+			"path": "C:\\Windows\\ServiceProfiles\\NetworkService\\AppData",
+			"reason": "denied"
+		},
+		{
+			"path": "C:\\Windows\\ServiceProfiles\\LocalService\\AppData",
+			"reason": "denied"
+		},
+		{
+			"path": "C:\\Windows\\Temp\\MsEdgeCrashpad",
+			"reason": "denied"
+		},
+		{
+			"path": "C:\\ProgramData\\Microsoft\\Crypto\\SystemKeys",
+			"reason": "denied"
+		},
+		{
+			"path": "C:\\Windows\\System32\\config\\systemprofile",
+			"reason": "denied"
+		}
 	]
 }

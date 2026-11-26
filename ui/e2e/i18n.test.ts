@@ -179,8 +179,9 @@ test.describe('Scanning in English', () => {
 		await expect(page.getByTestId('scan-eta')).toHaveText(/^About .+ left$/);
 		await expect(page.getByLabel('Statistics')).toContainText(/Files\s*1,294,069/);
 		await expect(page.getByText('Largest found so far')).toBeVisible();
-		await expect(page.getByTestId('notice-unreadable')).toContainText(
-			/folders? without read permission/
+		await expect(page.getByTestId('notice-rest')).toContainText(/folders? without read permission/);
+		await expect(page.getByTestId('notice-restricted')).toContainText(
+			/folders? protected by macOS/
 		);
 		await expect(page.getByText('Other volumes are skipped')).toBeVisible();
 		await expect(page.getByRole('navigation', { name: 'Path' })).toBeVisible();
@@ -188,11 +189,12 @@ test.describe('Scanning in English', () => {
 		await expectNoOverflow(page);
 		await screenshot(page, 'en-scan-running.png');
 
-		await page.getByRole('button', { name: 'Show list' }).click();
-		const dialog = page.getByRole('dialog');
-		await expect(
-			dialog.getByRole('list', { name: 'Folders without read permission' })
-		).toBeVisible();
+		await page.getByTestId('notice-rest').getByRole('button', { name: 'Show list' }).click();
+		const dialog = page.getByRole('dialog', { name: 'Folders without read permission' });
+		await expect(dialog.getByRole('heading', { level: 3 })).toHaveText([
+			'31 folders without read permission',
+			'6 folders protected by macOS'
+		]);
 		await expect(dialog.getByRole('button', { name: 'Close' })).toBeVisible();
 		await expectEnglish(page);
 	});
@@ -472,5 +474,32 @@ test.describe('language of the browser', () => {
 		await page.goto('/');
 		await expect(page.getByRole('heading', { name: 'Drives' })).toBeVisible();
 		await expectEnglish(page);
+	});
+});
+
+test.describe('Permissions in English (add-permissions-onboarding)', () => {
+	test('the Full Disk Access banner', async ({ page }) => {
+		await page.goto('/?perm=missing&lang=en');
+		const banner = page.getByRole('region', { name: 'Give Barrendero Full Disk Access' });
+		await expect(banner).toContainText('Without it, macOS hides part of ~/Library');
+		await expect(banner.getByRole('button')).toHaveText(['Open System Settings', 'Not now']);
+		await expectEnglish(page);
+		await expectNoOverflow(page);
+		await screenshot(page, 'en-permissions-banner.png');
+	});
+
+	test('the notices of a scan without the permission', async ({ page }) => {
+		await page.goto(`${MAC}?scan=no-access&perm=missing&at=62&lang=en`);
+		const restricted = page.getByTestId('notice-restricted');
+		await expect(restricted).toContainText('193 folders protected by macOS');
+		await expect(restricted.getByRole('button', { name: 'Open System Settings' })).toBeVisible();
+		await expectEnglish(page);
+
+		await page.goto(`${WINDOWS_C}?drives=windows&perm=missing&at=47&lang=en`);
+		await page.getByRole('button', { name: 'Run as administrator' }).click();
+		const dialog = page.getByRole('dialog', { name: 'Open Barrendero as administrator?' });
+		await expect(dialog.getByRole('button')).toHaveText(['Cancel', 'Open as administrator']);
+		await expectEnglish(page);
+		await expectNoOverflow(page);
 	});
 });

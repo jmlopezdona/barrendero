@@ -37,7 +37,8 @@ test('start: 0 %, counters at zero, «Calculando…» and the waiting text (02.1
 	await expect(page.getByTestId('scan-eta')).toHaveText('Calculando…');
 	await expect(page.getByLabel('Estadísticas')).toContainText(/Ficheros\s*0\s*Carpetas\s*0/);
 	await expect(page.getByText('Buscando las carpetas más grandes…')).toBeVisible();
-	await expect(page.getByTestId('notice-unreadable')).toHaveCount(0);
+	await expect(page.getByTestId('notice-rest')).toHaveCount(0);
+	await expect(page.getByTestId('notice-restricted')).toHaveCount(0);
 	await expect(page.getByText('Se omiten otros volúmenes')).toBeVisible();
 	await screenshot(page, 'scan-start.png');
 });
@@ -63,16 +64,31 @@ test('running: percentage over the used space, figures and the live list (02)', 
 	await screenshot(page, 'scan-running.png');
 });
 
-test('permission notices and «Ver lista» (02.2, 02.3)', async ({ page }) => {
+test('permission notices by reason and «Ver lista» (02.2, 02.3)', async ({ page }) => {
+	// With Full Disk Access (the default of the mock): 6 protected by macOS (SIP), 31 denied.
 	await page.goto(`${MAC}?scan=warnings&at=62`);
-	const notice = page.getByTestId('notice-unreadable');
-	await expect(notice).toContainText('37 carpetas sin permiso de lectura');
+	const restricted = page.getByTestId('notice-restricted');
+	await expect(restricted).toContainText('6 carpetas protegidas por macOS');
+	await expect(restricted).toContainText('Las protege la Protección de la integridad del sistema');
+	await expect(restricted.getByRole('button', { name: 'Abrir Ajustes del Sistema' })).toHaveCount(
+		0
+	);
+	const notice = page.getByTestId('notice-rest');
+	await expect(notice).toContainText('31 carpetas sin permiso de lectura');
+	await expect(notice).toContainText('Suelen ser carpetas de otros usuarios o del sistema.');
 	const open = notice.getByRole('button', { name: 'Ver lista' });
 	await open.click();
-	const dialog = page.getByRole('dialog', { name: '37 carpetas sin permiso de lectura' });
+	const dialog = page.getByRole('dialog', { name: 'Carpetas sin permiso de lectura' });
 	await expect(dialog).toBeVisible();
 	await expect(dialog.getByRole('listitem')).toHaveCount(37);
-	await expect(dialog.getByRole('listitem').first()).toHaveText('~/Library/Mail');
+	// The group of the notice it was opened from goes first.
+	const groups = dialog.getByRole('heading', { level: 3 });
+	await expect(groups).toHaveText([
+		'31 carpetas sin permiso de lectura',
+		'6 carpetas protegidas por macOS'
+	]);
+	await expect(dialog.getByRole('listitem').first()).toHaveText('/Users/invitado');
+	await expect(dialog.getByRole('button', { name: 'Abrir Ajustes del Sistema' })).toHaveCount(0);
 	await expect(dialog.getByRole('button', { name: 'Cerrar' })).toBeFocused();
 	await screenshot(page, 'scan-unreadable-list.png');
 	await page.keyboard.press('Escape');
@@ -185,28 +201,30 @@ test('Windows 11: C:\\ paths and the Windows notices (02.6)', async ({ page }) =
 	const rows = page.getByTestId('scan-largest').getByRole('listitem');
 	await expect(rows.first()).toContainText('C:\\Users\\jomalopez\\AppData\\Local');
 	await expect(page.getByText('No se siguen enlaces ni otras unidades')).toBeVisible();
-	await expect(page.getByTestId('notice-unreadable')).toContainText(
-		'12 carpetas sin permiso de lectura'
-	);
-	await expect(page.getByTestId('notice-unreadable')).toContainText(
+	await expect(page.getByTestId('notice-rest')).toContainText('12 carpetas sin permiso de lectura');
+	await expect(page.getByTestId('notice-rest')).toContainText(
 		'Suelen ser carpetas del sistema o de otros usuarios.'
 	);
+	// Elevated (the default of the mock): nothing to offer.
+	await expect(page.getByRole('button', { name: 'Ejecutar como administrador' })).toHaveCount(0);
+	await expect(page.getByTestId('notice-restricted')).toHaveCount(0);
 	await screenshot(page, 'scan-windows.png');
 });
 
 test('Tab goes through the breadcrumbs, Cancelar, Explorar and «Ver lista»', async ({ page }) => {
 	await page.goto(`${MAC}?scan=warnings&at=62`);
-	await expect(page.getByTestId('notice-unreadable')).toBeVisible();
+	await expect(page.getByTestId('notice-rest')).toBeVisible();
 	const order = [
-		'Unidades',
-		'Macintosh HD',
-		'Cancelar',
-		'Explorar resultados parciales',
-		'Ver lista'
+		page.getByRole('button', { name: 'Unidades', exact: true }),
+		page.getByRole('button', { name: 'Macintosh HD', exact: true }),
+		page.getByRole('button', { name: 'Cancelar', exact: true }),
+		page.getByRole('button', { name: 'Explorar resultados parciales', exact: true }),
+		page.getByTestId('notice-restricted').getByRole('button', { name: 'Ver lista' }),
+		page.getByTestId('notice-rest').getByRole('button', { name: 'Ver lista' })
 	];
 	await page.keyboard.press('Tab');
-	for (const name of order) {
-		await expect(page.getByRole('button', { name, exact: true })).toBeFocused();
+	for (const button of order) {
+		await expect(button).toBeFocused();
 		await page.keyboard.press('Tab');
 	}
 });

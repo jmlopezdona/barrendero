@@ -9,7 +9,7 @@ use std::time::Instant;
 use barrendero_core::drives::{self, Drive};
 use barrendero_core::kind::{Classifier, KindCtx};
 use barrendero_core::scanner::{self, Progress, ScanOptions};
-use barrendero_core::tree::{Flags, NodeId, Tree};
+use barrendero_core::tree::{Flags, NodeId, Tree, UnreadableReason};
 
 use crate::gb;
 
@@ -127,8 +127,12 @@ fn print_largest(
         let child_ctx = classifier.child(&ctx, info.name, info.flags.contains(Flags::FILE));
         let marker = if info.flags.contains(Flags::FILE) {
             " (file)"
-        } else if info.flags.contains(Flags::UNREADABLE) {
-            " (unreadable)"
+        } else if let Some(reason) = info.flags.unreadable_reason() {
+            match reason {
+                UnreadableReason::Restricted => " (unreadable: protected by macOS)",
+                UnreadableReason::Denied => " (unreadable: access denied)",
+                UnreadableReason::Other => " (unreadable)",
+            }
         } else {
             ""
         };
@@ -161,9 +165,21 @@ fn print_large_files(tree: &Tree, threshold: u64) {
 
 fn print_unreadable(tree: &Tree) {
     let unreadable = tree.unreadable();
-    println!("\nUnreadable folders: {}", unreadable.len());
+    let counts = tree.unreadable_counts();
+    println!(
+        "\nUnreadable folders: {} ({} protected by macOS, {} access denied, {} other)",
+        unreadable.len(),
+        counts.restricted,
+        counts.denied,
+        counts.other
+    );
     for &id in unreadable.iter().take(LIST_LIMIT) {
-        println!("  {}", tree.path(id).display());
+        let reason = match tree.unreadable_reason(id) {
+            Some(UnreadableReason::Restricted) => "protected",
+            Some(UnreadableReason::Denied) => "denied   ",
+            _ => "other    ",
+        };
+        println!("  {reason}  {}", tree.path(id).display());
     }
     if unreadable.len() > LIST_LIMIT {
         println!("  … and {} more", unreadable.len() - LIST_LIMIT);

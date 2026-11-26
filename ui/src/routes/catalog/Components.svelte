@@ -511,6 +511,20 @@
 				>
 					Su tamaño no se cuenta. Suelen ser cachés del sistema protegidas por SIP.
 				</Notice>
+				<Notice
+					data-testid="notice-extra"
+					title="193 carpetas protegidas por macOS"
+					actionLabel="Ver lista"
+					onaction={() => record('Ver lista (protegidas)')}
+				>
+					Su tamaño no se cuenta. Muchas se pueden leer si concedes «Acceso total al disco» a
+					Barrendero.
+					{#snippet extra()}
+						<Button tone="accent" size="dense" onclick={() => record('Abrir Ajustes del Sistema')}>
+							Abrir Ajustes del Sistema
+						</Button>
+					{/snippet}
+				</Notice>
 				<Notice data-testid="notice-info" variant="info" title="Se omiten otros volúmenes">
 					/Volumes y los firmlinks de APFS no se recorren dos veces.
 				</Notice>

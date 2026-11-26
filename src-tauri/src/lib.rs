@@ -1,6 +1,7 @@
 //! Tauri layer: exposes `barrendero-core` as IPC commands. No business logic lives here.
 
 pub mod delete;
+pub mod permissions;
 pub mod saved;
 pub mod scan;
 
@@ -539,7 +540,11 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             empty_trash,
             open_trash,
             reveal_in_file_manager,
-            copy_path
+            copy_path,
+            permissions::check_permissions,
+            permissions::open_permission_settings,
+            permissions::restart_app,
+            permissions::relaunch_elevated
         ])
         .events(collect_events![DrivesChanged])
 }

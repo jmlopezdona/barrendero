@@ -1,864 +1,945 @@
 {
   "v": 3,
-  "createdOnFiles": {
-    "v": 1,
-    "at": "2026-11-24T10:00:00Z"
+  "attachments": {},
+  "boards": {
+    "AnalizandoAvisos.dc.html": {
+      "expand": "fill",
+      "h": 820,
+      "is_interactive": true,
+      "page": "analizando",
+      "title": "2.2 · Con avisos de permisos",
+      "w": 1280,
+      "x": 1360,
+      "y": 0
+    },
+    "AnalizandoCancelando.dc.html": {
+      "expand": "fill",
+      "h": 820,
+      "is_interactive": true,
+      "page": "analizando",
+      "title": "2.4 · Cancelando",
+      "w": 1280,
+      "x": 0,
+      "y": 940
+    },
+    "AnalizandoDesmontada.dc.html": {
+      "expand": "fill",
+      "h": 820,
+      "is_interactive": true,
+      "page": "analizando",
+      "title": "2.5 · Error: unidad desmontada",
+      "w": 1280,
+      "x": 1360,
+      "y": 940
+    },
+    "AnalizandoInicio.dc.html": {
+      "expand": "fill",
+      "h": 820,
+      "is_interactive": true,
+      "page": "analizando",
+      "title": "2.1 · Inicio (0 %)",
+      "w": 1280,
+      "x": 0,
+      "y": 0
+    },
+    "AnalizandoLista.dc.html": {
+      "expand": "fill",
+      "h": 820,
+      "is_interactive": true,
+      "page": "analizando",
+      "title": "2.3 · Lista de carpetas sin permiso",
+      "w": 1280,
+      "x": 2720,
+      "y": 0
+    },
+    "AnalizandoWindows.dc.html": {
+      "expand": "fill",
+      "h": 820,
+      "is_interactive": true,
+      "page": "analizando",
+      "title": "2.6 · Windows 11",
+      "w": 1280,
+      "x": 2720,
+      "y": 940
+    },
+    "DesignSystem.dc.html": {
+      "expand": "fill",
+      "h": 3000,
+      "page": "ds",
+      "title": "Sistema de diseño v0.1",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "Explorer.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "flujo",
+      "title": "3 · Explorador — interactivo (Tweaks: plataforma, escenario, IA)",
+      "w": 1440,
+      "x": 0,
+      "y": 940
+    },
+    "ExplorerAlcance.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.9 · Explorador en 1.4b (sin lista ni borrado)",
+      "w": 1440,
+      "x": 0,
+      "y": 4720
+    },
+    "ExplorerBorradoParcial.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.45 · Borrado con fallos: en parte y no borrado",
+      "w": 1440,
+      "x": 0,
+      "y": 25960
+    },
+    "ExplorerBorrando.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.44 · Borrando: avance, sin poder cerrar",
+      "w": 1440,
+      "x": 1520,
+      "y": 24780
+    },
+    "ExplorerBorrarConfirmar.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.42 · Explorador en 2.3b: confirmar con la Papelera",
+      "w": 1440,
+      "x": 1520,
+      "y": 23600
+    },
+    "ExplorerBorrarDefinitivo.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.43 · Confirmar eliminando definitivamente",
+      "w": 1440,
+      "x": 0,
+      "y": 24780
+    },
+    "ExplorerBorrarWindows.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.52 · Windows 11: confirmar con la Papelera de reciclaje",
+      "w": 1440,
+      "x": 1520,
+      "y": 29500
+    },
+    "ExplorerCargando.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.15 · Cargando",
+      "w": 1440,
+      "x": 0,
+      "y": 8260
+    },
+    "ExplorerCarrito.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.34 · Carpetas marcadas en 2.2: rayado, tachado, barra de la unidad y barra «Para borrar»",
+      "w": 1440,
+      "x": 1520,
+      "y": 18880
+    },
+    "ExplorerCarritoAbierta.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.41 · 17 marcadas: barra desplegada con «Ver menos»",
+      "w": 1440,
+      "x": 0,
+      "y": 23600
+    },
+    "ExplorerCarritoDentro.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.37 · Dentro de una carpeta marcada",
+      "w": 1440,
+      "x": 0,
+      "y": 21240
+    },
+    "ExplorerCarritoMenu.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.35 · Menú de un bloque con «Marcar para borrar»",
+      "w": 1440,
+      "x": 0,
+      "y": 20060
+    },
+    "ExplorerCarritoMenuFila.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.39 · Windows 11: menú de una fila protegida abierto con el teclado",
+      "w": 1440,
+      "x": 0,
+      "y": 22420
+    },
+    "ExplorerCarritoMuchas.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.40 · 17 marcadas: chips en una línea y «+12»",
+      "w": 1440,
+      "x": 1520,
+      "y": 22420
+    },
+    "ExplorerCarritoProtegida.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.36 · Menú de una protegida: «Marcar para borrar» deshabilitado con el motivo",
+      "w": 1440,
+      "x": 1520,
+      "y": 20060
+    },
+    "ExplorerCarritoVacio.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.33 · Explorador en 2.2 sin marcadas: barra «Para borrar» vacía con la ayuda, casillas de las protegidas deshabilitadas",
+      "w": 1440,
+      "x": 0,
+      "y": 18880
+    },
+    "ExplorerCarritoWindows.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.38 · Windows 11 en 2.2",
+      "w": 1440,
+      "x": 1520,
+      "y": 21240
+    },
+    "ExplorerConfirmar.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.3 · Confirmar borrado",
+      "w": 1440,
+      "x": 0,
+      "y": 1180
+    },
+    "ExplorerCopiada.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.24 · Aviso «Ruta copiada»",
+      "w": 1440,
+      "x": 1520,
+      "y": 12980
+    },
+    "ExplorerDefinitivo.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.6 · Tras eliminar definitivamente",
+      "w": 1440,
+      "x": 1520,
+      "y": 2360
+    },
+    "ExplorerDeshacer.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.54 · Tras la Papelera: aviso con «Deshacer» (2.4)",
+      "w": 1440,
+      "x": 1520,
+      "y": 30680
+    },
+    "ExplorerDeshacerFallos.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.57 · Deshacer con fallos: sitio ocupado",
+      "w": 1440,
+      "x": 0,
+      "y": 33040
+    },
+    "ExplorerDeshacerWindows.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.58 · Windows 11: aviso con «Deshacer»",
+      "w": 1440,
+      "x": 1520,
+      "y": 33040
+    },
+    "ExplorerDeshaciendo.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.55 · Deshaciendo: «Deshacer» ocupado",
+      "w": 1440,
+      "x": 0,
+      "y": 31860
+    },
+    "ExplorerFicheros.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.7 · Ficheros grandes (≥ 1 GB)",
+      "w": 1440,
+      "x": 0,
+      "y": 3540
+    },
+    "ExplorerFocoBorrado.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.51 · Se borra el foco: salto al antepasado",
+      "w": 1440,
+      "x": 0,
+      "y": 29500
+    },
+    "ExplorerMarcadas.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.1 · Carpetas marcadas",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "ExplorerMenu.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.2 · Menú contextual (con IA activada)",
+      "w": 1440,
+      "x": 1520,
+      "y": 0
+    },
+    "ExplorerMenu15.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.20 · Menú contextual de un bloque (1.5)",
+      "w": 1440,
+      "x": 1520,
+      "y": 10620
+    },
+    "ExplorerMenuFila.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.21 · Menú contextual de una fila, abierto con el teclado (Windows)",
+      "w": 1440,
+      "x": 0,
+      "y": 11800
+    },
+    "ExplorerMiles.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.13 · Carpeta con 2.000 hijos pequeños",
+      "w": 1440,
+      "x": 0,
+      "y": 7080
+    },
+    "ExplorerMilesPanel.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.22 · 2.000 hijos: fila de resto y fila sin bloque seleccionada",
+      "w": 1440,
+      "x": 1520,
+      "y": 11800
+    },
+    "ExplorerNombres.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.10 · Nombres muy largos, emoji y sin permiso",
+      "w": 1440,
+      "x": 1520,
+      "y": 4720
+    },
+    "ExplorerNombresPanel.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.23 · Nombres muy largos en la lista",
+      "w": 1440,
+      "x": 0,
+      "y": 12980
+    },
+    "ExplorerOferta.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.47 · Confirmar definitivo lo que no cabe en la Papelera",
+      "w": 1440,
+      "x": 0,
+      "y": 27140
+    },
+    "ExplorerPanel.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.19 · Explorador en 1.5: panel con la lista de hijos",
+      "w": 1440,
+      "x": 0,
+      "y": 10620
+    },
+    "ExplorerPapelera.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.4 · Tras mover a la Papelera (segmento «En Papelera»)",
+      "w": 1440,
+      "x": 1520,
+      "y": 1180
+    },
+    "ExplorerPapeleraWindows.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.53 · Windows 11: tras la Papelera de reciclaje",
+      "w": 1440,
+      "x": 0,
+      "y": 30680
+    },
+    "ExplorerParcial.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.16 · Análisis parcial",
+      "w": 1440,
+      "x": 1520,
+      "y": 8260
+    },
+    "ExplorerPersonal.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.30 · Carpeta personal: carpetas estándar protegidas en sí",
+      "w": 1440,
+      "x": 1520,
+      "y": 16520
+    },
+    "ExplorerPersonalWindows.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.32 · Windows 11: carpeta personal",
+      "w": 1440,
+      "x": 1520,
+      "y": 17700
+    },
+    "ExplorerProfundo.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.11 · Foco profundo (12 niveles)",
+      "w": 1440,
+      "x": 0,
+      "y": 5900
+    },
+    "ExplorerProtegida.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.29 · Carpeta protegida seleccionada",
+      "w": 1440,
+      "x": 0,
+      "y": 16520
+    },
+    "ExplorerProtegidas.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.28 · Explorador en 2.1: candados en la lista",
+      "w": 1440,
+      "x": 1520,
+      "y": 15340
+    },
+    "ExplorerRechazada.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.48 · Petición rechazada por el backend (protegida)",
+      "w": 1440,
+      "x": 1520,
+      "y": 27140
+    },
+    "ExplorerRestaurado.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.56 · Restaurado desde la Papelera",
+      "w": 1440,
+      "x": 1520,
+      "y": 31860
+    },
+    "ExplorerSinAnalisis.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.17 · Sin análisis abierto",
+      "w": 1440,
+      "x": 0,
+      "y": 9440
+    },
+    "ExplorerSinPapelera.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.46 · Sin Papelera: oferta de eliminar definitivamente",
+      "w": 1440,
+      "x": 1520,
+      "y": 25960
+    },
+    "ExplorerTooltip.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.14 · Tooltip de un bloque sin etiqueta",
+      "w": 1440,
+      "x": 1520,
+      "y": 7080
+    },
+    "ExplorerTrasDefinitivo.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.50 · Tras eliminar definitivamente en 2.3b",
+      "w": 1440,
+      "x": 1520,
+      "y": 28320
+    },
+    "ExplorerTrasPapelera.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.49 · Tras mover a la Papelera en 2.3b: «En Papelera», sin Deshacer ni Vaciar",
+      "w": 1440,
+      "x": 0,
+      "y": 28320
+    },
+    "ExplorerUnHijo.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.12 · Carpeta con un solo hijo",
+      "w": 1440,
+      "x": 1520,
+      "y": 5900
+    },
+    "ExplorerVacia.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.26 · Carpeta vacía",
+      "w": 1440,
+      "x": 1520,
+      "y": 14160
+    },
+    "ExplorerVaciada.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.60 · Papelera vaciada: «Ahora tienes … libres»",
+      "w": 1440,
+      "x": 1520,
+      "y": 34220
+    },
+    "ExplorerVaciando.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.59 · Vaciando la Papelera (2.5)",
+      "w": 1440,
+      "x": 0,
+      "y": 34220
+    },
+    "ExplorerVaciar.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.5 · Vaciar Papelera",
+      "w": 1440,
+      "x": 0,
+      "y": 2360
+    },
+    "ExplorerVaciarFallos.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.61 · Vaciado con fallos: un fichero en uso",
+      "w": 1440,
+      "x": 0,
+      "y": 35400
+    },
+    "ExplorerVaciarSinAcceso.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.62 · macOS sin «Acceso total al disco»: abrir la Papelera en Finder",
+      "w": 1440,
+      "x": 1520,
+      "y": 35400
+    },
+    "ExplorerVaciarWindows.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.63 · Windows 11: vaciar la Papelera de reciclaje",
+      "w": 1440,
+      "x": 0,
+      "y": 36580
+    },
+    "ExplorerWindows.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.8 · Windows · Papelera de reciclaje",
+      "w": 1440,
+      "x": 1520,
+      "y": 3540
+    },
+    "ExplorerWindows14b.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.18 · Windows 11 en 1.4b",
+      "w": 1440,
+      "x": 1520,
+      "y": 9440
+    },
+    "ExplorerWindows15.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.27 · Windows 11 en 1.5",
+      "w": 1440,
+      "x": 0,
+      "y": 15340
+    },
+    "ExplorerWindows21.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.31 · Windows 11 en 2.1",
+      "w": 1440,
+      "x": 0,
+      "y": 17700
+    },
+    "ExplorerYaNoEsta.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.25 · Aviso de error «Ya no está en el disco»",
+      "w": 1440,
+      "x": 0,
+      "y": 14160
+    },
+    "Main.dc.html": {
+      "expand": "fill",
+      "h": 800,
+      "is_interactive": true,
+      "page": "flujo",
+      "title": "1 · Unidades",
+      "w": 1280,
+      "x": 0,
+      "y": 0
+    },
+    "Scan.dc.html": {
+      "expand": "fill",
+      "h": 820,
+      "is_interactive": true,
+      "page": "flujo",
+      "title": "2 · Analizando",
+      "w": 1280,
+      "x": 1360,
+      "y": 0
+    },
+    "Sugerencias.dc.html": {
+      "expand": "fill",
+      "h": 1000,
+      "is_interactive": true,
+      "page": "flujo",
+      "title": "4 · Sugerencias de limpieza",
+      "w": 1280,
+      "x": 1520,
+      "y": 940
+    },
+    "UnidadesAbriendo.dc.html": {
+      "expand": "fill",
+      "h": 800,
+      "is_interactive": true,
+      "page": "unidades",
+      "title": "1.6 · Abriendo el último análisis",
+      "w": 1280,
+      "x": 2720,
+      "y": 920
+    },
+    "UnidadesCargando.dc.html": {
+      "expand": "fill",
+      "h": 800,
+      "is_interactive": true,
+      "page": "unidades",
+      "title": "1.1 · Cargando",
+      "w": 1280,
+      "x": 0,
+      "y": 0
+    },
+    "UnidadesDesconectada.dc.html": {
+      "expand": "fill",
+      "h": 800,
+      "is_interactive": true,
+      "page": "unidades",
+      "title": "1.4 · Unidad desconectada",
+      "w": 1280,
+      "x": 0,
+      "y": 920
+    },
+    "UnidadesError.dc.html": {
+      "expand": "fill",
+      "h": 800,
+      "is_interactive": true,
+      "page": "unidades",
+      "title": "1.2 · Error al listar",
+      "w": 1280,
+      "x": 1360,
+      "y": 0
+    },
+    "UnidadesGuardados.dc.html": {
+      "expand": "fill",
+      "h": 800,
+      "is_interactive": true,
+      "page": "unidades",
+      "title": "1.8 · Análisis guardados (uno parcial)",
+      "w": 1280,
+      "x": 1360,
+      "y": 1840
+    },
+    "UnidadesGuardadosWindows.dc.html": {
+      "expand": "fill",
+      "h": 800,
+      "is_interactive": true,
+      "page": "unidades",
+      "title": "1.9 · Windows · análisis guardados",
+      "w": 1280,
+      "x": 2720,
+      "y": 1840
+    },
+    "UnidadesNoResponde.dc.html": {
+      "expand": "fill",
+      "h": 800,
+      "is_interactive": true,
+      "page": "unidades",
+      "title": "1.5 · Unidad de red que no responde",
+      "w": 1280,
+      "x": 1360,
+      "y": 920
+    },
+    "UnidadesNoSeAbre.dc.html": {
+      "expand": "fill",
+      "h": 800,
+      "is_interactive": true,
+      "page": "unidades",
+      "title": "1.7 · No se pudo abrir el último análisis",
+      "w": 1280,
+      "x": 0,
+      "y": 1840
+    },
+    "UnidadesUna.dc.html": {
+      "expand": "fill",
+      "h": 800,
+      "is_interactive": true,
+      "page": "unidades",
+      "title": "1.3 · Solo una unidad",
+      "w": 1280,
+      "x": 2720,
+      "y": 0
+    },
+    "UnidadesPermiso.dc.html": {
+      "x": 0,
+      "y": 2760,
+      "w": 1280,
+      "h": 800,
+      "title": "1.10 · Sin «Acceso total al disco» (macOS)",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "unidades"
+    },
+    "UnidadesPermisoReabrir.dc.html": {
+      "x": 1360,
+      "y": 2760,
+      "w": 1280,
+      "h": 800,
+      "title": "1.11 · Reabrir para aplicar el permiso",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "unidades"
+    },
+    "AnalizandoSinPermiso.dc.html": {
+      "x": 0,
+      "y": 1880,
+      "w": 1280,
+      "h": 820,
+      "title": "2.7 · Sin «Acceso total al disco» (macOS)",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "analizando"
+    },
+    "AnalizandoSinPermisoLista.dc.html": {
+      "x": 1360,
+      "y": 1880,
+      "w": 1280,
+      "h": 820,
+      "title": "2.8 · Lista por motivo, sin el permiso",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "analizando"
+    },
+    "AnalizandoSinPermisoWindows.dc.html": {
+      "x": 2720,
+      "y": 1880,
+      "w": 1280,
+      "h": 820,
+      "title": "2.9 · Windows sin elevar",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "analizando"
+    },
+    "AnalizandoRelanzar.dc.html": {
+      "x": 0,
+      "y": 2820,
+      "w": 1280,
+      "h": 820,
+      "title": "2.10 · Abrir como administrador (Windows)",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "analizando"
+    }
   },
-  "title": "Barrendero — UI/UX",
+  "createdOnFiles": {
+    "at": "2026-11-24T10:00:00Z",
+    "v": 1
+  },
+  "designSystems": [],
   "launch": {
     "view": "canvas"
   },
-  "pages": [
-    {
-      "id": "flujo",
-      "name": "Flujo principal"
-    },
-    {
-      "id": "unidades",
-      "name": "Unidades · estados"
-    },
-    {
-      "id": "analizando",
-      "name": "Analizando · estados"
-    },
-    {
-      "id": "estados",
-      "name": "Explorador · estados"
-    },
-    {
-      "id": "ds",
-      "name": "Sistema de diseño"
-    }
-  ],
-  "boards": {
-    "Main.dc.html": {
+  "notes": {
+    "analizando": {
+      "kind": "title1",
+      "maxW": 4000,
+      "page": "analizando",
+      "text": "Analizando — estados",
       "x": 0,
-      "y": 0,
-      "w": 1280,
-      "h": 800,
-      "title": "1 · Unidades",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "flujo"
+      "y": -300
     },
-    "Scan.dc.html": {
-      "x": 1360,
-      "y": 0,
-      "w": 1280,
-      "h": 820,
-      "title": "2 · Analizando",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "flujo"
-    },
-    "Explorer.dc.html": {
+    "ds": {
+      "kind": "title1",
+      "maxW": 1440,
+      "page": "ds",
+      "text": "Sistema de diseño",
       "x": 0,
-      "y": 940,
-      "w": 1440,
-      "h": 1060,
-      "title": "3 · Explorador — interactivo (Tweaks: plataforma, escenario, IA)",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "flujo"
+      "y": -300
     },
-    "Sugerencias.dc.html": {
-      "x": 1520,
-      "y": 940,
-      "w": 1280,
-      "h": 1000,
-      "title": "4 · Sugerencias de limpieza",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "flujo"
-    },
-    "ExplorerMarcadas.dc.html": {
+    "estados": {
+      "kind": "title1",
+      "maxW": 2960,
+      "page": "estados",
+      "text": "Explorador — estados (3.1–3.8: borrado, hito 2 · 3.9–3.18: Explorador de 1.4b · 3.19–3.27: panel y menú de 1.5 · 3.28–3.32: rutas protegidas de 2.1 · 3.33–3.41: marcar para borrar de 2.2 · 3.42–3.53: confirmar y borrar de 2.3b · 3.54–3.58: deshacer de 2.4 · 3.59–3.63: vaciar la Papelera de 2.5)",
       "x": 0,
-      "y": 0,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.1 · Carpetas marcadas",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
+      "y": -300
     },
-    "ExplorerMenu.dc.html": {
-      "x": 1520,
-      "y": 0,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.2 · Menú contextual (con IA activada)",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerConfirmar.dc.html": {
+    "flow": {
+      "kind": "title1",
+      "maxW": 2800,
+      "page": "flujo",
+      "text": "Barrendero — flujo principal",
       "x": 0,
-      "y": 1180,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.3 · Confirmar borrado",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
+      "y": -300
     },
-    "ExplorerPapelera.dc.html": {
-      "x": 1520,
-      "y": 1180,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.4 · Tras mover a la Papelera (segmento «En Papelera»)",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerVaciar.dc.html": {
+    "unidades": {
+      "kind": "title1",
+      "maxW": 4000,
+      "page": "unidades",
+      "text": "Unidades — estados",
       "x": 0,
-      "y": 2360,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.5 · Vaciar Papelera",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerDefinitivo.dc.html": {
-      "x": 1520,
-      "y": 2360,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.6 · Tras eliminar definitivamente",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerFicheros.dc.html": {
-      "x": 0,
-      "y": 3540,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.7 · Ficheros grandes (≥ 1 GB)",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerWindows.dc.html": {
-      "x": 1520,
-      "y": 3540,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.8 · Windows · Papelera de reciclaje",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "DesignSystem.dc.html": {
-      "x": 0,
-      "y": 0,
-      "w": 1440,
-      "h": 3000,
-      "title": "Sistema de diseño v0.1",
-      "expand": "fill",
-      "page": "ds"
-    },
-    "UnidadesCargando.dc.html": {
-      "x": 0,
-      "y": 0,
-      "w": 1280,
-      "h": 800,
-      "title": "1.1 · Cargando",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "unidades"
-    },
-    "UnidadesError.dc.html": {
-      "x": 1360,
-      "y": 0,
-      "w": 1280,
-      "h": 800,
-      "title": "1.2 · Error al listar",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "unidades"
-    },
-    "UnidadesUna.dc.html": {
-      "x": 2720,
-      "y": 0,
-      "w": 1280,
-      "h": 800,
-      "title": "1.3 · Solo una unidad",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "unidades"
-    },
-    "UnidadesDesconectada.dc.html": {
-      "x": 0,
-      "y": 920,
-      "w": 1280,
-      "h": 800,
-      "title": "1.4 · Unidad desconectada",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "unidades"
-    },
-    "UnidadesNoResponde.dc.html": {
-      "x": 1360,
-      "y": 920,
-      "w": 1280,
-      "h": 800,
-      "title": "1.5 · Unidad de red que no responde",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "unidades"
-    },
-    "AnalizandoInicio.dc.html": {
-      "x": 0,
-      "y": 0,
-      "w": 1280,
-      "h": 820,
-      "title": "2.1 · Inicio (0 %)",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "analizando"
-    },
-    "AnalizandoAvisos.dc.html": {
-      "x": 1360,
-      "y": 0,
-      "w": 1280,
-      "h": 820,
-      "title": "2.2 · Con avisos de permisos",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "analizando"
-    },
-    "AnalizandoLista.dc.html": {
-      "x": 2720,
-      "y": 0,
-      "w": 1280,
-      "h": 820,
-      "title": "2.3 · Lista de carpetas sin permiso",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "analizando"
-    },
-    "AnalizandoCancelando.dc.html": {
-      "x": 0,
-      "y": 940,
-      "w": 1280,
-      "h": 820,
-      "title": "2.4 · Cancelando",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "analizando"
-    },
-    "AnalizandoDesmontada.dc.html": {
-      "x": 1360,
-      "y": 940,
-      "w": 1280,
-      "h": 820,
-      "title": "2.5 · Error: unidad desmontada",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "analizando"
-    },
-    "AnalizandoWindows.dc.html": {
-      "x": 2720,
-      "y": 940,
-      "w": 1280,
-      "h": 820,
-      "title": "2.6 · Windows 11",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "analizando"
-    },
-    "ExplorerAlcance.dc.html": {
-      "x": 0,
-      "y": 4720,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.9 · Explorador en 1.4b (sin lista ni borrado)",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerNombres.dc.html": {
-      "x": 1520,
-      "y": 4720,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.10 · Nombres muy largos, emoji y sin permiso",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerProfundo.dc.html": {
-      "x": 0,
-      "y": 5900,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.11 · Foco profundo (12 niveles)",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerUnHijo.dc.html": {
-      "x": 1520,
-      "y": 5900,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.12 · Carpeta con un solo hijo",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerMiles.dc.html": {
-      "x": 0,
-      "y": 7080,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.13 · Carpeta con 2.000 hijos pequeños",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerTooltip.dc.html": {
-      "x": 1520,
-      "y": 7080,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.14 · Tooltip de un bloque sin etiqueta",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerCargando.dc.html": {
-      "x": 0,
-      "y": 8260,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.15 · Cargando",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerParcial.dc.html": {
-      "x": 1520,
-      "y": 8260,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.16 · Análisis parcial",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerSinAnalisis.dc.html": {
-      "x": 0,
-      "y": 9440,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.17 · Sin análisis abierto",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerWindows14b.dc.html": {
-      "x": 1520,
-      "y": 9440,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.18 · Windows 11 en 1.4b",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerPanel.dc.html": {
-      "x": 0,
-      "y": 10620,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.19 · Explorador en 1.5: panel con la lista de hijos",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerMenu15.dc.html": {
-      "x": 1520,
-      "y": 10620,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.20 · Menú contextual de un bloque (1.5)",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerMenuFila.dc.html": {
-      "x": 0,
-      "y": 11800,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.21 · Menú contextual de una fila, abierto con el teclado (Windows)",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerMilesPanel.dc.html": {
-      "x": 1520,
-      "y": 11800,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.22 · 2.000 hijos: fila de resto y fila sin bloque seleccionada",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerNombresPanel.dc.html": {
-      "x": 0,
-      "y": 12980,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.23 · Nombres muy largos en la lista",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerCopiada.dc.html": {
-      "x": 1520,
-      "y": 12980,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.24 · Aviso «Ruta copiada»",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerYaNoEsta.dc.html": {
-      "x": 0,
-      "y": 14160,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.25 · Aviso de error «Ya no está en el disco»",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerVacia.dc.html": {
-      "x": 1520,
-      "y": 14160,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.26 · Carpeta vacía",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerWindows15.dc.html": {
-      "x": 0,
-      "y": 15340,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.27 · Windows 11 en 1.5",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerProtegidas.dc.html": {
-      "x": 1520,
-      "y": 15340,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.28 · Explorador en 2.1: candados en la lista",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerProtegida.dc.html": {
-      "x": 0,
-      "y": 16520,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.29 · Carpeta protegida seleccionada",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerPersonal.dc.html": {
-      "x": 1520,
-      "y": 16520,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.30 · Carpeta personal: carpetas estándar protegidas en sí",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerWindows21.dc.html": {
-      "x": 0,
-      "y": 17700,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.31 · Windows 11 en 2.1",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerPersonalWindows.dc.html": {
-      "x": 1520,
-      "y": 17700,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.32 · Windows 11: carpeta personal",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerCarritoVacio.dc.html": {
-      "x": 0,
-      "y": 18880,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.33 · Explorador en 2.2 sin marcadas: barra «Para borrar» vacía con la ayuda, casillas de las protegidas deshabilitadas",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerCarrito.dc.html": {
-      "x": 1520,
-      "y": 18880,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.34 · Carpetas marcadas en 2.2: rayado, tachado, barra de la unidad y barra «Para borrar»",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerCarritoMenu.dc.html": {
-      "x": 0,
-      "y": 20060,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.35 · Menú de un bloque con «Marcar para borrar»",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerCarritoProtegida.dc.html": {
-      "x": 1520,
-      "y": 20060,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.36 · Menú de una protegida: «Marcar para borrar» deshabilitado con el motivo",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerCarritoDentro.dc.html": {
-      "x": 0,
-      "y": 21240,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.37 · Dentro de una carpeta marcada",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerCarritoWindows.dc.html": {
-      "x": 1520,
-      "y": 21240,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.38 · Windows 11 en 2.2",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerCarritoMenuFila.dc.html": {
-      "x": 0,
-      "y": 22420,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.39 · Windows 11: menú de una fila protegida abierto con el teclado",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerCarritoMuchas.dc.html": {
-      "x": 1520,
-      "y": 22420,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.40 · 17 marcadas: chips en una línea y «+12»",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerCarritoAbierta.dc.html": {
-      "x": 0,
-      "y": 23600,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.41 · 17 marcadas: barra desplegada con «Ver menos»",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerBorrarConfirmar.dc.html": {
-      "x": 1520,
-      "y": 23600,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.42 · Explorador en 2.3b: confirmar con la Papelera",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerBorrarDefinitivo.dc.html": {
-      "x": 0,
-      "y": 24780,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.43 · Confirmar eliminando definitivamente",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerBorrando.dc.html": {
-      "x": 1520,
-      "y": 24780,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.44 · Borrando: avance, sin poder cerrar",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerBorradoParcial.dc.html": {
-      "x": 0,
-      "y": 25960,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.45 · Borrado con fallos: en parte y no borrado",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerSinPapelera.dc.html": {
-      "x": 1520,
-      "y": 25960,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.46 · Sin Papelera: oferta de eliminar definitivamente",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerOferta.dc.html": {
-      "x": 0,
-      "y": 27140,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.47 · Confirmar definitivo lo que no cabe en la Papelera",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerRechazada.dc.html": {
-      "x": 1520,
-      "y": 27140,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.48 · Petición rechazada por el backend (protegida)",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerTrasPapelera.dc.html": {
-      "x": 0,
-      "y": 28320,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.49 · Tras mover a la Papelera en 2.3b: «En Papelera», sin Deshacer ni Vaciar",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerTrasDefinitivo.dc.html": {
-      "x": 1520,
-      "y": 28320,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.50 · Tras eliminar definitivamente en 2.3b",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerFocoBorrado.dc.html": {
-      "x": 0,
-      "y": 29500,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.51 · Se borra el foco: salto al antepasado",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerBorrarWindows.dc.html": {
-      "x": 1520,
-      "y": 29500,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.52 · Windows 11: confirmar con la Papelera de reciclaje",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerPapeleraWindows.dc.html": {
-      "x": 0,
-      "y": 30680,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.53 · Windows 11: tras la Papelera de reciclaje",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerDeshacer.dc.html": {
-      "x": 1520,
-      "y": 30680,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.54 · Tras la Papelera: aviso con «Deshacer» (2.4)",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerDeshaciendo.dc.html": {
-      "x": 0,
-      "y": 31860,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.55 · Deshaciendo: «Deshacer» ocupado",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerRestaurado.dc.html": {
-      "x": 1520,
-      "y": 31860,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.56 · Restaurado desde la Papelera",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerDeshacerFallos.dc.html": {
-      "x": 0,
-      "y": 33040,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.57 · Deshacer con fallos: sitio ocupado",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerDeshacerWindows.dc.html": {
-      "x": 1520,
-      "y": 33040,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.58 · Windows 11: aviso con «Deshacer»",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerVaciando.dc.html": {
-      "x": 0,
-      "y": 34220,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.59 · Vaciando la Papelera (2.5)",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerVaciada.dc.html": {
-      "x": 1520,
-      "y": 34220,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.60 · Papelera vaciada: «Ahora tienes … libres»",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerVaciarFallos.dc.html": {
-      "x": 0,
-      "y": 35400,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.61 · Vaciado con fallos: un fichero en uso",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerVaciarSinAcceso.dc.html": {
-      "x": 1520,
-      "y": 35400,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.62 · macOS sin «Acceso total al disco»: abrir la Papelera en Finder",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "ExplorerVaciarWindows.dc.html": {
-      "x": 0,
-      "y": 36580,
-      "w": 1440,
-      "h": 1060,
-      "title": "3.63 · Windows 11: vaciar la Papelera de reciclaje",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "estados"
-    },
-    "UnidadesAbriendo.dc.html": {
-      "x": 2720,
-      "y": 920,
-      "w": 1280,
-      "h": 800,
-      "title": "1.6 · Abriendo el último análisis",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "unidades"
-    },
-    "UnidadesNoSeAbre.dc.html": {
-      "x": 0,
-      "y": 1840,
-      "w": 1280,
-      "h": 800,
-      "title": "1.7 · No se pudo abrir el último análisis",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "unidades"
-    },
-    "UnidadesGuardados.dc.html": {
-      "x": 1360,
-      "y": 1840,
-      "w": 1280,
-      "h": 800,
-      "title": "1.8 · Análisis guardados (uno parcial)",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "unidades"
-    },
-    "UnidadesGuardadosWindows.dc.html": {
-      "x": 2720,
-      "y": 1840,
-      "w": 1280,
-      "h": 800,
-      "title": "1.9 · Windows · análisis guardados",
-      "expand": "fill",
-      "is_interactive": true,
-      "page": "unidades"
+      "y": -300
     }
   },
   "order": [
@@ -940,49 +1021,39 @@
     "ExplorerVaciada.dc.html",
     "ExplorerVaciarFallos.dc.html",
     "ExplorerVaciarSinAcceso.dc.html",
-    "ExplorerVaciarWindows.dc.html"
+    "ExplorerVaciarWindows.dc.html",
+    "UnidadesAbriendo.dc.html",
+    "UnidadesNoSeAbre.dc.html",
+    "UnidadesGuardados.dc.html",
+    "UnidadesGuardadosWindows.dc.html",
+    "UnidadesPermiso.dc.html",
+    "UnidadesPermisoReabrir.dc.html",
+    "AnalizandoSinPermiso.dc.html",
+    "AnalizandoSinPermisoLista.dc.html",
+    "AnalizandoSinPermisoWindows.dc.html",
+    "AnalizandoRelanzar.dc.html"
   ],
-  "notes": {
-    "flow": {
-      "x": 0,
-      "y": -300,
-      "text": "Barrendero — flujo principal",
-      "kind": "title1",
-      "maxW": 2800,
-      "page": "flujo"
+  "pages": [
+    {
+      "id": "flujo",
+      "name": "Flujo principal"
     },
-    "estados": {
-      "x": 0,
-      "y": -300,
-      "text": "Explorador — estados (3.1–3.8: borrado, hito 2 · 3.9–3.18: Explorador de 1.4b · 3.19–3.27: panel y menú de 1.5 · 3.28–3.32: rutas protegidas de 2.1 · 3.33–3.41: marcar para borrar de 2.2 · 3.42–3.53: confirmar y borrar de 2.3b · 3.54–3.58: deshacer de 2.4 · 3.59–3.63: vaciar la Papelera de 2.5)",
-      "kind": "title1",
-      "maxW": 2960,
-      "page": "estados"
+    {
+      "id": "unidades",
+      "name": "Unidades · estados"
     },
-    "ds": {
-      "x": 0,
-      "y": -300,
-      "text": "Sistema de diseño",
-      "kind": "title1",
-      "maxW": 1440,
-      "page": "ds"
+    {
+      "id": "analizando",
+      "name": "Analizando · estados"
     },
-    "unidades": {
-      "x": 0,
-      "y": -300,
-      "text": "Unidades — estados",
-      "kind": "title1",
-      "maxW": 4000,
-      "page": "unidades"
+    {
+      "id": "estados",
+      "name": "Explorador · estados"
     },
-    "analizando": {
-      "x": 0,
-      "y": -300,
-      "text": "Analizando — estados",
-      "kind": "title1",
-      "maxW": 4000,
-      "page": "analizando"
+    {
+      "id": "ds",
+      "name": "Sistema de diseño"
     }
-  },
-  "designSystems": []
+  ],
+  "title": "Barrendero — UI/UX"
 }

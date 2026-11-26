@@ -50,7 +50,7 @@ Las reglas por artefacto de `openspec/config.yaml` son obligatorias: citar `RF-*
 ## Arquitectura: reglas que no se rompen
 
 - `crates/barrendero-core` es Rust puro: **no depende de Tauri ni de la UI**. Toda la lógica va ahí y se prueba con `cargo test`.
-- `unsafe` está prohibido (`unsafe_code = "deny"`) salvo en los enlaces con el SO de `crates/barrendero-core/src/drives/sys/`, `crates/barrendero-core/src/scanner/sys/` y `crates/barrendero-core/src/delete/sys/`, que lo permiten con `#![allow(unsafe_code)]` en el fichero que lo necesita. Cada bloque `unsafe` lleva un comentario `// SAFETY:` (lo exige clippy). La lógica no va ahí: `sys/` solo traduce lo que dice el SO, y las reglas viven en código puro probado con datos sintéticos.
+- `unsafe` está prohibido (`unsafe_code = "deny"`) salvo en los enlaces con el SO de `crates/barrendero-core/src/drives/sys/`, `crates/barrendero-core/src/scanner/sys/`, `crates/barrendero-core/src/delete/sys/` y `crates/barrendero-core/src/permissions/sys/`, que lo permiten con `#![allow(unsafe_code)]` en el fichero que lo necesita. Cada bloque `unsafe` lleva un comentario `// SAFETY:` (lo exige clippy). La lógica no va ahí: `sys/` solo traduce lo que dice el SO, y las reglas viven en código puro probado con datos sintéticos.
 - `src-tauri` solo expone comandos y eventos, gestiona permisos y empaqueta.
 - El árbol de carpetas vive en Rust (arena con índices `u32`). La UI nunca recibe el árbol entero, sino vistas recortadas (`get_view`).
 - Tras borrar se restan tamaños a los antepasados (O(profundidad)); **nunca se reanaliza el disco** para actualizar la vista.
@@ -109,6 +109,7 @@ cargo run -p barrendero-cli -- delete-demo --mode trash --undo     # y deshacerl
 cargo test -p barrendero-core --lib -- --ignored trash  # Papelera real (a mano), también restaurar; BARRENDERO_NO_TRASH_DIR=<unidad sin Papelera> para la que nunca debe borrar
 cargo run -p barrendero-cli -- trash <unidad>      # Papelera de una unidad: dónde está, si se fía de ella y su tamaño (solo lectura)
 cargo run -p barrendero-cli -- saved              # análisis guardados y su unidad (--dir <carpeta>; solo lectura)
+cargo run -p barrendero-cli -- permissions        # «Acceso total al disco» (macOS, con cada sondeo) o administrador (Windows); solo lectura
 cargo run --release -p barrendero-cli -- bench cache   # guardar y abrir un análisis de 5 M de nodos en un directorio temporal
 BARRENDERO_EMPTY_TRASH_DRIVE=<unidad de prueba> cargo test -p barrendero-core --lib -- --ignored trash_of_the_test  # vacía de verdad la Papelera de una imagen de disco / VHD de prueba (nunca la de arranque)
 
@@ -121,6 +122,7 @@ openspec view                     # panel interactivo
 - **Tokens de diseño**: `ui/src/lib/design/tokens.css` y `tokens.ts` son generados; nunca los edites a mano. Flujo para un valor nuevo: añadirlo a `tokens.json` → `pnpm tokens` → comprobar que aparece en `/catalog` (`pnpm dev`) → usar la variable `--bz-*` (o `tokens.*` en el Canvas). `tokens.test.ts` falla si los generados no están al día, y `design-coverage.test.ts`, si un color del canvas no tiene token.
 - **Idioma en desarrollo**: en el mock, `?lang=es|en` en la URL (si no, el idioma del navegador); en la app de depuración, `BARRENDERO_LANG=es|en` (PowerShell: `$env:BARRENDERO_LANG="en"; pnpm tauri dev`). Playwright fija el navegador en `es-ES`; las pruebas en inglés están en `ui/e2e/i18n.test.ts`.
 - **Instaladores**: `pnpm release` en cada máquina (macOS: `.dmg` universal; Windows: `.exe` x64; sin `.msi` ni ARM64), sin firmar. Nunca con `VITE_BACKEND` definida (el script lo rechaza). La versión es la de `[workspace.package]` en `Cargo.toml` y `ui/package.json` la repite (`pnpm test:scripts` falla si no coinciden). Detalle en `docs/02-arquitectura.md` §8 y en «Publicar una versión» del README.
+- **Permisos** (3.2): en el mock, `?perm=granted|missing|unknown` (por defecto `granted`; en Windows, elevado) y `&permFail=settings|cancelled|failed`. En macOS, «Acceso total al disco» se concede a un programa: en `pnpm tauri dev` y en la CLI cuenta el de la terminal (hay que cerrar todas sus ventanas tras concederlo); para probar el de Barrendero, el `.dmg` de `pnpm release`. Nunca se relanza elevado ni se abre Ajustes desde las pruebas automáticas.
 - **Backend simulado**: fuera de Tauri se usa siempre el mock. Para forzarlo dentro de la app: `VITE_BACKEND=mock pnpm tauri dev` (en PowerShell, `$env:VITE_BACKEND="mock"; pnpm tauri dev`).
 - `pnpm lint` y `pnpm test` compilan antes la UI (`pnpm build:ui`), porque `src-tauri` necesita `ui/build/` para compilar.
 - **SvelteKit 3**: la configuración de Kit va en `ui/vite.config.ts` (no hay `svelte.config.js`), `src/lib` se importa como `#lib/...` y los imports llevan extensión (`#lib/ipc/index.ts`, `./mock.ts`).

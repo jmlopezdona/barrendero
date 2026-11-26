@@ -81,8 +81,16 @@ export const en: Messages = {
 		unreadableTitle: (n, count) =>
 			n === 1 ? '1 folder without read permission' : `${count} folders without read permission`,
 		unreadableText: {
-			macos: 'Their size isn’t counted. They’re usually system caches protected by SIP.',
+			macos: 'Their size isn’t counted. They’re usually other users’ folders or system folders.',
 			windows: 'Their size isn’t counted. They’re usually system folders or other users’ folders.'
+		},
+		restrictedTitle: (n, count) =>
+			n === 1 ? '1 folder protected by macOS' : `${count} folders protected by macOS`,
+		restrictedText: {
+			missing:
+				'Their size isn’t counted. Many can be read if you give Barrendero Full Disk Access.',
+			granted:
+				'Their size isn’t counted. System Integrity Protection (SIP) protects them; no permission opens them.'
 		},
 		showList: 'Show list',
 		skipped: {
@@ -116,6 +124,26 @@ export const en: Messages = {
 			stopped: 'Scan stopped',
 			failed: 'The scan couldn’t be completed'
 		}
+	},
+	permissions: {
+		bannerLabel: 'Permissions',
+		bannerTitle: 'Give Barrendero Full Disk Access',
+		bannerText:
+			'Without it, macOS hides part of ~/Library, Mail and Messages, and the scan falls short of the space in use.',
+		reopenText: 'If you’ve already given it, reopen Barrendero for it to take effect.',
+		openSettings: 'Open System Settings',
+		notNow: 'Not now',
+		reopen: 'Reopen Barrendero',
+		granted: 'Barrendero now has Full Disk Access',
+		settingsFailed: 'Couldn’t open System Settings',
+		runAsAdmin: 'Run as administrator',
+		relaunchTitle: 'Open Barrendero as administrator?',
+		relaunchText:
+			'Barrendero will close and open again as administrator to read the restricted folders. The scan in progress will stop, and connected network drives may not appear.',
+		relaunchConfirm: 'Open as administrator',
+		cancel: 'Cancel',
+		relaunchCancelled: 'Administrator permission wasn’t given',
+		relaunchFailed: 'Couldn’t open Barrendero as administrator'
 	},
 	explore: {
 		kinds: {

@@ -37,6 +37,13 @@ import type {
 	TrashState,
 	TreeError,
 	TreeSummary,
+	UnreadableCounts,
+	UnreadableFolder,
+	UnreadableReason,
+	FullDiskAccess,
+	PermissionError,
+	PermissionStatus,
+	RelaunchError,
 	UndoError,
 	UndoFailure,
 	UndoneItem,
@@ -90,6 +97,13 @@ export type {
 	TrashState,
 	TreeError,
 	TreeSummary,
+	UnreadableCounts,
+	UnreadableFolder,
+	UnreadableReason,
+	FullDiskAccess,
+	PermissionError,
+	PermissionStatus,
+	RelaunchError,
 	UndoError,
 	UndoFailure,
 	UndoneItem,
@@ -192,6 +206,20 @@ export interface Backend {
 	emptyTrash(driveId: string, scanId: number | null): Promise<EmptyTrashReport>;
 	/** Opens the Trash of a drive in Finder or File Explorer, to empty it there. */
 	openTrash(driveId: string): Promise<void>;
+	/**
+	 * The permissions of the process (add-permissions-onboarding): on macOS whether it has Full
+	 * Disk Access (`granted`, `missing`, `unknown`), on Windows whether it runs elevated.
+	 */
+	checkPermissions(): Promise<PermissionStatus>;
+	/** Opens System Settings at Full Disk Access (macOS). Rejects with a `PermissionError` code. */
+	openPermissionSettings(): Promise<void>;
+	/** Quits Barrendero and opens it again, so that a permission just granted applies (macOS). */
+	restartApp(): Promise<void>;
+	/**
+	 * Opens Barrendero again as administrator and quits this one (Windows). Rejects with a
+	 * `RelaunchError` code (`cancelled` if the UAC prompt was declined), changing nothing.
+	 */
+	relaunchElevated(): Promise<void>;
 }
 
 export type BackendKind = 'tauri' | 'mock';

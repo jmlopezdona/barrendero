@@ -131,6 +131,8 @@ fn links_to_folders_are_not_followed() {
 fn unreadable_folder_is_flagged_and_the_scan_goes_on() {
     use std::os::unix::fs::PermissionsExt;
 
+    use barrendero_core::tree::UnreadableReason;
+
     let dir = tempfile::tempdir().unwrap();
     let locked = dir.path().join("locked");
     fs::create_dir(&locked).unwrap();
@@ -145,6 +147,8 @@ fn unreadable_folder_is_flagged_and_the_scan_goes_on() {
     let node = find(&tree, "locked").unwrap();
     assert!(tree.node(node).flags.contains(Flags::UNREADABLE));
     assert_eq!(tree.unreadable(), [node]);
+    // `chmod 000` gives EACCES: the permissions deny access, not the system (RF-SCN-7).
+    assert_eq!(tree.unreadable_reason(node), Some(UnreadableReason::Denied));
     assert_eq!(tree.node(node).total_bytes, 0);
     assert_eq!(tree.node(tree.root()).files, 1);
 }

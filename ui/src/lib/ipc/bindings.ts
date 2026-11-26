@@ -108,6 +108,21 @@ export const commands = {
 	 *  tree, never from the UI.
 	 */
 	copyPath: (scanId: number, node: NodeId, options?: InvokeOptions) => __TAURI_INVOKE<null>("copy_path", { scanId, node }, options),
+	/**  The permissions of this process, read-only and without network (D2). */
+	checkPermissions: (options?: InvokeOptions) => __TAURI_INVOKE<PermissionStatus>("check_permissions", undefined, options),
+	/**  Opens System Settings at Full Disk Access (macOS). `notSupported` elsewhere. */
+	openPermissionSettings: (options?: InvokeOptions) => __TAURI_INVOKE<null>("open_permission_settings", undefined, options),
+	/**
+	 *  Quits Barrendero and opens it again, so that a permission granted meanwhile applies
+	 *  (macOS: Full Disk Access is read when the process starts). Never returns.
+	 */
+	restartApp: (options?: InvokeOptions) => __TAURI_INVOKE<void>("restart_app", undefined, options),
+	/**
+	 *  Starts Barrendero again as administrator (Windows) and, once it has started, quits this
+	 *  one. Declining the UAC prompt gives `cancelled` and changes nothing: a scan in progress
+	 *  goes on. Runs off the main thread, which the UAC prompt would otherwise block.
+	 */
+	relaunchElevated: (options?: InvokeOptions) => __TAURI_INVOKE<null>("relaunch_elevated", undefined, options),
 };
 
 /** Events */
@@ -457,6 +472,11 @@ export type FolderChildren = {
  */
 export type Fraction = number;
 
+/**  Whether Barrendero can read the folders macOS hides behind Full Disk Access. */
+export type FullDiskAccess = "granted" | "missing" | 
+/**  None of the folders used to tell exists: treated as granted (no banner). */
+"unknown";
+
 /**  Content type. Serialized as the suffix of the `kind.*` design tokens. */
 export type Kind = "sys" | "docs" | "cache" | "dev" | "media" | "apps";
 
@@ -506,6 +526,16 @@ errors: FailedEntry[] } |
 /**  Nothing was deleted. */
 { status: "failed"; reason: DeleteFailure };
 
+/**  Why an action on the permissions failed. A code: the UI writes the text. */
+export type PermissionError = 
+/**  Not on this system (System Settings exists only on macOS). */
+{ code: "notSupported" } | 
+/**  The system refused to open it. */
+{ code: "failed"; detail: string };
+
+/**  The permissions of the running process. */
+export type PermissionStatus = { os: "macos"; fullDiskAccess: FullDiskAccess } | { os: "windows"; elevated: boolean };
+
 /**  Why a path is protected. The rule is shown as it was written (`/System`, `C:\Windows`). */
 export type Protection = 
 /**  The path is protected itself: a drive's root, a rule or a child of a `Children` rule. */
@@ -514,6 +544,17 @@ export type Protection =
 { code: "inside"; rule: string } | 
 /**  The path holds a protected path, which deleting it would delete. */
 { code: "contains"; rule: string };
+
+/**  Why Barrendero could not relaunch itself as administrator. */
+export type RelaunchError = 
+/**  The user declined the UAC prompt: nothing changed. */
+{ code: "cancelled" } | 
+/**  Already elevated: nothing to do. */
+{ code: "alreadyElevated" } | 
+/**  Not on Windows. */
+{ code: "notSupported" } | 
+/**  The system refused for another reason. */
+{ code: "failed"; detail: string };
 
 /**  The saved scan of a mounted drive (`list_saved_scans`). */
 export type SavedScan = {
@@ -558,6 +599,8 @@ export type ScanFinished = {
 	files: number,
 	dirs: number,
 	unreadable: number,
+	/**  The same, by reason. */
+	unreadableByReason: UnreadableCounts,
 	elapsedMs: number,
 };
 
@@ -576,9 +619,11 @@ export type ScanProgress = {
 	elapsedMs: number,
 	/**  The largest folders so far, largest first. */
 	largest: ScanFolder[],
-	/**  Unreadable folders found since the previous message. */
-	newUnreadable: string[],
+	/**  Unreadable folders found since the previous message, with their reason. */
+	newUnreadable: UnreadableFolder[],
 	unreadable: number,
+	/**  The unreadable folders so far, by reason (add-permissions-onboarding). */
+	unreadableByReason: UnreadableCounts,
 };
 
 export type ScanStarted = {
@@ -733,6 +778,31 @@ export type UndoneItem = {
 	path: string,
 	outcome: UndoOutcome,
 };
+
+/**  How many unreadable folders there are for each reason. */
+export type UnreadableCounts = {
+	restricted: number,
+	denied: number,
+	other: number,
+};
+
+/**  An unreadable folder and why (RF-SCN-7). */
+export type UnreadableFolder = {
+	path: string,
+	reason: UnreadableReason,
+};
+
+/**  Why a folder could not be read (add-permissions-onboarding, D1). */
+export type UnreadableReason = 
+/**
+ *  macOS protects it (`EPERM`): its privacy rules, which Full Disk Access lifts, or System
+ *  Integrity Protection, which nothing lifts.
+ */
+"restricted" | 
+/**  The system denies access (`EACCES` on macOS, access denied on Windows). */
+"denied" | 
+/**  Any other error. */
+"other";
 
 export type View = View_Serialize | View_Deserialize;
 

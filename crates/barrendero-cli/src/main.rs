@@ -2,6 +2,7 @@
 
 mod bench;
 mod delete_demo;
+mod permissions;
 mod protected;
 mod saved;
 mod scan;
@@ -75,6 +76,9 @@ enum Command {
         #[arg(long)]
         dir: Option<PathBuf>,
     },
+    /// Say whether this process has Full Disk Access (macOS, with what each probe folder gave)
+    /// or runs as administrator (Windows). Read-only.
+    Permissions,
     /// Say where the Trash of a drive is, whether Barrendero trusts it and how big it is (or
     /// why that is not known). Read-only: it never empties anything.
     Trash {
@@ -101,6 +105,7 @@ fn main() -> ExitCode {
         Command::Protected { paths } => protected::run(&paths),
         Command::DeleteDemo { mode, undo } => delete_demo::run(mode, undo),
         Command::Trash { drive } => trash::run(&drive),
+        Command::Permissions => permissions::run(),
         Command::Saved { dir } => saved::run(dir.as_deref()),
         Command::Drives { raw } => {
             let result = if raw {

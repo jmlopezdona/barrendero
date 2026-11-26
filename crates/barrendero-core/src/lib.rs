@@ -6,6 +6,7 @@ pub mod delete;
 pub mod drives;
 pub mod kind;
 pub mod language;
+pub mod permissions;
 pub mod protected;
 pub mod scanner;
 pub mod tree;

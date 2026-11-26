@@ -11,8 +11,9 @@ use std::time::{Duration, Instant};
 use super::largest::{self, Candidates, LARGEST_COUNT, LIVE_DEPTH, NO_PARENT};
 use super::{
     DirSource, EntryKind, LiveFolder, MAX_REPORTED_UNREADABLE, Progress, ProgressSink, RawEntry,
-    ScanError, ScanOptions, Scanner,
+    ScanError, ScanOptions, Scanner, UnreadableCounts, UnreadableFolder, reason_of,
 };
+use crate::kind::Os;
 use crate::tree::{Flags, NodeId, Tree, TreeBuilder};
 
 /// Interval between progress reports: at most 10 per second.
@@ -26,11 +27,19 @@ const DATA_VOLUME: &str = "/System/Volumes/Data";
 #[derive(Debug, Clone)]
 pub struct WalkScanner<S> {
     source: S,
+    /// Whose error codes give the reason of an unreadable folder.
+    os: Os,
 }
 
 impl<S: DirSource> WalkScanner<S> {
+    /// A scanner that reads the error codes of the system it runs on.
     pub fn new(source: S) -> Self {
-        Self { source }
+        Self::for_os(source, Os::current())
+    }
+
+    /// A scanner that reads the error codes of `os`, for tests with synthetic errors.
+    pub fn for_os(source: S, os: Os) -> Self {
+        Self { source, os }
     }
 }
 
@@ -41,6 +50,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 /// State shared by every task of one scan.
 struct Walk<'a> {
     source: &'a dyn DirSource,
+    os: Os,
     threshold: u64,
     cancel: &'a AtomicBool,
     /// Volumes the walk may enter: the root's and, for `/` on macOS, the data volume.
@@ -56,11 +66,16 @@ struct Walk<'a> {
     files: AtomicU64,
     dirs: AtomicU64,
     current: Mutex<PathBuf>,
-    /// Unreadable folders found so far.
-    unreadable: AtomicU64,
-    /// Unreadable folders not yet reported in the progress.
-    pending_unreadable: Mutex<Vec<PathBuf>>,
+    /// Unreadable folders found so far, and those not yet reported in the progress.
+    unreadable: Mutex<Unreadable>,
     started: Instant,
+}
+
+/// The unreadable folders of a walk.
+#[derive(Default)]
+struct Unreadable {
+    counts: UnreadableCounts,
+    pending: Vec<UnreadableFolder>,
 }
 
 /// What the walk builds while it runs.
@@ -133,6 +148,7 @@ impl<S: DirSource> Scanner for WalkScanner<S> {
 
         let walk = Walk {
             source: &self.source,
+            os: self.os,
             threshold: options.large_file_threshold,
             cancel,
             volumes,
@@ -147,8 +163,7 @@ impl<S: DirSource> Scanner for WalkScanner<S> {
             files: AtomicU64::new(0),
             dirs: AtomicU64::new(0),
             current: Mutex::new(root.to_path_buf()),
-            unreadable: AtomicU64::new(0),
-            pending_unreadable: Mutex::new(Vec::new()),
+            unreadable: Mutex::new(Unreadable::default()),
             started: Instant::now(),
         };
 
@@ -166,7 +181,7 @@ impl<S: DirSource> Scanner for WalkScanner<S> {
         });
 
         let elapsed = walk.started.elapsed();
-        let new_unreadable = std::mem::take(&mut *lock(&walk.pending_unreadable));
+        let new_unreadable = std::mem::take(&mut lock(&walk.unreadable).pending);
         let building = walk
             .building
             .into_inner()
@@ -185,6 +200,7 @@ impl<S: DirSource> Scanner for WalkScanner<S> {
             largest: largest::in_tree(&tree, LARGEST_COUNT),
             new_unreadable,
             unreadable: tree.unreadable().len() as u64,
+            unreadable_by_reason: tree.unreadable_counts(),
             done: true,
         });
         Ok(tree)
@@ -214,6 +230,10 @@ impl<'w> Walk<'w> {
                 })
                 .collect()
         };
+        let (new_unreadable, unreadable_by_reason) = {
+            let mut unreadable = lock(&self.unreadable);
+            (std::mem::take(&mut unreadable.pending), unreadable.counts)
+        };
         Progress {
             bytes: self.bytes.load(Ordering::Relaxed),
             files: self.files.load(Ordering::Relaxed),
@@ -221,8 +241,9 @@ impl<'w> Walk<'w> {
             current_path: lock(&self.current).clone(),
             elapsed: self.started.elapsed(),
             largest,
-            new_unreadable: std::mem::take(&mut *lock(&self.pending_unreadable)),
-            unreadable: self.unreadable.load(Ordering::Relaxed),
+            new_unreadable,
+            unreadable: unreadable_by_reason.total(),
+            unreadable_by_reason,
             done: false,
         }
     }
@@ -239,10 +260,16 @@ impl<'w> Walk<'w> {
             // A folder deleted while scanning is simply not there; anything else is reported
             // as unreadable, with what could be counted (nothing), and the walk goes on.
             if error.kind() != io::ErrorKind::NotFound {
-                lock(&self.building).builder.mark_unreadable(id);
-                let found = self.unreadable.fetch_add(1, Ordering::Relaxed);
+                let reason = reason_of(&error, self.os);
+                lock(&self.building).builder.mark_unreadable_for(id, reason);
+                let mut unreadable = lock(&self.unreadable);
+                let found = unreadable.counts.total();
+                unreadable.counts.add(reason);
                 if usize::try_from(found).is_ok_and(|n| n < MAX_REPORTED_UNREADABLE) {
-                    lock(&self.pending_unreadable).push(path.to_path_buf());
+                    unreadable.pending.push(UnreadableFolder {
+                        path: path.to_path_buf(),
+                        reason,
+                    });
                 }
             }
             return;
@@ -339,19 +366,27 @@ mod tests {
 
     use proptest::prelude::*;
 
-    use super::super::NoProgress;
+    use super::super::{NoProgress, UnreadableReason};
     use super::*;
 
     /// A synthetic file system: directories by path, with their entries or the error reading
     /// them returns.
     #[derive(Default)]
     struct FakeFs {
-        dirs: HashMap<PathBuf, Result<Vec<RawEntry>, io::ErrorKind>>,
+        dirs: HashMap<PathBuf, Result<Vec<RawEntry>, FakeError>>,
         volumes: HashMap<PathBuf, u64>,
         delay: Duration,
         reads: AtomicUsize,
         /// Sets the flag after this many reads.
         cancel_after: Option<(usize, Arc<AtomicBool>)>,
+    }
+
+    /// The error reading a synthetic directory returns.
+    #[derive(Clone, Copy)]
+    enum FakeError {
+        Kind(io::ErrorKind),
+        /// A raw OS error code, to test the reasons.
+        Code(i32),
     }
 
     impl FakeFs {
@@ -361,7 +396,14 @@ mod tests {
         }
 
         fn failing(&mut self, path: &str, kind: io::ErrorKind) -> &mut Self {
-            self.dirs.insert(PathBuf::from(path), Err(kind));
+            self.dirs
+                .insert(PathBuf::from(path), Err(FakeError::Kind(kind)));
+            self
+        }
+
+        fn failing_with(&mut self, path: &str, code: i32) -> &mut Self {
+            self.dirs
+                .insert(PathBuf::from(path), Err(FakeError::Code(code)));
             self
         }
 
@@ -389,7 +431,8 @@ mod tests {
             std::thread::sleep(self.delay);
             match self.dirs.get(path) {
                 None => Err(io::ErrorKind::NotFound.into()),
-                Some(Err(kind)) => Err((*kind).into()),
+                Some(Err(FakeError::Kind(kind))) => Err((*kind).into()),
+                Some(Err(FakeError::Code(code))) => Err(io::Error::from_raw_os_error(*code)),
                 Some(Ok(list)) => {
                     entries.extend(list.iter().cloned());
                     Ok(())
@@ -598,6 +641,87 @@ mod tests {
         let svi = find(&tree, "System Volume Information").unwrap();
         assert_eq!(tree.unreadable(), [svi]);
         assert_eq!(tree.node(tree.root()).total_bytes, KB4);
+    }
+
+    #[test]
+    fn each_unreadable_folder_carries_its_reason() {
+        // macOS: EPERM (privacy or SIP), EACCES (another user's folder), EIO.
+        let mut fs = FakeFs::default();
+        fs.dir("/Users", vec![dir("ana"), dir("bea"), dir("disk")])
+            .dir("/Users/ana", vec![dir("Mail"), dir("Safari")])
+            .failing_with("/Users/ana/Mail", 1)
+            .failing_with("/Users/ana/Safari", 1)
+            .failing_with("/Users/bea", 13)
+            .failing_with("/Users/disk", 5);
+        fs.delay = Duration::from_millis(5);
+        let mut reports = Vec::new();
+        let sink = Mutex::new(&mut reports);
+        let tree = WalkScanner::for_os(fs, Os::MacOs)
+            .scan(
+                Path::new("/Users"),
+                &ScanOptions::default(),
+                &|p: &Progress| lock(&sink).push(p.clone()),
+                &AtomicBool::new(false),
+            )
+            .unwrap();
+        let reason = |name| tree.unreadable_reason(find(&tree, name).unwrap());
+        assert_eq!(reason("ana/Mail"), Some(UnreadableReason::Restricted));
+        assert_eq!(reason("ana/Safari"), Some(UnreadableReason::Restricted));
+        assert_eq!(reason("bea"), Some(UnreadableReason::Denied));
+        assert_eq!(reason("disk"), Some(UnreadableReason::Other));
+        let expected = UnreadableCounts {
+            restricted: 2,
+            denied: 1,
+            other: 1,
+        };
+        assert_eq!(tree.unreadable_counts(), expected);
+
+        let mut reported: Vec<(PathBuf, UnreadableReason)> = reports
+            .iter()
+            .flat_map(|p| p.new_unreadable.iter().map(|f| (f.path.clone(), f.reason)))
+            .collect();
+        reported.sort_by(|a, b| a.0.cmp(&b.0));
+        assert_eq!(
+            reported,
+            [
+                (
+                    PathBuf::from("/Users/ana/Mail"),
+                    UnreadableReason::Restricted
+                ),
+                (
+                    PathBuf::from("/Users/ana/Safari"),
+                    UnreadableReason::Restricted
+                ),
+                (PathBuf::from("/Users/bea"), UnreadableReason::Denied),
+                (PathBuf::from("/Users/disk"), UnreadableReason::Other),
+            ]
+        );
+        let last = reports.last().unwrap();
+        assert_eq!(last.unreadable_by_reason, expected);
+        assert_eq!(last.unreadable, 4);
+        for report in &reports {
+            assert_eq!(report.unreadable, report.unreadable_by_reason.total());
+        }
+
+        // Windows: access denied and a sharing violation.
+        let mut fs = FakeFs::default();
+        fs.dir("C:/", vec![dir("System Volume Information"), dir("busy")])
+            .failing_with("C:/System Volume Information", 5)
+            .failing_with("C:/busy", 32);
+        let tree = WalkScanner::for_os(fs, Os::Windows)
+            .scan(
+                Path::new("C:/"),
+                &ScanOptions::default(),
+                &NoProgress,
+                &AtomicBool::new(false),
+            )
+            .unwrap();
+        let reason = |name| tree.unreadable_reason(find(&tree, name).unwrap());
+        assert_eq!(
+            reason("System Volume Information"),
+            Some(UnreadableReason::Denied)
+        );
+        assert_eq!(reason("busy"), Some(UnreadableReason::Other));
     }
 
     #[test]
@@ -923,7 +1047,7 @@ mod tests {
         let (tree, reports) = record(fs, "/r");
         let mut reported: Vec<&Path> = reports
             .iter()
-            .flat_map(|p| p.new_unreadable.iter().map(PathBuf::as_path))
+            .flat_map(|p| p.new_unreadable.iter().map(|f| f.path.as_path()))
             .collect();
         reported.sort();
         assert_eq!(

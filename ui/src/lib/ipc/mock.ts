@@ -27,6 +27,9 @@ import type {
 	Language,
 	NodeId,
 	OpenSavedScanError,
+	PermissionError,
+	PermissionStatus,
+	RelaunchError,
 	SavedScan,
 	ScanFinished,
 	StartScanError,
@@ -65,6 +68,11 @@ export interface MockControls {
 	/** Replaces the drive list and notifies `onDrivesChanged`, like `drives://changed`. */
 	setDrives(next: Drive[] | string): void;
 	/** The scan in progress, to drive it from Playwright (add-scan-progress, D9). */
+	/**
+	 * Changes the permissions of the simulated process (add-permissions-onboarding): as if the
+	 * user granted Full Disk Access in System Settings, or took it away.
+	 */
+	setPermissions(perm: string): void;
 	scan: {
 		/** Jumps to this percentage of the used space. */
 		advanceTo(pct: number): void;
@@ -122,6 +130,17 @@ export interface MockScanSettings {
 	 * as the boards before 3.3 assume; a scan that ends in the session is saved either way.
 	 */
 	saved?: string | null;
+	/**
+	 * The permissions of the process (add-permissions-onboarding, `?perm=`): `granted` (by
+	 * default, as the boards assume: on Windows, elevated), `missing` (macOS without Full Disk
+	 * Access; Windows not elevated) or `unknown` (macOS: nothing to tell).
+	 */
+	perm?: string | null;
+	/**
+	 * How the permission actions answer (`&permFail=`): `settings` (System Settings cannot be
+	 * opened), `cancelled` (the UAC prompt is declined) or `failed` (relaunching fails).
+	 */
+	permFail?: string | null;
 	clock?: Clock;
 	/** Now, in ms since 1970 (tests fix it). */
 	now?: () => number;
@@ -151,7 +170,16 @@ export const MOCK_TRASH_STUCK_BYTES = 2_000_000_000;
  * backend built (`delete` from add-folder-deletion, so that tests can prove nothing was deleted).
  */
 export interface MockAction {
-	action: 'reveal' | 'copy' | 'delete' | 'undo' | 'emptyTrash' | 'openTrash';
+	action:
+		| 'reveal'
+		| 'copy'
+		| 'delete'
+		| 'undo'
+		| 'emptyTrash'
+		| 'openTrash'
+		| 'openPermissionSettings'
+		| 'restartApp'
+		| 'relaunchElevated';
 	path: string;
 }
 
@@ -184,7 +212,9 @@ function scanSettingsFromUrl(): MockScanSettings {
 		undoFail: params.get('undoFail'),
 		trash: params.get('trash'),
 		trashBefore: params.has('trashBefore'),
-		saved: params.get('saved')
+		saved: params.get('saved'),
+		perm: params.get('perm'),
+		permFail: params.get('permFail')
 	};
 }
 
@@ -292,7 +322,11 @@ export function createMockBackend(
 		return open;
 	};
 
+	let perm = scanSettings.perm ?? 'granted';
 	const controls: MockControls = {
+		setPermissions(next) {
+			perm = next;
+		},
 		setDrives(next) {
 			drives = typeof next === 'string' ? fixture(next) : structuredClone(next);
 			for (const listener of listeners) listener(structuredClone(drives));
@@ -413,6 +447,8 @@ export function createMockBackend(
 					files: totals.files,
 					dirs: totals.dirs,
 					unreadable: totals.unreadable,
+					// The simulated trees do not keep the reason.
+					unreadableByReason: { restricted: 0, denied: 0, other: totals.unreadable },
 					elapsedMs: 0
 				},
 				scannedAt: entry.scannedAt
@@ -641,6 +677,32 @@ export function createMockBackend(
 			const drive = trashDrive(driveId);
 			if (scanSettings.trash === 'noTrash') throw { code: 'noTrash' } satisfies EmptyTrashError;
 			record('openTrash', drive.id);
+		},
+		async checkPermissions() {
+			return permissionStatus(drives, perm);
+		},
+		async openPermissionSettings() {
+			if (permissionStatus(drives, perm).os !== 'macos') {
+				throw { code: 'notSupported' } satisfies PermissionError;
+			}
+			if (scanSettings.permFail === 'settings') {
+				throw { code: 'failed', detail: 'LSOpenURLsWithRole() failed' } satisfies PermissionError;
+			}
+			record('openPermissionSettings', '');
+		},
+		async restartApp() {
+			record('restartApp', '');
+		},
+		async relaunchElevated() {
+			const status = permissionStatus(drives, perm);
+			if (status.os !== 'windows') throw { code: 'notSupported' } satisfies RelaunchError;
+			if (status.elevated) throw { code: 'alreadyElevated' } satisfies RelaunchError;
+			if (scanSettings.permFail === 'cancelled')
+				throw { code: 'cancelled' } satisfies RelaunchError;
+			if (scanSettings.permFail === 'failed') {
+				throw { code: 'failed', detail: 'ShellExecuteExW failed' } satisfies RelaunchError;
+			}
+			record('relaunchElevated', '');
 		}
 	};
 
@@ -671,6 +733,19 @@ export function createMockBackend(
 		record(action, path);
 		return path;
 	}
+}
+
+/**
+ * The simulated permissions: Windows when the listed drives are Windows drives (`?drives=windows`),
+ * macOS otherwise; `perm` as `?perm=` says.
+ */
+export function permissionStatus(drives: readonly Drive[], perm: string): PermissionStatus {
+	if (drives.some((d) => /^[A-Za-z]:\\/.test(d.id))) {
+		return { os: 'windows', elevated: perm !== 'missing' };
+	}
+	const fullDiskAccess =
+		perm === 'missing' ? 'missing' : perm === 'unknown' ? 'unknown' : 'granted';
+	return { os: 'macos', fullDiskAccess };
 }
 
 /** The file in use that stays in the Trash with `&trash=partial`. */

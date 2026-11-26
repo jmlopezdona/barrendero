@@ -7,7 +7,9 @@ import type {
 	ScanEvent,
 	ScanFailure,
 	ScanFolder,
-	StartScanError
+	StartScanError,
+	UnreadableCounts,
+	UnreadableFolder
 } from '#lib/ipc/types.ts';
 
 /** Most unreadable folders kept for «Ver lista» (the backend sends at most 200). */
@@ -69,7 +71,10 @@ export interface ScanView {
 	elapsedMs: number;
 	largest: ScanFolder[];
 	unreadable: number;
-	unreadablePaths: string[];
+	/** The unreadable folders with their reason, as they arrive (at most `MAX_UNREADABLE_PATHS`). */
+	unreadableFolders: UnreadableFolder[];
+	/** How many there are for each reason, reported by path or not (add-permissions-onboarding). */
+	unreadableByReason: UnreadableCounts;
 	/** Set when the phase is `finished`. */
 	complete: boolean;
 	problem: ScanProblem | null;
@@ -90,7 +95,8 @@ export function initialView(root = '', usedBytes = 0): ScanView {
 		elapsedMs: 0,
 		largest: [],
 		unreadable: 0,
-		unreadablePaths: [],
+		unreadableFolders: [],
+		unreadableByReason: { restricted: 0, denied: 0, other: 0 },
 		complete: false,
 		problem: null,
 		samples: [{ elapsedMs: 0, bytes: 0, files: 0 }]
@@ -130,10 +136,11 @@ export function reduce(view: ScanView, event: ScanEvent): ScanView {
 				elapsedMs: event.elapsedMs,
 				largest: event.largest,
 				unreadable: event.unreadable,
-				unreadablePaths: [...view.unreadablePaths, ...event.newUnreadable].slice(
+				unreadableFolders: [...view.unreadableFolders, ...event.newUnreadable].slice(
 					0,
 					MAX_UNREADABLE_PATHS
 				),
+				unreadableByReason: event.unreadableByReason,
 				samples: addSample(view.samples, {
 					elapsedMs: event.elapsedMs,
 					bytes: event.bytes,
@@ -149,6 +156,7 @@ export function reduce(view: ScanView, event: ScanEvent): ScanView {
 				files: event.files,
 				dirs: event.dirs,
 				unreadable: event.unreadable,
+				unreadableByReason: event.unreadableByReason,
 				elapsedMs: event.elapsedMs
 			};
 		case 'failed':

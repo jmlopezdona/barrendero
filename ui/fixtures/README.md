@@ -29,17 +29,20 @@ Para simular que se conecta o se desconecta una unidad, en la consola del navega
 
 Análisis simulados para la pantalla Analizando (`add-scan-progress`), con los datos de las mesas `docs/design-hifi/02*.png`. `src/lib/ipc/mock-scan.ts` reproduce cada uno como mensajes `ScanEvent` con el mismo contrato que el backend real: un `started`, avances que nunca retroceden (10 por segundo) y un único `finished` o `failed`. Cada fichero da los totales al terminar, la duración, las carpetas de «Lo más grande» con su tamaño final, en qué momento empiezan a crecer y su tipo (`kind`, el que les dan las reglas de clasificación del núcleo), las rutas que se van leyendo y las carpetas sin permiso.
 
+Cada carpeta sin permiso lleva su motivo (`{ "path", "reason" }`, con `reason` `restricted`, `denied` u `other`; add-permissions-onboarding). Los permisos del proceso simulado se eligen con `?perm=` (`granted` por defecto, como las mesas: en Windows, elevado; `missing`: macOS sin «Acceso total al disco» o Windows sin elevar; `unknown`: macOS sin nada que sondear), y `&permFail=settings|cancelled|failed` hace fallar abrir Ajustes o relanzar como administrador (UAC rechazada o error). Las acciones se anotan en `window.__barrenderoMockActions` (`openPermissionSettings`, `restartApp`, `relaunchElevated`) y `window.__barrenderoMock.setPermissions('granted')` simula conceder el permiso: `/?perm=missing`, `/scan/%2F?scan=no-access&perm=missing&at=62`, `/scan/C%3A%5C?drives=windows&perm=missing&at=47`.
+
 Se elige con `?scan=<escenario>` en la URL; sin él, `windows` para una unidad `C:\…` y `normal` para las demás:
 
-| Escenario   | Contenido                                                              |
-| ----------- | ---------------------------------------------------------------------- |
-| `normal`    | Macintosh HD, ~34 s, sin carpetas sin permiso                          |
-| `warnings`  | Como `normal`, con 37 carpetas sin permiso                             |
-| `windows`   | Windows (C:), con rutas `C:\…` y 12 carpetas sin permiso               |
-| `unmounted` | Samsung T7, que se desconecta al 40 %                                  |
-| `error`     | `startScan` se rechaza con `{ code: 'driveUnresponsive' }`             |
-| `running`   | `startScan` se rechaza con `{ code: 'alreadyRunning' }`                |
-| `instant`   | Termina enseguida, completo (con el fixture que toque según la unidad) |
+| Escenario   | Contenido                                                                                                                                |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `normal`    | Macintosh HD, ~34 s, sin carpetas sin permiso                                                                                            |
+| `warnings`  | Como `normal`, con 37 carpetas sin permiso: 6 protegidas por macOS (SIP) y 31 denegadas (con «Acceso total al disco», mesas 02.2 y 02.3) |
+| `no-access` | Como `normal`, sin «Acceso total al disco»: 193 protegidas por macOS y 4 denegadas (mesas 02.7 y 02.8)                                   |
+| `windows`   | Windows (C:), con rutas `C:\…` y 12 carpetas denegadas                                                                                   |
+| `unmounted` | Samsung T7, que se desconecta al 40 %                                                                                                    |
+| `error`     | `startScan` se rechaza con `{ code: 'driveUnresponsive' }`                                                                               |
+| `running`   | `startScan` se rechaza con `{ code: 'alreadyRunning' }`                                                                                  |
+| `instant`   | Termina enseguida, completo (con el fixture que toque según la unidad)                                                                   |
 
 `&at=<n>` congela el análisis en el n % del usado, para las capturas (`at=0`: solo el inicio). «Cancelar» tarda 400 ms en terminar, para poder ver el estado «Cancelando…»; `&stop=<ms>` cambia ese tiempo (las capturas usan uno largo).
 

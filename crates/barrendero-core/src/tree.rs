@@ -37,6 +37,49 @@ impl NodeId {
     }
 }
 
+/// Why a folder could not be read (add-permissions-onboarding, D1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub enum UnreadableReason {
+    /// macOS protects it (`EPERM`): its privacy rules, which Full Disk Access lifts, or System
+    /// Integrity Protection, which nothing lifts.
+    Restricted,
+    /// The system denies access (`EACCES` on macOS, access denied on Windows).
+    Denied,
+    /// Any other error.
+    Other,
+}
+
+/// How many unreadable folders there are for each reason.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "camelCase")]
+pub struct UnreadableCounts {
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
+    pub restricted: u64,
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
+    pub denied: u64,
+    #[cfg_attr(feature = "specta", specta(type = specta_typescript::Number))]
+    pub other: u64,
+}
+
+impl UnreadableCounts {
+    /// Counts one more folder for `reason`.
+    pub fn add(&mut self, reason: UnreadableReason) {
+        match reason {
+            UnreadableReason::Restricted => self.restricted += 1,
+            UnreadableReason::Denied => self.denied += 1,
+            UnreadableReason::Other => self.other += 1,
+        }
+    }
+
+    /// All the reasons together.
+    pub fn total(&self) -> u64 {
+        self.restricted + self.denied + self.other
+    }
+}
+
 /// Node flags.
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
 pub struct Flags(u8);
@@ -52,13 +95,49 @@ impl Flags {
     /// Taken out of the tree by a deletion (add-folder-deletion, D1). Only the top node of a
     /// removed subtree carries it: [`Tree::contains`] looks up the parents.
     pub const DELETED: Self = Self(1 << 3);
+    /// With `UNREADABLE`: the reason is [`UnreadableReason::Restricted`].
+    pub const RESTRICTED: Self = Self(1 << 4);
+    /// With `UNREADABLE`: the reason is [`UnreadableReason::Denied`]. Neither this nor
+    /// `RESTRICTED` means [`UnreadableReason::Other`].
+    pub const DENIED: Self = Self(1 << 5);
 
     pub fn contains(self, other: Self) -> bool {
         self.0 & other.0 == other.0
     }
 
-    /// The flags a saved scan keeps (add-scan-cache, D1): `DELETED` never reaches a file.
-    pub(crate) const SAVED: Self = Self(Self::FILE.0 | Self::UNREADABLE.0 | Self::LOSSY_NAME.0);
+    /// The flags a saved scan keeps (add-scan-cache, D1): `DELETED` never reaches a file. The
+    /// reasons were added later (add-permissions-onboarding): a file saved before has none, so
+    /// its unreadable folders read back as [`UnreadableReason::Other`].
+    pub(crate) const SAVED: Self = Self(
+        Self::FILE.0
+            | Self::UNREADABLE.0
+            | Self::LOSSY_NAME.0
+            | Self::RESTRICTED.0
+            | Self::DENIED.0,
+    );
+
+    const REASONS: Self = Self(Self::RESTRICTED.0 | Self::DENIED.0);
+
+    /// The reason of an unreadable folder; `None` if it is readable.
+    pub fn unreadable_reason(self) -> Option<UnreadableReason> {
+        if !self.contains(Self::UNREADABLE) {
+            None
+        } else if self.contains(Self::RESTRICTED) {
+            Some(UnreadableReason::Restricted)
+        } else if self.contains(Self::DENIED) {
+            Some(UnreadableReason::Denied)
+        } else {
+            Some(UnreadableReason::Other)
+        }
+    }
+
+    fn reason_bits(reason: UnreadableReason) -> Self {
+        match reason {
+            UnreadableReason::Restricted => Self::RESTRICTED,
+            UnreadableReason::Denied => Self::DENIED,
+            UnreadableReason::Other => Self(0),
+        }
+    }
 
     /// The raw bits, to save them.
     pub(crate) fn bits(self) -> u8 {
@@ -66,9 +145,13 @@ impl Flags {
     }
 
     /// Flags read back from a saved scan; `None` if `bits` holds any flag a saved scan never
-    /// keeps.
+    /// keeps, or a reason that is not alone and on an unreadable folder.
     pub(crate) fn from_saved(bits: u8) -> Option<Self> {
-        (bits & !Self::SAVED.0 == 0).then_some(Self(bits))
+        let flags = Self(bits);
+        let reasons = bits & Self::REASONS.0;
+        let valid_reason =
+            reasons == 0 || (flags.contains(Self::UNREADABLE) && reasons.is_power_of_two());
+        (bits & !Self::SAVED.0 == 0 && valid_reason).then_some(flags)
     }
 
     fn without(self, other: Self) -> Self {
@@ -91,6 +174,8 @@ impl fmt::Debug for Flags {
             (Self::UNREADABLE, "UNREADABLE"),
             (Self::LOSSY_NAME, "LOSSY_NAME"),
             (Self::DELETED, "DELETED"),
+            (Self::RESTRICTED, "RESTRICTED"),
+            (Self::DENIED, "DENIED"),
         ];
         let set: Vec<&str> = names
             .iter()
@@ -191,6 +276,22 @@ impl Tree {
     /// Folders that could not be read, in the order they were found.
     pub fn unreadable(&self) -> &[NodeId] {
         &self.unreadable
+    }
+
+    /// Why a folder could not be read; `None` if it could.
+    pub fn unreadable_reason(&self, id: NodeId) -> Option<UnreadableReason> {
+        self.raw(id).flags.unreadable_reason()
+    }
+
+    /// How many folders could not be read, by reason.
+    pub fn unreadable_counts(&self) -> UnreadableCounts {
+        let mut counts = UnreadableCounts::default();
+        for &id in &self.unreadable {
+            if let Some(reason) = self.unreadable_reason(id) {
+                counts.add(reason);
+            }
+        }
+        counts
     }
 
     fn raw(&self, id: NodeId) -> &Node {
@@ -449,6 +550,7 @@ impl Tree {
         target.dirs = root.dirs;
         if root.flags.contains(Flags::UNREADABLE) && !target.flags.contains(Flags::UNREADABLE) {
             target.flags.insert(Flags::UNREADABLE);
+            target.flags.insert(Flags(root.flags.0 & Flags::REASONS.0));
             self.unreadable.push(id);
         }
         self.own_bytes[id.index()] = fresh.own_bytes[0];
@@ -706,12 +808,12 @@ impl TreeBuilder {
         let id = self.push(
             parent.0,
             OsStr::new(name),
-            flags.without(Flags::UNREADABLE),
+            flags.without(Flags::UNREADABLE).without(Flags::REASONS),
             own_bytes,
             own_files,
         );
-        if flags.contains(Flags::UNREADABLE) {
-            self.mark_unreadable(id);
+        if let Some(reason) = flags.unreadable_reason() {
+            self.mark_unreadable_for(id, reason);
         }
         id
     }
@@ -725,16 +827,24 @@ impl TreeBuilder {
         if flags.contains(Flags::LOSSY_NAME) {
             node.flags.insert(Flags::LOSSY_NAME);
         }
-        if flags.contains(Flags::UNREADABLE) {
-            self.mark_unreadable(root);
+        if let Some(reason) = flags.unreadable_reason() {
+            self.mark_unreadable_for(root, reason);
         }
     }
 
-    /// Marks a folder as unreadable and remembers it.
+    /// Marks a folder as unreadable for some other reason ([`UnreadableReason::Other`]) and
+    /// remembers it.
     pub fn mark_unreadable(&mut self, dir: NodeId) {
+        self.mark_unreadable_for(dir, UnreadableReason::Other);
+    }
+
+    /// Marks a folder as unreadable for `reason` and remembers it. A folder already marked
+    /// keeps its first reason.
+    pub fn mark_unreadable_for(&mut self, dir: NodeId, reason: UnreadableReason) {
         let node = &mut self.tree.nodes[dir.index()];
         if !node.flags.contains(Flags::UNREADABLE) {
             node.flags.insert(Flags::UNREADABLE);
+            node.flags.insert(Flags::reason_bits(reason));
             self.tree.unreadable.push(dir);
         }
     }
@@ -1109,6 +1219,65 @@ mod tests {
         assert!(tree.node(mail).flags.contains(Flags::UNREADABLE));
         assert_eq!(tree.unreadable(), [mail]);
         assert!(!tree.is_complete());
+    }
+
+    #[test]
+    fn unreadable_folders_keep_their_first_reason() {
+        let mut builder = TreeBuilder::new(Path::new("/r"));
+        let root = builder.root();
+        let mail = builder.add_dir(root, os("Mail"));
+        let other_user = builder.add_dir(root, os("ana"));
+        let broken = builder.add_dir(root, os("broken"));
+        let fine = builder.add_dir(root, os("fine"));
+        builder.mark_unreadable_for(mail, UnreadableReason::Restricted);
+        builder.mark_unreadable_for(mail, UnreadableReason::Denied);
+        builder.mark_unreadable_for(other_user, UnreadableReason::Denied);
+        builder.mark_unreadable(broken);
+        let tree = builder.finish(true);
+        assert_eq!(
+            tree.unreadable_reason(mail),
+            Some(UnreadableReason::Restricted)
+        );
+        assert_eq!(
+            tree.unreadable_reason(other_user),
+            Some(UnreadableReason::Denied)
+        );
+        assert_eq!(
+            tree.unreadable_reason(broken),
+            Some(UnreadableReason::Other)
+        );
+        assert_eq!(tree.unreadable_reason(fine), None);
+        assert_eq!(
+            tree.unreadable_counts(),
+            UnreadableCounts {
+                restricted: 1,
+                denied: 1,
+                other: 1
+            }
+        );
+        assert_eq!(tree.unreadable_counts().total(), 3);
+    }
+
+    #[test]
+    fn saved_flags_accept_one_reason_on_an_unreadable_folder_only() {
+        let unreadable = Flags::UNREADABLE.bits();
+        let restricted = Flags::RESTRICTED.bits();
+        let denied = Flags::DENIED.bits();
+        assert_eq!(
+            Flags::from_saved(unreadable).and_then(Flags::unreadable_reason),
+            Some(UnreadableReason::Other)
+        );
+        assert_eq!(
+            Flags::from_saved(unreadable | restricted).and_then(Flags::unreadable_reason),
+            Some(UnreadableReason::Restricted)
+        );
+        assert_eq!(
+            Flags::from_saved(unreadable | denied).and_then(Flags::unreadable_reason),
+            Some(UnreadableReason::Denied)
+        );
+        assert!(Flags::from_saved(restricted).is_none());
+        assert!(Flags::from_saved(unreadable | restricted | denied).is_none());
+        assert!(Flags::from_saved(Flags::DELETED.bits()).is_none());
     }
 
     #[cfg(unix)]

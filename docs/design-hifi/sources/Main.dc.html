@@ -36,7 +36,16 @@ a{color:#F5B544}a:hover{color:#FFD27A}
         <strong style="font-size: 15px; font-weight: 600; color: #F7E3B8;">{{bannerTitle}}</strong>
         <span style="font-size: 14px; color: #C9BFA8; line-height: 1.45;">{{bannerText}}</span>
       </div>
-      <button type="button" style="flex: 0 0 auto; min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid #6B5528; background: transparent; color: #F7E3B8; font: 600 14px Inter, sans-serif; cursor: pointer;">{{bannerAction}}</button>
+      <div style="flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 10px;">
+        <sc-if value="{{bannerReopen}}" hint-placeholder-val="{{ false }}">
+          <button type="button" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid #6B5528; background: transparent; color: #F7E3B8; font: 600 14px Inter, sans-serif; cursor: pointer;">Reabrir Barrendero</button>
+          <button type="button" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid transparent; background: transparent; color: #E8EAED; font: 500 14px Inter, sans-serif; cursor: pointer;">{{bannerAction}}</button>
+        </sc-if>
+        <sc-if value="{{bannerAsk}}" hint-placeholder-val="{{ true }}">
+          <button type="button" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid #6B5528; background: transparent; color: #F7E3B8; font: 600 14px Inter, sans-serif; cursor: pointer;">{{bannerAction}}</button>
+        </sc-if>
+        <button type="button" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid transparent; background: transparent; color: #E8EAED; font: 500 14px Inter, sans-serif; cursor: pointer;">Ahora no</button>
+      </div>
     </section>
   </sc-if>
 
@@ -169,7 +178,7 @@ a{color:#F5B544}a:hover{color:#FFD27A}
   </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"platform":{"editor":"enum","options":["macOS","Windows"],"default":"macOS"},"scenario":{"editor":"enum","options":["normal","loading","error","single","disconnected","unresponsive","saved","opening","open-failed"],"default":"normal"},"$preview":{"width":1280,"height":800}}'>
+<script type="text/x-dc" data-dc-script data-props='{"platform":{"editor":"enum","options":["macOS","Windows"],"default":"macOS"},"scenario":{"editor":"enum","options":["normal","loading","error","single","disconnected","unresponsive","saved","opening","open-failed","permission","permission-reopen"],"default":"normal"},"$preview":{"width":1280,"height":800}}'>
 class Component extends DCLogic {
   fmt(g) {
     if (g >= 1000) return (g / 1000).toFixed(1).replace('.', ',') + ' TB';
@@ -180,6 +189,9 @@ class Component extends DCLogic {
     const win = (this.props.platform ?? 'macOS') === 'Windows';
     const scenario = this.props.scenario ?? 'normal';
     const normal = scenario === 'normal';
+    // add-permissions-onboarding (3.2): the Full Disk Access banner on a first launch (no saved
+    // scans) and after coming back from System Settings without the permission applied.
+    const permission = scenario === 'permission' || scenario === 'permission-reopen';
     let raw = win ? [
       { name: 'Windows (C:)', sub: 'SSD interno · NTFS', total: 476.3, used: 431.8, last: 'Analizado hace 5 días', hasPrev: true },
       { name: 'Datos (D:)', sub: 'Disco duro · NTFS', total: 1863, used: 1104, last: 'Sin analizar', hasPrev: false },
@@ -197,6 +209,7 @@ class Component extends DCLogic {
       raw = raw.map((d, i) => (i === partial ? { ...d, last: win ? 'Analizado hace 1 h (parcial)' : 'Analizado hace 3 h (parcial)', hasPrev: true } : d));
       if (scenario === 'open-failed') raw = raw.map((d, i) => (i === 0 ? { ...d, last: 'Sin analizar', hasPrev: false } : d));
     } else if (!normal) raw = raw.map((d) => ({ ...d, last: 'Sin analizar', hasPrev: false }));
+    const reopen = scenario === 'permission-reopen';
     const opening = scenario === 'opening' ? 0 : -1;
     if (scenario === 'single') raw = raw.slice(0, 1);
     if (scenario === 'disconnected') raw = raw.filter((d, i) => i !== 1);
@@ -231,16 +244,19 @@ class Component extends DCLogic {
       isError,
       hasDrives: !isLoading && !isError,
       busy: isLoading ? 'true' : 'false',
-      showBanner: normal,
+      // macOS only, while Full Disk Access is missing (decision of the user: no banner on Windows).
+      showBanner: !win && (normal || permission),
+      bannerAsk: !reopen,
+      bannerReopen: reopen,
       showToast: scenario === 'disconnected',
       showOpenError: scenario === 'open-failed',
       openErrorDrive: raw[0].name,
       errorReason: win ? 'Acceso denegado (os error 5)' : 'No se pudo consultar el sistema de ficheros (os error 5)',
-      bannerTitle: win ? 'Reinicia como administrador para el análisis rápido' : 'Concede «Acceso total al disco» a Barrendero',
-      bannerText: win
-        ? 'Con permisos de administrador Barrendero lee la tabla MFT de NTFS directamente: C: se analiza en segundos en lugar de minutos.'
+      bannerTitle: 'Concede «Acceso total al disco» a Barrendero',
+      bannerText: reopen
+        ? 'Si ya lo has concedido, reabre Barrendero para que surta efecto.'
         : 'Sin este permiso macOS oculta parte de ~/Library, Mail y Mensajes, y el análisis se queda corto en el espacio usado.',
-      bannerAction: win ? 'Reiniciar como administrador' : 'Abrir Ajustes del Sistema'
+      bannerAction: 'Abrir Ajustes del Sistema'
     };
   }
 }

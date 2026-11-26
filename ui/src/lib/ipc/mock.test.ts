@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
 	DRIVE_FIXTURES,
 	MOCK_APP_INFO,
@@ -129,5 +129,70 @@ describe('mock drive scenarios', () => {
 		window.__barrenderoMock!.setDrives([]);
 		expect(listener).toHaveBeenCalledTimes(1);
 		vi.unstubAllGlobals();
+	});
+});
+
+describe('mock permissions (add-permissions-onboarding)', () => {
+	const actions = () => window.__barrenderoMockActions ?? [];
+	beforeEach(() => vi.stubGlobal('window', {}));
+	afterEach(() => vi.unstubAllGlobals());
+
+	it('macOS: granted by default, missing or unknown with ?perm=', async () => {
+		expect(await createMockBackend('macos', {}).checkPermissions()).toEqual({
+			os: 'macos',
+			fullDiskAccess: 'granted'
+		});
+		expect(await createMockBackend('macos', { perm: 'missing' }).checkPermissions()).toEqual({
+			os: 'macos',
+			fullDiskAccess: 'missing'
+		});
+		expect(await createMockBackend('macos', { perm: 'unknown' }).checkPermissions()).toEqual({
+			os: 'macos',
+			fullDiskAccess: 'unknown'
+		});
+	});
+
+	it('Windows: elevated by default, not with ?perm=missing', async () => {
+		expect(await createMockBackend('windows', {}).checkPermissions()).toEqual({
+			os: 'windows',
+			elevated: true
+		});
+		expect(await createMockBackend('windows', { perm: 'missing' }).checkPermissions()).toEqual({
+			os: 'windows',
+			elevated: false
+		});
+	});
+
+	it('granting the permission meanwhile changes the next check', async () => {
+		const backend = createMockBackend('macos', { perm: 'missing' });
+		window.__barrenderoMock!.setPermissions('granted');
+		expect(await backend.checkPermissions()).toEqual({ os: 'macos', fullDiskAccess: 'granted' });
+	});
+
+	it('opens System Settings only on macOS, and can fail', async () => {
+		window.__barrenderoMockActions = [];
+		await createMockBackend('macos', { perm: 'missing' }).openPermissionSettings();
+		expect(actions().map((a) => a.action)).toEqual(['openPermissionSettings']);
+		await expect(createMockBackend('windows', {}).openPermissionSettings()).rejects.toEqual({
+			code: 'notSupported'
+		});
+		await expect(
+			createMockBackend('macos', { perm: 'missing', permFail: 'settings' }).openPermissionSettings()
+		).rejects.toMatchObject({ code: 'failed' });
+	});
+
+	it('relaunches as administrator only on Windows without elevation', async () => {
+		window.__barrenderoMockActions = [];
+		await createMockBackend('windows', { perm: 'missing' }).relaunchElevated();
+		expect(actions().map((a) => a.action)).toEqual(['relaunchElevated']);
+		await expect(createMockBackend('windows', {}).relaunchElevated()).rejects.toEqual({
+			code: 'alreadyElevated'
+		});
+		await expect(createMockBackend('macos', {}).relaunchElevated()).rejects.toEqual({
+			code: 'notSupported'
+		});
+		await expect(
+			createMockBackend('windows', { perm: 'missing', permFail: 'cancelled' }).relaunchElevated()
+		).rejects.toEqual({ code: 'cancelled' });
 	});
 });

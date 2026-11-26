@@ -22,6 +22,9 @@ export type {
 	NodeId,
 	OpenSavedScanError,
 	Outcome,
+	PermissionError,
+	PermissionStatus,
+	RelaunchError,
 	SavedScan,
 	ScanEvent,
 	ScanFailed,
@@ -33,6 +36,9 @@ export type {
 	StartScanError,
 	TreeError,
 	TreeSummary,
+	UnreadableCounts,
+	UnreadableFolder,
+	UnreadableReason,
 	View,
 	ViewNode
 } from './types.ts';

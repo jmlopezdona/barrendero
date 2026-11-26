@@ -403,7 +403,7 @@ test.describe('PathBox, SizeRow, Notice and paused ProgressBar (add-scan-progres
 	});
 
 	test('«Ver lista» works with a click, Enter and Space', async ({ page }) => {
-		const action = page.getByRole('button', { name: 'Ver lista' });
+		const action = page.getByTestId('notice-warning').getByRole('button', { name: 'Ver lista' });
 		await action.click();
 		await expect(lastAction(page)).toHaveText('Ver lista');
 		await page.getByRole('button', { name: 'Secundario' }).click();
@@ -426,6 +426,20 @@ test.describe('PathBox, SizeRow, Notice and paused ProgressBar (add-scan-progres
 		const info = page.getByTestId('notice-info');
 		await expect(info.locator('.icon')).toHaveCSS('color', 'rgb(154, 160, 166)');
 		await expect(info.getByRole('button')).toHaveCount(0);
+	});
+
+	test('a notice with an extra action shows it before the link, in one row', async ({ page }) => {
+		const notice = page.getByTestId('notice-extra');
+		const settings = notice.getByRole('button', { name: 'Abrir Ajustes del Sistema' });
+		const list = notice.getByRole('button', { name: 'Ver lista' });
+		await expect(settings).toHaveCSS('min-height', '36px');
+		const [a, b] = [await settings.boundingBox(), await list.boundingBox()];
+		expect(a!.x + a!.width).toBeLessThan(b!.x);
+		expect(Math.abs(a!.y + a!.height / 2 - (b!.y + b!.height / 2))).toBeLessThan(2);
+		await settings.click();
+		await expect(lastAction(page)).toHaveText('Abrir Ajustes del Sistema');
+		await list.click();
+		await expect(lastAction(page)).toHaveText('Ver lista (protegidas)');
 	});
 
 	test('a paused progress bar is grey and has no shine', async ({ page }) => {

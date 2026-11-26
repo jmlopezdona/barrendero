@@ -2,11 +2,20 @@
 // `ui/fixtures/scan/` as `ScanEvent`s, with the same contract as the real backend: one
 // `started`, `progress` that never goes back, and one `finished` or `failed`.
 
+import noAccess from '../../../fixtures/scan/no-access.json' with { type: 'json' };
 import normal from '../../../fixtures/scan/normal.json' with { type: 'json' };
 import unmounted from '../../../fixtures/scan/unmounted.json' with { type: 'json' };
 import warnings from '../../../fixtures/scan/warnings.json' with { type: 'json' };
 import windows from '../../../fixtures/scan/windows.json' with { type: 'json' };
-import type { Kind, ScanEvent, ScanFolder, ScanProgress, StartScanError } from './types.ts';
+import type {
+	Kind,
+	ScanEvent,
+	ScanFolder,
+	ScanProgress,
+	StartScanError,
+	UnreadableCounts,
+	UnreadableFolder
+} from './types.ts';
 
 /**
  * A folder of the «largest» list: its final size, when (0–1 of the scan) it starts and stops
@@ -30,14 +39,25 @@ export interface ScanFixture {
 	largest: FixtureFolder[];
 	/** Paths shown as «being read», in turn. */
 	paths: string[];
-	unreadable: string[];
+	/** The unreadable folders, with their reason (add-permissions-onboarding), in the order found. */
+	unreadable: UnreadableFolder[];
 }
 
 /** JSON imports type `kind` as `string`: cast here, checked by `mock-scan.test.ts`. */
-export const SCAN_FIXTURES = { normal, warnings, windows, unmounted } as Record<
-	string,
-	ScanFixture
->;
+export const SCAN_FIXTURES = {
+	normal,
+	warnings,
+	windows,
+	unmounted,
+	'no-access': noAccess
+} as Record<string, ScanFixture>;
+
+/** How many of `folders` there are for each reason. Pure. */
+export function countByReason(folders: readonly UnreadableFolder[]): UnreadableCounts {
+	const counts: UnreadableCounts = { restricted: 0, denied: 0, other: 0 };
+	for (const folder of folders) counts[folder.reason] += 1;
+	return counts;
+}
 
 /** Rejection of `startScan` in the `error` scenario. */
 export const MOCK_SCAN_ERROR: StartScanError = { code: 'driveUnresponsive' };
@@ -92,7 +112,8 @@ export function progressAt(fixture: ScanFixture, fraction: number, reported = 0)
 		elapsedMs: Math.round(fixture.durationMs * f),
 		largest,
 		newUnreadable: fixture.unreadable.slice(reported, Math.max(reported, unreadable)),
-		unreadable
+		unreadable,
+		unreadableByReason: countByReason(fixture.unreadable.slice(0, unreadable))
 	};
 }
 
@@ -190,6 +211,7 @@ export class MockScan {
 			complete: true,
 			...fixture.totals,
 			unreadable: fixture.unreadable.length,
+			unreadableByReason: countByReason(fixture.unreadable),
 			elapsedMs: fixture.durationMs
 		});
 	}
@@ -207,6 +229,7 @@ export class MockScan {
 				files: progress.files,
 				dirs: progress.dirs,
 				unreadable: progress.unreadable,
+				unreadableByReason: progress.unreadableByReason,
 				elapsedMs: progress.elapsedMs
 			});
 		});

@@ -1,7 +1,8 @@
 <!--
   Drives screen (add-drive-listing, RF-DRV-1..4): docs/design-hifi/01-unidades-*.png and the mesas
   01.1 (loading), 01.2 (error), 01.3 (one drive), 01.4 (disconnected) and 01.5 (no response).
-  The permissions banner of the captures arrives with add-permissions-onboarding (3.2).
+  Full Disk Access banner (add-permissions-onboarding, RF-PER-1): macOS only, without the
+  permission; mesas 01-unidades-macos, 01.10 (ask) and 01.11 (reopen).
   Saved scans (add-scan-cache, RF-DRV-5): «Analizado hace…» and «Ver último análisis», the mesas
   01.6 (opening), 01.7 (could not open), 01.8 (one partial) and 01.9 (Windows).
 -->
@@ -13,7 +14,15 @@
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
 	import HardDrive from '@lucide/svelte/icons/hard-drive';
 	import X from '@lucide/svelte/icons/x';
-	import { Button, DriveCard, Icon, IconButton, Skeleton, Toast } from '#lib/components/index.ts';
+	import {
+		Banner,
+		Button,
+		DriveCard,
+		Icon,
+		IconButton,
+		Skeleton,
+		Toast
+	} from '#lib/components/index.ts';
 	import { tokens } from '#lib/design/tokens.ts';
 	import { driveCard, type DriveCardModel } from '#lib/drives/card.ts';
 	import { driveChanges } from '#lib/drives/changes.ts';
@@ -22,8 +31,10 @@
 		getBackend,
 		type Drive,
 		type OpenSavedScanError,
+		type PermissionStatus,
 		type SavedScan
 	} from '#lib/ipc/index.ts';
+	import { bannerState, dismiss, isDismissed } from '#lib/permissions/banner.ts';
 
 	/**
 	 * `detail` is the OS's technical message, shown untranslated; `null` when the system listed
@@ -48,7 +59,19 @@
 	/** Why the saved scan of a drive could not be opened; stays until closed. */
 	let openError = $state<{ name: string; code: OpenSavedScanError['code'] } | undefined>();
 
+	/** The permissions of the process (add-permissions-onboarding); `null` until known. */
+	let permissions = $state<PermissionStatus | null>(null);
+	/** «Ahora no» was pressed, on this launch or an earlier one. */
+	let dismissed = $state(isDismissed());
+	/** System Settings was opened from the banner. */
+	let settingsOpened = $state(false);
+	/** A short notice about the permission: granted meanwhile, or System Settings did not open. */
+	let permissionNotice = $state<'granted' | 'settingsFailed' | undefined>();
+	let permissionTimer: ReturnType<typeof setTimeout> | undefined;
+	let title = $state<HTMLHeadingElement>();
+
 	const t = $derived(i18n.t);
+	const banner = $derived(bannerState(permissions, dismissed, settingsOpened));
 	const cards = $derived(
 		screen.status === 'ready'
 			? screen.drives.map((d) => driveCard(t, i18n.language, d, saved.get(d.id), now))
@@ -103,10 +126,60 @@
 		noticeTimer = setTimeout(() => (notice = undefined), tokens.motion.toast.duration);
 	}
 
+	function notifyPermission(kind: 'granted' | 'settingsFailed') {
+		permissionNotice = kind;
+		clearTimeout(permissionTimer);
+		permissionTimer = setTimeout(
+			() => (permissionNotice = undefined),
+			tokens.motion.toast.duration
+		);
+	}
+
+	/** Asks the backend again; announces a Full Disk Access granted meanwhile. */
+	async function checkPermissions() {
+		try {
+			const next = await (await getBackend()).checkPermissions();
+			const wasMissing = permissions?.os === 'macos' && permissions.fullDiskAccess === 'missing';
+			if (wasMissing && next.os === 'macos' && next.fullDiskAccess === 'granted') {
+				notifyPermission('granted');
+			}
+			permissions = next;
+		} catch {
+			// Without an answer there is nothing to offer.
+		}
+	}
+
+	async function openSettings() {
+		try {
+			await (await getBackend()).openPermissionSettings();
+			settingsOpened = true;
+		} catch {
+			notifyPermission('settingsFailed');
+		}
+	}
+
+	/** «Ahora no»: hidden for good, and the focus goes to the title, not to the void. */
+	function notNow() {
+		dismiss();
+		dismissed = true;
+		title?.focus();
+	}
+
+	async function reopen() {
+		await (await getBackend()).restartApp();
+	}
+
 	onMount(() => {
 		let unlisten: (() => void) | undefined;
 		let gone = false;
 		load();
+		checkPermissions();
+		// Back from System Settings: the permission may have been granted (RF-PER-1).
+		const recheck = () => {
+			if (document.visibilityState === 'visible') checkPermissions();
+		};
+		window.addEventListener('focus', recheck);
+		document.addEventListener('visibilitychange', recheck);
 		const clock = setInterval(() => (now = Date.now()), 60_000);
 		getBackend()
 			.then((backend) => backend.onDrivesChanged(onDrivesChanged))
@@ -115,7 +188,10 @@
 			gone = true;
 			unlisten?.();
 			clearTimeout(noticeTimer);
+			clearTimeout(permissionTimer);
 			clearInterval(clock);
+			window.removeEventListener('focus', recheck);
+			document.removeEventListener('visibilitychange', recheck);
 		};
 	});
 
@@ -160,10 +236,27 @@
 	<header class="header">
 		<div class="logo"><Icon icon={MagicBroom} size="24" /></div>
 		<div class="titles">
-			<h1 class="title">{t.common.appName}</h1>
+			<h1 class="title" tabindex="-1" bind:this={title}>{t.common.appName}</h1>
 			<p class="subtitle">{t.drives.subtitle}</p>
 		</div>
 	</header>
+
+	{#if banner !== 'hidden'}
+		<div data-testid="permission-banner">
+			<Banner title={t.permissions.bannerTitle}>
+				{banner === 'reopen' ? t.permissions.reopenText : t.permissions.bannerText}
+				{#snippet action()}
+					{#if banner === 'reopen'}
+						<Button tone="accent" onclick={reopen}>{t.permissions.reopen}</Button>
+						<Button variant="ghost" onclick={openSettings}>{t.permissions.openSettings}</Button>
+					{:else}
+						<Button tone="accent" onclick={openSettings}>{t.permissions.openSettings}</Button>
+					{/if}
+					<Button variant="ghost" onclick={notNow}>{t.permissions.notNow}</Button>
+				{/snippet}
+			</Banner>
+		</div>
+	{/if}
 
 	<section
 		class="drives"
@@ -255,6 +348,10 @@
 					/>
 				{/snippet}
 			</Toast>
+		{:else if permissionNotice === 'settingsFailed'}
+			<Toast variant="error" title={t.permissions.settingsFailed} />
+		{:else if permissionNotice === 'granted'}
+			<Toast variant="success" title={t.permissions.granted} />
 		{:else if toast}
 			<Toast variant="info" icon={HardDrive} title={toast.title}>{toast.detail}</Toast>
 		{/if}

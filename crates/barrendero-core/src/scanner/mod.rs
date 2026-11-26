@@ -18,7 +18,38 @@ use std::time::Duration;
 pub use sys::OsDirSource;
 pub use walk::WalkScanner;
 
+use crate::kind::Os;
 use crate::tree::Tree;
+pub use crate::tree::{UnreadableCounts, UnreadableReason};
+
+/// `EPERM` on macOS (and any Unix): the system protects the folder (privacy rules or SIP).
+const EPERM: i32 = 1;
+/// `EACCES` on macOS (and any Unix): the permissions of the folder deny access.
+const EACCES: i32 = 13;
+/// `ERROR_ACCESS_DENIED` on Windows.
+const ERROR_ACCESS_DENIED: i32 = 5;
+/// `ERROR_PRIVILEGE_NOT_HELD` on Windows.
+const ERROR_PRIVILEGE_NOT_HELD: i32 = 1314;
+
+/// Why reading a folder failed with `error` on `os` (add-permissions-onboarding, D1). `os` is a
+/// parameter, not the build's system, so that both tables are tested on any machine.
+pub fn reason_of(error: &io::Error, os: Os) -> UnreadableReason {
+    match (os, error.raw_os_error()) {
+        (Os::MacOs, Some(EPERM)) => UnreadableReason::Restricted,
+        (Os::MacOs, Some(EACCES))
+        | (Os::Windows, Some(ERROR_ACCESS_DENIED | ERROR_PRIVILEGE_NOT_HELD)) => {
+            UnreadableReason::Denied
+        }
+        _ => UnreadableReason::Other,
+    }
+}
+
+/// An unreadable folder and why (RF-SCN-7).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UnreadableFolder {
+    pub path: PathBuf,
+    pub reason: UnreadableReason,
+}
 
 /// What a directory entry is, as far as the scan cares.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -130,9 +161,11 @@ pub struct Progress {
     pub largest: Vec<LiveFolder>,
     /// Unreadable folders found since the previous report (each one is reported once; at
     /// most [`MAX_REPORTED_UNREADABLE`] per scan).
-    pub new_unreadable: Vec<PathBuf>,
+    pub new_unreadable: Vec<UnreadableFolder>,
     /// Unreadable folders found so far, reported by path or not.
     pub unreadable: u64,
+    /// The same, by reason.
+    pub unreadable_by_reason: UnreadableCounts,
     /// `true` only in the last report, whose totals are those of the resulting tree.
     pub done: bool,
 }
@@ -187,4 +220,59 @@ pub fn scan(
     cancel: &AtomicBool,
 ) -> Result<Tree, ScanError> {
     WalkScanner::new(OsDirSource::new()).scan(root, options, sink, cancel)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn os_error(code: i32) -> io::Error {
+        io::Error::from_raw_os_error(code)
+    }
+
+    #[test]
+    fn macos_reasons_come_from_the_errno() {
+        assert_eq!(
+            reason_of(&os_error(EPERM), Os::MacOs),
+            UnreadableReason::Restricted
+        );
+        assert_eq!(
+            reason_of(&os_error(EACCES), Os::MacOs),
+            UnreadableReason::Denied
+        );
+        // EIO, and a Windows code that means something else on macOS.
+        assert_eq!(reason_of(&os_error(5), Os::MacOs), UnreadableReason::Other);
+        assert_eq!(
+            reason_of(&os_error(ERROR_PRIVILEGE_NOT_HELD), Os::MacOs),
+            UnreadableReason::Other
+        );
+    }
+
+    #[test]
+    fn windows_reasons_come_from_the_win32_code() {
+        assert_eq!(
+            reason_of(&os_error(ERROR_ACCESS_DENIED), Os::Windows),
+            UnreadableReason::Denied
+        );
+        assert_eq!(
+            reason_of(&os_error(ERROR_PRIVILEGE_NOT_HELD), Os::Windows),
+            UnreadableReason::Denied
+        );
+        // ERROR_INVALID_FUNCTION and ERROR_SHARING_VIOLATION: not about permissions.
+        assert_eq!(
+            reason_of(&os_error(EPERM), Os::Windows),
+            UnreadableReason::Other
+        );
+        assert_eq!(
+            reason_of(&os_error(32), Os::Windows),
+            UnreadableReason::Other
+        );
+    }
+
+    #[test]
+    fn an_error_without_a_code_is_other() {
+        let error = io::Error::new(io::ErrorKind::PermissionDenied, "synthetic");
+        assert_eq!(reason_of(&error, Os::MacOs), UnreadableReason::Other);
+        assert_eq!(reason_of(&error, Os::Windows), UnreadableReason::Other);
+    }
 }

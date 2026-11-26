@@ -39,6 +39,14 @@ export function createTauriBackend(): Backend {
 		emptyTrash: (driveId, scanId) => commands.emptyTrash(driveId, scanId),
 		openTrash: async (driveId) => {
 			await commands.openTrash(driveId);
+		},
+		checkPermissions: () => commands.checkPermissions(),
+		openPermissionSettings: async () => {
+			await commands.openPermissionSettings();
+		},
+		restartApp: () => commands.restartApp(),
+		relaunchElevated: async () => {
+			await commands.relaunchElevated();
 		}
 	};
 }

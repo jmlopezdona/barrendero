@@ -2,6 +2,8 @@
   List notice (add-scan-progress, D8): no surface of its own, for lists of notices inside a card
   («Avisos» in Analizando). `warning` with a triangle in `accent`, `info` with an «i» in
   `text.secondary`; title, text and an optional action that looks like a link.
+  add-permissions-onboarding: `extra`, an action of its own (a dense `Button`, e.g. «Abrir Ajustes
+  del Sistema») in one row before the link.
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
@@ -15,10 +17,20 @@
 		children?: Snippet;
 		actionLabel?: string;
 		onaction?: () => void;
+		/** A second action, before the link, in the same row. */
+		extra?: Snippet;
 		[key: `data-${string}`]: unknown;
 	};
 
-	let { variant = 'warning', title, children, actionLabel, onaction, ...rest }: Props = $props();
+	let {
+		variant = 'warning',
+		title,
+		children,
+		actionLabel,
+		onaction,
+		extra,
+		...rest
+	}: Props = $props();
 </script>
 
 <div class="notice" data-variant={variant} {...rest}>
@@ -26,7 +38,14 @@
 	<div class="text">
 		<strong class="title">{title}</strong>
 		{#if children}<span class="body">{@render children()}</span>{/if}
-		{#if actionLabel}
+		{#if extra}
+			<div class="actions">
+				{@render extra()}
+				{#if actionLabel}
+					<button type="button" class="action" onclick={() => onaction?.()}>{actionLabel}</button>
+				{/if}
+			</div>
+		{:else if actionLabel}
 			<button type="button" class="action" onclick={() => onaction?.()}>{actionLabel}</button>
 		{/if}
 	</div>
@@ -67,6 +86,14 @@
 		font-size: var(--bz-type-size-13);
 		line-height: var(--bz-type-line-height-snug);
 		color: var(--bz-text-secondary);
+	}
+
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--bz-space-8) var(--bz-space-16);
+		margin-top: var(--bz-space-4);
 	}
 
 	.action {

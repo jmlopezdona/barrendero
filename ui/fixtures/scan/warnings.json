@@ -1,5 +1,5 @@
 {
-	"description": "Macintosh HD (macOS) con 37 carpetas sin permiso (mesas 02.2 y 02.3)",
+	"description": "Macintosh HD (macOS) con «Acceso total al disco»: 6 carpetas protegidas por macOS (SIP) y 31 sin permiso (mesas 02.2 y 02.3)",
 	"durationMs": 33600,
 	"totals": {
 		"bytes": 776400000000,
@@ -73,42 +73,153 @@
 		"/Users/jomalopez/Library/Caches/com.apple.dt.Xcode"
 	],
 	"unreadable": [
-		"/Users/jomalopez/Library/Mail",
-		"/Users/jomalopez/Library/Messages",
-		"/Users/jomalopez/Library/Safari",
-		"/Users/jomalopez/Library/Containers/com.apple.Safari",
-		"/Users/jomalopez/Library/Application Support/com.apple.TCC",
-		"/Library/Application Support/com.apple.TCC",
-		"/private/var/db/ConfigurationProfiles/Store",
-		"/System/Library/Templates/Data",
-		"/private/var/db/diagnostics/Special/00",
-		"/private/var/db/diagnostics/Special/01",
-		"/private/var/db/diagnostics/Special/02",
-		"/private/var/db/diagnostics/Special/03",
-		"/private/var/db/diagnostics/Special/04",
-		"/private/var/db/diagnostics/Special/05",
-		"/private/var/db/diagnostics/Special/06",
-		"/private/var/db/diagnostics/Special/07",
-		"/private/var/db/diagnostics/Special/08",
-		"/private/var/db/diagnostics/Special/09",
-		"/private/var/db/diagnostics/Special/10",
-		"/private/var/db/diagnostics/Special/11",
-		"/private/var/db/diagnostics/Special/12",
-		"/private/var/db/diagnostics/Special/13",
-		"/private/var/db/diagnostics/Special/14",
-		"/private/var/db/diagnostics/Special/15",
-		"/private/var/db/diagnostics/Special/16",
-		"/private/var/db/diagnostics/Special/17",
-		"/private/var/db/diagnostics/Special/18",
-		"/private/var/db/diagnostics/Special/19",
-		"/private/var/db/diagnostics/Special/20",
-		"/private/var/db/diagnostics/Special/21",
-		"/private/var/db/diagnostics/Special/22",
-		"/private/var/db/diagnostics/Special/23",
-		"/private/var/db/diagnostics/Special/24",
-		"/private/var/db/diagnostics/Special/25",
-		"/private/var/db/diagnostics/Special/26",
-		"/private/var/db/diagnostics/Special/27",
-		"/private/var/db/diagnostics/Special/28"
+		{
+			"path": "/private/var/db/ConfigurationProfiles/Store",
+			"reason": "restricted"
+		},
+		{
+			"path": "/System/Library/Templates/Data",
+			"reason": "restricted"
+		},
+		{
+			"path": "/private/var/db/KernelExtensionManagement",
+			"reason": "restricted"
+		},
+		{
+			"path": "/private/var/db/SystemPolicyConfiguration",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Library/Apple/System/Library/Receipts",
+			"reason": "restricted"
+		},
+		{
+			"path": "/private/var/protected",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/invitado",
+			"reason": "denied"
+		},
+		{
+			"path": "/private/var/root",
+			"reason": "denied"
+		},
+		{
+			"path": "/private/var/db/sudo",
+			"reason": "denied"
+		},
+		{
+			"path": "/private/var/db/dslocal/nodes/Default",
+			"reason": "denied"
+		},
+		{
+			"path": "/Library/Application Support/Apple/ParentalControls/Users",
+			"reason": "denied"
+		},
+		{
+			"path": "/private/var/audit",
+			"reason": "denied"
+		},
+		{
+			"path": "/private/var/db/diagnostics/Persist/0000",
+			"reason": "denied"
+		},
+		{
+			"path": "/private/var/db/diagnostics/Persist/0001",
+			"reason": "denied"
+		},
+		{
+			"path": "/private/var/db/diagnostics/Persist/0002",
+			"reason": "denied"
+		},
+		{
+			"path": "/private/var/db/diagnostics/Persist/0003",
+			"reason": "denied"
+		},
+		{
+			"path": "/private/var/db/diagnostics/Persist/0004",
+			"reason": "denied"
+		},
+		{
+			"path": "/private/var/db/diagnostics/Persist/0005",
+			"reason": "denied"
+		},
+		{
+			"path": "/private/var/db/diagnostics/Persist/0006",
+			"reason": "denied"
+		},
+		{
+			"path": "/private/var/db/diagnostics/Persist/0007",
+			"reason": "denied"
+		},
+		{
+			"path": "/private/var/db/diagnostics/Persist/0008",
+			"reason": "denied"
+		},
+		{
+			"path": "/private/var/db/diagnostics/Persist/0009",
+			"reason": "denied"
+		},
+		{
+			"path": "/private/var/db/diagnostics/Persist/0010",
+			"reason": "denied"
+		},
+		{
+			"path": "/private/var/db/diagnostics/Persist/0011",
+			"reason": "denied"
+		},
+		{
+			"path": "/private/var/db/diagnostics/Persist/0012",
+			"reason": "denied"
+		},
+		{
+			"path": "/private/var/db/diagnostics/Persist/0013",
+			"reason": "denied"
+		},
+		{
+			"path": "/private/var/db/diagnostics/Persist/0014",
+			"reason": "denied"
+		},
+		{
+			"path": "/private/var/db/diagnostics/Persist/0015",
+			"reason": "denied"
+		},
+		{
+			"path": "/private/var/db/diagnostics/Persist/0016",
+			"reason": "denied"
+		},
+		{
+			"path": "/private/var/db/diagnostics/Persist/0017",
+			"reason": "denied"
+		},
+		{
+			"path": "/private/var/db/diagnostics/Persist/0018",
+			"reason": "denied"
+		},
+		{
+			"path": "/private/var/db/diagnostics/Persist/0019",
+			"reason": "denied"
+		},
+		{
+			"path": "/private/var/db/diagnostics/Persist/0020",
+			"reason": "denied"
+		},
+		{
+			"path": "/private/var/db/diagnostics/Persist/0021",
+			"reason": "denied"
+		},
+		{
+			"path": "/private/var/db/diagnostics/Persist/0022",
+			"reason": "denied"
+		},
+		{
+			"path": "/private/var/db/diagnostics/Persist/0023",
+			"reason": "denied"
+		},
+		{
+			"path": "/private/var/db/diagnostics/Persist/0024",
+			"reason": "denied"
+		}
 	]
 }

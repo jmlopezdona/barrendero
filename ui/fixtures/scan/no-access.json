@@ -1,0 +1,865 @@
+{
+	"description": "Macintosh HD (macOS) sin «Acceso total al disco»: 193 carpetas protegidas por macOS y 4 sin permiso (mesas 02.7 y 02.8)",
+	"durationMs": 33600,
+	"totals": {
+		"bytes": 776400000000,
+		"files": 2071467,
+		"dirs": 343394
+	},
+	"largest": [
+		{
+			"path": "/Users/jomalopez/Library/Developer",
+			"bytes": 78700000000,
+			"from": 0.05,
+			"to": 0.6,
+			"kind": "dev"
+		},
+		{
+			"path": "/Users/jomalopez/Movies/Final Cut Library",
+			"bytes": 71400000000,
+			"from": 0.25,
+			"to": 0.6,
+			"kind": "media"
+		},
+		{
+			"path": "/System/Library",
+			"bytes": 63800000000,
+			"from": 0.0,
+			"to": 0.6,
+			"kind": "sys"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Application Support",
+			"bytes": 45000000000,
+			"from": 0.1,
+			"to": 0.6,
+			"kind": "cache"
+		},
+		{
+			"path": "/Users/jomalopez/Development/personal/ml-experiments",
+			"bytes": 29900000000,
+			"from": 0.35,
+			"to": 0.6,
+			"kind": "dev"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Caches",
+			"bytes": 29400000000,
+			"from": 0.15,
+			"to": 0.6,
+			"kind": "cache"
+		},
+		{
+			"path": "/Applications/Xcode.app",
+			"bytes": 12600000000,
+			"from": 0.0,
+			"to": 0.6,
+			"kind": "apps"
+		},
+		{
+			"path": "/Users/jomalopez/Downloads",
+			"bytes": 9800000000,
+			"from": 0.5,
+			"to": 1,
+			"kind": "docs"
+		}
+	],
+	"paths": [
+		"/Users/jomalopez/Library/Developer/CoreSimulator/Devices/4F1C2B7E-93A0-4D5C-8E61-0B2F7A9C1D34/data/Containers",
+		"/System/Library/Frameworks/AppKit.framework/Versions/C/Resources",
+		"/Users/jomalopez/Movies/Final Cut Library/Proyecto 2026.fcpbundle/Original Media",
+		"/Users/jomalopez/Library/Application Support/Code/User/workspaceStorage",
+		"/Users/jomalopez/Development/personal/ml-experiments/checkpoints",
+		"/Users/jomalopez/Library/Caches/com.apple.dt.Xcode"
+	],
+	"unreadable": [
+		{
+			"path": "/Users/jomalopez/Library/Mail",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Messages",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Safari",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Containers/com.apple.Safari",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Application Support/com.apple.TCC",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Library/Application Support/com.apple.TCC",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.000",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.001",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.002",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.003",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.004",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.005",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.006",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.007",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.008",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.009",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.010",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.011",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.012",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.013",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.014",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.015",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.016",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.017",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.018",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.019",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.020",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.021",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.022",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.023",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.024",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.025",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.026",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.027",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.028",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.029",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.030",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.031",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.032",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.033",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.034",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.035",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.036",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.037",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.038",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.039",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.040",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.041",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.042",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.043",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.044",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.045",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.046",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.047",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.048",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.049",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.050",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.051",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.052",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.053",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.054",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.055",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.056",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.057",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.058",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.059",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.060",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.061",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.062",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.063",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.064",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.065",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.066",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.067",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.068",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.069",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.070",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.071",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.072",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.073",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.074",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.075",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.076",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.077",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.078",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.079",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.080",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.081",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.082",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.083",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.084",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.085",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.086",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.087",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.088",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.089",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.090",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.091",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.092",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.093",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.094",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.095",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.096",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.097",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.098",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.099",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.100",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.101",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.102",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.103",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.104",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.105",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.106",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.107",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.108",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.109",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.110",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.111",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.112",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.113",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.114",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.115",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.116",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.117",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.118",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.119",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.120",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.121",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.122",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.123",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.124",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.125",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.126",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.127",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.128",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.129",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.130",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.131",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.132",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.133",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.134",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.135",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.136",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.137",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.138",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.139",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.140",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.141",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.142",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.143",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.144",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.145",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.146",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.147",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.148",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.149",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.150",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.151",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.152",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.153",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.154",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.155",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.156",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.157",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.158",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.159",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.160",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.161",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.162",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.163",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.164",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.165",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.166",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.167",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.168",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.169",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.170",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.171",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.172",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.173",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.174",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.175",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.176",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.177",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.178",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.179",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.180",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.181",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.182",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.183",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.184",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.185",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/jomalopez/Library/Group Containers/group.com.apple.private.186",
+			"reason": "restricted"
+		},
+		{
+			"path": "/Users/invitado",
+			"reason": "denied"
+		},
+		{
+			"path": "/private/var/root",
+			"reason": "denied"
+		},
+		{
+			"path": "/private/var/db/sudo",
+			"reason": "denied"
+		},
+		{
+			"path": "/Library/Application Support/Apple/ParentalControls/Users",
+			"reason": "denied"
+		}
+	]
+}
