@@ -123,7 +123,7 @@ Cada vista SHALL incluir la cadena de carpetas desde la raíz analizada hasta el
 - **THEN** la cadena tiene un solo elemento, la raíz
 
 ### Requirement: Resumen del árbol analizado
-Para un análisis abierto, el sistema SHALL devolver el identificador de la raíz, la ruta analizada, si el análisis es completo o parcial, el tamaño total, los ficheros, las carpetas, las carpetas sin permiso, la versión actual del árbol y los bytes que Barrendero ha movido a la Papelera desde esa unidad mientras la app está abierta (RF-DEL-9).
+Para un análisis abierto, el sistema SHALL devolver el identificador de la raíz, la ruta analizada, si el análisis es completo o parcial, el tamaño total, los ficheros, las carpetas, las carpetas sin permiso, la versión actual del árbol, los bytes que Barrendero ha movido a la Papelera desde esa unidad mientras la app está abierta (RF-DEL-9) y cuándo terminó el análisis, también si se ha reabierto desde el análisis guardado (RF-CCH-2).
 
 #### Scenario: Análisis parcial
 - **WHEN** se pide el resumen de un análisis que se paró a mitad
@@ -136,6 +136,10 @@ Para un análisis abierto, el sistema SHALL devolver el identificador de la raí
 #### Scenario: Tras un borrado
 - **WHEN** se han movido a la Papelera 29,4 GB del análisis abierto
 - **THEN** el resumen indica 29,4 GB en Papelera, un tamaño total 29,4 GB menor y una versión del árbol mayor que la anterior
+
+#### Scenario: Análisis reabierto
+- **WHEN** se pide el resumen de un análisis que terminó hace 2 días y se ha reabierto desde el análisis guardado
+- **THEN** indica que terminó hace 2 días, no cuando se reabrió
 
 ### Requirement: Detalle de un nodo
 Para un nodo de un análisis abierto, el sistema SHALL devolver su nombre, su ruta completa, su tamaño en disco, sus ficheros y carpetas, su tipo, si es un fichero grande o una carpeta sin permiso y si está protegido (RF-PRT-1).
@@ -340,7 +344,7 @@ El Explorador SHALL mostrar el espacio libre de la unidad sobre su total y una b
 - **THEN** el Explorador funciona con el árbol, nombra la unidad por su ruta y no muestra la barra de espacio
 
 ### Requirement: Cabecera del Explorador
-La cabecera SHALL mostrar el botón de la app, que vuelve a Unidades y cierra el análisis; el nombre de la unidad; cuánto hace del análisis y cuántos ficheros contó; la indicación «Análisis parcial» cuando lo es; y «Reanalizar», que cierra el análisis y vuelve a analizar la misma unidad.
+La cabecera SHALL mostrar el botón de la app, que vuelve a Unidades y cierra el análisis; el nombre de la unidad; cuánto hace que terminó el análisis, según el resumen y también tras cerrar y volver a abrir la app, y cuántos ficheros contó; la indicación «Análisis parcial» cuando lo es; y «Reanalizar», que cierra el análisis y vuelve a analizar la misma unidad.
 
 #### Scenario: Volver a Unidades
 - **WHEN** el usuario pulsa el botón de la app
@@ -349,6 +353,10 @@ La cabecera SHALL mostrar el botón de la app, que vuelve a Unidades y cierra el
 #### Scenario: Reanalizar
 - **WHEN** el usuario pulsa «Reanalizar»
 - **THEN** se cierra el análisis y se abre la pantalla Analizando de la misma unidad
+
+#### Scenario: Análisis reabierto otro día
+- **WHEN** el usuario abre con «Ver último análisis» un análisis de «Macintosh HD» que terminó hace 2 días
+- **THEN** la cabecera muestra «Analizado hace 2 días» y el número de ficheros de ese análisis
 
 ### Requirement: Teclado en el icicle
 El icicle SHALL ser un único punto de tabulación que lleva al bloque activo (al entrar, el seleccionado), con estas teclas (RF-EXP-7): ←/→ mueven la selección al bloque anterior o siguiente de la misma fila; ↓ selecciona el primer hijo visible; ↑ selecciona el bloque de arriba; Intro sobre un bloque con subcarpetas lo convierte en el foco; Retroceso sube el foco un nivel; Espacio marca o desmarca el bloque seleccionado si se puede marcar. El bloque activo MUST tener foco visible.
