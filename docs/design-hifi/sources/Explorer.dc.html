@@ -509,29 +509,49 @@ a{color:#F5B544}a:hover{color:#FFD27A}
     <div style="position: absolute; inset: 0; background: rgba(5,6,8,.72); display: flex; align-items: flex-start; justify-content: center; padding: 120px 24px 24px; z-index: 30;">
       <div role="dialog" aria-modal="true" aria-labelledby="bz-empty-title" style="width: 100%; max-width: 520px; display: flex; flex-direction: column; gap: 18px; padding: 26px; border-radius: 16px; background: #1A1D23; border: 1px solid #3A3F49; box-shadow: 0 24px 64px rgba(0,0,0,.5);">
         <div style="display: flex; gap: 14px; align-items: flex-start;">
-          <div style="width: 44px; height: 44px; border-radius: 12px; background: #2E1A18; display: flex; align-items: center; justify-content: center; flex: 0 0 auto;">
+          <div style="width: 44px; height: 44px; border-radius: 12px; background: {{empty.iconBg}}; display: flex; align-items: center; justify-content: center; flex: 0 0 auto;">
+            <sc-if value="{{empty.access}}" hint-placeholder-val="{{ true }}">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F07167" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"></path><path d="M8 6V4h8v2"></path><path d="M6 6l1 14h10l1-14"></path></svg>
+            </sc-if>
+            <sc-if value="{{empty.noAccess}}" hint-placeholder-val="{{ false }}">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F5B544" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>
+            </sc-if>
           </div>
           <div style="display: flex; flex-direction: column; gap: 6px;">
-            <h2 id="bz-empty-title" style="margin: 0; font-size: 20px; font-weight: 700;">¿Vaciar la {{P.trash}} de {{P.drive}}?</h2>
-            <p style="margin: 0; font-size: 14px; color: #9AA0A6; line-height: 1.45;">Se eliminará todo lo que contiene, no solo lo que has movido con Barrendero. No se puede deshacer.</p>
+            <h2 id="bz-empty-title" style="margin: 0; font-size: 20px; font-weight: 700;">{{empty.title}}</h2>
+            <p style="margin: 0; font-size: 14px; color: #9AA0A6; line-height: 1.45;">{{empty.text}}</p>
           </div>
         </div>
+        <sc-if value="{{empty.idle}}" hint-placeholder-val="{{ true }}">
         <dl style="margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; padding: 14px 16px; border-radius: 10px; background: #14161A; font-size: 14px;">
           <dt style="color: #C3C8CF;">Movido ahora con Barrendero</dt><dd style="margin: 0; font-family: 'JetBrains Mono', monospace;">{{oursLabel}}</dd>
+          <sc-if value="{{empty.access}}" hint-placeholder-val="{{ true }}">
           <dt style="color: #C3C8CF;">Ya estaba en la {{P.trash}}</dt><dd style="margin: 0; font-family: 'JetBrains Mono', monospace;">{{othersLabel}}</dd>
           <dt style="font-weight: 600; padding-top: 8px; border-top: 1px solid #2A2E36;">Se liberarán</dt><dd style="margin: 0; font-family: 'JetBrains Mono', monospace; font-weight: 600; color: #F5B544; padding-top: 8px; border-top: 1px solid #2A2E36;">{{trashLabel}}</dd>
+          </sc-if>
         </dl>
         <div style="display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap;">
           <button type="button" onClick="{{closeEmpty}}" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid #3A3F49; background: transparent; color: #E8EAED; font: 500 14px Inter, sans-serif; cursor: pointer;">Cancelar</button>
+          <sc-if value="{{empty.access}}" hint-placeholder-val="{{ true }}">
           <button type="button" onClick="{{doEmpty}}" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: none; background: #F07167; color: #111317; font: 600 14px Inter, sans-serif; cursor: pointer;">Vaciar {{P.trash}}</button>
+          </sc-if>
+          <sc-if value="{{empty.noAccess}}" hint-placeholder-val="{{ false }}">
+          <button type="button" onClick="{{openTrash}}" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: none; background: #F5B544; color: #111317; font: 600 14px Inter, sans-serif; cursor: pointer;">Abrir la {{P.trash}}</button>
+          </sc-if>
         </div>
+        </sc-if>
+        <sc-if value="{{empty.busy}}" hint-placeholder-val="{{ false }}">
+        <div role="status" style="display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 10px; background: #14161A; font-size: 14px; color: #C3C8CF;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F5B544" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"></path></svg>
+          <span>Vaciando la {{P.trash}}… · {{trashLabel}}</span>
+        </div>
+        </sc-if>
       </div>
     </div>
   </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"platform":{"editor":"enum","options":["macOS","Windows"],"default":"macOS","section":"Vista"},"scenario":{"editor":"enum","options":["inicial","marcadas","menu","confirmar","papelera","vaciar","definitivo","ficheros","nombres","profundo","un-hijo","miles","tooltip","cargando","parcial","sin-analisis","menu-fila","miles-fila","copiada","ya-no-esta","vacia","protegida","personal","menu-protegida","dentro","muchas","muchas-abierta","confirmar-definitivo","borrando","borrado-parcial","sin-papelera","oferta","rechazada","foco-borrado","deshacer","deshaciendo","restaurado","deshacer-fallos"],"default":"inicial","section":"Vista"},"alcance":{"editor":"enum","options":["completo","1.4b","1.5","2.1","2.2","2.3b","2.4"],"default":"completo","section":"Vista"},"depth":{"editor":"range","min":2,"max":5,"step":1,"default":4,"section":"Icicle"},"ai":{"editor":"boolean","default":false,"section":"Vista"},"$preview":{"width":1440,"height":1060}}'>
+<script type="text/x-dc" data-dc-script data-props='{"platform":{"editor":"enum","options":["macOS","Windows"],"default":"macOS","section":"Vista"},"scenario":{"editor":"enum","options":["inicial","marcadas","menu","confirmar","papelera","vaciar","definitivo","ficheros","nombres","profundo","un-hijo","miles","tooltip","cargando","parcial","sin-analisis","menu-fila","miles-fila","copiada","ya-no-esta","vacia","protegida","personal","menu-protegida","dentro","muchas","muchas-abierta","confirmar-definitivo","borrando","borrado-parcial","sin-papelera","oferta","rechazada","foco-borrado","deshacer","deshaciendo","restaurado","deshacer-fallos","vaciando","vaciada","vaciar-fallos","vaciar-sin-acceso"],"default":"inicial","section":"Vista"},"alcance":{"editor":"enum","options":["completo","1.4b","1.5","2.1","2.2","2.3b","2.4","2.5"],"default":"completo","section":"Vista"},"depth":{"editor":"range","min":2,"max":5,"step":1,"default":4,"section":"Icicle"},"ai":{"editor":"boolean","default":false,"section":"Vista"},"$preview":{"width":1440,"height":1060}}'>
 class Component extends DCLogic {
   constructor(props) {
     super(props);
@@ -541,10 +561,10 @@ class Component extends DCLogic {
     const session = ['2.3b', '2.4'].includes(props.alcance ?? 'completo');
     const base = { tree: this.edge ? this.seedEdge() : win ? this.seedWin() : this.seedMac(), focus: 'root', sel: 'root', marked: {}, confirming: false, emptying: false, mode: 'trash', toast: null, hist: null, trash: this.edge || session ? 0 : win ? 4.1 : 6.8, ours: 0,
       // 2.3b: what was already in the system's Trash is not known until 2.5, so it stays in «En uso».
-      osTrash: session && !this.edge ? (win ? 4.1 : 6.8) : 0, menu: null, deleting: null, result: null, rejected: null, undoing: false };
+      osTrash: session && !this.edge ? (win ? 4.1 : 6.8) : 0, menu: null, deleting: null, result: null, rejected: null, undoing: false, emptyBusy: false, noAccess: false };
     this.state = this.scenario(base, props.scenario ?? 'inicial', win);
     // Before the deletion cart (2.2) nothing can be marked.
-    if (!['completo', '2.2', '2.3b', '2.4'].includes(props.alcance ?? 'completo')) this.state.marked = {};
+    if (!['completo', '2.2', '2.3b', '2.4', '2.5'].includes(props.alcance ?? 'completo')) this.state.marked = {};
   }
   scenario(st, sc, win) {
     const focus = win ? 'local' : 'lib';
@@ -599,6 +619,12 @@ class Component extends DCLogic {
       const failed = win ? 'Docker' : 'Caches';
       return { ...s0, ...this.deletePatch(s0), hist: null, toast: { kind: 'undo-failed', name: failed } };
     }
+    // add-empty-trash (2.5): emptying, emptied, emptied with a file in use, and macOS without Full
+    // Disk Access (only what Barrendero moved is known: the rest of the Trash stays in «En uso»).
+    if (sc === 'vaciando') return { ...s, ...this.deletePatch(s), emptying: true, emptyBusy: true, toast: null };
+    if (sc === 'vaciada') { s = { ...s, ...this.deletePatch(s) }; return { ...s, trash: 0, ours: 0, hist: null, toast: { kind: 'emptied', amount: s.trash } }; }
+    if (sc === 'vaciar-fallos') { s = { ...s, ...this.deletePatch(s) }; return { ...s, trash: 2.0, ours: 0, hist: null, toast: { kind: 'empty-failed', amount: s.trash - 2.0, left: 2.0, name: win ? 'grabacion.mp4' : 'Grabación.mov' } }; }
+    if (sc === 'vaciar-sin-acceso') { s = { ...s, trash: 0, osTrash: 6.8, noAccess: true }; return { ...s, ...this.deletePatch(s), emptying: true, toast: null }; }
     if (sc === 'papelera' || sc === 'vaciar') { s = { ...s, ...this.deletePatch(s) }; return sc === 'vaciar' ? { ...s, emptying: true, toast: null } : s; }
     if (sc === 'definitivo') { s = { ...s, mode: 'perm' }; return { ...s, ...this.deletePatch(s) }; }
     return s;
@@ -844,7 +870,9 @@ class Component extends DCLogic {
     const panel = alcance !== '1.4b';
     // Padlocks arrive with 2.1 (add-protected-paths).
     // 2.4 (add-undo-delete) is 2.3b plus «Deshacer» in the toast.
-    const t24 = alcance === '2.4';
+    // 2.5 (add-empty-trash) is 2.4 plus «Vaciar Papelera…» in the toast and the drive bar.
+    const t25 = alcance === '2.5';
+    const t24 = alcance === '2.4' || t25;
     const t23 = alcance === '2.3b' || t24;
     const lock = full || alcance === '2.1' || alcance === '2.2' || t23;
     // Marking, the «Para borrar» panel and the «Marcado» segment arrive with 2.2 (add-deletion-cart);
@@ -1042,7 +1070,7 @@ class Component extends DCLogic {
     let toast = { show: false, title: '', sub: '', canUndo: false, canEmpty: false, ...undoBusy };
     if (st.toast) {
       const t = st.toast;
-      if (t.kind === 'trash') toast = { show: true, title: 'Movido a la ' + P.trash + ': ' + this.fmt(t.amount), sub: 'Seguirá ocupando espacio hasta que vacíes la ' + P.trash + '.', canUndo: (full || t24) && !!st.hist, canEmpty: full && st.trash > 0, ...undoBusy };
+      if (t.kind === 'trash') toast = { show: true, title: 'Movido a la ' + P.trash + ': ' + this.fmt(t.amount), sub: 'Seguirá ocupando espacio hasta que vacíes la ' + P.trash + '.', canUndo: (full || t24) && !!st.hist, canEmpty: (full || t25) && st.trash > 0, ...undoBusy };
       if (t.kind === 'perm') toast = { show: true, title: 'Eliminado definitivamente: ' + this.fmt(t.amount), sub: 'Ahora tienes ' + this.fmt(free) + ' libres.', canUndo: false, canEmpty: false };
       if (t.kind === 'emptied') toast = { show: true, title: P.trash + ' vaciada: ' + this.fmt(t.amount) + ' liberados', sub: 'Ahora tienes ' + this.fmt(free) + ' libres.', canUndo: false, canEmpty: false };
       if (t.kind === 'restored') toast = { show: true, title: 'Restaurado desde la ' + P.trash + ': ' + this.fmt(t.amount), sub: '', canUndo: false, canEmpty: false, ...undoBusy };
@@ -1051,6 +1079,7 @@ class Component extends DCLogic {
     let toastError = st.toast && st.toast.kind === 'gone'
       ? { show: true, title: 'Ya no está en el disco', sub: '«' + st.toast.name + '» se ha movido o borrado desde el análisis.' }
       : { show: false, title: '', sub: '' };
+    if (st.toast && st.toast.kind === 'empty-failed') toastError = { show: true, title: P.trash + ' vaciada en parte: ' + this.fmt(st.toast.amount) + ' liberados', sub: 'Quedan ' + this.fmt(st.toast.left) + ' en la ' + P.trash + '. ' + st.toast.name + ': en uso por otra app.' };
     if (st.toast && st.toast.kind === 'undo-failed') toastError = { show: true, title: 'No se ha restaurado 1 elemento', sub: st.toast.name + ': ya hay algo con ese nombre en su sitio. Sigue en la ' + P.trash + '.' };
     if (toastError.show) toast = { show: false, title: '', sub: '', canUndo: false, canEmpty: false, ...undoBusy };
 
@@ -1101,7 +1130,7 @@ class Component extends DCLogic {
       trashLabel: this.fmt(st.trash),
       oursLabel: this.fmt(st.ours),
       othersLabel: this.fmt(st.trash - st.ours),
-      hasTrash: full && st.trash > 0.0001,
+      hasTrash: (full || t25) && st.trash > 0.0001,
       barAria: 'En uso ' + this.fmt(used) + ', en ' + P.trash + ' ' + this.fmt(st.trash) + ', marcado ' + this.fmt(markedG) + ', libre ' + this.fmt(free),
       hasMarked: has && cartOn,
       noMarked: !has,
@@ -1141,8 +1170,12 @@ class Component extends DCLogic {
       confirmLabel: isTrash ? 'Mover a la ' + P.trash : 'Eliminar definitivamente',
       doDelete: () => this.setState(this.deletePatch(this.state)),
       emptying: st.emptying,
-      openEmpty: () => this.setState({ emptying: true, menu: null }),
+      empty: st.noAccess
+        ? { access: false, noAccess: true, idle: !st.emptyBusy, busy: !!st.emptyBusy, iconBg: '#3A3326', title: 'Vacía la ' + P.trash + ' desde ' + P.fm, text: 'Sin «Acceso total al disco», Barrendero no puede ver ni vaciar la ' + P.trash + ' de este disco. Ábrela en ' + P.fm + ' y vacíala allí.' }
+        : { access: true, noAccess: false, idle: !st.emptyBusy, busy: !!st.emptyBusy, iconBg: '#2E1A18', title: '¿Vaciar la ' + P.trash + ' de ' + P.drive + '?', text: 'Se eliminará todo lo que contiene, no solo lo que has movido con Barrendero. No se puede deshacer.' },
+      openEmpty: () => this.setState({ emptying: true, emptyBusy: false, menu: null }),
       closeEmpty: () => this.setState({ emptying: false }),
+      openTrash: () => this.setState({ emptying: false }),
       doEmpty: () => this.setState({ emptying: false, trash: 0, ours: 0, hist: null, toast: { kind: 'emptied', amount: this.state.trash } }),
       toast,
       undo: () => {
