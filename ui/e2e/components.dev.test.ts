@@ -779,9 +779,15 @@ test.describe('CartBar (add-deletion-cart)', () => {
 		const count = () => bar.locator('ul:not([aria-hidden]) [data-chip]').count();
 		const wide = await count();
 		await bar.evaluate((el) => (el.style.width = '640px'));
-		await expect.poll(count).toBeLessThan(wide);
-		const narrow = await count();
-		await expect(bar.getByRole('button', { name: /^Ver las/ })).toHaveText(`+${17 - narrow}`);
+		const more = bar.getByRole('button', { name: /^Ver las/ });
+		// The bar measures again after resizing: wait until it fits fewer chips and «+N» agrees
+		// (reading the count once raced with the measure on a loaded machine).
+		await expect
+			.poll(async () => {
+				const chips = await count();
+				return chips < wide && chips + Number((await more.innerText()).slice(1)) === 17;
+			})
+			.toBe(true);
 	});
 
 	test('a long name is cut with an ellipsis and keeps its remove button', async ({ page }) => {
