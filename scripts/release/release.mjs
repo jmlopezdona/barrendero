@@ -49,14 +49,20 @@ const WINDOWS = process.platform === 'win32';
  * @param {{ inherit?: boolean, env?: NodeJS.ProcessEnv }} [options]
  */
 function run(command, args, options = {}) {
-	const result = spawnSync(command, args, {
+	const spawnOptions = {
 		cwd: ROOT,
 		env: options.env ?? process.env,
-		encoding: 'utf8',
-		stdio: options.inherit ? 'inherit' : ['ignore', 'pipe', 'pipe'],
-		// pnpm is a .cmd script on Windows, which only runs through the shell.
-		shell: WINDOWS
-	});
+		encoding: /** @type {const} */ ('utf8'),
+		stdio: options.inherit
+			? /** @type {const} */ ('inherit')
+			: /** @type {['ignore', 'pipe', 'pipe']} */ (['ignore', 'pipe', 'pipe'])
+	};
+	// pnpm is a .cmd script on Windows, which only runs through the shell. Node deprecates
+	// passing an argument list with `shell: true` (DEP0190), so the shell gets one command
+	// line: the arguments are this script's own targets and flags, with no spaces or quotes.
+	const result = WINDOWS
+		? spawnSync([command, ...args].join(' '), { ...spawnOptions, shell: true })
+		: spawnSync(command, args, spawnOptions);
 	if (result.error) {
 		throw new Error(`Could not run ${command}: ${result.error.message}`);
 	}

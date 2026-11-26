@@ -40,6 +40,8 @@
 - 5.1 (parcial, por el agente): `lipo -archs` → `x86_64 arm64`; `codesign -dv` → `Signature=adhoc`, `codesign --verify --deep --strict` OK; `Info.plist` con `LSMinimumSystemVersion` 13.0, versión 0.1.0 y categoría `public.app-category.utilities`; `spctl -a` la rechaza (sin notarizar, esperado). El `.app` de release, abierto desde `target/`, muestra Unidades en español con las unidades reales y «Ver último análisis» abre el Explorador del análisis guardado (leído por accesibilidad). El usuario validó después en el Mac la instalación desde el `.dmg` (2026-11-26).
 - Sin ARM64 en Windows: el usuario decidió que no se necesita (2026-11-26); se quitó de `plan.mjs`, de las pruebas y de los documentos. Además, `lint:scripts` pasa `--config .prettierrc` a Prettier: sin él, `scripts/` se formateaba con el estilo por omisión (comillas dobles, espacios) y no con el de la UI.
 
+- 5.2: en pc-juegos, `pnpm release` sobre `dac7df6` (árbol limpio) deja los dos `.msi` (en-US, es-ES, 4,5 MB) y el `.exe` (3,2 MB); la CLI de Tauri descargó WiX y NSIS. `Get-FileHash` coincide con `SHA256SUMS-windows.txt` en los tres. Node avisaba `DEP0190` por pasar argumentos con `shell: true`: en Windows el script pasa ahora una sola línea de órdenes.
+
 ## Workflow follow-up
 
 - Archivar con `/openspec-archive-change add-release-pipeline` con `--skip-specs` (el change no tiene specs).
