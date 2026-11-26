@@ -165,7 +165,7 @@ Los componentes base viven en `ui/src/lib/components/` (se importan desde `#lib/
 | `StatTile` | etiqueta + valor mono | Analizando | ✅ 0.3 |
 | `Breadcrumbs` | con elemento actual (`aria-current="page"`) · cada nivel recortado con «…» a `crumb.max` y completo en el `title` (1.4b) · pasa a varias líneas si no cabe | Analizando, Explorador | ✅ 0.3 · recorte en 1.4b |
 | `Toast` | éxito con acciones (Deshacer + Vaciar Papelera), éxito simple, error con acción, `info` con icono propio en `text.inverse-muted` (unidad conectada o desconectada, 1.1) · `role="status"` / `role="alert"`. Cola, posición y tiempo los gestiona la pantalla | Explorador, Unidades | ✅ 0.3 · `info` en 1.1 |
-| `Dialog` | modal nativo (`showModal`) · tamaños sm / md · icono de peligro opcional · confirmación de borrado y de vaciar Papelera (contenido en 2.3) | Explorador, Sugerencias | ✅ 0.3 |
+| `Dialog` | modal nativo (`showModal`) · tamaños sm / md · icono de peligro opcional · confirmación de borrado y de vaciar Papelera (contenido en 2.3b y 2.5) | Explorador, Sugerencias | ✅ 0.3 |
 | `Icon` | Lucide con tamaño `icon.*`, decorativo por defecto | Todas | ✅ 0.3 |
 | `DriveCard` | sin analizar · analizada (segunda acción) · poco espacio (> 85 %: `usage.warning-fill` y `usage.warning`) · sin respuesta (`unresponsiveText` «No responde» y `noSpaceText`, sin barra) · nombre largo recortado con puntos suspensivos (completo para el lector de pantalla) · `article` con el nombre como etiqueta, acciones en el snippet `actions` | Unidades | ✅ 1.1 |
 | `Skeleton` | `card` (forma de `DriveCard`) · `row` · brillo `motion.shimmer` entre `bg.raised` y `bg.menu-hover`, sin animación con «reducir movimiento» · `aria-hidden` (la región que lo contiene lleva `aria-busy`) | Unidades (carga inicial) | ✅ 1.1 |
@@ -321,7 +321,7 @@ Ya en código, dentro de los changes `add-design-tokens` y `add-base-components`
 
 ### Nivel 4 · Pantallas integradas
 
-Cada change de pantalla (1.1, 1.3, 1.4, 1.5, 2.2, 2.3, 4.1…):
+Cada change de pantalla (1.1, 1.3, 1.4, 1.5, 2.2, 2.3b, 4.1…):
 
 1. En `design.md` enlaza su página del canvas y lista los estados que cubre.
 2. Se maqueta primero contra el backend simulado y se compara con la mesa.

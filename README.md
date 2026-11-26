@@ -24,7 +24,7 @@ App de escritorio para **macOS** y **Windows 11** que muestra, de arriba abajo, 
 | OpenSpec configurado | ✅ [openspec/](openspec/config.yaml) |
 | Hito 0 · Esqueleto del proyecto | ✅ Hecho (0.1 `setup-project-skeleton` · 0.2 `add-design-tokens` · 0.3 `add-base-components`: componentes base en `/catalog`) |
 | Hito 1 · MVP de solo lectura | ✅ 1.1 ✅ `add-drive-listing` (pantalla Unidades; pendiente probar con USB y unidades de red reales) · 1.2 ✅ `add-scan-engine` (motor de análisis en el núcleo y la CLI) · 1.3 ✅ `add-scan-progress` (pantalla Analizando) · 1.3b ✅ `add-i18n-foundation` (español e inglés) · 1.4a ✅ `add-folder-views` (tipos de carpeta, vistas del árbol y colores por tipo en Analizando) · 1.4b ✅ `add-icicle-explorer` (Explorador con el icicle) · 1.5 ✅ `add-folder-panel` (panel con la lista de hijos y menú contextual) |
-| Hito 2 · Borrado seguro (v0.1) | 🔄 2.1 ✅ `add-protected-paths` (rutas protegidas: candado en la UI y guarda en el núcleo) · 2.1b ✅ `update-panel-navigation` (clic en la fila para entrar, icono de carpeta y botón «↑ …» en el panel) · 2.2 ✅ `add-deletion-cart` (marcar para borrar con la casilla, el menú y Espacio; barra «Para borrar» al pie; todavía no borra nada) |
+| Hito 2 · Borrado seguro (v0.1) | 🔄 2.1 ✅ `add-protected-paths` (rutas protegidas: candado en la UI y guarda en el núcleo) · 2.1b ✅ `update-panel-navigation` (clic en la fila para entrar, icono de carpeta y botón «↑ …» en el panel) · 2.2 ✅ `add-deletion-cart` (marcar para borrar con la casilla, el menú y Espacio; barra «Para borrar» al pie) · 2.3a ✅ `add-folder-deletion` (borrado en el backend: Papelera que nunca borra definitivamente, definitivo, fallos parciales, árbol actualizado sin reanalizar, `delete_nodes` y `delete-demo`; la app todavía no borra: «Revisar y borrar…» sigue deshabilitado hasta 2.3b `add-deletion-dialog`) |
 
 Plan completo en [docs/03-planificacion.md](docs/03-planificacion.md).
 
@@ -115,7 +115,8 @@ cargo run --release -p barrendero-cli -- scan <ruta>   # analiza una carpeta (so
 cargo run --release -p barrendero-cli -- protected <ruta>…  # ¿está protegida? y por qué regla, más la respuesta de la guarda de borrado (solo lectura)
 cargo run --release -p barrendero-cli -- bench scan    # 1 M de ficheros en un directorio temporal (RNF-1)
 cargo run --release -p barrendero-cli -- bench tree    # memoria del árbol con 5 M de nodos (RNF-3)
-cargo run --release -p barrendero-cli -- bench view    # vistas y listas de hijos con 5 M de nodos y una carpeta de 1 M de hijos (RNF-2: < 16 ms; lista: < 100 ms)
+cargo run --release -p barrendero-cli -- bench view    # vistas y listas de hijos con 5 M de nodos y una carpeta de 1 M de hijos (RNF-2: < 16 ms; lista: < 100 ms) y borrar nodos del árbol (< 16 ms)
+cargo run -p barrendero-cli -- delete-demo --mode trash|permanent  # borra con el mismo código que la app, solo dentro de una carpeta temporal propia (~/Library/Caches en macOS, %TEMP% en Windows); en la Papelera, lo movido empieza por «barrendero-demo»
 ```
 
 - Catálogo del sistema de diseño: con `pnpm dev`, en http://localhost:5173/catalog (no existe en la app compilada). Muestra los tokens y, en la sección «Componentes», los componentes base de `ui/src/lib/components/` con todas sus variantes. Un valor visual nuevo se añade a `tokens.json`, se regenera con `pnpm tokens` y aparece en el catálogo.

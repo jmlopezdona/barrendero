@@ -50,7 +50,7 @@ Las reglas por artefacto de `openspec/config.yaml` son obligatorias: citar `RF-*
 ## Arquitectura: reglas que no se rompen
 
 - `crates/barrendero-core` es Rust puro: **no depende de Tauri ni de la UI**. Toda la lógica va ahí y se prueba con `cargo test`.
-- `unsafe` está prohibido (`unsafe_code = "deny"`) salvo en los enlaces con el SO de `crates/barrendero-core/src/drives/sys/` y `crates/barrendero-core/src/scanner/sys/`, que lo permiten con `#![allow(unsafe_code)]` en el fichero que lo necesita. Cada bloque `unsafe` lleva un comentario `// SAFETY:` (lo exige clippy). La lógica no va ahí: `sys/` solo traduce lo que dice el SO, y las reglas viven en código puro probado con datos sintéticos.
+- `unsafe` está prohibido (`unsafe_code = "deny"`) salvo en los enlaces con el SO de `crates/barrendero-core/src/drives/sys/`, `crates/barrendero-core/src/scanner/sys/` y `crates/barrendero-core/src/delete/sys/`, que lo permiten con `#![allow(unsafe_code)]` en el fichero que lo necesita. Cada bloque `unsafe` lleva un comentario `// SAFETY:` (lo exige clippy). La lógica no va ahí: `sys/` solo traduce lo que dice el SO, y las reglas viven en código puro probado con datos sintéticos.
 - `src-tauri` solo expone comandos y eventos, gestiona permisos y empaqueta.
 - El árbol de carpetas vive en Rust (arena con índices `u32`). La UI nunca recibe el árbol entero, sino vistas recortadas (`get_view`).
 - Tras borrar se restan tamaños a los antepasados (O(profundidad)); **nunca se reanaliza el disco** para actualizar la vista.
@@ -102,7 +102,9 @@ cargo run --release -p barrendero-cli -- scan <ruta>  # análisis de solo lectur
 cargo run --release -p barrendero-cli -- protected <ruta>…  # ¿protegida? y por qué regla, más la respuesta de la guarda (solo lectura)
 cargo run --release -p barrendero-cli -- bench scan   # RNF-1: 1 M de ficheros en un directorio temporal que se borra al terminar
 cargo run --release -p barrendero-cli -- bench tree   # RNF-3: memoria del árbol con 5 M de nodos
-cargo run --release -p barrendero-cli -- bench view   # RNF-2: vistas del árbol (5 M de nodos + carpeta de 1 M de hijos)
+cargo run --release -p barrendero-cli -- bench view   # RNF-2: vistas del árbol (5 M de nodos + carpeta de 1 M de hijos) y borrar nodos
+cargo run -p barrendero-cli -- delete-demo --mode trash|permanent  # borrado de demostración, solo en su carpeta temporal (la Papelera real en modo trash)
+cargo test -p barrendero-core --lib -- --ignored trash  # Papelera real (a mano); BARRENDERO_NO_TRASH_DIR=<unidad sin Papelera> para la que nunca debe borrar
 
 openspec list                     # changes en curso
 openspec validate <id> --strict   # validar un change
