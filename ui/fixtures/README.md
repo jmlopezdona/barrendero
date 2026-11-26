@@ -68,3 +68,13 @@ Formato de cada entrada: `name`, `kind` (opcional, se hereda de la carpeta; obli
 Para ver el Explorador de casos extremos con su unidad, `?drives=edge-cases` lista «Casos extremos» (`/Volumes/Casos extremos`, 500 GB): `/scan/%2FVolumes%2FCasos%20extremos?scan=instant&drives=edge-cases&tree=edge-cases`. Sin esa unidad en la lista, el Explorador la nombra por su ruta y no muestra la barra de espacio. `&load=<ms>` retrasa el resumen del árbol para ver el estado de carga del Explorador.
 
 Menú contextual (add-folder-panel): «Mostrar en Finder» y «Copiar ruta» construyen la ruta como el backend y la anotan en `window.__barrenderoMockActions` (`{ action: 'reveal' | 'copy', path }`); «Copiar ruta» la escribe además en el portapapeles del navegador si lo permite. `&gone=<nombre>` hace que las dos acciones rechacen con `pathGone` para los nodos con ese nombre, para ver el aviso «Ya no está en el disco»: `/scan/%2F?scan=instant&gone=Containers`.
+
+## Análisis guardados (`saved/`)
+
+Análisis guardados para las tarjetas de Unidades (`add-scan-cache`), con los datos de las mesas `docs/design-hifi/01.6`–`01.9`: por id de unidad, hace cuánto terminó (`ageMs`) y si es completo. Sin `?saved=` no hay ninguno (las capturas anteriores a 3.3 lo suponen), aunque un análisis que termina en la sesión se guarda igual que en la app.
+
+| `?saved=` | Contenido                                                                                        |
+| --------- | ------------------------------------------------------------------------------------------------ |
+| `some`    | Macintosh HD hace 2 días; Samsung T7 hace 3 h, parcial; `C:` hace 5 días; `E:` hace 1 h, parcial |
+| `damaged` | Como `some`, pero el de la primera unidad está dañado: abrirlo da `damaged` y se descarta        |
+| `slow`    | Como `some`, y abrir no termina nunca (para ver «Ver último análisis» ocupado)                   |

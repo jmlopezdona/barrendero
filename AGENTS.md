@@ -97,7 +97,7 @@ pnpm tokens                       # regenera tokens.css y tokens.ts desde ui/src
 pnpm tauri build --debug --no-bundle   # compilación de depuración sin instaladores
 BARRENDERO_LANG=en pnpm tauri dev     # app real en inglés (solo depuración; es|en)
 cargo run -p barrendero-cli -- version # CLI de depuración
-cargo run -p barrendero-cli -- drives  # unidades con su espacio (--raw: tabla de montaje completa)
+cargo run -p barrendero-cli -- drives  # unidades con su espacio y la clave del volumen (--raw: tabla de montaje completa)
 cargo run --release -p barrendero-cli -- scan <ruta>  # análisis de solo lectura con el tipo de cada carpeta (--threshold, --top, --depth; Ctrl+C cancela)
 cargo run --release -p barrendero-cli -- protected <ruta>…  # ¿protegida? y por qué regla, más la respuesta de la guarda (solo lectura)
 cargo run --release -p barrendero-cli -- bench scan   # RNF-1: 1 M de ficheros en un directorio temporal que se borra al terminar
@@ -107,6 +107,8 @@ cargo run -p barrendero-cli -- delete-demo --mode trash|permanent  # borrado de 
 cargo run -p barrendero-cli -- delete-demo --mode trash --undo     # y deshacerlo (un elemento con el sitio ocupado se queda en la Papelera)
 cargo test -p barrendero-core --lib -- --ignored trash  # Papelera real (a mano), también restaurar; BARRENDERO_NO_TRASH_DIR=<unidad sin Papelera> para la que nunca debe borrar
 cargo run -p barrendero-cli -- trash <unidad>      # Papelera de una unidad: dónde está, si se fía de ella y su tamaño (solo lectura)
+cargo run -p barrendero-cli -- saved              # análisis guardados y su unidad (--dir <carpeta>; solo lectura)
+cargo run --release -p barrendero-cli -- bench cache   # guardar y abrir un análisis de 5 M de nodos en un directorio temporal
 BARRENDERO_EMPTY_TRASH_DRIVE=<unidad de prueba> cargo test -p barrendero-core --lib -- --ignored trash_of_the_test  # vacía de verdad la Papelera de una imagen de disco / VHD de prueba (nunca la de arranque)
 
 openspec list                     # changes en curso

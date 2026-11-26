@@ -54,7 +54,7 @@ Cada capacidad corresponde a una **spec de OpenSpec** (`openspec/specs/<capacida
 - **RF-DRV-2** Los datos de espacio vienen del sistema operativo y se muestran al instante, sin analizar. El libre es el mismo que muestran Finder (incluye el espacio purgable) y el Explorador de archivos, y el usado es el total menos el libre. En APFS incluye lo que ocupan los demás volúmenes del contenedor (`VM`, `Preboot`…), así que puede ser mayor que el «Usado» de «Obtener información» de Finder, que solo cuenta ese volumen. Una unidad que no informa de su espacio en 2 s (p. ej. una unidad de red caída) aparece como «No responde», sin bloquear las demás, y no se puede analizar hasta que responda.
 - **RF-DRV-3** Resaltar las unidades con más de un 85 % de uso.
 - **RF-DRV-4** Actualizar la lista al conectar o desconectar una unidad, en 5 s como máximo, con un aviso breve que también se anuncia a los lectores de pantalla.
-- **RF-DRV-5** Si existe un análisis previo guardado, ofrecer «Ver último análisis» con su fecha.
+- **RF-DRV-5** Si existe un análisis previo guardado, ofrecer «Ver último análisis» con su fecha: la tarjeta dice «Analizado hace 2 días» (con «(parcial)» si el análisis se paró) en lugar de «Sin analizar». Si no se puede abrir (fichero dañado), se avisa y la unidad vuelve a «Sin analizar».
 
 ### 4.2 `disk-scan` — Análisis
 
@@ -111,8 +111,8 @@ Cada capacidad corresponde a una **spec de OpenSpec** (`openspec/specs/<capacida
 
 ### 4.7 `scan-cache` — Análisis guardados
 
-- **RF-CCH-1** Guardar el último análisis de cada unidad para abrirlo al instante.
-- **RF-CCH-2** Mostrar su antigüedad y permitir reanalizar.
+- **RF-CCH-1** Guardar el último análisis de cada unidad para abrirlo al instante, sin recorrer el disco (5 M de nodos en menos de 3 s). Se guarda al terminar cada análisis, también el parcial, y se vuelve a guardar tras cada borrado, deshacer o vaciado de la Papelera, así que al reabrirlo no aparecen carpetas ya borradas. El análisis se asocia al volumen (su UUID; el punto de montaje en las unidades de red), no al nombre ni a la letra: un disco externo montado en otro sitio encuentra su análisis. Solo en el directorio de datos de la app; nunca sale del equipo.
+- **RF-CCH-2** Mostrar su antigüedad (cuándo terminó el análisis, también tras cerrar la app; borrar no la cambia) y permitir reanalizar.
 
 ### 4.8 `cleanup-suggestions` — Sugerencias
 
@@ -173,5 +173,6 @@ Unidades ──Analizar──▶ Analizando ──(fin o "parciales")──▶ E
 | 10 | ¿Qué queda marcado tras borrar? (2026-11-26) | Solo lo que no se borró entero, para reintentarlo; lo borrado, lo borrado en parte y lo que ya no estaba sale de «Para borrar» | RF-DEL-2, RF-DEL-7 |
 | 11 | ¿Qué hacer con lo que no cabe en la Papelera? (2026-11-26) | El resultado ofrece «Eliminar definitivamente…», que vuelve a la confirmación solo con eso y el modo definitivo elegido; nunca se elimina sin esa segunda confirmación | RF-DEL-3 |
 | 12 | ¿Cómo vaciar la Papelera en macOS sin «Acceso total al disco»? (2026-11-26) | No se vacía desde Barrendero: el diálogo lo explica y ofrece «Abrir la Papelera» en Finder. Se descartó AppleScript a Finder (`empty trash`): vacía las papeleras de todas las unidades y pide permiso de Automatización | RF-DEL-10 |
+| 13 | ¿Qué se guarda de cada unidad? (2026-11-26) | El último análisis, también el parcial (marcado como parcial); se vuelve a guardar tras cada borrado, deshacer o vaciado para que reabrirlo no muestre lo ya borrado; y se reconoce la unidad por el UUID de su volumen, no por el punto de montaje | RF-CCH-1, RF-DRV-5 |
 
 No quedan preguntas abiertas.
