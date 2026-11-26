@@ -32,7 +32,7 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["app", "dmg", "msi", "nsis"],
+    "targets": ["app", "dmg", "nsis"],
     "publisher": "Jose Manuel Lopez Doña",
     "copyright": "© 2026 Jose Manuel Lopez Doña",
     "category": "Utility",
@@ -54,9 +54,6 @@
         "installMode": "currentUser",
         "languages": ["English", "Spanish"],
         "displayLanguageSelector": false
-      },
-      "wix": {
-        "language": ["en-US", "es-ES"]
       }
     }
   }

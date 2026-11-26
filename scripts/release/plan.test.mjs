@@ -33,10 +33,10 @@ describe('planBuilds', () => {
 		);
 	});
 
-	it('builds MSI and NSIS for x64 only on Windows (no ARM64 installer)', () => {
+	it('builds only the NSIS .exe for x64 on Windows (no MSI, no ARM64)', () => {
 		assert.deepEqual(
 			planBuilds('windows').map((b) => [b.target, b.arch, b.bundles]),
-			[['x86_64-pc-windows-msvc', 'x64', ['msi', 'nsis']]]
+			[['x86_64-pc-windows-msvc', 'x64', ['nsis']]]
 		);
 	});
 
@@ -122,8 +122,6 @@ describe('version', () => {
 describe('publishedName', () => {
 	const cases = [
 		['Barrendero_0.1.0_universal.dmg', 'macos', 'Barrendero_0.1.0_macos_universal.dmg'],
-		['Barrendero_0.1.0_x64_en-US.msi', 'windows', 'Barrendero_0.1.0_windows_x64_en-US.msi'],
-		['Barrendero_0.1.0_x64_es-ES.msi', 'windows', 'Barrendero_0.1.0_windows_x64_es-ES.msi'],
 		['Barrendero_0.1.0_x64-setup.exe', 'windows', 'Barrendero_0.1.0_windows_x64-setup.exe']
 	];
 	for (const [tauri, os, published] of cases) {
@@ -137,7 +135,8 @@ describe('publishedName', () => {
 		'Barrendero_0.1.0_x64-setup.nsi',
 		'Barrendero_0.1.0_universal.dmg.sig',
 		'bundle_dmg.sh',
-		'Barrendero_0.1.0_x64.msi'
+		'Barrendero_0.1.0_x64.msi',
+		'Barrendero_0.1.0_x64_en-US.msi'
 	]) {
 		it(`ignores ${other}`, () => {
 			assert.equal(publishedName(other, '0.1.0', 'windows'), null);

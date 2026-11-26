@@ -56,10 +56,10 @@ barrendero/
 
 ## Instalar
 
-Los instaladores de cada versión (`Barrendero_<versión>_macos_universal.dmg`, `…_windows_x64-setup.exe`, `…_windows_x64_es-ES.msi`…) se publican a mano en las Releases de GitHub, con sus sumas en `SHA256SUMS-macos.txt` y `SHA256SUMS-windows.txt`. **Todavía no están firmados** (no hay cuenta de Apple Developer ni certificado de Windows), así que el sistema avisa la primera vez:
+Los instaladores de cada versión (`Barrendero_<versión>_macos_universal.dmg` y `Barrendero_<versión>_windows_x64-setup.exe`) se publican a mano en las Releases de GitHub, con sus sumas en `SHA256SUMS-macos.txt` y `SHA256SUMS-windows.txt`. **Todavía no están firmados** (no hay cuenta de Apple Developer ni certificado de Windows), así que el sistema avisa la primera vez:
 
 - **macOS 13 o posterior** (Apple Silicon o Intel): abre el `.dmg` y arrastra Barrendero a Aplicaciones. Al abrirlo, macOS dice que no puede comprobar si tiene software malicioso: pulsa *Aceptar*, ve a *Ajustes del Sistema → Privacidad y seguridad* y, abajo, pulsa *Abrir igualmente* junto a «Se ha bloqueado Barrendero». Solo hace falta la primera vez.
-- **Windows 11** (x64): el `.exe` instala solo para tu usuario, sin pedir administrador; el `.msi` (en inglés o en español) instala para todo el equipo. Si SmartScreen dice «Windows protegió su PC», pulsa *Más información → Ejecutar de todas formas*.
+- **Windows 11** (x64): el `.exe` instala solo para tu usuario, sin pedir administrador, en el idioma del sistema. Si SmartScreen dice «Windows protegió su PC», pulsa *Más información → Ejecutar de todas formas*.
 
 Para comprobar una descarga: `shasum -a 256 -c SHA256SUMS-macos.txt` en macOS o `Get-FileHash <fichero>` en PowerShell y compararlo con la línea de `SHA256SUMS-windows.txt`.
 
@@ -157,13 +157,13 @@ pnpm release --allow-dirty                     # con cambios sin confirmar, para
 | SO | Qué deja en `dist/release/<versión>/` | Requisitos además de los de desarrollo |
 |---|---|---|
 | macOS | `Barrendero_<versión>_macos_universal.dmg` (Apple Silicon + Intel, firma *ad hoc*) y `SHA256SUMS-macos.txt` | `rustup target add aarch64-apple-darwin x86_64-apple-darwin` |
-| Windows | `…_windows_x64_en-US.msi`, `…_windows_x64_es-ES.msi`, `…_windows_x64-setup.exe` y `SHA256SUMS-windows.txt` | Ninguno (el target `x86_64-pc-windows-msvc` ya viene con Rust en Windows x64) |
+| Windows | `Barrendero_<versión>_windows_x64-setup.exe` y `SHA256SUMS-windows.txt` | Ninguno (el target `x86_64-pc-windows-msvc` ya viene con Rust en Windows x64) |
 
-El script se niega a construir con cambios sin confirmar, si la versión de `Cargo.toml` y `ui/package.json` no coincide, si falta un target de Rust (dice cómo instalarlo) o si `VITE_BACKEND` está definida (la app instalada usaría el backend simulado). La primera vez, la CLI de Tauri descarga WiX y NSIS en Windows. Una compilación universal en `--release` ocupa varios GB más en `target/` (`cargo clean` si crece demasiado).
+El script se niega a construir con cambios sin confirmar, si la versión de `Cargo.toml` y `ui/package.json` no coincide, si falta un target de Rust (dice cómo instalarlo) o si `VITE_BACKEND` está definida (la app instalada usaría el backend simulado). La primera vez, la CLI de Tauri descarga NSIS en Windows. Una compilación universal en `--release` ocupa varios GB más en `target/` (`cargo clean` si crece demasiado).
 
 Pasos para una versión:
 
-1. Sube la versión en `[workspace.package]` de `Cargo.toml` y en `ui/package.json` (las dos iguales, `MAJOR.MINOR.PATCH` sin sufijos: el `.msi` no los admite).
+1. Sube la versión en `[workspace.package]` de `Cargo.toml` y en `ui/package.json` (las dos iguales, `MAJOR.MINOR.PATCH` sin sufijos).
 2. `pnpm lint`, `pnpm test` y `pnpm test:e2e` en las dos máquinas; confirma y etiqueta: `git tag v<versión>`, `git push --tags`.
 3. `pnpm release` en el Mac y en el PC con Windows sobre ese commit.
 4. Reúne las dos carpetas `dist/release/<versión>/` en una y, si quieres publicarla: `gh release create v<versión> --draft --title "Barrendero <versión>" dist/release/<versión>/*`. Revisa el borrador en GitHub antes de publicarlo.

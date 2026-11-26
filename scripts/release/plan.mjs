@@ -4,7 +4,7 @@
 // the processes and touches the disk; plan.test.mjs tests this module.
 
 /** @typedef {'macos' | 'windows'} Os */
-/** @typedef {'app' | 'dmg' | 'msi' | 'nsis'} Bundle */
+/** @typedef {'app' | 'dmg' | 'nsis'} Bundle */
 /**
  * @typedef {object} Build
  * @property {string} target Rust target passed to `tauri build --target`.
@@ -27,7 +27,8 @@ export const BUILDS = {
 		{
 			target: 'x86_64-pc-windows-msvc',
 			arch: 'x64',
-			bundles: ['msi', 'nsis'],
+			// Only the NSIS .exe: per user, no administrator, both languages in one file.
+			bundles: ['nsis'],
 			rustTargets: ['x86_64-pc-windows-msvc']
 		}
 	]
@@ -80,15 +81,14 @@ export function missingRustTargets(builds, installed) {
 const VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
 /**
- * Throws unless `version` is a plain `MAJOR.MINOR.PATCH` (WiX rejects pre-release suffixes).
+ * Throws unless `version` is a plain `MAJOR.MINOR.PATCH`: Windows stores the version of the
+ * executable and the installer as numbers, so a pre-release suffix has nowhere to go.
  * @param {string} version
  * @returns {string}
  */
 export function checkVersion(version) {
 	if (!VERSION.test(version)) {
-		throw new Error(
-			`Version "${version}" must be MAJOR.MINOR.PATCH with no suffix (the MSI installer requires it).`
-		);
+		throw new Error(`Version "${version}" must be MAJOR.MINOR.PATCH with no suffix.`);
 	}
 	return version;
 }
@@ -132,7 +132,7 @@ export function bundleDir(target) {
 }
 
 /** Subfolders of the bundle folder that hold installers (the `.app` goes inside the `.dmg`). */
-export const INSTALLER_DIRS = ['dmg', 'msi', 'nsis'];
+export const INSTALLER_DIRS = ['dmg', 'nsis'];
 
 const ESCAPE = /[.*+?^${}()|[\]\\]/g;
 
@@ -141,7 +141,6 @@ const ESCAPE = /[.*+?^${}()|[\]\\]/g;
  * installer of this version (an older build left in the same folder, a log...).
  *
  * `Barrendero_0.1.0_universal.dmg`   → `Barrendero_0.1.0_macos_universal.dmg`
- * `Barrendero_0.1.0_x64_en-US.msi`   → `Barrendero_0.1.0_windows_x64_en-US.msi`
  * `Barrendero_0.1.0_x64-setup.exe`   → `Barrendero_0.1.0_windows_x64-setup.exe`
  * @param {string} fileName
  * @param {string} version
@@ -150,14 +149,12 @@ const ESCAPE = /[.*+?^${}()|[\]\\]/g;
  */
 export function publishedName(fileName, version, os) {
 	const prefix = `${PRODUCT}_${version.replace(ESCAPE, '\\$&')}_`;
-	const installer = new RegExp(
-		`^${prefix}(universal|aarch64|x64|arm64)(?:(_[a-z]{2}-[A-Z]{2})\\.msi|\\.dmg|(-setup)\\.exe)$`
-	);
+	const installer = new RegExp(`^${prefix}(universal|aarch64|x64|arm64)(?:\\.dmg|(-setup)\\.exe)$`);
 	const match = fileName.match(installer);
 	if (!match) return null;
-	const [, arch, language = '', setup = ''] = match;
+	const [, arch, setup = ''] = match;
 	const ext = fileName.slice(fileName.lastIndexOf('.'));
-	return `${PRODUCT}_${version}_${os}_${arch}${language}${setup}${ext}`;
+	return `${PRODUCT}_${version}_${os}_${arch}${setup}${ext}`;
 }
 
 /**
