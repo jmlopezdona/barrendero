@@ -118,7 +118,7 @@ fn passes(check: &Check, probe: &dyn DiskProbe, now: SystemTime) -> io::Result<b
 
 #[cfg(test)]
 mod tests {
-    use std::fs::{self, File};
+    use std::fs;
 
     use super::*;
 
@@ -164,7 +164,7 @@ mod tests {
         set_modified(&dir, SystemTime::now() - 90 * DAY).unwrap();
         // The file the link points to is newer than anything in the folder.
         let future = SystemTime::now() + 30 * DAY;
-        File::options()
+        fs::File::options()
             .write(true)
             .open(&target)
             .unwrap()
