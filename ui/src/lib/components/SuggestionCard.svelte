@@ -5,10 +5,20 @@
   size. The whole card toggles the checkbox; its accessible name is the title, and the badge, the
   folder and the size are its description. Presentational: texts arrive formatted, the change is
   reported with `onchange`.
+
+  add-suggestion-exclusions (docs/design-hifi/04.7-excluidas.png): `excluded` is a line of what
+  the rule left out, in `text.secondary` with a decorative warning icon, and part of the
+  description of the checkbox; `actionLabel` / `onaction`, a link at its end. The link lives
+  outside the checkbox's label, so activating it never toggles the card. `blocked` is the card of
+  a rule that cannot be suggested: no checkbox nor size, title and badge dimmed, a decorative
+  «ban» icon in place of the checkbox; only the link takes the focus.
 -->
 <script lang="ts">
+	import Ban from '@lucide/svelte/icons/ban';
+	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import Badge from './Badge.svelte';
 	import Checkbox from './Checkbox.svelte';
+	import Icon from './Icon.svelte';
 
 	type Props = {
 		/** «Xcode DerivedData», «node_modules (23 carpetas)». */
@@ -21,10 +31,17 @@
 		/** What is shown, already shortened; the full path by default. */
 		pathText?: string;
 		explanation?: string;
-		/** Already formatted, e.g. «41,2 GB». */
+		/** Already formatted, e.g. «41,2 GB». Not shown when `blocked`. */
 		size: string;
 		checked: boolean;
 		onchange: (checked: boolean) => void;
+		/** What the rule left out: «Sin contar 12 carpetas sin permiso». */
+		excluded?: string;
+		/** A link at the end of `excluded`: «Ver los avisos del análisis». */
+		actionLabel?: string;
+		onaction?: () => void;
+		/** Nothing to delete: no checkbox nor size, `excluded` says why. */
+		blocked?: boolean;
 		[key: `data-${string}`]: unknown;
 	};
 
@@ -38,30 +55,65 @@
 		size,
 		checked,
 		onchange,
+		excluded,
+		actionLabel,
+		onaction,
+		blocked = false,
 		...rest
 	}: Props = $props();
 
 	const id = $props.id();
 </script>
 
-<div class="suggestion" class:checked {...rest}>
-	<Checkbox
-		{checked}
-		aria-labelledby="{id}-title"
-		aria-describedby="{id}-description"
-		onchange={(event) => onchange(event.currentTarget.checked)}
-	>
-		<span class="body">
-			<span class="heading">
-				<span class="title" id="{id}-title">{title}</span>
-				<Badge variant={safety}>{badge}</Badge>
-			</span>
-			<span class="path bz-mono" title={path}>{pathText ?? path}</span>
-			{#if explanation}<span class="explanation">{explanation}</span>{/if}
+{#snippet heading()}
+	<span class="heading">
+		<span class="title" id="{id}-title">{title}</span>
+		<Badge variant={blocked ? 'neutral' : safety}>{badge}</Badge>
+	</span>
+	<span class="path bz-mono" title={path}>{pathText ?? path}</span>
+	{#if explanation}<span class="explanation">{explanation}</span>{/if}
+{/snippet}
+
+{#snippet excludedLine()}
+	{#if excluded}
+		<span class="excluded">
+			<Icon icon={TriangleAlert} size="14" />
+			<span>{excluded}</span>
+			{#if actionLabel}
+				<button type="button" class="action" onclick={() => onaction?.()}>{actionLabel}</button>
+			{/if}
 		</span>
-		<span class="size bz-mono">{size}</span>
-		<span class="visually-hidden" id="{id}-description">{badge}, {path}, {size}</span>
-	</Checkbox>
+	{/if}
+{/snippet}
+
+<div class="suggestion" class:checked={checked && !blocked} class:blocked {...rest}>
+	{#if blocked}
+		<div class="row">
+			<span class="lead"><Icon icon={Ban} size="18" /></span>
+			<span class="body">
+				{@render heading()}
+				{@render excludedLine()}
+			</span>
+		</div>
+	{:else}
+		<Checkbox
+			{checked}
+			aria-labelledby="{id}-title"
+			aria-describedby="{id}-description"
+			onchange={(event) => onchange(event.currentTarget.checked)}
+		>
+			<span class="body">
+				{@render heading()}
+			</span>
+			<span class="size bz-mono">{size}</span>
+			<span class="visually-hidden" id="{id}-description">
+				{badge}, {path}, {size}{excluded ? `. ${excluded}` : ''}
+			</span>
+		</Checkbox>
+		{#if excluded}
+			<div class="after">{@render excludedLine()}</div>
+		{/if}
+	{/if}
 </div>
 
 <style>
@@ -73,7 +125,7 @@
 		transition-duration: var(--bz-motion-fast-duration);
 	}
 
-	.suggestion:hover {
+	.suggestion:not(.blocked):hover {
 		border-color: var(--bz-border-hover);
 	}
 
@@ -82,7 +134,8 @@
 	}
 
 	/* The checkbox's label is the whole card, so a click anywhere toggles it. */
-	.suggestion > :global(.checkbox) {
+	.suggestion > :global(.checkbox),
+	.row {
 		display: flex;
 		align-items: flex-start;
 		gap: var(--bz-space-14);
@@ -91,8 +144,23 @@
 		box-sizing: border-box;
 	}
 
-	.suggestion > :global(.checkbox) > :global(input) {
+	.suggestion > :global(.checkbox) > :global(input),
+	.lead {
 		margin-top: var(--bz-space-2);
+	}
+
+	.lead {
+		color: var(--bz-text-secondary);
+	}
+
+	/* The line of what was left out, under the explanation, out of the checkbox's label. */
+	.suggestion:has(.after) > :global(.checkbox) {
+		padding-bottom: 0;
+	}
+
+	.after {
+		padding: var(--bz-space-6) var(--bz-space-18) var(--bz-space-16)
+			calc(var(--bz-space-18) + var(--bz-control-check) + var(--bz-space-14));
 	}
 
 	.body {
@@ -116,6 +184,14 @@
 		color: var(--bz-text-primary);
 	}
 
+	.blocked .title {
+		color: var(--bz-text-secondary);
+	}
+
+	.blocked :global(.badge) {
+		color: var(--bz-text-secondary);
+	}
+
 	.path {
 		overflow: hidden;
 		font-size: var(--bz-type-size-12);
@@ -128,6 +204,31 @@
 		font-size: var(--bz-type-size-13);
 		line-height: var(--bz-type-line-height-snug);
 		color: var(--bz-text-body);
+	}
+
+	.excluded {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--bz-space-4) var(--bz-space-8);
+		font-size: var(--bz-type-size-13);
+		line-height: var(--bz-type-line-height-snug);
+		color: var(--bz-text-secondary);
+	}
+
+	.action {
+		padding: 0;
+		border: none;
+		background: none;
+		color: var(--bz-accent);
+		font: inherit;
+		font-weight: var(--bz-type-weight-medium);
+		text-decoration: underline;
+		cursor: pointer;
+	}
+
+	.action:hover {
+		color: var(--bz-accent-hover);
 	}
 
 	.size {

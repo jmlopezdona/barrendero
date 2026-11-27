@@ -1060,6 +1060,26 @@
       "expand": "fill",
       "is_interactive": true,
       "page": "sugerencias"
+    },
+    "SugerenciasExcluidas.dc.html": {
+      "x": 1520,
+      "y": 2240,
+      "w": 1280,
+      "h": 1240,
+      "title": "4.7 · Exclusiones sin «Acceso total al disco» (macOS)",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "sugerencias"
+    },
+    "SugerenciasExcluidasWindows.dc.html": {
+      "x": 2880,
+      "y": 2240,
+      "w": 1280,
+      "h": 1000,
+      "title": "4.8 · Exclusiones en Windows 11 sin elevar",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "sugerencias"
     }
   },
   "createdOnFiles": {
@@ -1226,7 +1246,9 @@
     "SugerenciasSinAcceso.dc.html",
     "SugerenciasConfirmar.dc.html",
     "SugerenciasWindows.dc.html",
-    "ExplorerSugerencias.dc.html"
+    "ExplorerSugerencias.dc.html",
+    "SugerenciasExcluidas.dc.html",
+    "SugerenciasExcluidasWindows.dc.html"
   ],
   "pages": [
     {

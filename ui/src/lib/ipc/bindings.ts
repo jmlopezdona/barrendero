@@ -458,6 +458,13 @@ export type EmptyTrashReport_Serialize = {
 	generation: number | null,
 };
 
+/**  What a rule left out: unreadable folders (size unknown) and protected ones with their bytes. */
+export type Excluded = {
+	unreadable: number,
+	protected: number,
+	protectedBytes: number,
+};
+
 /**  A file or folder that could not be deleted, with its full path. */
 export type FailedEntry = {
 	path: string,
@@ -710,6 +717,11 @@ export type Suggestion_Deserialize = {
 	commonPath: string,
 	/**  The age the rule asks for, to explain it. */
 	olderThanDays?: number | null,
+	/**
+	 *  What the rule left out for being unreadable or protected (add-suggestion-exclusions).
+	 *  With no `nodes` and 0 `bytes`, the suggestion only says this.
+	 */
+	excluded: Excluded,
 };
 
 /**  One suggestion: what one rule found, to delete with `delete_nodes`. */
@@ -727,6 +739,11 @@ export type Suggestion_Serialize = {
 	commonPath: string,
 	/**  The age the rule asks for, to explain it. */
 	olderThanDays: number | null,
+	/**
+	 *  What the rule left out for being unreadable or protected (add-suggestion-exclusions).
+	 *  With no `nodes` and 0 `bytes`, the suggestion only says this.
+	 */
+	excluded: Excluded,
 };
 
 /**  How the Trash of a drive is (RF-DEL-10, add-empty-trash D2). */

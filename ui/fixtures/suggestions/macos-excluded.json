@@ -1,0 +1,61 @@
+{
+	"description": "Las de macos.json sin «Acceso total al disco» (add-suggestion-exclusions, D5; docs/design-hifi/04.7-excluidas.png): user-caches sin contar 12 carpetas sin permiso, y user-logs sin nodos (`folder` en lugar de `paths`) porque no se pudo leer su carpeta. Lo excluido va tal cual: el mock no lo calcula desde el árbol.",
+	"suggestions": [
+		{
+			"rule": "xcode-derived-data",
+			"group": "dev",
+			"safety": "safe",
+			"paths": ["/Users/jomalopez/Library/Developer/DerivedData"],
+			"olderThanDays": null
+		},
+		{
+			"rule": "simulator-caches",
+			"group": "dev",
+			"safety": "safe",
+			"paths": ["/Users/jomalopez/Library/Developer/CoreSimulator/Caches"],
+			"olderThanDays": null
+		},
+		{
+			"rule": "xcode-archives",
+			"group": "dev",
+			"safety": "review",
+			"paths": ["/Users/jomalopez/Library/Developer/Archives"],
+			"olderThanDays": null
+		},
+		{
+			"rule": "node-modules",
+			"group": "dev",
+			"safety": "safe",
+			"paths": [
+				"/Users/jomalopez/Development/work/monorepo-api/node_modules",
+				"/Users/jomalopez/Development/work/mobile-app/node_modules",
+				"/Users/jomalopez/Development/personal/web-portfolio/node_modules"
+			],
+			"olderThanDays": 60
+		},
+		{
+			"rule": "user-caches",
+			"group": "caches",
+			"safety": "safe",
+			"paths": ["/Users/jomalopez/Library/Caches"],
+			"olderThanDays": null,
+			"excluded": {
+				"unreadable": 12,
+				"protected": 0,
+				"protectedBytes": 0
+			}
+		},
+		{
+			"rule": "user-logs",
+			"group": "system",
+			"safety": "safe",
+			"folder": "/Users/jomalopez/Library/Logs",
+			"olderThanDays": null,
+			"excluded": {
+				"unreadable": 1,
+				"protected": 0,
+				"protectedBytes": 0
+			}
+		}
+	]
+}

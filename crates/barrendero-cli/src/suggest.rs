@@ -1,6 +1,8 @@
 //! `barrendero-cli suggest`: scans a folder (read-only) and prints the cleanup suggestions of
 //! the built-in rules (add-suggestion-rules), with the same code as the app. `--list-rules`
-//! prints the ids of the rules, which the UI must have texts for.
+//! prints the ids of the rules, which the UI must have texts for. Each line says what its rule
+//! left out for being unreadable or protected, and a rule with nothing to delete says only that
+//! (add-suggestion-exclusions).
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -11,7 +13,7 @@ use barrendero_core::drives::{self, DriveKind};
 use barrendero_core::kind::Os;
 use barrendero_core::protected::{ProtectedNodes, Protector};
 use barrendero_core::scanner::{self, NoProgress, ScanOptions};
-use barrendero_core::suggest::{self, OsProbe, Rule, SuggestCtx, Suggestion};
+use barrendero_core::suggest::{self, Excluded, OsProbe, Rule, SuggestCtx, Suggestion};
 use barrendero_core::tree::Tree;
 
 use crate::gb;
@@ -69,9 +71,15 @@ pub fn run(path: Option<&Path>, list_rules: bool, home: Option<PathBuf>) -> Exit
     };
     let start = Instant::now();
     let list = suggestions(&tree, &ctx, rules, !network);
+    let blocked = list.iter().filter(|s| s.nodes.is_empty()).count();
     println!(
-        "{} suggestions, {} in total, in {:.0} ms{}",
-        list.len(),
+        "{} suggestions{}, {} in total, in {:.0} ms{}",
+        list.len() - blocked,
+        if blocked == 0 {
+            String::new()
+        } else {
+            format!(" and {blocked} rules with nothing to delete")
+        },
         gb(list.iter().map(|s| s.bytes).sum()),
         start.elapsed().as_secs_f64() * 1000.0,
         if network {
@@ -120,14 +128,40 @@ fn suggestion_line(s: &Suggestion) -> String {
     let age = s
         .older_than_days
         .map_or_else(String::new, |days| format!("\tunchanged for {days} days"));
+    let what = if s.nodes.is_empty() {
+        format!("nothing to delete: {}", excluded_text(&s.excluded))
+    } else if s.excluded.is_empty() {
+        format!("{folders}, {} nodes", s.nodes.len())
+    } else {
+        format!(
+            "{folders}, {} nodes, left out: {}",
+            s.nodes.len(),
+            excluded_text(&s.excluded)
+        )
+    };
     format!(
-        "{:>9}\t{}\t{:?}\t{folders}, {} nodes\t{}{age}",
+        "{:>9}\t{}\t{:?}\t{what}\t{}{age}",
         gb(s.bytes),
         s.rule,
         s.safety,
-        s.nodes.len(),
         s.common_path
     )
+}
+
+/// «12 unreadable, 1 protected (7.2 GB)».
+fn excluded_text(e: &Excluded) -> String {
+    let mut parts = Vec::new();
+    if e.unreadable > 0 {
+        parts.push(format!("{} unreadable", e.unreadable));
+    }
+    if e.protected > 0 {
+        parts.push(format!(
+            "{} protected ({})",
+            e.protected,
+            gb(e.protected_bytes).trim()
+        ));
+    }
+    parts.join(", ")
 }
 
 #[cfg(test)]
@@ -213,5 +247,66 @@ mod tests {
         );
         assert!(line.ends_with("unchanged for 60 days"), "{line}");
         assert!(modules.join("pkg").join("blob").exists());
+    }
+
+    /// A cache folder that cannot be read under a temporary `--home`: the rule says so and never
+    /// suggests it. Read only: nothing is deleted, and the permissions are restored.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn an_unreadable_cache_is_left_out_and_said() {
+        use std::os::unix::fs::PermissionsExt;
+        struct Restore(PathBuf);
+        impl Drop for Restore {
+            fn drop(&mut self) {
+                let _ = fs::set_permissions(&self.0, fs::Permissions::from_mode(0o755));
+            }
+        }
+        let home = tempfile::Builder::new()
+            .prefix("barrendero-suggest-")
+            .tempdir_in(crate::delete_demo::base_dir().unwrap())
+            .unwrap();
+        let logs = home.path().join("Library").join("Logs");
+        let caches = home.path().join("Library").join("Caches");
+        fs::create_dir_all(caches.join("open")).unwrap();
+        fs::write(caches.join("open").join("blob"), vec![1u8; 60_000_000]).unwrap();
+        for locked in [caches.join("locked"), logs.clone()] {
+            fs::create_dir_all(locked.join("inside")).unwrap();
+        }
+        fs::set_permissions(caches.join("locked"), fs::Permissions::from_mode(0o000)).unwrap();
+        let _caches = Restore(caches.join("locked"));
+        fs::set_permissions(&logs, fs::Permissions::from_mode(0o000)).unwrap();
+        let _logs = Restore(logs.clone());
+
+        let tree = scanner::scan(
+            home.path(),
+            &ScanOptions::default(),
+            &NoProgress,
+            &AtomicBool::new(false),
+        )
+        .unwrap();
+        let ctx = SuggestCtx {
+            os: Os::current(),
+            home: Some(home.path().to_path_buf()),
+        };
+        let list = suggestions(&tree, &ctx, suggest::builtin().unwrap(), true);
+        let caches_line = suggestion_line(list.iter().find(|s| s.rule == "user-caches").unwrap());
+        assert!(
+            caches_line.contains("1 folder, 1 nodes, left out: 1 unreadable"),
+            "{caches_line}"
+        );
+        let logs_line = suggestion_line(list.iter().find(|s| s.rule == "user-logs").unwrap());
+        assert!(
+            logs_line.contains("user-logs\tSafe\tnothing to delete: 1 unreadable\t"),
+            "{logs_line}"
+        );
+        assert_eq!(list.last().unwrap().rule, "user-logs");
+        assert_eq!(
+            excluded_text(&Excluded {
+                unreadable: 0,
+                protected: 2,
+                protected_bytes: 7_200_000_000
+            }),
+            "2 protected (7.2 GB)"
+        );
     }
 }

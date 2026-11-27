@@ -142,3 +142,13 @@ group = "system"
 safety = "safe"
 path = "~/AppData/Local/Temp"
 target = "contents"
+
+# Inside `C:\Windows`, protected with everything in it (RF-PRT-1): never suggested nor deleted.
+# Only to tell the user how much it holds and that Windows cleans it itself
+# (add-suggestion-exclusions, decision 21): a suggestion without nodes.
+[[rule]]
+id = "windows-update"
+os = "windows"
+group = "system"
+safety = "safe"
+path = "C:/Windows/SoftwareDistribution/Download"

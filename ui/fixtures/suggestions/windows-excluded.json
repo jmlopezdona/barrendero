@@ -1,0 +1,46 @@
+{
+	"description": "Las de windows.json sin elevar (add-suggestion-exclusions, D5 y D7; docs/design-hifi/04.8-excluidas-windows.png): user-temp sin contar 3 carpetas sin permiso, y windows-update sin nodos (`folder` en lugar de `paths`), protegida con 7,2 GB. Lo excluido va tal cual: el mock no lo calcula desde el árbol.",
+	"suggestions": [
+		{
+			"rule": "user-temp",
+			"group": "system",
+			"safety": "safe",
+			"paths": ["C:\\Users\\jomalopez\\AppData\\Local\\Temp"],
+			"olderThanDays": null,
+			"excluded": {
+				"unreadable": 3,
+				"protected": 0,
+				"protectedBytes": 0
+			}
+		},
+		{
+			"rule": "nuget-cache",
+			"group": "dev",
+			"safety": "safe",
+			"paths": ["C:\\Users\\jomalopez\\.nuget"],
+			"olderThanDays": null
+		},
+		{
+			"rule": "node-modules",
+			"group": "dev",
+			"safety": "safe",
+			"paths": [
+				"C:\\Users\\jomalopez\\source\\monorepo-api\\node_modules",
+				"C:\\Users\\jomalopez\\source\\mobile-app\\node_modules"
+			],
+			"olderThanDays": 60
+		},
+		{
+			"rule": "windows-update",
+			"group": "system",
+			"safety": "safe",
+			"folder": "C:\\Windows\\SoftwareDistribution\\Download",
+			"olderThanDays": null,
+			"excluded": {
+				"unreadable": 0,
+				"protected": 1,
+				"protectedBytes": 7200000000
+			}
+		}
+	]
+}

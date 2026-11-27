@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { createMockBackend, type MockScanSettings } from './mock.ts';
 import type { Clock } from './mock-scan.ts';
 import {
+	EXCLUDED_SUGGESTION_FIXTURES,
 	SUGGESTION_FIXTURES,
 	suggestionFixtureFor,
 	suggestionsFor,
@@ -45,11 +46,19 @@ async function finishedScan(drive: string, drives: string, settings: MockScanSet
 }
 
 describe('suggestion fixtures', () => {
-	for (const system of ['macos', 'windows'] as const) {
-		it(`every path of ${system} is a free folder of its tree`, () => {
+	for (const [system, excluded] of [
+		['macos', false],
+		['windows', false],
+		['macos', true],
+		['windows', true]
+	] as const) {
+		const fixtures = excluded ? EXCLUDED_SUGGESTION_FIXTURES : SUGGESTION_FIXTURES;
+		it(`every path of ${system}${excluded ? ' (excluded)' : ''} is a free folder of its tree`, () => {
 			const tree = treeFor(system, system === 'windows' ? 'C:\\' : '/');
-			for (const entry of SUGGESTION_FIXTURES[system]) {
-				for (const path of entry.paths) {
+			for (const entry of fixtures[system]) {
+				// A rule with nothing to delete names its folder and says what it left out.
+				expect(entry.paths === undefined, entry.rule).toBe(entry.folder !== undefined);
+				for (const path of entry.paths ?? []) {
 					const id = tree.find(path);
 					expect(id, path).not.toBeNull();
 					const detail = tree.detail(id!);
@@ -64,7 +73,12 @@ describe('suggestion fixtures', () => {
 
 	it('every rule of the fixtures is a rule of rules/suggestions.toml', () => {
 		expect(BUILTIN_RULE_IDS.length).toBeGreaterThan(10);
-		for (const entry of [...SUGGESTION_FIXTURES.macos, ...SUGGESTION_FIXTURES.windows]) {
+		for (const entry of [
+			...SUGGESTION_FIXTURES.macos,
+			...SUGGESTION_FIXTURES.windows,
+			...EXCLUDED_SUGGESTION_FIXTURES.macos,
+			...EXCLUDED_SUGGESTION_FIXTURES.windows
+		]) {
 			expect(BUILTIN_RULE_IDS).toContain(entry.rule);
 		}
 	});
@@ -180,6 +194,74 @@ describe('getSuggestions of the simulated backend', () => {
 		const { backend, id } = await finishedScan('/', 'macos', { suggestFail: 'once' });
 		await expect(backend.getSuggestions(id)).rejects.toMatchObject({ code: 'failed' });
 		expect((await backend.getSuggestions(id)).items.length).toBeGreaterThan(0);
+	});
+
+	it('with what the rules left out, ?suggest=excluded (add-suggestion-exclusions)', async () => {
+		const { backend, id } = await finishedScan('/', 'macos', { suggest: 'excluded' });
+		const list = await backend.getSuggestions(id);
+		// The same as without exclusions, and the one with nothing to delete at the end.
+		expect(list.items.map((s) => s.rule)).toEqual([
+			'xcode-derived-data',
+			'user-caches',
+			'node-modules',
+			'simulator-caches',
+			'xcode-archives',
+			'user-logs'
+		]);
+		expect(list.items[1].excluded).toEqual({ unreadable: 12, protected: 0, protectedBytes: 0 });
+		expect(list.items[0].excluded).toEqual({ unreadable: 0, protected: 0, protectedBytes: 0 });
+		expect(list.items[5]).toMatchObject({
+			nodes: [],
+			bytes: 0,
+			folders: 1,
+			commonPath: '/Users/jomalopez/Library/Logs',
+			excluded: { unreadable: 1, protected: 0, protectedBytes: 0 }
+		});
+	});
+
+	it('?suggest=excluded on Windows: Windows Update, protected', async () => {
+		const { backend, id } = await finishedScan('C:\\', 'windows', { suggest: 'excluded' });
+		const list = await backend.getSuggestions(id);
+		expect(list.items.map((s) => s.rule)).toEqual([
+			'node-modules',
+			'user-temp',
+			'nuget-cache',
+			'windows-update'
+		]);
+		expect(list.items[1].excluded.unreadable).toBe(3);
+		expect(list.items[3]).toMatchObject({
+			nodes: [],
+			bytes: 0,
+			commonPath: 'C:\\Windows\\SoftwareDistribution\\Download',
+			excluded: { unreadable: 0, protected: 1, protectedBytes: 7.2e9 }
+		});
+	});
+
+	it('a rule whose nodes were all deleted keeps saying what it left out', () => {
+		const tree = treeFor('macos', '/');
+		const fixture: SuggestionFixture[] = [
+			{
+				rule: 'user-caches',
+				group: 'caches',
+				safety: 'safe',
+				paths: ['/Users/jomalopez/nowhere'],
+				olderThanDays: null,
+				excluded: { unreadable: 2, protected: 0, protectedBytes: 0 }
+			},
+			{
+				rule: 'user-logs',
+				group: 'system',
+				safety: 'safe',
+				folder: '/Users/jomalopez/Library/Logs',
+				olderThanDays: null,
+				// A small protected folder: under the minimum, nothing to say.
+				excluded: { unreadable: 0, protected: 1, protectedBytes: 3_000_000 }
+			}
+		];
+		const list = suggestionsFor(tree, fixture);
+		expect(list.items.map((s) => [s.rule, s.nodes, s.excluded.unreadable])).toEqual([
+			['user-caches', [], 2]
+		]);
 	});
 
 	it('none with ?suggest=none', async () => {

@@ -215,6 +215,26 @@ export const es = {
 		resultRest: (n: number, count: string) =>
 			n === 1 ? '1 elemento más' : `${count} elementos más`,
 		/**
+		 * What a rule left out (add-suggestion-exclusions): on a card with something to delete,
+		 * «Sin contar …»; on one without, why it cannot be suggested.
+		 */
+		excluded: {
+			unreadable: (n: number, count: string) =>
+				n === 1 ? '1 carpeta sin permiso' : `${count} carpetas sin permiso`,
+			protected: (n: number, count: string, size: string) =>
+				n === 1 ? `1 carpeta protegida · ${size}` : `${count} carpetas protegidas · ${size}`,
+			both: (unreadable: string, protectedText: string) => `${unreadable} y ${protectedText}`,
+			notCounted: (what: string) => `Sin contar ${what}`,
+			unreadableOnly: (what: string) => `No se ha podido leer: ${what}`,
+			protectedOnly: (n: number, count: string, size: string) =>
+				n === 1
+					? `Protegida: no se puede borrar · ${size}`
+					: `${count} carpetas protegidas: no se pueden borrar · ${size}`,
+			mixed: (what: string) => `No se puede sugerir: ${what}`,
+			/** Opens the scan notices of the Explorer. */
+			notices: 'Ver los avisos del análisis'
+		},
+		/**
 		 * Title and explanation of each rule of rules/suggestions.toml, by its id. `n` and `count`
 		 * are the folders found; `days`, the age the rule asks for (already formatted).
 		 */
@@ -293,6 +313,11 @@ export const es = {
 			'user-temp': {
 				title: () => 'Ficheros temporales',
 				text: () => 'Temporales de instaladores y de apps que ya se cerraron.'
+			},
+			'windows-update': {
+				title: () => 'Caché de Windows Update',
+				text: () =>
+					'Actualizaciones ya descargadas. Windows las borra solo cuando ya no las necesita; si ocupa mucho, prueba Configuración › Sistema › Almacenamiento › Archivos temporales.'
 			}
 		} satisfies Record<string, RuleTexts>
 	},

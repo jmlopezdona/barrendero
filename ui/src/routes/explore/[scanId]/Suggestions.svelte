@@ -4,6 +4,9 @@
   and the summary of what is selected. It is a view of the Explorer's route (`?view=suggestions`):
   it shares the Explorer's state, so the deletion dialog, the Trash dialog and the notices are the
   page's. Nothing is deleted here: «Revisar y borrar…» asks the page to open the confirmation.
+  add-suggestion-exclusions (04.7, 04.8): each card says what its rule left out; a rule with
+  nothing to delete is a card without a checkbox; «Ver los avisos del análisis» asks the page to
+  open the scan notices.
 -->
 <script lang="ts">
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
@@ -34,9 +37,11 @@
 		onreview: () => void;
 		/** «Vaciar Papelera…»: the page opens its confirmation. */
 		onempty: () => void;
+		/** «Ver los avisos del análisis»: the page opens the scan notices. */
+		onnotices: () => void;
 	};
 
-	let { explorer, os, home, trashed, onback, onreview, onempty }: Props = $props();
+	let { explorer, os, home, trashed, onback, onreview, onempty, onnotices }: Props = $props();
 
 	const t = $derived(i18n.t);
 	const language = $derived(i18n.language);
@@ -131,6 +136,10 @@
 								size={card.size}
 								checked={card.checked}
 								onchange={(checked) => suggestions.toggle(card.rule, checked)}
+								blocked={card.blocked}
+								excluded={card.excludedText}
+								actionLabel={card.action === 'notices' ? s.excluded.notices : undefined}
+								onaction={onnotices}
 							/>
 						{/each}
 					</section>

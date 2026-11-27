@@ -45,7 +45,11 @@ const SPANISH_SENTINELS = [
 	'Seleccionado',
 	'Solo las seguras',
 	'Seguro',
-	'Desarrollo'
+	'Desarrollo',
+	'Sin contar',
+	'No se ha podido leer',
+	'Ver los avisos',
+	'Protegida'
 ];
 
 async function expectEnglish(page: Page) {
@@ -580,4 +584,37 @@ test('Suggestions in English (add-suggestions-screen)', async ({ page }) => {
 	await expect(page.getByRole('dialog')).toHaveAccessibleName('Delete 4 suggestions · 95.1 GB');
 	await expect(page.getByRole('dialog')).toContainText('~/Development · 3 folders');
 	await expectEnglish(page);
+});
+
+test('what the rules left out, in English (add-suggestion-exclusions)', async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 1240 });
+	await page.goto(
+		`${MAC}?scan=no-access&instant&perm=missing&trash=noAccess&suggest=excluded&lang=en`
+	);
+	await expect(page).toHaveURL(/\/explore\/1$/);
+	await page.getByTestId('explore-suggestions').click();
+	const caches = page.locator('[data-rule="user-caches"]');
+	await expect(caches).toContainText('Not counting 12 folders without permission');
+	await expect(page.getByRole('checkbox', { name: 'User caches' })).toHaveAccessibleDescription(
+		'Safe, ~/Library/Caches, 29.4 GB. Not counting 12 folders without permission'
+	);
+	await expect(page.locator('[data-rule="user-logs"]')).toContainText(
+		'Couldn’t be read: 1 folder without permission'
+	);
+	await expect(page.getByTestId('suggestions-summary').getByRole('status')).toContainText(
+		'4 of 5 suggestions'
+	);
+	await expectEnglish(page);
+	await expectNoOverflow(page);
+	await caches.getByRole('button', { name: 'See the scan notices' }).click();
+	await expect(page.getByRole('dialog', { name: 'Scan notices' })).toBeVisible();
+
+	await page.goto(`${WINDOWS_C}?scan=instant&drives=windows&perm=missing&suggest=excluded&lang=en`);
+	await page.getByTestId('explore-suggestions').click();
+	const update = page.locator('[data-rule="windows-update"]');
+	await expect(update).toContainText('Windows Update cache');
+	await expect(update).toContainText('Protected: can’t be deleted · 7.2 GB');
+	await expect(update).toContainText('Windows deletes them by itself');
+	await expectEnglish(page);
+	await expectNoOverflow(page);
 });

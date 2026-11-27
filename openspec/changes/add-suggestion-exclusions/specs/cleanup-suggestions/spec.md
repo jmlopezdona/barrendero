@@ -20,9 +20,9 @@ El sistema SHALL ofrecer las sugerencias del análisis abierto evaluando las reg
 El sistema SHALL NOT incluir entre los nodos de una sugerencia una carpeta protegida (RF-PRT-1), ni una que esté dentro de una protegida, ni una carpeta sin permiso. Lo que deja fuera por esos motivos SHALL contarse en la sugerencia de su regla. Si al quitarlas una regla se queda sin nodos, su sugerencia SHALL aparecer sin nodos solo para decir lo excluido (ver «Regla sin nada que borrar»), y SHALL NOT aparecer si tampoco ha excluido nada.
 
 #### Scenario: Regla sobre una ruta protegida
-- **GIVEN** una regla que nombra `C:\Windows\SoftwareDistribution\Download`, dentro de `C:\Windows`, protegida con todo lo que contiene, de 7,2 GB
+- **GIVEN** `C:\Windows\SoftwareDistribution\Download`, de la regla `windows-update`, dentro de `C:\Windows`, protegida con todo lo que contiene, de 7,2 GB
 - **WHEN** se piden las sugerencias en Windows 11
-- **THEN** la sugerencia de esa regla no tiene nodos ni bytes, y dice que excluye 1 carpeta protegida de 7,2 GB
+- **THEN** la sugerencia `windows-update` no tiene nodos ni bytes, y dice que excluye 1 carpeta protegida de 7,2 GB
 
 #### Scenario: Contenido con una carpeta protegida
 - **GIVEN** una regla que propone el contenido de una carpeta, una de cuyas subcarpetas está protegida
@@ -36,7 +36,7 @@ El sistema SHALL NOT incluir entre los nodos de una sugerencia una carpeta prote
 ## ADDED Requirements
 
 ### Requirement: Lo que una regla deja fuera
-Cada sugerencia SHALL decir cuántas carpetas ha dejado fuera su regla por no poder leerlas y cuántas por estar protegidas, con los bytes de estas, tanto la carpeta que encuentra como, con una regla de contenido, cada entrada. Lo que ya excluyó otra regla SHALL NOT contarse dos veces. Lo que no se ve dentro de una carpeta sin permiso, lo que no pasa una condición en el disco y los nombres con pérdida SHALL NOT contarse.
+Cada sugerencia SHALL decir cuántas carpetas ha dejado fuera su regla por no poder leerlas y cuántas por estar protegidas, con los bytes de estas, tanto la carpeta que encuentra como, con una regla de contenido, cada entrada. Lo que ya excluyó otra regla SHALL NOT contarse dos veces. Una carpeta protegida y sin permiso SHALL contarse como protegida. Lo que no se ve dentro de una carpeta sin permiso, lo que no pasa una condición en el disco y los nombres con pérdida SHALL NOT contarse.
 
 #### Scenario: Cachés sin «Acceso total al disco» en macOS
 - **GIVEN** `~/Library/Caches` con 12 carpetas que el análisis no pudo leer y el resto legible, sin «Acceso total al disco»
@@ -95,6 +95,11 @@ La pantalla Sugerencias SHALL mostrar en cada tarjeta lo que su regla ha dejado 
 #### Scenario: Lo protegido no ofrece permisos
 - **WHEN** una tarjeta solo tiene carpetas protegidas excluidas
 - **THEN** dice cuántas y su tamaño, sin «Ver los avisos del análisis»
+
+#### Scenario: Windows Update en Windows 11
+- **GIVEN** la sugerencia `windows-update` sin nodos, con 1 carpeta protegida de 7,2 GB
+- **WHEN** se abre Sugerencias
+- **THEN** su tarjeta aparece en «Sistema y apps» sin casilla, dice «Protegida: no se puede borrar · 7,2 GB», explica que Windows la vacía solo y dónde probar a limpiarla, y no ofrece «Ver los avisos del análisis»
 
 #### Scenario: Nada excluido no se puede borrar
 - **GIVEN** una sugerencia con carpetas excluidas

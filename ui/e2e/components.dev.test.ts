@@ -567,6 +567,46 @@ test.describe('SuggestionCard and SelectionSummary (add-suggestions-screen)', ()
 		await expect(busy.getByRole('status')).not.toContainText('0 B');
 	});
 
+	test('what the rule left out is part of the description, and its link does not toggle the card (add-suggestion-exclusions)', async ({
+		page
+	}) => {
+		const box = page.getByRole('checkbox', { name: 'Cachés de usuario', exact: true });
+		await expect(box).toBeChecked();
+		await expect(box).toHaveAccessibleDescription(
+			'Seguro, ~/Library/Caches, 29,4 GB. Sin contar 12 carpetas sin permiso'
+		);
+		const card = page.getByTestId('suggestion-excluded');
+		await card.getByRole('button', { name: 'Ver los avisos del análisis' }).click();
+		await expect(lastAction(page)).toHaveText('Ver los avisos del análisis');
+		await expect(box).toBeChecked();
+		// The line itself is not part of the label either.
+		await card.getByText('Sin contar 12 carpetas sin permiso', { exact: true }).click();
+		await expect(box).toBeChecked();
+		// Protected ones: no link.
+		const protectedCard = page.getByTestId('suggestion-excluded-protected');
+		await expect(protectedCard).toContainText('Sin contar 1 carpeta protegida · 2,1 GB');
+		await expect(protectedCard.getByRole('button')).toHaveCount(0);
+	});
+
+	test('a card without a checkbox: no control nor size, only the link takes the focus', async ({
+		page
+	}) => {
+		const card = page.getByTestId('suggestion-blocked');
+		await expect(card.getByRole('checkbox')).toHaveCount(0);
+		await expect(card).not.toContainText('0 B');
+		await expect(card).toContainText('Registros de usuario');
+		await expect(card).toContainText('No se ha podido leer: 1 carpeta sin permiso');
+		await card.click({ position: { x: 20, y: 20 } });
+		await expect(lastAction(page)).not.toHaveText('Registros de usuario (no debería)');
+		// Tab from the card before it lands on the link of this one, nothing else in it.
+		const link = card.getByRole('button', { name: 'Ver los avisos del análisis' });
+		await page.getByTestId('suggestion-excluded-protected').getByRole('checkbox').focus();
+		await page.keyboard.press('Tab');
+		await expect(link).toBeFocused();
+		await page.keyboard.press('Enter');
+		await expect(lastAction(page)).toHaveText('Ver los avisos del análisis (sin casilla)');
+	});
+
 	test('visual reference', async ({ page }) => {
 		await page.setViewportSize({ width: 1280, height: 800 });
 		await page.evaluate(() => document.fonts.ready);

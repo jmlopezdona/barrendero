@@ -64,6 +64,27 @@ a{color:#F5B544}a:hover{color:#FFD27A}
             <span style="font-size: 13px; color: #9AA0A6; font-family: 'JetBrains Mono', monospace;">{{g.total}}</span>
           </div>
           <sc-for list="{{g.items}}" as="it" hint-placeholder-count="2">
+            <sc-if value="{{it.blocked}}" hint-placeholder-val="{{ false }}">
+            <div style="display: flex; gap: 14px; align-items: flex-start; padding: 16px 18px; border-radius: 12px; background: #1A1D23; border: 1px solid #2A2E36;">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9AA0A6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin: 2px 0 0; flex: 0 0 auto;"><circle cx="12" cy="12" r="10"></circle><path d="m4.9 4.9 14.2 14.2"></path></svg>
+              <span style="display: flex; flex-direction: column; gap: 6px; flex: 1 1 auto; min-width: 0;">
+                <span style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px;">
+                  <strong style="font-size: 15px; font-weight: 600; color: #9AA0A6;">{{it.name}}</strong>
+                  <span style="font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: #2A2E36; color: #9AA0A6;">{{it.badge}}</span>
+                </span>
+                <span style="font-size: 12px; font-family: 'JetBrains Mono', monospace; color: #9AA0A6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{it.path}}</span>
+                <span style="font-size: 13px; color: #C3C8CF; line-height: 1.45;">{{it.why}}</span>
+                <span style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13px; color: #9AA0A6; line-height: 1.45;">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9AA0A6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 auto;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg>
+                  <span>{{it.excluded}}</span>
+                  <sc-if value="{{it.action}}" hint-placeholder-val="{{ true }}">
+                  <button type="button" style="padding: 0; border: none; background: none; color: #F5B544; text-decoration: underline; font: 500 13px Inter, sans-serif; cursor: pointer;">Ver los avisos del análisis</button>
+                  </sc-if>
+                </span>
+              </span>
+            </div>
+            </sc-if>
+            <sc-if value="{{it.normal}}" hint-placeholder-val="{{ true }}">
             <label class="bz-item" style="display: flex; gap: 14px; align-items: flex-start; padding: 16px 18px; border-radius: 12px; background: #1A1D23; border: 1px solid {{it.border}}; cursor: pointer;">
               <input type="checkbox" checked="{{it.checked}}" onChange="{{it.toggle}}" style="width: 18px; height: 18px; accent-color: #F5B544; margin: 2px 0 0; flex: 0 0 auto;">
               <span style="display: flex; flex-direction: column; gap: 6px; flex: 1 1 auto; min-width: 0;">
@@ -73,9 +94,19 @@ a{color:#F5B544}a:hover{color:#FFD27A}
                 </span>
                 <span style="font-size: 12px; font-family: 'JetBrains Mono', monospace; color: #9AA0A6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{it.path}}</span>
                 <span style="font-size: 13px; color: #C3C8CF; line-height: 1.45;">{{it.why}}</span>
+                <sc-if value="{{it.hasExcluded}}" hint-placeholder-val="{{ false }}">
+                <span style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13px; color: #9AA0A6; line-height: 1.45;">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9AA0A6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 auto;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg>
+                  <span>{{it.excluded}}</span>
+                  <sc-if value="{{it.action}}" hint-placeholder-val="{{ false }}">
+                  <button type="button" style="padding: 0; border: none; background: none; color: #F5B544; text-decoration: underline; font: 500 13px Inter, sans-serif; cursor: pointer;">Ver los avisos del análisis</button>
+                  </sc-if>
+                </span>
+                </sc-if>
               </span>
               <span style="font-size: 16px; font-weight: 600; font-family: 'JetBrains Mono', monospace; flex: 0 0 auto;">{{it.size}}</span>
             </label>
+            </sc-if>
           </sc-for>
         </section>
       </sc-for>
@@ -156,12 +187,16 @@ a{color:#F5B544}a:hover{color:#FFD27A}
   </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"platform":{"editor":"enum","options":["macOS","Windows"],"default":"macOS"},"scenario":{"editor":"enum","options":["normal","cargando","vacia","ninguna","sin-acceso","confirmar"],"default":"normal"},"$preview":{"width":1280,"height":1000}}'>
+<script type="text/x-dc" data-dc-script data-props='{"platform":{"editor":"enum","options":["macOS","Windows"],"default":"macOS"},"scenario":{"editor":"enum","options":["normal","cargando","vacia","ninguna","sin-acceso","confirmar","excluidas"],"default":"normal"},"$preview":{"width":1280,"height":1000}}'>
 // Sugerencias de limpieza (add-suggestions-screen, 4.1b). The suggestions are the ones of the
 // simulated backend (ui/fixtures/suggestions/) over the canvas trees: only rules of
 // rules/suggestions.toml (no Docker, simulators, Windows Update or installers, decision 19); the
 // Trash is its own card with «Vaciar Papelera…», never a suggestion. «Revisar y borrar…» opens the
 // same confirmation as «Para borrar», with one row per suggestion.
+// add-suggestion-exclusions (4.1c): «excluidas» is the scan without «Acceso total al disco» (macOS)
+// or not elevated (Windows): a card says what its rule left out («Sin contar 12 carpetas sin
+// permiso») with «Ver los avisos del análisis», and a rule with nothing to delete is a card
+// without a checkbox or size that never counts in the selection or in «N de M sugerencias».
 class Component extends DCLogic {
   constructor(props) {
     super(props);
@@ -173,13 +208,15 @@ class Component extends DCLogic {
     if (g >= 100) return Math.round(g) + ' GB';
     return g.toFixed(1).replace('.', ',') + ' GB';
   }
-  data(win) {
+  data(win, sc) {
+    const ex = sc === 'excluidas';
     if (win) return [
       { name: 'Desarrollo', items: [
         { id: 'w1', name: 'node_modules (2 carpetas)', short: 'node_modules', path: 'C:\\Users\\jomalopez\\source', g: 14.1, safe: true, detail: '2 carpetas', why: 'Se reinstalan con npm install. Ninguna se ha modificado en los últimos 60 días.' },
         { id: 'w2', name: 'Caché de NuGet', path: 'C:\\Users\\jomalopez\\.nuget', g: 6.4, safe: true, why: 'Se descarga de nuevo al compilar.' } ] },
       { name: 'Sistema y apps', items: [
-        { id: 'w3', name: 'Ficheros temporales', path: 'C:\\Users\\jomalopez\\AppData\\Local\\Temp', g: 9.8, safe: true, why: 'Temporales de instaladores y de apps que ya se cerraron.' } ] }
+        { id: 'w3', name: 'Ficheros temporales', path: 'C:\\Users\\jomalopez\\AppData\\Local\\Temp', g: 9.8, safe: true, why: 'Temporales de instaladores y de apps que ya se cerraron.', excluded: ex ? 'Sin contar 3 carpetas sin permiso' : null, action: ex } ].concat(ex ? [
+        { id: 'w4', name: 'Caché de Windows Update', path: 'C:\\Windows\\SoftwareDistribution\\Download', g: 0, safe: true, blocked: true, why: 'Actualizaciones ya descargadas. Windows las borra solo cuando ya no las necesita; si ocupa mucho, prueba Configuración › Sistema › Almacenamiento › Archivos temporales.', excluded: 'Protegida: no se puede borrar · 7,2 GB', action: false } ] : []) }
     ];
     return [
       { name: 'Desarrollo', items: [
@@ -188,8 +225,11 @@ class Component extends DCLogic {
         { id: 'm3', name: 'Cachés del simulador de iOS', path: '~/Library/Developer/CoreSimulator/Caches', g: 6.1, safe: true, why: 'El simulador las vuelve a crear cuando las necesita.' },
         { id: 'm4', name: 'Archivos de Xcode', path: '~/Library/Developer/Archives', g: 3.2, safe: false, why: 'Versiones archivadas para publicar en el App Store. Consérvalas si aún depuras esas versiones.' } ] },
       { name: 'Cachés', items: [
-        { id: 'm5', name: 'Cachés de usuario', path: '~/Library/Caches', g: 29.4, safe: true, why: 'Las apps las vuelven a crear cuando las necesitan.' } ] }
-    ];
+        { id: 'm5', name: 'Cachés de usuario', path: '~/Library/Caches', g: 29.4, safe: true, why: 'Las apps las vuelven a crear cuando las necesitan.', excluded: ex ? 'Sin contar 12 carpetas sin permiso' : null, action: ex } ] }
+    ].concat(ex ? [
+      { name: 'Sistema y apps', items: [
+        { id: 'm6', name: 'Registros de usuario', path: '~/Library/Logs', g: 0, safe: true, blocked: true, why: 'Registros de las apps; solo sirven para diagnosticar problemas pasados.', excluded: 'No se ha podido leer: 1 carpeta sin permiso', action: true } ] }
+    ] : []);
   }
   renderVals() {
     const win = (this.props.platform ?? 'macOS') === 'Windows';
@@ -197,21 +237,25 @@ class Component extends DCLogic {
     const P = win
       ? { trash: 'Papelera de reciclaje', free: 44.5, trashG: 4.1 }
       : { trash: 'Papelera', free: 212.4, trashG: 6.8 };
-    const loading = sc === 'cargando', empty = sc === 'vacia', noAccess = sc === 'sin-acceso';
+    const loading = sc === 'cargando', empty = sc === 'vacia', noAccess = sc === 'sin-acceso' || (sc === 'excluidas' && !win);
     const off = this.state.off;
-    const isOn = (it) => (this.state.none ? false : it.id in off ? !off[it.id] : it.safe);
+    const isOn = (it) => (it.blocked ? false : this.state.none ? false : it.id in off ? !off[it.id] : it.safe);
     const set = (id, v) => this.setState({ none: false, off: { ...this.state.off, [id]: !v } });
-    const raw = loading || empty ? [] : this.data(win);
-    const allItems = raw.flatMap((g) => g.items);
+    const raw = loading || empty ? [] : this.data(win, sc);
+    const allItems = raw.flatMap((g) => g.items).filter((it) => !it.blocked);
     let total = 0, count = 0;
     const picked = [];
     const groups = raw.map((g) => {
       let gt = 0;
       const items = g.items.map((it) => {
+        if (it.blocked) {
+          return { blocked: true, normal: false, name: it.name, path: it.path, why: it.why, badge: it.safe ? 'Seguro' : 'Revisar', excluded: it.excluded, action: it.action };
+        }
         const on = isOn(it);
         gt += it.g;
         if (on) { total += it.g; count++; picked.push(it); }
         return {
+          blocked: false, normal: true, hasExcluded: !!it.excluded, excluded: it.excluded ?? '', action: !!it.action,
           name: it.name, path: it.path, why: it.why, size: this.fmt(it.g),
           checked: on,
           border: on ? '#6B5528' : '#2A2E36',
@@ -221,7 +265,7 @@ class Component extends DCLogic {
           toggle: () => set(it.id, !on)
         };
       });
-      return { name: g.name, total: this.fmt(gt), items };
+      return { name: g.name, total: g.items.every((it) => it.blocked) ? '' : this.fmt(gt), items };
     });
     const has = count > 0 && !loading;
     // The same «→ hasta N libres» as the drive bar of the Explorer: with something in the Trash,

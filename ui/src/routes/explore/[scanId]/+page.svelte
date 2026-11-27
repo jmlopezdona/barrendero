@@ -939,6 +939,7 @@
 				onback={closeSuggestions}
 				onreview={reviewSuggested}
 				onempty={openEmpty}
+				onnotices={() => (noticesOpen = true)}
 			/>
 		{:else}
 			{#if space}

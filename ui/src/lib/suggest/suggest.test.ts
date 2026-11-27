@@ -9,6 +9,7 @@ import {
 	isSelected,
 	onlySafe,
 	select,
+	selectable,
 	selectedOf,
 	selectNone,
 	summaryOf
@@ -31,6 +32,7 @@ function suggestion(over: Partial<Suggestion> & Pick<Suggestion, 'rule'>): Sugge
 		folders: 1,
 		commonPath: `${HOME}/Library/Caches`,
 		olderThanDays: null,
+		excluded: { unreadable: 0, protected: 0, protectedBytes: 0 },
 		...over
 	};
 }
@@ -118,7 +120,10 @@ describe('groups', () => {
 			explanation:
 				'Se reinstalan con npm install. Ninguna se ha modificado en los últimos 60 días.',
 			size: '18,4 GB',
-			checked: true
+			checked: true,
+			blocked: false,
+			excludedText: undefined,
+			action: undefined
 		});
 		expect(dev.cards[2]).toMatchObject({ badge: 'Revisar', checked: false });
 	});
@@ -238,5 +243,132 @@ describe('confirmation rows', () => {
 	it('a single folder has no detail; in English, «folders»', () => {
 		expect(confirmRows([archives], es.suggest, 'es', HOME)[0].detail).toBeUndefined();
 		expect(confirmRows([nodeModules], en.suggest, 'en', HOME)[0].detail).toBe('23 folders');
+	});
+});
+
+describe('what the rules left out (add-suggestion-exclusions)', () => {
+	const none = { unreadable: 0, protected: 0, protectedBytes: 0 };
+	const cachesLocked = suggestion({
+		...caches,
+		excluded: { unreadable: 12, protected: 0, protectedBytes: 0 }
+	});
+	const homeProtected = suggestion({
+		rule: 'user-temp',
+		group: 'system',
+		bytes: 9.8 * GB,
+		excluded: { unreadable: 0, protected: 1, protectedBytes: 2.1 * GB }
+	});
+	const both = suggestion({
+		rule: 'user-temp',
+		group: 'system',
+		excluded: { unreadable: 3, protected: 2, protectedBytes: 2.1 * GB }
+	});
+	const logsBlocked = suggestion({
+		rule: 'user-logs',
+		group: 'system',
+		nodes: [],
+		bytes: 0,
+		commonPath: `${HOME}/Library/Logs`,
+		excluded: { unreadable: 1, protected: 0, protectedBytes: 0 }
+	});
+	const updateBlocked = suggestion({
+		rule: 'windows-update',
+		group: 'system',
+		nodes: [],
+		bytes: 0,
+		commonPath: 'C:\\Windows\\SoftwareDistribution\\Download',
+		excluded: { unreadable: 0, protected: 1, protectedBytes: 7.2 * GB }
+	});
+	const card = (s: typeof derived, lang: 'es' | 'en' = 'es') =>
+		plain(groupsOf([s], {}, lang === 'es' ? es.suggest : en.suggest, lang, HOME))[0].cards[0];
+
+	it('a card with 12 folders without permission, with the notices', () => {
+		expect(card(cachesLocked)).toMatchObject({
+			blocked: false,
+			checked: true,
+			excludedText: 'Sin contar 12 carpetas sin permiso',
+			action: 'notices'
+		});
+		expect(card(cachesLocked, 'en')).toMatchObject({
+			excludedText: 'Not counting 12 folders without permission',
+			action: 'notices'
+		});
+	});
+
+	it('protected ones say their size and offer no permissions', () => {
+		expect(card(homeProtected)).toMatchObject({
+			excludedText: 'Sin contar 1 carpeta protegida · 2,1 GB'
+		});
+		expect(
+			groupsOf([homeProtected], {}, es.suggest, 'es', HOME)[0].cards[0].action
+		).toBeUndefined();
+		expect(card(homeProtected, 'en').excludedText).toBe('Not counting 1 protected folder · 2.1 GB');
+	});
+
+	it('both reasons, joined with «y»', () => {
+		expect(card(both)).toMatchObject({
+			excludedText: 'Sin contar 3 carpetas sin permiso y 2 carpetas protegidas · 2,1 GB',
+			action: 'notices'
+		});
+		expect(card(both, 'en').excludedText).toBe(
+			'Not counting 3 folders without permission and 2 protected folders · 2.1 GB'
+		);
+	});
+
+	it('without nodes because it could not be read: no checkbox, with the notices', () => {
+		expect(card(logsBlocked)).toMatchObject({
+			blocked: true,
+			checked: false,
+			excludedText: 'No se ha podido leer: 1 carpeta sin permiso',
+			action: 'notices'
+		});
+		expect(card(logsBlocked, 'en').excludedText).toBe(
+			'Couldn’t be read: 1 folder without permission'
+		);
+	});
+
+	it('without nodes because it is protected: Windows Update', () => {
+		const [system] = plain(groupsOf([updateBlocked], {}, es.suggest, 'es', 'C:\\Users\\jomalopez'));
+		expect(system.total).toBe('');
+		expect(system.cards[0]).toMatchObject({
+			title: 'Caché de Windows Update',
+			blocked: true,
+			excludedText: 'Protegida: no se puede borrar · 7,2 GB'
+		});
+		expect(
+			groupsOf([updateBlocked], {}, es.suggest, 'es', HOME)[0].cards[0].action
+		).toBeUndefined();
+		expect(card(updateBlocked, 'en').excludedText).toBe('Protected: can’t be deleted · 7.2 GB');
+		expect(
+			card(suggestion({ ...updateBlocked, excluded: { ...updateBlocked.excluded, protected: 2 } }))
+				.excludedText
+		).toBe('2 carpetas protegidas: no se pueden borrar · 7,2 GB');
+		expect(card(suggestion({ ...logsBlocked, excluded: { ...both.excluded } })).excludedText).toBe(
+			'No se puede sugerir: 3 carpetas sin permiso y 2 carpetas protegidas · 2,1 GB'
+		);
+	});
+
+	it('nothing left out, no line', () => {
+		expect(card(suggestion({ ...caches, excluded: none })).excludedText).toBeUndefined();
+	});
+
+	it('one without nodes is never selected nor counted, and goes last in its group', () => {
+		const all = [...items, logsBlocked, homeProtected];
+		expect(selectable(logsBlocked)).toBe(false);
+		expect(isSelected({ 'user-logs': true }, logsBlocked)).toBe(false);
+		expect(selectedOf(all, onlySafe(all, {})).map((s) => s.rule)).not.toContain('user-logs');
+		expect(onlySafe(all, {})).not.toHaveProperty('user-logs');
+		expect(selectNone(all, {})).not.toHaveProperty('user-logs');
+		const summary = plain(summaryOf(all, {}, undefined, es.suggest, 'es'));
+		expect(summary.detail).toBe('4 de 5 sugerencias');
+		const system = plain(groupsOf(all, {}, es.suggest, 'es', HOME)).find(
+			(g) => g.group === 'system'
+		)!;
+		expect(system.cards.map((c) => c.rule)).toEqual(['user-temp', 'user-logs']);
+		expect(system.total).toBe('9,8 GB');
+		expect(inScreenOrder([logsBlocked, homeProtected]).map((s) => s.rule)).toEqual([
+			'user-temp',
+			'user-logs'
+		]);
 	});
 });

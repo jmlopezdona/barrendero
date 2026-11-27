@@ -17,9 +17,11 @@ Decisiones del usuario (2026-11-27):
 2. **Una regla que solo encuentra cosas excluidas sigue apareciendo**, como tarjeta sin casilla que dice por qué no se puede sugerir.
 3. **La acción es abrir «Avisos del análisis»** (3.3b), que ya ofrece «Abrir Ajustes del Sistema» en macOS o «Ejecutar como administrador» en Windows y explica que hay que volver a analizar.
 4. **Solo protegidas y sin permiso.** Lo que no pasa una condición en el disco (proyecto activo, sin `package.json`) no es una exclusión, y lo que no se pudo comprobar queda fuera de este change.
+5. **La caché de Windows Update vuelve como regla informativa** (2026-11-27, durante la implementación): `windows-update` sobre `C:\Windows\SoftwareDistribution\Download`, que está protegida, siempre da una tarjeta sin casilla con su tamaño, porque informa al usuario aunque no se pueda borrar; su explicación dice que Windows la vacía solo y, si ocupa mucho, que se pruebe Configuración › Sistema › Almacenamiento › Archivos temporales. Matiza la decisión 19 de `docs/01-funcional.md` §7 (decisión 21).
 
 ## What Changes
 
+- **Reglas**: `windows-update` en `rules/suggestions.toml`, con sus textos en `es.ts` y `en.ts`.
 - **Núcleo (`suggest`)**: al evaluar las reglas, se cuenta por regla lo que se deja fuera:
   - carpetas sin permiso (cuántas; su tamaño no se conoce);
   - carpetas protegidas o dentro de una protegida (cuántas y sus bytes).

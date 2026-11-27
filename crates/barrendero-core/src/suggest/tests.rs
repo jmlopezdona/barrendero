@@ -243,6 +243,23 @@ fn temporary_files_on_windows_are_their_contents() {
     assert_eq!(temp.common_path, r"C:\Users\ana\AppData\Local\Temp");
     let nuget = rule(&list, "nuget-cache").unwrap();
     assert_eq!(nuget.nodes, [built.id("Users/ana/.nuget/packages")]);
+    // Windows Update is protected: a suggestion without nodes that only says how much it holds.
+    let update = rule(&list, "windows-update").expect("Windows Update is told");
+    assert_eq!(update.nodes, [] as [NodeId; 0]);
+    assert_eq!(
+        update.common_path,
+        r"C:\Windows\SoftwareDistribution\Download"
+    );
+    assert_eq!(
+        update.excluded,
+        Excluded {
+            unreadable: 0,
+            protected: 1,
+            protected_bytes: 7 * GB
+        }
+    );
+    assert_eq!(list.last().unwrap().rule, "windows-update");
+    assert_nothing_excluded_in_nodes(Os::Windows, &built, &list);
     // Nothing of macOS on Windows.
     assert!(rule(&list, "user-caches").is_none());
 }
@@ -371,7 +388,7 @@ fn a_deadline_that_ran_out_drops_only_what_was_pending() {
 }
 
 #[test]
-fn a_rule_on_a_protected_path_gives_nothing() {
+fn a_rule_on_a_protected_path_only_says_so() {
     let rules = parse(
         "[[rule]]\nid = \"windows-update\"\nos = \"windows\"\ngroup = \"system\"\n\
          safety = \"safe\"\npath = \"C:/Windows/SoftwareDistribution/Download\"\n\
@@ -385,7 +402,24 @@ fn a_rule_on_a_protected_path_gives_nothing() {
         &[("Windows/SoftwareDistribution/Download/kb1", 7 * GB)],
     );
     let list = run(Os::Windows, &built, &rules, &FakeProbe::default());
-    assert!(list.is_empty(), "{list:?}");
+    assert_nothing_excluded_in_nodes(Os::Windows, &built, &list);
+    // A suggestion without nodes for the first rule; the second one finds the same folder, which
+    // is not counted twice, so it says nothing.
+    assert_eq!(list.len(), 1, "{list:?}");
+    let s = &list[0];
+    assert_eq!(s.rule, "windows-update");
+    assert_eq!(s.nodes, [] as [NodeId; 0]);
+    assert_eq!(s.bytes, 0);
+    assert_eq!(s.folders, 1);
+    assert_eq!(s.common_path, r"C:\Windows\SoftwareDistribution\Download");
+    assert_eq!(
+        s.excluded,
+        Excluded {
+            unreadable: 0,
+            protected: 1,
+            protected_bytes: 7 * GB
+        }
+    );
 }
 
 #[test]
@@ -405,6 +439,18 @@ fn contents_leave_out_a_protected_folder() {
     let development = built.tree.total_bytes(built.id("Users/ana/Development"));
     let npm = built.tree.total_bytes(built.id("Users/ana/.npm"));
     assert_eq!(s.bytes, development + npm);
+    // And it says so, with their bytes.
+    let library = built.tree.total_bytes(built.id("Users/ana/Library"));
+    let documents = built.tree.total_bytes(built.id("Users/ana/Documents"));
+    assert_eq!(
+        s.excluded,
+        Excluded {
+            unreadable: 0,
+            protected: 2,
+            protected_bytes: library + documents
+        }
+    );
+    assert_nothing_excluded_in_nodes(Os::MacOs, &built, &list);
 }
 
 #[test]
@@ -419,6 +465,146 @@ fn no_unreadable_folder_is_suggested() {
     let list = builtin_on(Os::MacOs, &built);
     let s = rule(&list, "user-caches").unwrap();
     assert_eq!(s.nodes, [built.id("Users/ana/Library/Caches/open")]);
+    assert_eq!(s.excluded.unreadable, 1);
+}
+
+/// No node of any suggestion is unreadable, protected or inside a protected folder.
+fn assert_nothing_excluded_in_nodes(os: Os, built: &Built, list: &[Suggestion]) {
+    let protected = ProtectedNodes::resolve(&protector(os), &built.tree);
+    for s in list {
+        for &n in &s.nodes {
+            assert!(
+                !built.tree.flags(n).contains(Flags::UNREADABLE)
+                    && !protected.is_protected(&built.tree, n),
+                "{} holds {}",
+                s.rule,
+                built.tree.path(n).display()
+            );
+        }
+        if s.nodes.is_empty() {
+            assert_eq!(s.bytes, 0);
+            assert!(!s.excluded.is_empty(), "{} says nothing", s.rule);
+        }
+    }
+}
+
+#[test]
+fn user_caches_without_full_disk_access() {
+    let mut entries = vec![
+        ("Users/ana/Library/Caches/com.apple.Safari", 20 * GB),
+        ("Users/ana/Library/Caches/Google", 9 * GB),
+    ];
+    let locked: Vec<String> = (0..12)
+        .map(|i| format!("Users/ana/Library/Caches/com.apple.locked{i}?"))
+        .collect();
+    entries.extend(locked.iter().map(|p| (p.as_str(), 0)));
+    let built = build("/", &entries);
+    let list = builtin_on(Os::MacOs, &built);
+    assert_nothing_excluded_in_nodes(Os::MacOs, &built, &list);
+    let s = rule(&list, "user-caches").unwrap();
+    assert_eq!(s.bytes, 29 * GB);
+    assert_eq!(s.nodes.len(), 2);
+    assert_eq!(
+        s.excluded,
+        Excluded {
+            unreadable: 12,
+            protected: 0,
+            protected_bytes: 0
+        }
+    );
+}
+
+#[test]
+fn user_caches_all_unreadable() {
+    let built = build(
+        "/",
+        &[
+            ("Users/ana/Library/Caches?", 0),
+            ("Users/ana/Library/Developer/Xcode/DerivedData/App", 5 * GB),
+        ],
+    );
+    let list = builtin_on(Os::MacOs, &built);
+    assert_nothing_excluded_in_nodes(Os::MacOs, &built, &list);
+    let s = rule(&list, "user-caches").expect("it says why");
+    assert_eq!(s.nodes, [] as [NodeId; 0]);
+    assert_eq!((s.bytes, s.folders), (0, 1));
+    assert_eq!(s.common_path, "/Users/ana/Library/Caches");
+    assert_eq!(s.excluded.unreadable, 1);
+    // After those with something to delete.
+    assert_eq!(list.last().unwrap().rule, "user-caches");
+    assert_eq!(list[0].rule, "xcode-derived-data");
+}
+
+#[test]
+fn temporary_files_on_windows_not_elevated() {
+    let built = build(
+        r"C:\",
+        &[
+            ("Users/ana/AppData/Local/Temp/setup-1", 6 * GB),
+            ("Users/ana/AppData/Local/Temp/svc-a?", 0),
+            ("Users/ana/AppData/Local/Temp/svc-b?", 0),
+            ("Users/ana/AppData/Local/Temp/svc-c?", 0),
+        ],
+    );
+    let list = builtin_on(Os::Windows, &built);
+    assert_nothing_excluded_in_nodes(Os::Windows, &built, &list);
+    let s = rule(&list, "user-temp").unwrap();
+    assert_eq!(s.nodes, [built.id("Users/ana/AppData/Local/Temp/setup-1")]);
+    assert_eq!(s.excluded.unreadable, 3);
+}
+
+#[test]
+fn the_same_unreadable_folder_counts_once() {
+    let built = build(
+        "/",
+        &[
+            ("Users/ana/Library/Caches/Google", 9 * GB),
+            ("Users/ana/Library/Caches/Homebrew?", 0),
+        ],
+    );
+    let list = builtin_on(Os::MacOs, &built);
+    assert_nothing_excluded_in_nodes(Os::MacOs, &built, &list);
+    let homebrew = rule(&list, "homebrew-cache").expect("it says why");
+    assert_eq!(homebrew.nodes, [] as [NodeId; 0]);
+    assert_eq!(homebrew.excluded.unreadable, 1);
+    assert_eq!(homebrew.common_path, "/Users/ana/Library/Caches/Homebrew");
+    let caches = rule(&list, "user-caches").unwrap();
+    assert_eq!(caches.excluded, Excluded::default());
+}
+
+#[test]
+fn rules_with_conditions_count_nothing() {
+    let built = build(
+        "/",
+        &[
+            ("Users/ana/Development/web/package.json!", 1),
+            ("Users/ana/Development/web/node_modules?", 0),
+            ("Users/ana/Development/api/package.json!", 1),
+            ("Users/ana/Development/api/node_modules/express", 300 * MB),
+        ],
+    );
+    // A project in use is not an exclusion either.
+    let probe = FakeProbe {
+        recent: [PathBuf::from("/Users/ana/Development/api/node_modules")].into(),
+        ..FakeProbe::default()
+    };
+    let list = run(Os::MacOs, &built, builtin().unwrap(), &probe);
+    assert!(rule(&list, "node-modules").is_none(), "{list:?}");
+}
+
+#[test]
+fn a_small_protected_folder_says_nothing() {
+    let rules = parse(
+        "[[rule]]\nid = \"windows-update\"\nos = \"windows\"\ngroup = \"system\"\n\
+         safety = \"safe\"\npath = \"C:/Windows/SoftwareDistribution/Download\"\n\
+         min_bytes = 50000000",
+    )
+    .unwrap();
+    let built = build(
+        r"C:\",
+        &[("Windows/SoftwareDistribution/Download/kb1", 3 * MB)],
+    );
+    assert_eq!(run(Os::Windows, &built, &rules, &FakeProbe::default()), []);
 }
 
 #[test]
@@ -514,4 +700,17 @@ fn names_and_paths_ignore_case_on_windows() {
     let list = builtin_on(Os::Windows, &built);
     assert!(rule(&list, "user-temp").is_some());
     assert!(rule(&list, "node-modules").is_some());
+}
+
+#[test]
+fn protected_and_unreadable_counts_as_protected() {
+    let built = build(r"C:\", &[("Windows/SoftwareDistribution/Download?", 0)]);
+    let protected = ProtectedNodes::resolve(&protector(Os::Windows), &built.tree);
+    assert!(protected.is_protected(
+        &built.tree,
+        built.id("Windows/SoftwareDistribution/Download")
+    ));
+    // Its size is unknown, so under the minimum: no permission would let it be deleted anyway.
+    let list = builtin_on(Os::Windows, &built);
+    assert!(rule(&list, "windows-update").is_none(), "{list:?}");
 }

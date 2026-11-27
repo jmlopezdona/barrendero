@@ -190,6 +190,21 @@ export const en: Messages = {
 		folders: (n, count) => (n === 1 ? '1 folder' : `${count} folders`),
 		items: (n, count) => (n === 1 ? '1 item' : `${count} items`),
 		resultRest: (n, count) => (n === 1 ? '1 more item' : `${count} more items`),
+		excluded: {
+			unreadable: (n, count) =>
+				n === 1 ? '1 folder without permission' : `${count} folders without permission`,
+			protected: (n, count, size) =>
+				n === 1 ? `1 protected folder · ${size}` : `${count} protected folders · ${size}`,
+			both: (unreadable, protectedText) => `${unreadable} and ${protectedText}`,
+			notCounted: (what) => `Not counting ${what}`,
+			unreadableOnly: (what) => `Couldn’t be read: ${what}`,
+			protectedOnly: (n, count, size) =>
+				n === 1
+					? `Protected: can’t be deleted · ${size}`
+					: `${count} protected folders: can’t be deleted · ${size}`,
+			mixed: (what) => `Can’t be suggested: ${what}`,
+			notices: 'See the scan notices'
+		},
 		rules: {
 			'xcode-derived-data': {
 				title: () => 'Xcode DerivedData',
@@ -263,6 +278,11 @@ export const en: Messages = {
 			'user-temp': {
 				title: () => 'Temporary files',
 				text: () => 'Leftovers of installers and apps that have already closed.'
+			},
+			'windows-update': {
+				title: () => 'Windows Update cache',
+				text: () =>
+					'Updates already downloaded. Windows deletes them by itself once they are no longer needed; if it takes a lot of space, try Settings › System › Storage › Temporary files.'
 			}
 		}
 	},

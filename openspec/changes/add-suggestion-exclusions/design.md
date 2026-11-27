@@ -47,7 +47,7 @@ En `plan`, junto a cada descarte:
 - regla `self`: la carpeta encontrada es ilegible → `unreadable += 1`; protegida o dentro de una protegida → `protected += 1`, `protected_bytes += total_bytes`;
 - regla `contents`: la carpeta entera ilegible → `unreadable += 1`; dentro de una protegida → `protected += 1` con sus bytes; si no, cada entrada que no pasa `eligible` por esos dos motivos.
 
-Un conjunto `excluded_seen` (como `Claims`) evita contar dos veces una misma carpeta en dos reglas: gana la primera, como con los nodos. Lo reservado por `Claims` (ya sugerido por otra regla) no es una exclusión. `LOSSY_NAME` se descarta sin contar.
+Una carpeta protegida que además no se puede leer cuenta como protegida (con los bytes que se leyeron de ella): ni con permiso se podría borrar, así que ofrecer los permisos no ayudaría. Un conjunto `excluded_seen` (como `Claims`) evita contar dos veces una misma carpeta en dos reglas: gana la primera, como con los nodos. Lo reservado por `Claims` (ya sugerido por otra regla) no es una exclusión. `LOSSY_NAME` se descarta sin contar.
 
 **Las reglas con condiciones en el disco** (`sibling`, `older_than_days`: hoy `node-modules` y `rust-target`) **no cuentan exclusiones**: no se puede saber si una carpeta ilegible o protegida habría pasado la condición, y decir «sin contar 2 `node_modules`» podría ser falso. Además, en una unidad de red esas reglas no dan nada, así que tampoco darían una tarjeta sin casilla engañosa.
 
@@ -68,7 +68,11 @@ Un fixture más por sistema, elegido con `?suggest=excluded`: `ui/fixtures/sugge
 
 Datos de las mesas:
 - macOS: `user-caches` con 12 carpetas sin permiso excluidas, y `user-logs` sin nodos con 1 carpeta sin permiso.
-- Windows: `user-temp` con 3 carpetas sin permiso excluidas.
+- Windows: `user-temp` con 3 carpetas sin permiso excluidas, y `windows-update` sin nodos con 1 carpeta protegida de 7,2 GB.
+
+### D7 · Regla `windows-update` (decisión del usuario durante la implementación)
+
+`windows-update` (Windows, `system`, `safe`, `path = "C:/Windows/SoftwareDistribution/Download"`, la carpeta) va al final de `rules/suggestions.toml`. Como `C:\Windows` está protegida con todo lo que contiene, nunca tiene nodos: siempre es una sugerencia sin nodos con 1 protegida y sus bytes, si llegan a 50 MB. Su explicación dice que Windows la vacía solo cuando ya no la necesita y, si ocupa mucho, dónde probar a limpiarla («Configuración › Sistema › Almacenamiento › Archivos temporales»). El grupo Usuarios puede leer la carpeta (`icacls` en pc-juegos: `BUILTIN\Usuarios:(RX)`), así que su tamaño se conoce también sin elevar. Matiza la decisión 19 de `docs/01-funcional.md` §7: Windows Update sigue sin poder borrarse, pero se informa de él.
 
 ### D6 · CLI y pruebas
 
@@ -87,8 +91,10 @@ Sin migración: los análisis guardados no cambian; las sugerencias se calculan 
 
 ## Impacto en docs/
 
-- `docs/01-funcional.md`: RF-SUG-1 y RF-SUG-2 (lo excluido y las reglas sin nada que borrar); decisión nueva en §7 con las cuatro decisiones del usuario.
-- `docs/02-arquitectura.md`: §4.7 (recuento, D2 y D3), §5.1 (`Suggestion.excluded` y sugerencias sin nodos), §6 (pantalla) y §7 (pruebas).
+- `docs/01-funcional.md`: RF-SUG-1 y RF-SUG-2 (lo excluido y las reglas sin nada que borrar); decisión nueva en §7 (21) con las cinco decisiones del usuario, incluida la regla informativa de Windows Update, y una nota en la 19.
+- `rules/suggestions.toml`: regla `windows-update` (D7), con sus textos.
+- `docs/02-arquitectura.md`: §4.7 (recuento, D2 y D3, protegida antes que sin permiso, `windows-update`), §5.1 (`Suggestion.excluded` y sugerencias sin nodos), §6 (pantalla) y §7 (pruebas).
 - `docs/03-planificacion.md`: change 4.1c `add-suggestion-exclusions` nuevo en la tabla, el grafo y el orden de §5; al archivar, hecho.
 - `docs/04-diseno-ui.md`: §2.6 (`SuggestionCard` con lo excluido y sin casilla), §2.9 (glosario: «Sin contar», «No se ha podido leer», «Ver los avisos del análisis»), §3 (estados de Sugerencias con exclusiones) y el estado del canvas.
 - `docs/design-hifi/`: mesas nuevas y `README.md`.
+- `README.md`, `AGENTS.md` y `ui/fixtures/README.md`: `?suggest=excluded`, los fixtures `*-excluded.json` y lo que muestra `barrendero-cli suggest`.

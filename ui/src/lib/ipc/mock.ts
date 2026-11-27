@@ -150,8 +150,9 @@ export interface MockScanSettings {
 	 */
 	permFail?: string | null;
 	/**
-	 * The cleanup suggestions (add-suggestion-rules, `?suggest=`): `none` gives none; by default,
-	 * the ones of `ui/fixtures/suggestions/` for the system of the tree.
+	 * The cleanup suggestions (add-suggestion-rules, `?suggest=`): `none` gives none; `excluded`,
+	 * the ones with what the rules left out (`*-excluded.json`, add-suggestion-exclusions); by
+	 * default, the ones of `ui/fixtures/suggestions/` for the system of the tree.
 	 */
 	suggest?: string | null;
 	/**
@@ -562,7 +563,10 @@ export function createMockBackend(
 			if (scanSettings.suggest === 'none') {
 				return { generation: current.tree.generation, items: [] };
 			}
-			return suggestionsFor(current.tree, suggestionFixtureFor(current.tree.rootPath));
+			return suggestionsFor(
+				current.tree,
+				suggestionFixtureFor(current.tree.rootPath, scanSettings.suggest === 'excluded')
+			);
 		},
 		async revealInFileManager(scanId, node) {
 			act('reveal', scanId, node);

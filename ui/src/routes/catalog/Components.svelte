@@ -104,6 +104,8 @@
 	// SuggestionCard and SelectionSummary (add-suggestions-screen).
 	let derivedOn = $state(true);
 	let archives = $state(false);
+	// With what the rule left out, and without a checkbox (add-suggestion-exclusions).
+	let cachesOn = $state(true);
 	const longSuggestion =
 		'C:\\Users\\jomalopez\\AppData\\Local\\Packages\\Microsoft.WindowsTerminal_8wekyb3d8bbwe\\LocalCache\\Temp';
 	const resultRows = [
@@ -976,7 +978,8 @@
 			<h3>SuggestionCard · SelectionSummary</h3>
 			<span class="note">
 				SuggestionCard · segura seleccionada, para revisar sin seleccionar, carpeta larga recortada
-				por el centro, sin explicación y su esqueleto de carga (4.1b)
+				por el centro, sin explicación y su esqueleto de carga (4.1b); con lo que la regla dejó
+				fuera con y sin enlace, y sin casilla (4.1c)
 			</span>
 			<div class="suggestion-grid">
 				<div class="suggestion-list">
@@ -1066,6 +1069,51 @@
 						primary={{ label: 'Revisar y borrar…', onclick: () => record('Revisar y borrar…') }}
 					/>
 				</div>
+			</div>
+			<div class="suggestion-list suggestion-excluded">
+				<SuggestionCard
+					data-testid="suggestion-excluded"
+					title="Cachés de usuario"
+					safety="safe"
+					badge="Seguro"
+					path="~/Library/Caches"
+					explanation="Las apps las vuelven a crear cuando las necesitan."
+					size="29,4 GB"
+					checked={cachesOn}
+					onchange={(checked) => {
+						cachesOn = checked;
+						record(`Cachés de usuario: ${checked ? 'seleccionada' : 'sin seleccionar'}`);
+					}}
+					excluded="Sin contar 12 carpetas sin permiso"
+					actionLabel="Ver los avisos del análisis"
+					onaction={() => record('Ver los avisos del análisis')}
+				/>
+				<SuggestionCard
+					data-testid="suggestion-excluded-protected"
+					title="Ficheros temporales"
+					safety="safe"
+					badge="Seguro"
+					path="C:\Users\jomalopez\AppData\Local\Temp"
+					size="9,8 GB"
+					checked={false}
+					onchange={() => record('Ficheros temporales (protegidas)')}
+					excluded="Sin contar 1 carpeta protegida · 2,1 GB"
+				/>
+				<SuggestionCard
+					data-testid="suggestion-blocked"
+					title="Registros de usuario"
+					safety="safe"
+					badge="Seguro"
+					path="~/Library/Logs"
+					explanation="Registros de las apps; solo sirven para diagnosticar problemas pasados."
+					size="0 B"
+					checked={false}
+					onchange={() => record('Registros de usuario (no debería)')}
+					blocked
+					excluded="No se ha podido leer: 1 carpeta sin permiso"
+					actionLabel="Ver los avisos del análisis"
+					onaction={() => record('Ver los avisos del análisis (sin casilla)')}
+				/>
 			</div>
 		</article>
 	</div>
@@ -1263,6 +1311,10 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--bz-space-10);
+	}
+
+	.suggestion-excluded {
+		margin-top: var(--bz-space-24);
 	}
 
 	.delete-grid {

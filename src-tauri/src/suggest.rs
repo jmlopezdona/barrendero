@@ -60,6 +60,29 @@ pub struct Suggestion {
     pub common_path: String,
     /// The age the rule asks for, to explain it.
     pub older_than_days: Option<u32>,
+    /// What the rule left out for being unreadable or protected (add-suggestion-exclusions).
+    /// With no `nodes` and 0 `bytes`, the suggestion only says this.
+    pub excluded: Excluded,
+}
+
+/// What a rule left out: unreadable folders (size unknown) and protected ones with their bytes.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct Excluded {
+    pub unreadable: u32,
+    pub protected: u32,
+    #[specta(type = specta_typescript::Number)]
+    pub protected_bytes: u64,
+}
+
+impl From<suggest::Excluded> for Excluded {
+    fn from(e: suggest::Excluded) -> Self {
+        Self {
+            unreadable: e.unreadable,
+            protected: e.protected,
+            protected_bytes: e.protected_bytes,
+        }
+    }
 }
 
 impl From<suggest::Suggestion> for Suggestion {
@@ -73,6 +96,7 @@ impl From<suggest::Suggestion> for Suggestion {
             folders: s.folders,
             common_path: s.common_path,
             older_than_days: s.older_than_days,
+            excluded: s.excluded.into(),
         }
     }
 }
@@ -362,16 +386,34 @@ mod tests {
     fn serialized_with_the_names_of_the_contract() {
         let list = SuggestionList {
             generation: 3,
-            items: vec![Suggestion {
-                rule: "node-modules".to_owned(),
-                group: Group::Dev,
-                safety: Safety::Safe,
-                nodes: vec![],
-                bytes: 900,
-                folders: 2,
-                common_path: "/Users/ana/Development".to_owned(),
-                older_than_days: Some(60),
-            }],
+            items: vec![
+                Suggestion {
+                    rule: "node-modules".to_owned(),
+                    group: Group::Dev,
+                    safety: Safety::Safe,
+                    nodes: vec![],
+                    bytes: 900,
+                    folders: 2,
+                    common_path: "/Users/ana/Development".to_owned(),
+                    older_than_days: Some(60),
+                    excluded: Excluded::default(),
+                },
+                Suggestion {
+                    rule: "user-caches".to_owned(),
+                    group: Group::Caches,
+                    safety: Safety::Safe,
+                    nodes: vec![],
+                    bytes: 0,
+                    folders: 1,
+                    common_path: "/Users/ana/Library/Caches".to_owned(),
+                    older_than_days: None,
+                    excluded: Excluded {
+                        unreadable: 1,
+                        protected: 2,
+                        protected_bytes: 7_000,
+                    },
+                },
+            ],
         };
         let json = serde_json::to_value(&list).unwrap();
         assert_eq!(
@@ -386,7 +428,18 @@ mod tests {
                     "bytes": 900,
                     "folders": 2,
                     "commonPath": "/Users/ana/Development",
-                    "olderThanDays": 60
+                    "olderThanDays": 60,
+                    "excluded": { "unreadable": 0, "protected": 0, "protectedBytes": 0 }
+                }, {
+                    "rule": "user-caches",
+                    "group": "caches",
+                    "safety": "safe",
+                    "nodes": [],
+                    "bytes": 0,
+                    "folders": 1,
+                    "commonPath": "/Users/ana/Library/Caches",
+                    "olderThanDays": null,
+                    "excluded": { "unreadable": 1, "protected": 2, "protectedBytes": 7000 }
                 }]
             })
         );
@@ -398,5 +451,61 @@ mod tests {
             failed,
             serde_json::json!({ "code": "failed", "detail": "bad" })
         );
+    }
+
+    /// Restores the permissions of a folder made unreadable, even if the test fails.
+    #[cfg(target_os = "macos")]
+    struct Locked(PathBuf);
+
+    #[cfg(target_os = "macos")]
+    impl Drop for Locked {
+        fn drop(&mut self) {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = fs::set_permissions(&self.0, fs::Permissions::from_mode(0o755));
+        }
+    }
+
+    /// A real scan of a temporary home with a cache folder it cannot read: the rule says so and
+    /// never suggests it. Read only: nothing is deleted.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn an_unreadable_cache_is_counted_and_never_suggested() {
+        use std::os::unix::fs::PermissionsExt;
+        let home = tempfile::tempdir().unwrap();
+        let caches = home.path().join("Library").join("Caches");
+        fs::create_dir_all(caches.join("open")).unwrap();
+        fs::write(caches.join("open").join("blob"), vec![1u8; 60_000_000]).unwrap();
+        let locked = caches.join("locked");
+        fs::create_dir_all(locked.join("inside")).unwrap();
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o000)).unwrap();
+        let _restore = Locked(locked.clone());
+        let state = Mutex::new(ScanState::default());
+        let id = open_scan(&state, home.path());
+        let list = suggestions(
+            &state,
+            id,
+            &ctx(home.path()),
+            &Arc::new(OsProbe),
+            true,
+            CHECK_LIMIT,
+        )
+        .unwrap();
+        let s = list
+            .items
+            .iter()
+            .find(|s| s.rule == "user-caches")
+            .expect("the readable cache is suggested");
+        assert_eq!(
+            s.excluded,
+            Excluded {
+                unreadable: 1,
+                protected: 0,
+                protected_bytes: 0
+            }
+        );
+        let state = lock(&state);
+        let tree = &state.open(id).unwrap().tree;
+        let paths: Vec<PathBuf> = s.nodes.iter().map(|&n| tree.path(n)).collect();
+        assert_eq!(paths, [caches.join("open")]);
     }
 }

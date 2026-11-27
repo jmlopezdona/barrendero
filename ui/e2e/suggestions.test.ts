@@ -294,3 +294,94 @@ test('emptying the Trash from its card', async ({ page }) => {
 	await expect(notice(page)).toContainText('Papelera vaciada');
 	await expect(page.getByTestId('suggestions-trash')).toHaveCount(0);
 });
+
+// What the rules left out (add-suggestion-exclusions): `?suggest=excluded` gives the suggestions of
+// `ui/fixtures/suggestions/*-excluded.json`; with the scan without Full Disk Access (macOS) or not
+// elevated (Windows), «Ver los avisos del análisis» opens the notices with the permission action.
+// References: docs/design-hifi/04.7-excluidas.png and 04.8-excluidas-windows.png.
+const MAC_EXCLUDED =
+	'/scan/%2F?scan=no-access&instant&perm=missing&trash=noAccess&suggest=excluded';
+const WINDOWS_EXCLUDED =
+	'/scan/C%3A%5C?scan=instant&drives=windows&perm=missing&trashBefore&suggest=excluded';
+
+const cardOf = (page: Page, rule: string) => screen(page).locator(`[data-rule="${rule}"]`);
+
+test('macOS without Full Disk Access: what was left out, and the card without a checkbox (04.7)', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 1280, height: 1240 });
+	await openSuggestions(page, MAC_EXCLUDED);
+	const caches = cardOf(page, 'user-caches');
+	await expect(caches).toContainText('Sin contar 12 carpetas sin permiso');
+	await expect(card(page, 'Cachés de usuario')).toHaveAccessibleDescription(
+		'Seguro, ~/Library/Caches, 29,4 GB. Sin contar 12 carpetas sin permiso'
+	);
+	const logs = cardOf(page, 'user-logs');
+	await expect(logs).toContainText('No se ha podido leer: 1 carpeta sin permiso');
+	await expect(logs.getByRole('checkbox')).toHaveCount(0);
+	// It never counts: «4 de 5».
+	await expect(summary(page).getByRole('status')).toContainText('4 de 5 sugerencias');
+	await expect(page.locator('[data-group="system"]')).toContainText('Sistema y apps');
+	await screenshot(page, '04.7-excluidas.png');
+
+	// The link opens the notices with the permission; closing them gives the focus back.
+	const link = caches.getByRole('button', { name: 'Ver los avisos del análisis' });
+	await link.click();
+	await expect(dialog(page)).toHaveAccessibleName('Avisos del análisis');
+	await expect(
+		dialog(page).getByRole('button', { name: 'Abrir Ajustes del Sistema' })
+	).toBeVisible();
+	await dialog(page).getByRole('button', { name: 'Cerrar' }).click();
+	await expect(dialog(page)).toHaveCount(0);
+	await expect(link).toBeFocused();
+});
+
+test('the card without a checkbox is never selected, counted or deleted', async ({ page }) => {
+	await openSuggestions(page, MAC_EXCLUDED);
+	const logs = cardOf(page, 'user-logs');
+	await summary(page).getByRole('button', { name: 'Ninguna' }).click();
+	await summary(page).getByRole('button', { name: 'Solo las seguras' }).click();
+	await expect(summary(page).getByRole('status')).toContainText('4 de 5 sugerencias');
+	// By keyboard: from the last checkbox, Tab goes to its link, never to a control of the card.
+	await card(page, 'Cachés de usuario').focus();
+	await page.keyboard.press('Tab');
+	await expect(
+		cardOf(page, 'user-caches').getByRole('button', { name: 'Ver los avisos del análisis' })
+	).toBeFocused();
+	await page.keyboard.press('Tab');
+	await expect(logs.getByRole('button', { name: 'Ver los avisos del análisis' })).toBeFocused();
+	await logs.click({ position: { x: 30, y: 30 } });
+	await expect(summary(page).getByRole('status')).toContainText('4 de 5 sugerencias');
+
+	await review(page).click();
+	await expect(dialog(page)).toHaveAccessibleName('Borrar 4 sugerencias · 95,1 GB');
+	const rows = dialog(page).getByTestId('delete-paths').getByRole('listitem');
+	await expect(rows).toHaveCount(4);
+	await expect(dialog(page)).not.toContainText('Registros de usuario');
+	await dialog(page).getByRole('button', { name: 'Mover a la Papelera' }).click();
+	await expect(dialog(page)).toHaveCount(0);
+	// Only the nodes of the suggestions: nothing of Logs, nothing left out of Caches.
+	const paths = await deleted(page);
+	expect(paths).toContain('/Users/jomalopez/Library/Caches');
+	expect(paths.some((p) => p.startsWith('/Users/jomalopez/Library/Logs'))).toBe(false);
+});
+
+test('Windows 11 not elevated: «Ejecutar como administrador» from the notices, Windows Update protected (04.8)', async ({
+	page
+}) => {
+	await openSuggestions(page, WINDOWS_EXCLUDED);
+	const temp = cardOf(page, 'user-temp');
+	await expect(temp).toContainText('Sin contar 3 carpetas sin permiso');
+	const update = cardOf(page, 'windows-update');
+	await expect(update).toContainText('Caché de Windows Update');
+	await expect(update).toContainText('Protegida: no se puede borrar · 7,2 GB');
+	await expect(update.getByRole('button')).toHaveCount(0);
+	await expect(update.getByRole('checkbox')).toHaveCount(0);
+	await expect(summary(page).getByRole('status')).toContainText('3 de 3 sugerencias');
+	await screenshot(page, '04.8-excluidas-windows.png');
+	await temp.getByRole('button', { name: 'Ver los avisos del análisis' }).click();
+	await expect(dialog(page)).toHaveAccessibleName('Avisos del análisis');
+	await expect(
+		dialog(page).getByRole('button', { name: 'Ejecutar como administrador' })
+	).toBeVisible();
+});

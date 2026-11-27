@@ -132,6 +132,33 @@ describe('deleting suggestions', () => {
 		expect(asked).toBe(0);
 	});
 
+	it('with exclusions, only the nodes of the suggestions are asked to be deleted (add-suggestion-exclusions)', async () => {
+		const asked: NodeId[][] = [];
+		const { explorer } = await opened({ suggest: 'excluded' }, (backend) => ({
+			...backend,
+			deleteNodes: (scanId, nodes, mode, onProgress) => {
+				asked.push([...nodes]);
+				return backend.deleteNodes(scanId, nodes, mode, onProgress);
+			}
+		}));
+		const items = explorer.suggestions.list!.items;
+		const caches = items.find((s) => s.rule === 'user-caches')!;
+		expect(caches.excluded.unreadable).toBe(12);
+		// Even if the selection says so, the one without nodes is never selected.
+		explorer.suggestions.setSelection(
+			Object.fromEntries(
+				items.map((s) => [s.rule, s.rule === 'user-caches' || s.rule === 'user-logs'])
+			)
+		);
+		await explorer.openSuggested(build);
+		const step = explorer.deletion;
+		expect(step.step).toBe('confirm');
+		if (step.step !== 'confirm') return;
+		expect(step.rows?.map((r) => r.title)).toEqual(['Cachés de usuario']);
+		await explorer.confirm();
+		expect(asked).toEqual([caches.nodes]);
+	});
+
 	it('with nothing selected it does not open', async () => {
 		const { explorer } = await opened();
 		explorer.suggestions.setSelection(

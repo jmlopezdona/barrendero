@@ -1,6 +1,8 @@
 // The Sugerencias screen without the screen (add-suggestions-screen, D2, D3, D6): groups and their
 // order, what is selected, the summary and the rows of the confirmation. Pure and tested in
 // suggest.test.ts; the texts arrive as the dictionary, so it works in both languages.
+// add-suggestion-exclusions (D4): what each rule left out, and suggestions without nodes that can
+// never be selected nor counted.
 
 import type { Messages, RuleTexts } from '#lib/i18n/messages/es.ts';
 import { formatCount } from '#lib/format/number.ts';
@@ -25,7 +27,13 @@ export function defaultSelected(safety: Safety): boolean {
 	return safety === 'safe';
 }
 
+/** Whether it has anything to delete; one without nodes only says what its rule left out. */
+export function selectable(suggestion: Suggestion): boolean {
+	return suggestion.nodes.length > 0;
+}
+
 export function isSelected(selection: Selection, suggestion: Suggestion): boolean {
+	if (!selectable(suggestion)) return false;
 	return selection[suggestion.rule] ?? defaultSelected(suggestion.safety);
 }
 
@@ -36,14 +44,14 @@ export function select(selection: Selection, rule: string, selected: boolean): S
 /** «Solo las seguras»: every safe one selected, no «Revisar». */
 export function onlySafe(items: readonly Suggestion[], selection: Selection): Selection {
 	const next = { ...selection };
-	for (const s of items) next[s.rule] = s.safety === 'safe';
+	for (const s of items) if (selectable(s)) next[s.rule] = s.safety === 'safe';
 	return next;
 }
 
 /** «Ninguna». */
 export function selectNone(items: readonly Suggestion[], selection: Selection): Selection {
 	const next = { ...selection };
-	for (const s of items) next[s.rule] = false;
+	for (const s of items) if (selectable(s)) next[s.rule] = false;
 	return next;
 }
 
@@ -51,10 +59,19 @@ export function selectedOf(items: readonly Suggestion[], selection: Selection): 
 	return items.filter((s) => isSelected(selection, s));
 }
 
-/** The order of the screen: by group (`GROUP_ORDER`), the largest first in each group. */
+/**
+ * The order of the screen: by group (`GROUP_ORDER`), the largest first in each group and those
+ * without nodes last.
+ */
 export function inScreenOrder(items: readonly Suggestion[]): Suggestion[] {
 	const rank = (s: Suggestion) => GROUP_ORDER.indexOf(s.group);
-	return [...items].sort((a, b) => rank(a) - rank(b) || b.bytes - a.bytes);
+	return [...items].sort(
+		(a, b) =>
+			rank(a) - rank(b) ||
+			Number(!selectable(a)) - Number(!selectable(b)) ||
+			b.bytes - a.bytes ||
+			(a.rule < b.rule ? -1 : 1)
+	);
 }
 
 /** The texts of a rule; one the UI does not know shows its id and no explanation. */
@@ -89,9 +106,46 @@ export type CardView = {
 	explanation: string | undefined;
 	size: string;
 	checked: boolean;
+	/** Nothing to delete: a card without a checkbox or size. */
+	blocked: boolean;
+	/** What the rule left out, or why it cannot be suggested; `undefined` if nothing. */
+	excludedText: string | undefined;
+	/** «Ver los avisos del análisis»: only for unreadable folders. */
+	action: 'notices' | undefined;
 };
 
+/** `total` is empty for a group with only cards without nodes. */
 export type GroupView = { group: Group; name: string; total: string; cards: CardView[] };
+
+/**
+ * The line of what a rule left out (D4): «Sin contar 12 carpetas sin permiso» on a card with
+ * something to delete; on one without, «No se ha podido leer: …», «Protegida: no se puede
+ * borrar · 7,2 GB» or, with both, «No se puede sugerir: …».
+ */
+export function excludedTextOf(
+	texts: Texts,
+	s: Suggestion,
+	language: Language
+): string | undefined {
+	const { unreadable, protected: protectedCount, protectedBytes } = s.excluded;
+	if (unreadable === 0 && protectedCount === 0) return undefined;
+	const t = texts.excluded;
+	const size = formatBytes(protectedBytes, language);
+	const unreadableText =
+		unreadable > 0 ? t.unreadable(unreadable, formatCount(unreadable, language)) : undefined;
+	const protectedText =
+		protectedCount > 0
+			? t.protected(protectedCount, formatCount(protectedCount, language), size)
+			: undefined;
+	const what =
+		unreadableText && protectedText
+			? t.both(unreadableText, protectedText)
+			: (unreadableText ?? protectedText ?? '');
+	if (selectable(s)) return t.notCounted(what);
+	if (unreadableText && protectedText) return t.mixed(what);
+	if (unreadableText) return t.unreadableOnly(unreadableText);
+	return t.protectedOnly(protectedCount, formatCount(protectedCount, language), size);
+}
 
 /** The groups with suggestions, in `GROUP_ORDER`, each with its total and its cards by size. */
 export function groupsOf(
@@ -102,14 +156,21 @@ export function groupsOf(
 	home: string | null | undefined
 ): GroupView[] {
 	return GROUP_ORDER.flatMap((group) => {
-		const inGroup = items.filter((s) => s.group === group).sort((a, b) => b.bytes - a.bytes);
+		const inGroup = items
+			.filter((s) => s.group === group)
+			.sort(
+				(a, b) =>
+					Number(!selectable(a)) - Number(!selectable(b)) ||
+					b.bytes - a.bytes ||
+					(a.rule < b.rule ? -1 : 1)
+			);
 		if (inGroup.length === 0) return [];
 		const bytes = inGroup.reduce((sum, s) => sum + s.bytes, 0);
 		return [
 			{
 				group,
 				name: texts.groups[group],
-				total: formatBytes(bytes, language),
+				total: inGroup.some(selectable) ? formatBytes(bytes, language) : '',
 				cards: inGroup.map((s) => {
 					const path = folderOf(s, home);
 					return {
@@ -121,7 +182,10 @@ export function groupsOf(
 						pathText: truncateMiddle(path, PATH_CHARS),
 						explanation: explanationOf(texts, s, language),
 						size: formatBytes(s.bytes, language),
-						checked: isSelected(selection, s)
+						checked: isSelected(selection, s),
+						blocked: !selectable(s),
+						excludedText: excludedTextOf(texts, s, language),
+						action: s.excluded.unreadable > 0 ? 'notices' : undefined
 					};
 				})
 			}
@@ -153,7 +217,8 @@ export function summaryOf(
 	const bytes = selected.reduce((sum, s) => sum + s.bytes, 0);
 	const total = formatBytes(bytes, language);
 	const count = formatCount(selected.length, language);
-	const all = formatCount(items.length, language);
+	// Those without nodes can never be selected: they do not count in «N de M».
+	const all = formatCount(items.filter(selectable).length, language);
 	const s = texts.summary;
 	let tail: string | undefined;
 	if (selected.length === 0) tail = s.nothing;

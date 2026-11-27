@@ -90,10 +90,13 @@ Sugerencias de limpieza para `getSuggestions` (`add-suggestion-rules`, D6), una 
 
 Desde `add-suggestions-screen` (D9) son las de `docs/design-hifi/04-sugerencias-*.png`: en macOS, `xcode-derived-data`, `node-modules` (tres carpetas, 60 días), `simulator-caches`, `xcode-archives` («Revisar») y `user-caches`, 98,3 GB; en Windows, `node-modules` (dos carpetas), `user-temp` y `nuget-cache`, 30,3 GB. Para ello los árboles ganaron `node_modules` dentro de `monorepo-api`, `mobile-app` y `web-portfolio` (Windows: de `monorepo-api` y `mobile-app`), `CoreSimulator/Caches` y `Developer/Archives`, partiendo hojas que ya existían **sin cambiar los bytes, ficheros ni carpetas de ningún antepasado**. Para las reglas que proponen el contenido de una carpeta, el fixture nombra la carpeta, porque su contenido no está detallado en el árbol.
 
-| URL                  | Contenido                                                    |
-| -------------------- | ------------------------------------------------------------ |
-| (sin parámetro)      | Las sugerencias del sistema del árbol                        |
-| `?suggest=none`      | Ninguna sugerencia                                           |
-| `&suggestFail=once`  | `getSuggestions` falla la primera vez («Reintentar»)         |
-| `&suggestDelay=<ms>` | `getSuggestions` tarda eso (Sugerencias cargando)            |
-| `&suggestFail`       | `getSuggestions` se rechaza con `{ code: "failed", detail }` |
+Desde `add-suggestion-exclusions` (D5), `macos-excluded.json` y `windows-excluded.json` son las mismas con lo que las reglas dejaron fuera, para las mesas `04.7-excluidas.png` y `04.8-excluidas-windows.png`: cada entrada puede llevar `excluded` (`unreadable`, `protected`, `protectedBytes`, tal cual: el mock no lo calcula desde el árbol, porque sus carpetas sin permiso no están en él) y una regla sin nada que borrar lleva `folder` en lugar de `paths`. En macOS, `user-caches` sin contar 12 carpetas sin permiso y `user-logs` sin nodos (1 sin permiso); en Windows, `user-temp` sin contar 3 y `windows-update` sin nodos (protegida, 7,2 GB). Se eligen con `?suggest=excluded`; para que «Ver los avisos del análisis» tenga avisos que abrir, junto con `?scan=no-access&instant&perm=missing` (macOS) o `?scan=instant&drives=windows&perm=missing` (Windows).
+
+| URL                  | Contenido                                                     |
+| -------------------- | ------------------------------------------------------------- |
+| (sin parámetro)      | Las sugerencias del sistema del árbol                         |
+| `?suggest=none`      | Ninguna sugerencia                                            |
+| `?suggest=excluded`  | Las de `*-excluded.json`: con lo que las reglas dejaron fuera |
+| `&suggestFail=once`  | `getSuggestions` falla la primera vez («Reintentar»)          |
+| `&suggestDelay=<ms>` | `getSuggestions` tarda eso (Sugerencias cargando)             |
+| `&suggestFail`       | `getSuggestions` se rechaza con `{ code: "failed", detail }`  |

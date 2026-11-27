@@ -1,7 +1,8 @@
 //! Cleanup suggestions (RF-SUG-1, 2, 4; design of `add-suggestion-rules`): rules kept as data
 //! find, in the tree of the open scan, the folders that usually pile up rubbish, and give the
 //! nodes that `delete_nodes` would delete. Nothing protected, unreadable or with a lossy name is
-//! ever suggested.
+//! ever suggested; what a rule leaves out for being protected or unreadable is counted in its
+//! suggestion (`add-suggestion-exclusions`), which may then have no nodes at all.
 //!
 //! In three steps, so that the app can look at the disk without holding the scan's lock (D4):
 //! [`plan`] reads the tree, [`run_checks`] checks on disk only the candidates of the rules with
@@ -55,6 +56,68 @@ pub struct Suggestion {
     pub common_path: String,
     /// The age the rule asks for, to explain it.
     pub older_than_days: Option<u32>,
+    /// What the rule left out for being unreadable or protected. With no `nodes` (and 0 `bytes`)
+    /// the suggestion only says this: the rule found nothing it may suggest.
+    pub excluded: Excluded,
+}
+
+/// What a rule left out (D1 of `add-suggestion-exclusions`): the folders it found, or the entries
+/// of a `contents` rule, that could not be read or are protected. Never what is inside an
+/// unreadable folder, what failed a condition on disk or a lossy name.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Excluded {
+    /// Unreadable folders that are not protected; their size is unknown.
+    pub unreadable: u32,
+    /// Protected folders, or folders inside a protected one, and their bytes (what the scan read
+    /// of them, if they are also unreadable).
+    pub protected: u32,
+    pub protected_bytes: u64,
+}
+
+impl Excluded {
+    /// Whether nothing was left out.
+    pub fn is_empty(&self) -> bool {
+        self.unreadable == 0 && self.protected == 0
+    }
+}
+
+/// What one rule left out, with the folders it found whose exclusions these are.
+#[derive(Debug, Clone, Default)]
+struct Left {
+    excluded: Excluded,
+    folders: Vec<NodeId>,
+}
+
+impl Left {
+    /// Counts `id` once across all rules (`seen`), as unreadable or protected; `folder` is the
+    /// folder the rule found. Returns whether it was an exclusion at all.
+    fn count(
+        &mut self,
+        tree: &Tree,
+        protected: &ProtectedNodes,
+        seen: &mut HashSet<NodeId>,
+        id: NodeId,
+        folder: NodeId,
+    ) -> bool {
+        // Protected first: even with permission it could not be deleted, so asking for it would
+        // not help.
+        let is_protected = protected.is_protected(tree, id);
+        if !is_protected && !tree.flags(id).contains(Flags::UNREADABLE) {
+            return false;
+        }
+        if seen.insert(id) {
+            if is_protected {
+                self.excluded.protected += 1;
+                self.excluded.protected_bytes += tree.total_bytes(id);
+            } else {
+                self.excluded.unreadable += 1;
+            }
+            if self.folders.last() != Some(&folder) {
+                self.folders.push(folder);
+            }
+        }
+        true
+    }
 }
 
 /// One folder a rule found and what it proposes to delete in it.
@@ -72,6 +135,8 @@ pub struct Plan {
     generation: u64,
     /// For each rule that applies, by its index in the rules, what it found.
     found: Vec<(usize, Vec<Found>)>,
+    /// What each rule left out, by its index in the rules.
+    left: HashMap<usize, Left>,
     checks: Vec<Check>,
 }
 
@@ -95,7 +160,10 @@ pub fn plan(tree: &Tree, protected: &ProtectedNodes, ctx: &SuggestCtx, rules: &[
     let by_name = name_matches(tree, protected, ctx, rules, &applicable);
 
     let mut claims = Claims::default();
+    // What some rule already left out, so that no other rule counts it again (D2).
+    let mut seen: HashSet<NodeId> = HashSet::new();
     let mut found = Vec::new();
+    let mut left: HashMap<usize, Left> = HashMap::new();
     let mut checks = Vec::new();
     for &index in &applicable {
         let rule = &rules[index];
@@ -103,27 +171,48 @@ pub fn plan(tree: &Tree, protected: &ProtectedNodes, ctx: &SuggestCtx, rules: &[
             Matcher::Path(path) => find(tree, ctx, path).into_iter().collect(),
             Matcher::Name { .. } => by_name.get(&index).cloned().unwrap_or_default(),
         };
+        // A rule with conditions on disk cannot know whether what it left out would have passed
+        // them, so it counts nothing (D2).
+        let counts = !rule.has_conditions();
+        let mut out = Left::default();
         let mut list = Vec::new();
         for folder in folders {
             let nodes = match rule.target {
                 Target::Itself => {
-                    if !eligible(tree, protected, folder) || claims.conflicts(tree, folder) {
+                    if !eligible(tree, protected, folder) {
+                        if counts && !claims.conflicts(tree, folder) {
+                            out.count(tree, protected, &mut seen, folder, folder);
+                        }
+                        continue;
+                    }
+                    if claims.conflicts(tree, folder) {
                         continue;
                     }
                     vec![folder]
                 }
                 Target::Contents => {
                     let flags = tree.flags(folder);
-                    if flags.contains(Flags::FILE)
-                        || flags.contains(Flags::UNREADABLE)
-                        || protected.inside(tree, folder)
-                        || claims.taken_at_or_above(tree, folder)
-                    {
+                    if flags.contains(Flags::FILE) || claims.taken_at_or_above(tree, folder) {
                         continue;
                     }
-                    tree.children(folder)
-                        .filter(|&n| eligible(tree, protected, n) && !claims.conflicts(tree, n))
-                        .collect()
+                    if flags.contains(Flags::UNREADABLE) || protected.inside(tree, folder) {
+                        if counts {
+                            out.count(tree, protected, &mut seen, folder, folder);
+                        }
+                        continue;
+                    }
+                    let mut nodes = Vec::new();
+                    for n in tree.children(folder) {
+                        if claims.conflicts(tree, n) {
+                            continue;
+                        }
+                        if eligible(tree, protected, n) {
+                            nodes.push(n);
+                        } else if counts && !tree.flags(n).contains(Flags::FILE) {
+                            out.count(tree, protected, &mut seen, n, folder);
+                        }
+                    }
+                    nodes
                 }
             };
             if nodes.is_empty() {
@@ -150,10 +239,14 @@ pub fn plan(tree: &Tree, protected: &ProtectedNodes, ctx: &SuggestCtx, rules: &[
         if !list.is_empty() {
             found.push((index, list));
         }
+        if !out.excluded.is_empty() {
+            left.insert(index, out);
+        }
     }
     Plan {
         generation: tree.generation(),
         found,
+        left,
         checks,
     }
 }
@@ -168,8 +261,13 @@ pub fn finish(
     os: Os,
 ) -> Vec<Suggestion> {
     let mut out = Vec::new();
+    let mut done: HashSet<usize> = HashSet::new();
     for (index, found) in &plan.found {
         let rule = &rules[*index];
+        let excluded = plan
+            .left
+            .get(index)
+            .map_or_else(Excluded::default, |l| l.excluded);
         // (node, bytes, which folder)
         let mut nodes: Vec<(NodeId, u64, usize)> = Vec::new();
         for (at, f) in found.iter().enumerate() {
@@ -191,6 +289,7 @@ pub fn finish(
         if nodes.is_empty() || bytes < rule.min_bytes {
             continue;
         }
+        done.insert(*index);
         let kept: Vec<usize> = {
             let mut kept: Vec<usize> = nodes.iter().map(|n| n.2).collect();
             kept.sort_unstable();
@@ -211,9 +310,49 @@ pub fn finish(
             folders: u32::try_from(kept.len()).unwrap_or(u32::MAX),
             common_path: display_path(tree, os, common),
             older_than_days: rule.older_than_days,
+            excluded,
         });
     }
-    out.sort_by(|a, b| b.bytes.cmp(&a.bytes).then_with(|| a.rule.cmp(&b.rule)));
+    // The rules with nothing to delete that left something out: a suggestion without nodes that
+    // only says what and why, if it is an unreadable folder or protected bytes up to the minimum
+    // of the rule (D3).
+    for (index, l) in &plan.left {
+        let rule = &rules[*index];
+        if done.contains(index)
+            || (l.excluded.unreadable == 0 && l.excluded.protected_bytes < rule.min_bytes)
+        {
+            continue;
+        }
+        let Some(common) = l
+            .folders
+            .iter()
+            .copied()
+            .filter(|&f| tree.contains(f))
+            .reduce(|a, b| common_ancestor(tree, a, b))
+        else {
+            continue;
+        };
+        let folders = l.folders.iter().filter(|&&f| tree.contains(f)).count();
+        out.push(Suggestion {
+            rule: rule.id.clone(),
+            group: rule.group,
+            safety: rule.safety,
+            nodes: Vec::new(),
+            bytes: 0,
+            folders: u32::try_from(folders).unwrap_or(u32::MAX),
+            common_path: display_path(tree, os, common),
+            older_than_days: rule.older_than_days,
+            excluded: l.excluded,
+        });
+    }
+    // Those with nodes first, largest first; then those without, by rule.
+    out.sort_by(|a, b| {
+        a.nodes
+            .is_empty()
+            .cmp(&b.nodes.is_empty())
+            .then(b.bytes.cmp(&a.bytes))
+            .then_with(|| a.rule.cmp(&b.rule))
+    });
     out
 }
 
