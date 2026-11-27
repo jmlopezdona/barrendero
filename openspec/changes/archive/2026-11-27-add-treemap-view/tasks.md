@@ -99,7 +99,7 @@
   - fluidez de la animación;
   - cerrar y reabrir la app: abre en la última vista;
   - monitor externo maximizado, ventana estrecha (960 px) y divisor del panel.
-- [ ] 6.3 Comprobación manual en Windows 11 (pc-juegos):
+- [x] 6.3 Comprobación manual en Windows 11 (pc-juegos):
   - `pnpm lint`, `pnpm test` y `pnpm test:e2e`, con las capturas `-win32` regeneradas y revisadas;
   - con el `.exe` instalado, lo mismo que en macOS, con Narrador;
   - el escalado de pantalla al 125 % o al 150 %.
