@@ -36,7 +36,6 @@ flowchart LR
     Tree["tree (arena)"]
     Del["delete<br/>papelera / definitivo"]
     Prot["protected"]
-    Watch["watch (notify)"]
     Rules["suggest (reglas)"]
     Cache["cache"]
     AI["ai (opcional)"]
@@ -47,7 +46,6 @@ flowchart LR
   Scanner --> Tree
   Del --> Prot
   Del --> Tree
-  Watch --> Tree
   Tree --> Ev --> Store
   Icicle --> Store
 ```
@@ -302,7 +300,7 @@ Borrado de carpetas y ficheros grandes del árbol analizado (`crates/barrendero-
 3. **Resultado** de cada elemento, decidido por lo que hay en el disco después (D5 de `add-folder-deletion`): si la ruta ya no está, `deleted { bytes }` (aunque la operación diera error); si sigue y es una carpeta, se **reanaliza solo esa carpeta** (`scanner::scan`): si mide menos, `partial { freedBytes, remainingBytes, errorCount, errors }` y su contenido se sustituye en el árbol (`Tree::replace_contents`); si mide lo mismo, `failed { reason }` sin tocar el árbol. Los bytes salen del árbol, no de sumar ficheros, así que cuadran con lo que ve la UI también con hardlinks.
 4. **Árbol** (`delete::apply`): `Tree::remove` o `Tree::replace_contents` (§4.2), sin reanalizar el disco (RF-DEL-4).
 
-- **Sesión en la app** (`src-tauri/src/delete.rs`): un borrado a la vez (`alreadyDeleting`); el plan se hace con el cerrojo del análisis, el disco se toca **sin** él (las vistas siguen respondiendo con el árbol anterior) y el árbol se actualiza al final si el análisis sigue abierto. No hay evento `tree://changed`: el informe lleva la nueva `generation` y solo hay una ventana (se reconsiderará con `fs-sync`, 3.4). El espacio libre real lo vuelve a leer la UI del SO (`list_drives`), así que la barra nunca contradice al sistema.
+- **Sesión en la app** (`src-tauri/src/delete.rs`): un borrado a la vez (`alreadyDeleting`); el plan se hace con el cerrojo del análisis, el disco se toca **sin** él (las vistas siguen respondiendo con el árbol anterior) y el árbol se actualiza al final si el análisis sigue abierto. No hay evento `tree://changed`: el informe lleva la nueva `generation` y solo hay una ventana; sin vigilancia en vivo (01-funcional §7, decisión 18), el árbol solo cambia por acciones que pide la propia UI. El espacio libre real lo vuelve a leer la UI del SO (`list_drives`), así que la barra nunca contradice al sistema.
 - **Deshacer** (RF-DEL-6, `add-undo-delete`; `delete/undo.rs`):
   - **Registro** (`delete::undo_record`): tras un borrado a la Papelera, cada elemento movido entero con su ruta en la Papelera y las carpetas sin permiso que el árbol olvidó (`delete::apply` las devuelve). No hay registro si el borrado fue definitivo, si no se movió nada, si algún elemento se movió en parte o si el SO no dijo dónde quedó alguno de los movidos (no se deshace a medias por un fallo al informar). Los que ya no estaban (`gone`) no entran: no se movieron.
   - **Restaurar** (`delete::undo`, D1): por elemento, comprobación previa en código puro para dar el motivo exacto (`notInTrash` si ya no está en la Papelera, `parentGone` si su carpeta ya no existe, `occupied` si hay algo en su sitio) y después `TrashBin::restore`, que **nunca sobrescribe**: en macOS `NSFileManager.moveItemAtURL:toURL:error:` (falla con el destino ocupado; no `rename`, que en Unix sustituye un fichero o una carpeta vacía sin avisar); en Windows `MoveFileExW` sin `MOVEFILE_REPLACE_EXISTING` (falla con `ERROR_ALREADY_EXISTS`; tampoco copia a otro volumen) y después se borra el `$I…` hermano del `$R…` (los metadatos de la Papelera de reciclaje; si no se puede, la Papelera lo ignora). Lo que no vuelve se queda en la Papelera, intacto, con su motivo (`UndoFailure`: `occupied`, `notInTrash`, `parentGone`, `inUse`, `permissionDenied`, `failed` con `detail`). No se pasa la guarda de rutas protegidas: no se borra nada, el destino es exactamente la ruta que la guarda aceptó al borrar y la UI no puede elegirla.
@@ -316,11 +314,12 @@ Borrado de carpetas y ficheros grandes del árbol analizado (`crates/barrendero-
   - **Vaciado**: en macOS, `empty_folder` borra cada entrada de primer nivel con `remove_permanently` (un enlace se borra como enlace, no entra en otro volumen) y deja la carpeta; lo que no se puede borrar se informa como en un borrado parcial (los 20 primeros errores con su ruta y su código). En Windows, `SHEmptyRecycleBinW(raíz, SHERB_NOCONFIRMATION | SHERB_NOPROGRESSUI | SHERB_NOSOUND)` tras nuestra confirmación, midiendo antes y después: el shell no dice qué elemento falló, así que lo que queda es un error sin ruta propia. Sin AppleScript a Finder: vacía las papeleras de todas las unidades y pide permiso de Automatización (decisión del usuario, 2026-11-26).
   - `DriveTrashes` (`state`, `empty`, `tree_folder`) es la Papelera de cada unidad: `SystemTrashes` en la app y una falsa en las pruebas de la app. `barrendero-cli trash <unidad>` dice dónde está, si se fía de ella y su estado, sin vaciar nunca. La prueba real es `#[ignore]` y solo actúa sobre la unidad de `BARRENDERO_EMPTY_TRASH_DRIVE` (una imagen de disco o un VHD creados para la prueba; nunca la de arranque).
 
-### 4.6 `watch`
+### 4.6 Cambios externos (sin `watch`)
 
-- Crate `notify` (FSEvents en macOS, `ReadDirectoryChangesW` en Windows), con rebote (*debounce*) de 2 s.
-- Cada evento marca la carpeta como sucia; un trabajador reanaliza solo esa subcarpeta y aplica la diferencia a los antepasados.
-- Si los eventos se desbordan (FSEvents `MustScanSubDirs`), se marca el análisis como desfasado (RF-SYN-2).
+No hay vigilancia en vivo del sistema de ficheros (01-funcional §7, decisión 18): se descartó el módulo `watch` con `notify` (FSEvents / `ReadDirectoryChangesW`) porque solo cubría los cambios con la app abierta y su coste (ruido de la unidad de arranque, batería, volver a guardar el análisis, desbordes en Windows) no compensaba. En su lugar, 3.4 `add-folder-rescan`:
+
+- **Volver a analizar una carpeta** (RF-SYN-1): la misma pieza que ya usan el borrado parcial y el vaciado de la Papelera, `scanner::scan` sobre esa carpeta y `Tree::replace_contents`, que ajusta los antepasados sin reanalizar el resto. Cambia la `generation` (anula deshacer) y se vuelve a guardar como tras un borrado.
+- **Desfase** (RF-SYN-2): la cabecera del análisis guardado gana el espacio usado que dio el SO al guardar; al abrir un análisis se compara con el usado actual (`list_drives`) y, por encima de un umbral, se avisa. El diseño concreto (umbral, compatibilidad con los ficheros de la versión 1 del formato) se cierra en el change.
 
 ### 4.7 `suggest`
 
@@ -395,7 +394,7 @@ El último análisis de cada unidad, para abrirlo sin recorrer el disco (RF-CCH-
 | `restart_app` | — | Cierra Barrendero y lo vuelve a abrir (`AppHandle::restart`), para que se aplique el permiso concedido (macOS). No vuelve |
 | `relaunch_elevated` | — | Abre Barrendero como administrador (`runas`) y, solo si arranca, cierra este (`app.exit(0)`). Rechaza con `RelaunchError` (`cancelled` si se rechaza la UAC, `alreadyElevated`, `notSupported`, `failed { detail }`) sin tocar nada |
 
-Eventos: `drives://changed`, `scan://stale` y, más adelante, `tree://changed` (add-folder-deletion no lo añade: el informe de `delete_nodes` lleva la nueva `generation` y solo hay una ventana; se reconsiderará con `fs-sync`, 3.4).
+Eventos: `drives://changed`. No hay `scan://stale` ni `tree://changed`: el informe de `delete_nodes` lleva la nueva `generation`, solo hay una ventana y, sin vigilancia en vivo (01-funcional §7, decisión 18), el árbol solo cambia por acciones de la propia UI; el desfase se calcula al abrir el análisis (§4.6).
 
 - **Análisis** (`src-tauri/src/scan.rs`, sin lógica de recorrido): un análisis a la vez, en un hilo propio. `ScanEvent` llega por el canal de ese análisis con una etiqueta `kind`: un `started` (`scanId`, `root`, `usedBytes`: el usado que informó el SO al empezar, base del porcentaje), varios `progress` (`bytes`, `files`, `dirs`, `currentPath`, `elapsedMs`, `largest` con `path`, `bytes` y `kind` de cada carpeta, `newUnreadable` con `path` y `reason` de cada carpeta, `unreadable` y `unreadableByReason`; el último con los totales del árbol), y uno solo de `finished` (`complete`, totales con `unreadableByReason`, `elapsedMs`) o `failed` (`reason`: `notFound`, `unreadable` o `unmounted`, y `message` técnico). El árbol del último análisis terminado queda en `Mutex<ScanState>` hasta `close_scan` o el siguiente análisis, junto con su **clasificador** (`Classifier::for_scan(raíz, isBoot)` de la unidad, creado al empezar: la raíz de «Macintosh HD» o `C:\` es Sistema, la de un disco externo, Documentos), que también da el `kind` de las carpetas de `largest` con `Classifier::of_path`.
 - **Análisis guardados** (`src-tauri/src/saved.rs`, add-scan-cache): un `Saver` con un hilo propio y un hueco para el último trabajo (`Mutex` + `Condvar`): cada trabajo nuevo sustituye al que espera, así que varios borrados seguidos se guardan una vez. `ScanState::save` **codifica** el árbol con el cerrojo de `ScanState` tomado (lee el árbol; 0,16 s con 5 M de nodos) y el hilo **comprime y escribe** sin él. Se guarda al terminar un análisis con árbol (completo o parcial; uno fallido, desmontado o descartado no sustituye al guardado) y tras cada cambio del árbol en `delete.rs` (borrar, deshacer, volver a leer la Papelera tras vaciarla), si la `generation` cambió desde lo último guardado. `Open` guarda `volume_key` y `scanned_at`; un análisis reabierto conserva los del fichero y empieza en la `generation` 0 sin nada que deshacer. El `Saver` y su `ScanStore` se crean en `setup` con `app_data_dir()`; sin directorio de datos no se guarda nada.
@@ -520,7 +519,7 @@ Módulo `barrendero-core/src/permissions/` (add-permissions-onboarding); `src-ta
 | Memoria con discos de muchos millones de ficheros | Medio | Arena compacta, nombres en buffer único, benchmark temprano |
 | Rendimiento del recorrido en Windows (sin MFT) | Medio | Medido en 1.2: ~95 k ficheros/s con la caché fría (RNF-1 cumplido); MFT como change posterior |
 | Lectura de la MFT exige administrador | Bajo | Siempre opcional, con el recorrido normal como alternativa |
-| Análisis guardado desfasado | Medio | La antigüedad siempre a la vista y «Reanalizar»; borrar pasa por las mismas comprobaciones (`changed`, `gone`, guarda de protegidas). La detección de cambios llega con 3.4 `add-fs-sync` |
+| Análisis guardado desfasado | Medio | La antigüedad siempre a la vista y «Reanalizar»; borrar pasa por las mismas comprobaciones (`changed`, `gone`, guarda de protegidas). Sin vigilancia en vivo (01-funcional §7, decisión 18): 3.4 `add-folder-rescan` avisa del desfase comparando el espacio usado y permite volver a analizar una carpeta |
 | Análisis guardados de unidades que no vuelven | Bajo | Uno por volumen (decenas de MB); hasta que haya Ajustes no se borran |
 | Instaladores sin firmar | Medio | Firma *ad hoc* en macOS para que Gatekeeper ofrezca «Abrir igualmente» (desde macOS 15 ya no vale Ctrl+clic → Abrir) y no diga «dañada»; en Windows, SmartScreen avisa. Instrucciones en el README; firma real cuando haya cuenta y certificado |
 | Instalador de macOS no probado en un Mac Intel | Bajo | No hay esa máquina: se comprueba que el binario universal contiene las dos arquitecturas (`lipo -archs`). En Windows no hay instalador ARM64 (01-funcional §7, decisión 14) |

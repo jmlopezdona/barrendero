@@ -106,8 +106,8 @@ Cada capacidad corresponde a una **spec de OpenSpec** (`openspec/specs/<capacida
 
 ### 4.6 `fs-sync` — Cambios externos
 
-- **RF-SYN-1** Detectar cambios hechos fuera de la app en la unidad analizada y actualizar los tamaños afectados.
-- **RF-SYN-2** Indicar cuándo el análisis está desfasado y ofrecer reanalizar.
+- **RF-SYN-1** Volver a analizar **a petición** una carpeta concreta del análisis abierto (desde el menú contextual y la tarjeta de selección) y ajustar sus antepasados, sin reanalizar el resto del disco. Sirve para lo que se ha cambiado fuera de la app (p. ej. `rm -rf node_modules` en la terminal). Sin vigilancia en vivo del sistema de ficheros (decisión 18 de §7).
+- **RF-SYN-2** Indicar cuándo el análisis está desfasado y ofrecer reanalizar: al guardar un análisis se apunta el espacio usado que da el SO, y si al abrirlo (también un análisis guardado tras cerrar la app) el usado actual difiere más de un umbral, el Explorador avisa de cuánto ha cambiado el disco desde el análisis con «Reanalizar». Se compara el cambio del espacio usado, no el total del análisis con el del SO (instantáneas de APFS, purgable y lo que no se puede leer los separan siempre).
 
 ### 4.7 `scan-cache` — Análisis guardados
 
@@ -178,5 +178,6 @@ Unidades ──Analizar──▶ Analizando ──(fin o "parciales")──▶ E
 | 15 | ¿Dónde se piden los permisos? (2026-11-26) | En macOS, un banner en Unidades que se puede cerrar con «Ahora no» y se recuerda entre arranques, y la acción en el aviso de Analizando. En Windows, sin banner: «Ejecutar como administrador» solo aparece cuando hay carpetas sin permiso. La pantalla «Primer arranque» queda fuera por ahora | RF-PER-1, RF-PER-2 |
 | 16 | ¿Cómo se vuelven a ver los avisos del análisis? (2026-11-26) | Desde el Explorador: si el análisis tiene carpetas sin permiso, la cabecera muestra «N carpetas sin acceso», que abre los avisos por motivo, la lista y lo que no se recorre. Sin carpetas sin permiso no se muestra nada. No se recupera la pantalla Analizando entera (cifras, velocidad, tiempo, «Lo más grande»), ni se guarda la duración del análisis | RF-SCN-7, RF-PER-1, RF-PER-2 |
 | 17 | ¿Cómo se amplía el panel derecho del Explorador en una pantalla grande? (2026-11-27) | Las dos cosas: crece solo (25 % del ancho, entre 360 y 720 px; a 1440 px sigue en 360) y se puede arrastrar el divisor entre el icicle y el panel cuando caben lado a lado. Se recuerda la **proporción** del ancho elegido (no los px), para que un cambio de monitor conserve el reparto. El doble clic o Inicio en el divisor vuelven al automático. El divisor no se ve en reposo: solo el cursor y una línea `accent` con el puntero encima, arrastrando o con el foco | RF-EXP-4, RNF-7 |
+| 18 | ¿Se vigilan los cambios externos en vivo? (2026-11-27) | No. Barrendero se usa por sesiones (analizar, limpiar, cerrar), así que vigilar solo con la app abierta no cubre el desfase que importa (el de los días entre un análisis guardado y el siguiente uso), y borrar con datos viejos ya es seguro (`changed`, `gone`, guarda de protegidas). A cambio de un watcher por SO, con el ruido de la unidad de arranque, la batería y volver a guardar el análisis, se ofrece **volver a analizar una carpeta a petición** y **avisar del desfase comparando el espacio usado** al guardar y al abrir. La vigilancia en vivo queda descartada; 3.4 pasa de `add-fs-sync` a `add-folder-rescan` y va detrás de 4.1 `add-cleanup-suggestions`, que aporta más | RF-SYN-1, RF-SYN-2 |
 
 No quedan preguntas abiertas.
