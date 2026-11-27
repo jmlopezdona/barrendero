@@ -1,0 +1,19 @@
+{
+	"description": "Sugerencias simuladas del árbol windows (add-suggestion-rules, D6): reglas de rules/suggestions.toml sobre carpetas que ya existen en el árbol, sin cambiarlo. Bytes, carpetas y carpeta común salen del árbol simulado.",
+	"suggestions": [
+		{
+			"rule": "user-temp",
+			"group": "system",
+			"safety": "safe",
+			"paths": ["C:\\Users\\jomalopez\\AppData\\Local\\Temp"],
+			"olderThanDays": null
+		},
+		{
+			"rule": "nuget-cache",
+			"group": "dev",
+			"safety": "safe",
+			"paths": ["C:\\Users\\jomalopez\\.nuget"],
+			"olderThanDays": null
+		}
+	]
+}

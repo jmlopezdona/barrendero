@@ -4,6 +4,7 @@ pub mod delete;
 pub mod permissions;
 pub mod saved;
 pub mod scan;
+pub mod suggest;
 
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -305,6 +306,43 @@ fn get_unreadable_folders(
     scan::unreadable_folders(&scan::lock(&state), scan_id, limit)
 }
 
+/// The cleanup suggestions of a finished scan, largest first (RF-SUG-1, 2, 4;
+/// add-suggestion-rules): what the built-in rules find in its tree, never anything protected,
+/// with the nodes `delete_nodes` would delete. Only the candidates of the rules with conditions
+/// are checked on disk, without the scan's lock and with a time limit; not at all on a network
+/// drive. Rejects with `scanNotOpen`, or `failed` if the rules cannot be read.
+#[tauri::command]
+#[specta::specta]
+async fn get_suggestions(
+    app: tauri::AppHandle,
+    scan_id: u32,
+) -> Result<suggest::SuggestionList, suggest::SuggestError> {
+    let failed = |detail: String| suggest::SuggestError::Failed { detail };
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<Mutex<ScanState>>();
+        let drive_id = scan::lock(&state).open(scan_id)?.drive_id.clone();
+        // Not on a network drive, nor on one no longer listed: a `stat` there can hang.
+        let check_disk = drives::list_drives().is_ok_and(|list| {
+            list.iter()
+                .any(|d| d.id == drive_id && d.kind != drives::DriveKind::Network)
+        });
+        let ctx = barrendero_core::suggest::SuggestCtx {
+            os: Os::current(),
+            home: app.path().home_dir().ok(),
+        };
+        suggest::suggestions(
+            &state,
+            scan_id,
+            &ctx,
+            &Arc::new(barrendero_core::suggest::OsProbe),
+            check_disk,
+            suggest::CHECK_LIMIT,
+        )
+    })
+    .await
+    .map_err(|error| failed(error.to_string()))?
+}
+
 /// Deletes folders and large files of a finished scan (RF-DEL-3, 4, 7, 9; add-folder-deletion):
 /// to the Trash (never for good) or for good, as `mode` says, with no default. Checks the whole
 /// request first (protected paths always, RF-PRT-2) and refuses it with a [`DeleteError`] code
@@ -552,6 +590,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             get_node,
             get_children,
             get_unreadable_folders,
+            get_suggestions,
             delete_nodes,
             undo_delete,
             get_trash_info,

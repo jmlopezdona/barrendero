@@ -1,0 +1,144 @@
+# Cleanup suggestion rules (RF-SUG-1, RF-SUG-4; design of add-suggestion-rules).
+#
+# Built into the app (barrendero-core includes this file) and checked by `cargo test`.
+# The order matters: when two rules reach the same folder, the first one wins, so the more
+# specific rules go first.
+#
+# Fields:
+#   id               unique, kebab-case. The UI has its title and explanation in both languages
+#                    under `suggest.rule.<id>`: this file never holds text for the user.
+#   os               macos | windows | any
+#   group            dev | caches | system | downloads
+#   safety           safe (it comes back by itself) | review (it may hold something to keep)
+#   path             one folder; `~` is the home folder and `/` the separator on every system.
+#   name             or: folders with this name anywhere (case-insensitive), not looking
+#                    inside a match. Only with `name`: `under`, a folder to look inside.
+#   target           self (the folder, default) | contents (what is inside; only with `path`)
+#   sibling          a file that must exist next to the folder (checked on disk)
+#   older_than_days  nothing in the folder or directly inside changed for these days (on disk)
+#   min_bytes        smallest total worth suggesting (default 50 MB)
+
+# --- Development ---------------------------------------------------------------------------
+
+[[rule]]
+id = "xcode-derived-data"
+os = "macos"
+group = "dev"
+safety = "safe"
+path = "~/Library/Developer/Xcode/DerivedData"
+target = "contents"
+
+[[rule]]
+id = "xcode-device-support"
+os = "macos"
+group = "dev"
+safety = "review"
+path = "~/Library/Developer/Xcode/iOS DeviceSupport"
+target = "contents"
+
+[[rule]]
+id = "xcode-archives"
+os = "macos"
+group = "dev"
+safety = "review"
+path = "~/Library/Developer/Xcode/Archives"
+target = "contents"
+
+[[rule]]
+id = "simulator-caches"
+os = "macos"
+group = "dev"
+safety = "safe"
+path = "~/Library/Developer/CoreSimulator/Caches"
+target = "contents"
+
+[[rule]]
+id = "npm-cache"
+os = "macos"
+group = "dev"
+safety = "safe"
+path = "~/.npm/_cacache"
+
+[[rule]]
+id = "npm-cache-windows"
+os = "windows"
+group = "dev"
+safety = "safe"
+path = "~/AppData/Local/npm-cache"
+
+[[rule]]
+id = "nuget-cache"
+os = "any"
+group = "dev"
+safety = "safe"
+path = "~/.nuget/packages"
+
+[[rule]]
+id = "gradle-cache"
+os = "any"
+group = "dev"
+safety = "safe"
+path = "~/.gradle/caches"
+
+[[rule]]
+id = "cargo-registry"
+os = "any"
+group = "dev"
+safety = "safe"
+path = "~/.cargo/registry"
+
+[[rule]]
+id = "node-modules"
+os = "any"
+group = "dev"
+safety = "safe"
+name = "node_modules"
+under = "~"
+sibling = "package.json"
+older_than_days = 60
+
+[[rule]]
+id = "rust-target"
+os = "any"
+group = "dev"
+safety = "safe"
+name = "target"
+under = "~"
+sibling = "Cargo.toml"
+older_than_days = 30
+
+# --- Caches --------------------------------------------------------------------------------
+
+[[rule]]
+id = "homebrew-cache"
+os = "macos"
+group = "caches"
+safety = "safe"
+path = "~/Library/Caches/Homebrew"
+target = "contents"
+
+[[rule]]
+id = "user-caches"
+os = "macos"
+group = "caches"
+safety = "safe"
+path = "~/Library/Caches"
+target = "contents"
+
+# --- System and apps -----------------------------------------------------------------------
+
+[[rule]]
+id = "user-logs"
+os = "macos"
+group = "system"
+safety = "safe"
+path = "~/Library/Logs"
+target = "contents"
+
+[[rule]]
+id = "user-temp"
+os = "windows"
+group = "system"
+safety = "safe"
+path = "~/AppData/Local/Temp"
+target = "contents"

@@ -1,0 +1,169 @@
+// The cleanup suggestions of the simulated backend (add-suggestion-rules, D6): the same contract
+// as `get_suggestions`, computed from the simulated tree.
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { createMockBackend, type MockScanSettings } from './mock.ts';
+import type { Clock } from './mock-scan.ts';
+import {
+	SUGGESTION_FIXTURES,
+	suggestionFixtureFor,
+	suggestionsFor,
+	type SuggestionFixture
+} from './mock-suggest.ts';
+import { treeFor } from './mock-tree.ts';
+
+/** The ids of `rules/suggestions.toml`, the file built into the core. */
+const BUILTIN_RULE_IDS = [
+	...readFileSync(new URL('../../../../rules/suggestions.toml', import.meta.url), 'utf8').matchAll(
+		/^id = "([^"]+)"$/gm
+	)
+].map((m) => m[1]);
+
+/** A clock that runs every timer at once, oldest first. */
+function instantClock(): { clock: Clock; flush: () => void } {
+	const queue: (() => void)[] = [];
+	return {
+		clock: {
+			every: () => () => {},
+			after: (_ms, run) => {
+				queue.push(run);
+				return () => {};
+			}
+		},
+		flush: () => {
+			while (queue.length) queue.shift()?.();
+		}
+	};
+}
+
+async function finishedScan(drive: string, drives: string, settings: MockScanSettings = {}) {
+	const { clock, flush } = instantClock();
+	const backend = createMockBackend(drives, { scenario: 'instant', clock, ...settings });
+	const id = await backend.startScan(drive, () => {});
+	flush();
+	return { backend, id };
+}
+
+describe('suggestion fixtures', () => {
+	for (const system of ['macos', 'windows'] as const) {
+		it(`every path of ${system} is a free folder of its tree`, () => {
+			const tree = treeFor(system, system === 'windows' ? 'C:\\' : '/');
+			for (const entry of SUGGESTION_FIXTURES[system]) {
+				for (const path of entry.paths) {
+					const id = tree.find(path);
+					expect(id, path).not.toBeNull();
+					const detail = tree.detail(id!);
+					expect(detail.protected, path).toBe(false);
+					expect(detail.isFile, path).toBe(false);
+				}
+				expect(['dev', 'caches', 'system', 'downloads']).toContain(entry.group);
+				expect(['safe', 'review']).toContain(entry.safety);
+			}
+		});
+	}
+
+	it('every rule of the fixtures is a rule of rules/suggestions.toml', () => {
+		expect(BUILTIN_RULE_IDS.length).toBeGreaterThan(10);
+		for (const entry of [...SUGGESTION_FIXTURES.macos, ...SUGGESTION_FIXTURES.windows]) {
+			expect(BUILTIN_RULE_IDS).toContain(entry.rule);
+		}
+	});
+
+	it('the system goes by the root of the tree', () => {
+		expect(suggestionFixtureFor('C:\\')).toBe(SUGGESTION_FIXTURES.windows);
+		expect(suggestionFixtureFor('/')).toBe(SUGGESTION_FIXTURES.macos);
+	});
+});
+
+describe('suggestionsFor', () => {
+	it('adds up several folders, finds their common folder and sorts by size', () => {
+		const tree = treeFor('macos', '/');
+		const fixture: SuggestionFixture[] = [
+			{
+				rule: 'node-modules',
+				group: 'dev',
+				safety: 'safe',
+				paths: [
+					'/Users/jomalopez/Development/work/mobile-app',
+					'/Users/jomalopez/Development/personal/utils',
+					'/Users/jomalopez/Development/nowhere'
+				],
+				olderThanDays: 60
+			},
+			...SUGGESTION_FIXTURES.macos
+		];
+		const list = suggestionsFor(tree, fixture);
+		expect(list.items.map((s) => s.rule)).toEqual([
+			'xcode-derived-data',
+			'node-modules',
+			'user-caches'
+		]);
+		const modules = list.items[1];
+		expect(modules).toMatchObject({
+			bytes: 27.2e9 + 4.2e9,
+			folders: 2,
+			commonPath: '/Users/jomalopez/Development',
+			olderThanDays: 60
+		});
+		expect(modules.nodes).toEqual([
+			tree.find('/Users/jomalopez/Development/work/mobile-app'),
+			tree.find('/Users/jomalopez/Development/personal/utils')
+		]);
+		expect(list.items[0]).toMatchObject({
+			bytes: 41.2e9,
+			folders: 1,
+			commonPath: '/Users/jomalopez/Library/Developer/DerivedData'
+		});
+	});
+
+	it('uses the separator of Windows', () => {
+		const list = suggestionsFor(treeFor('windows', 'C:\\'), SUGGESTION_FIXTURES.windows);
+		expect(list.items.map((s) => [s.rule, s.commonPath])).toEqual([
+			['user-temp', 'C:\\Users\\jomalopez\\AppData\\Local\\Temp'],
+			['nuget-cache', 'C:\\Users\\jomalopez\\.nuget']
+		]);
+	});
+
+	it('a tree without those folders gives none', () => {
+		expect(suggestionsFor(treeFor('edge-cases', '/'), SUGGESTION_FIXTURES.macos).items).toEqual([]);
+		expect(suggestionsFor(treeFor('huge', '/'), SUGGESTION_FIXTURES.macos).items).toEqual([]);
+	});
+});
+
+describe('getSuggestions of the simulated backend', () => {
+	it('gives the suggestions of the open scan', async () => {
+		const { backend, id } = await finishedScan('/', 'macos');
+		const list = await backend.getSuggestions(id);
+		expect(list.generation).toBe(0);
+		expect(list.items.map((s) => [s.rule, s.bytes])).toEqual([
+			['xcode-derived-data', 41.2e9],
+			['user-caches', 29.4e9]
+		]);
+	});
+
+	it('a deleted suggestion goes away, with the new generation', async () => {
+		const { backend, id } = await finishedScan('/', 'macos');
+		const [derived] = (await backend.getSuggestions(id)).items;
+		await backend.deleteNodes(id, derived.nodes, 'trash', () => {});
+		const list = await backend.getSuggestions(id);
+		expect(list.generation).toBe(1);
+		expect(list.items.map((s) => s.rule)).toEqual(['user-caches']);
+	});
+
+	it('on Windows', async () => {
+		const { backend, id } = await finishedScan('C:\\', 'windows');
+		const list = await backend.getSuggestions(id);
+		expect(list.items.map((s) => s.rule)).toEqual(['user-temp', 'nuget-cache']);
+	});
+
+	it('none with ?suggest=none', async () => {
+		const { backend, id } = await finishedScan('/', 'macos', { suggest: 'none' });
+		expect((await backend.getSuggestions(id)).items).toEqual([]);
+	});
+
+	it('rejects with failed with &suggestFail, and scanNotOpen without the scan', async () => {
+		const { backend, id } = await finishedScan('/', 'macos', { suggestFail: true });
+		await expect(backend.getSuggestions(id)).rejects.toMatchObject({ code: 'failed' });
+		await expect(backend.getSuggestions(id + 1)).rejects.toEqual({ code: 'scanNotOpen' });
+	});
+});

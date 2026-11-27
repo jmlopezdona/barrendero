@@ -6,6 +6,7 @@ mod permissions;
 mod protected;
 mod saved;
 mod scan;
+mod suggest;
 mod trash;
 
 use std::path::PathBuf;
@@ -52,6 +53,19 @@ enum Command {
         /// Paths to check, e.g. `/System/Library` or `C:\Windows\System32`.
         #[arg(required = true)]
         paths: Vec<PathBuf>,
+    },
+    /// Scan a folder (read-only) and print the cleanup suggestions of the built-in rules
+    /// (add-suggestion-rules), with the same code as the app. Nothing is deleted.
+    Suggest {
+        /// Folder to scan, e.g. `/`, `~` or `C:\`.
+        #[arg(required_unless_present = "list_rules")]
+        path: Option<PathBuf>,
+        /// Print the id, system, group and safety of every rule instead.
+        #[arg(long)]
+        list_rules: bool,
+        /// Home folder for the rules under `~` (by default, the user's).
+        #[arg(long)]
+        home: Option<PathBuf>,
     },
     /// Measure the scan (RNF-1), the memory of the tree (RNF-3) and the views (RNF-2).
     #[command(subcommand)]
@@ -101,6 +115,11 @@ fn main() -> ExitCode {
             top,
             depth,
         } => scan::run(&path, threshold, top, depth),
+        Command::Suggest {
+            path,
+            list_rules,
+            home,
+        } => suggest::run(path.as_deref(), list_rules, home),
         Command::Bench(bench) => bench::run(&bench),
         Command::Protected { paths } => protected::run(&paths),
         Command::DeleteDemo { mode, undo } => delete_demo::run(mode, undo),

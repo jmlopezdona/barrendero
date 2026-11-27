@@ -13,6 +13,7 @@ import {
 	type Clock,
 	type ScanFixture
 } from './mock-scan.ts';
+import { suggestionFixtureFor, suggestionsFor } from './mock-suggest.ts';
 import { countReasons, treeError, treeFor, type MockTree } from './mock-tree.ts';
 import { pickLanguage } from '#lib/i18n/pick.ts';
 import type {
@@ -33,6 +34,7 @@ import type {
 	SavedScan,
 	ScanFinished,
 	StartScanError,
+	SuggestError,
 	TreeSummary,
 	UndoError,
 	UndoneItem,
@@ -147,6 +149,13 @@ export interface MockScanSettings {
 	 * opened), `cancelled` (the UAC prompt is declined) or `failed` (relaunching fails).
 	 */
 	permFail?: string | null;
+	/**
+	 * The cleanup suggestions (add-suggestion-rules, `?suggest=`): `none` gives none; by default,
+	 * the ones of `ui/fixtures/suggestions/` for the system of the tree.
+	 */
+	suggest?: string | null;
+	/** `getSuggestions` rejects with `failed` (`&suggestFail`). */
+	suggestFail?: boolean;
 	clock?: Clock;
 	/** Now, in ms since 1970 (tests fix it). */
 	now?: () => number;
@@ -221,6 +230,8 @@ function scanSettingsFromUrl(): MockScanSettings {
 		saved: params.get('saved'),
 		perm: params.get('perm'),
 		permFail: params.get('permFail'),
+		suggest: params.get('suggest'),
+		suggestFail: params.has('suggestFail'),
 		instant: params.has('instant')
 	};
 }
@@ -531,6 +542,16 @@ export function createMockBackend(
 				folders: folders.slice(0, limit),
 				total: folders.length
 			};
+		},
+		async getSuggestions(scanId) {
+			const current = openTree(scanId);
+			if (scanSettings.suggestFail) {
+				throw { code: 'failed', detail: 'simulated failure' } satisfies SuggestError;
+			}
+			if (scanSettings.suggest === 'none') {
+				return { generation: current.tree.generation, items: [] };
+			}
+			return suggestionsFor(current.tree, suggestionFixtureFor(current.tree.rootPath));
 		},
 		async revealInFileManager(scanId, node) {
 			act('reveal', scanId, node);

@@ -155,7 +155,7 @@ fn demo(mode: Mode, undo: bool) -> Result<(), String> {
 }
 
 /// Where the temporary folder goes (see the module docs).
-fn base_dir() -> Option<PathBuf> {
+pub(crate) fn base_dir() -> Option<PathBuf> {
     if cfg!(target_os = "macos") {
         std::env::home_dir().map(|home| home.join("Library/Caches"))
     } else {

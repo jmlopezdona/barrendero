@@ -68,6 +68,14 @@ export const commands = {
 	 */
 	getUnreadableFolders: (scanId: number, limit: number, options?: InvokeOptions) => __TAURI_INVOKE<UnreadableList>("get_unreadable_folders", { scanId, limit }, options),
 	/**
+	 *  The cleanup suggestions of a finished scan, largest first (RF-SUG-1, 2, 4;
+	 *  add-suggestion-rules): what the built-in rules find in its tree, never anything protected,
+	 *  with the nodes `delete_nodes` would delete. Only the candidates of the rules with conditions
+	 *  are checked on disk, without the scan's lock and with a time limit; not at all on a network
+	 *  drive. Rejects with `scanNotOpen`, or `failed` if the rules cannot be read.
+	 */
+	getSuggestions: (scanId: number, options?: InvokeOptions) => __TAURI_INVOKE<SuggestionList_Serialize>("get_suggestions", { scanId }, options),
+	/**
 	 *  Deletes folders and large files of a finished scan (RF-DEL-3, 4, 7, 9; add-folder-deletion):
 	 *  to the Trash (never for good) or for good, as `mode` says, with no default. Checks the whole
 	 *  request first (protected paths always, RF-PRT-2) and refuses it with a [`DeleteError`] code
@@ -483,6 +491,9 @@ export type FullDiskAccess = "granted" | "missing" |
 /**  None of the folders used to tell exists: treated as granted (no banner). */
 "unknown";
 
+/**  Where a suggestion is shown in the UI. */
+export type Group = "dev" | "caches" | "system" | "downloads";
+
 /**  Content type. Serialized as the suffix of the `kind.*` design tokens. */
 export type Kind = "sys" | "docs" | "cache" | "dev" | "media" | "apps";
 
@@ -561,6 +572,9 @@ export type RelaunchError =
 { code: "notSupported" } | 
 /**  The system refused for another reason. */
 { code: "failed"; detail: string };
+
+/**  Whether deleting it is safe (it comes back by itself) or worth a look first (RF-SUG-2). */
+export type Safety = "safe" | "review";
 
 /**  The saved scan of a mounted drive (`list_saved_scans`). */
 export type SavedScan = {
@@ -653,6 +667,67 @@ export type StartScanError =
 { code: "driveUnresponsive" } | 
 /**  The drives could not be listed. `detail` is the OS's technical message, untranslated. */
 { code: "drivesUnavailable"; detail: string };
+
+/**  Why the suggestions cannot be computed. A code, not a text. */
+export type SuggestError = 
+/**  The scan was closed, replaced by another one, or has not finished. */
+{ code: "scanNotOpen" } | 
+/**  Something unexpected (the rules file cannot be read), with the technical detail. */
+{ code: "failed"; detail: string };
+
+/**  One suggestion: what one rule found, to delete with `delete_nodes`. */
+export type Suggestion = Suggestion_Serialize | Suggestion_Deserialize;
+
+/**  The suggestions of a scan, largest first. */
+export type SuggestionList = SuggestionList_Serialize | SuggestionList_Deserialize;
+
+/**  The suggestions of a scan, largest first. */
+export type SuggestionList_Deserialize = {
+	/**  Version of the tree the suggestions were computed from. */
+	generation: number,
+	items: Suggestion_Deserialize[],
+};
+
+/**  The suggestions of a scan, largest first. */
+export type SuggestionList_Serialize = {
+	/**  Version of the tree the suggestions were computed from. */
+	generation: number,
+	items: Suggestion_Serialize[],
+};
+
+/**  One suggestion: what one rule found, to delete with `delete_nodes`. */
+export type Suggestion_Deserialize = {
+	/**  The id of the rule (`suggest.rule.<id>` in the UI). */
+	rule: string,
+	group: Group,
+	safety: Safety,
+	/**  What would be deleted, largest first. */
+	nodes: NodeId[],
+	bytes: number,
+	/**  Folders found (for a `contents` rule, the one whose contents these are). */
+	folders: number,
+	/**  The deepest folder holding every folder found, with the separator of the system. */
+	commonPath: string,
+	/**  The age the rule asks for, to explain it. */
+	olderThanDays?: number | null,
+};
+
+/**  One suggestion: what one rule found, to delete with `delete_nodes`. */
+export type Suggestion_Serialize = {
+	/**  The id of the rule (`suggest.rule.<id>` in the UI). */
+	rule: string,
+	group: Group,
+	safety: Safety,
+	/**  What would be deleted, largest first. */
+	nodes: NodeId[],
+	bytes: number,
+	/**  Folders found (for a `contents` rule, the one whose contents these are). */
+	folders: number,
+	/**  The deepest folder holding every folder found, with the separator of the system. */
+	commonPath: string,
+	/**  The age the rule asks for, to explain it. */
+	olderThanDays: number | null,
+};
 
 /**  How the Trash of a drive is (RF-DEL-10, add-empty-trash D2). */
 export type TrashInfo = {

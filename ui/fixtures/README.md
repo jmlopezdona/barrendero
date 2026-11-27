@@ -83,3 +83,15 @@ Análisis guardados para las tarjetas de Unidades (`add-scan-cache`), con los da
 | `some`    | Macintosh HD hace 2 días; Samsung T7 hace 3 h, parcial; `C:` hace 5 días; `E:` hace 1 h, parcial |
 | `damaged` | Como `some`, pero el de la primera unidad está dañado: abrirlo da `damaged` y se descarta        |
 | `slow`    | Como `some`, y abrir no termina nunca (para ver «Ver último análisis» ocupado)                   |
+
+## Sugerencias (`suggestions/`)
+
+Sugerencias de limpieza para `getSuggestions` (`add-suggestion-rules`, D6), una lista por sistema: `macos.json` para cualquier árbol de macOS y `windows.json` para uno de `C:\…`. Cada entrada nombra una regla de `rules/suggestions.toml` (`rule`, `group`, `safety`, `olderThanDays`) y las rutas de los nodos que se borrarían (`paths`). El mock no repite las reglas del núcleo: los bytes, el número de carpetas y la carpeta común salen del árbol simulado, así que un borrado se nota solo, y una ruta que el árbol no tiene se ignora (`edge-cases` y `huge` no dan ninguna). `mock-suggest.test.ts` comprueba que cada ruta existe y no está protegida, y que cada regla está en el fichero de reglas.
+
+Los árboles no se cambiaron para este change: las rutas son carpetas que ya existen (`DerivedData` y `Caches` en macOS; `Temp` y `.nuget` en Windows). Para las reglas que proponen el contenido de una carpeta, el fixture nombra la carpeta, porque su contenido no está detallado en el árbol.
+
+| URL             | Contenido                                                    |
+| --------------- | ------------------------------------------------------------ |
+| (sin parámetro) | Las sugerencias del sistema del árbol                        |
+| `?suggest=none` | Ninguna sugerencia                                           |
+| `&suggestFail`  | `getSuggestions` se rechaza con `{ code: "failed", detail }` |

@@ -111,6 +111,8 @@ cargo run -p barrendero-cli -- trash <unidad>      # Papelera de una unidad: dó
 cargo run -p barrendero-cli -- saved              # análisis guardados y su unidad (--dir <carpeta>; solo lectura)
 cargo run -p barrendero-cli -- permissions        # «Acceso total al disco» (macOS, con cada sondeo) o administrador (Windows); solo lectura
 cargo run --release -p barrendero-cli -- bench cache   # guardar y abrir un análisis de 5 M de nodos en un directorio temporal
+cargo run --release -p barrendero-cli -- suggest <ruta>  # sugerencias de limpieza de rules/suggestions.toml (solo lectura; --list-rules, --home)
+cargo run --release -p barrendero-cli -- bench suggest # las reglas de sugerencias sobre 5 M de nodos (< 1 s)
 BARRENDERO_EMPTY_TRASH_DRIVE=<unidad de prueba> cargo test -p barrendero-core --lib -- --ignored trash_of_the_test  # vacía de verdad la Papelera de una imagen de disco / VHD de prueba (nunca la de arranque)
 
 openspec list                     # changes en curso
@@ -124,6 +126,7 @@ openspec view                     # panel interactivo
 - **Instaladores**: `pnpm release` en cada máquina (macOS: `.dmg` universal; Windows: `.exe` x64; sin `.msi` ni ARM64), sin firmar. Nunca con `VITE_BACKEND` definida (el script lo rechaza). La versión es la de `[workspace.package]` en `Cargo.toml` y `ui/package.json` la repite (`pnpm test:scripts` falla si no coinciden). Detalle en `docs/02-arquitectura.md` §8 y en «Publicar una versión» del README.
 - **Permisos** (3.2): en el mock, `?perm=granted|missing|unknown` (por defecto `granted`; en Windows, elevado) y `&permFail=settings|cancelled|failed`. En macOS, «Acceso total al disco» se concede a un programa: en `pnpm tauri dev` y en la CLI cuenta el de la terminal (hay que cerrar todas sus ventanas tras concederlo); para probar el de Barrendero, el `.dmg` de `pnpm release`. Nunca se relanza elevado ni se abre Ajustes desde las pruebas automáticas.
 - **Avisos del análisis en el Explorador** (3.3b): `&instant` termina al momento el análisis simulado de `?scan=`, para abrir el Explorador con sus carpetas sin permiso: `/scan/%2F?scan=no-access&instant&perm=missing` (197), `?scan=many-unreadable&instant` (447) o `/scan/C%3A%5C?scan=instant&drives=windows&perm=missing` (12).
+- **Sugerencias** (4.1a): en el mock, `getSuggestions` da las de `ui/fixtures/suggestions/` para el sistema del árbol; `?suggest=none` ninguna y `&suggestFail` el error. Sin pantalla hasta 4.1b: se ven con `barrendero-cli suggest <ruta>`.
 - **Backend simulado**: fuera de Tauri se usa siempre el mock. Para forzarlo dentro de la app: `VITE_BACKEND=mock pnpm tauri dev` (en PowerShell, `$env:VITE_BACKEND="mock"; pnpm tauri dev`).
 - `pnpm lint` y `pnpm test` compilan antes la UI (`pnpm build:ui`), porque `src-tauri` necesita `ui/build/` para compilar.
 - **SvelteKit 3**: la configuración de Kit va en `ui/vite.config.ts` (no hay `svelte.config.js`), `src/lib` se importa como `#lib/...` y los imports llevan extensión (`#lib/ipc/index.ts`, `./mock.ts`).

@@ -20,6 +20,8 @@ postcard = { version = "1", features = ["use-std"] }
 zstd = { version = "0.14", default-features = false }
 # Compare names with accents whatever their composition (NFC), for the protected paths.
 unicode-normalization = "0.1"
+# Suggestion rules (add-suggestion-rules): rules/suggestions.toml, read once.
+toml = { version = "1", default-features = false, features = ["std", "parse", "serde"] }
 specta = { workspace = true, optional = true }
 specta-typescript = { workspace = true, optional = true }
 

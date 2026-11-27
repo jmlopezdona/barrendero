@@ -16,6 +16,7 @@ import type {
 	EmptyTrashReport_Serialize as EmptyTrashReport,
 	FailedEntry,
 	FolderChildren,
+	Group,
 	Kind,
 	Language,
 	NodeDetail,
@@ -23,6 +24,7 @@ import type {
 	OpenSavedScanError,
 	Outcome,
 	Protection,
+	Safety,
 	SavedScan,
 	Drive_Serialize as Drive,
 	ScanEvent,
@@ -33,6 +35,9 @@ import type {
 	ScanProgress,
 	ScanStarted,
 	StartScanError,
+	SuggestError,
+	Suggestion_Serialize as Suggestion,
+	SuggestionList_Serialize as SuggestionList,
 	TrashInfo,
 	TrashState,
 	TreeError,
@@ -55,8 +60,8 @@ import type {
 } from './bindings.ts';
 
 /**
- * `AppInfo`, `DeleteReport`, `Drive`, `EmptyTrashReport`, `UndoReport`, `View` and `ViewNode` are the
- * shapes Rust serializes
+ * `AppInfo`, `DeleteReport`, `Drive`, `EmptyTrashReport`, `Suggestion`, `SuggestionList`,
+ * `UndoReport`, `View` and `ViewNode` are the shapes Rust serializes
  * (`*_Serialize` in the generated bindings).
  */
 export type {
@@ -78,6 +83,7 @@ export type {
 	EmptyTrashReport,
 	FailedEntry,
 	FolderChildren,
+	Group,
 	Kind,
 	Language,
 	NodeDetail,
@@ -85,6 +91,7 @@ export type {
 	OpenSavedScanError,
 	Outcome,
 	Protection,
+	Safety,
 	SavedScan,
 	ScanEvent,
 	ScanFailed,
@@ -94,6 +101,9 @@ export type {
 	ScanProgress,
 	ScanStarted,
 	StartScanError,
+	SuggestError,
+	Suggestion,
+	SuggestionList,
 	TrashInfo,
 	TrashState,
 	TreeError,
@@ -171,6 +181,12 @@ export interface Backend {
 	 * total (add-explorer-scan-notices). Rejects with `scanNotOpen` or `invalidLimit`.
 	 */
 	getUnreadableFolders(scanId: number, limit: number): Promise<UnreadableList>;
+	/**
+	 * The cleanup suggestions of a finished scan, largest first (add-suggestion-rules): for each
+	 * rule that found something, the nodes `deleteNodes` would delete, never anything protected.
+	 * The UI has the title and explanation of each `rule`. Rejects with a `SuggestError` code.
+	 */
+	getSuggestions(scanId: number): Promise<SuggestionList>;
 	/**
 	 * Opens Finder or File Explorer with the node selected. The backend builds the path from the
 	 * tree. Rejects with an `ActionError` code (`pathGone` if it is no longer on the disk).

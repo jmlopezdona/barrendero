@@ -1,0 +1,19 @@
+{
+	"description": "Sugerencias simuladas del árbol macos (add-suggestion-rules, D6): reglas de rules/suggestions.toml sobre carpetas que ya existen en el árbol, sin cambiarlo. Bytes, carpetas y carpeta común salen del árbol simulado.",
+	"suggestions": [
+		{
+			"rule": "xcode-derived-data",
+			"group": "dev",
+			"safety": "safe",
+			"paths": ["/Users/jomalopez/Library/Developer/DerivedData"],
+			"olderThanDays": null
+		},
+		{
+			"rule": "user-caches",
+			"group": "caches",
+			"safety": "safe",
+			"paths": ["/Users/jomalopez/Library/Caches"],
+			"olderThanDays": null
+		}
+	]
+}

@@ -49,11 +49,22 @@ pub enum Bench {
         #[arg(long, default_value_t = 5_000_000)]
         nodes: usize,
     },
+    /// Build the tree of `bench tree` as the home folder and evaluate the suggestion rules on
+    /// it five times, without looking at the disk; print the median (add-suggestion-rules:
+    /// less than 1 s with 5 M nodes, every `name` rule walking the whole tree).
+    Suggest {
+        #[arg(long, default_value_t = 5_000_000)]
+        nodes: usize,
+    },
 }
 
 /// What the Explorer may wait while a scan is encoded, and opening a saved scan (add-scan-cache).
 const ENCODE_TARGET: Duration = Duration::from_secs(1);
 const OPEN_TARGET: Duration = Duration::from_secs(3);
+
+/// Evaluating the suggestion rules on the whole tree (add-suggestion-rules).
+const SUGGEST_RUNS: usize = 5;
+const SUGGEST_TARGET: Duration = Duration::from_secs(1);
 
 /// Views measured per focus in `bench view`, and the time each one must stay under.
 const VIEW_RUNS: usize = 50;
@@ -84,6 +95,14 @@ pub fn run(bench: &Bench) -> ExitCode {
             ExitCode::SUCCESS
         }
         Bench::Cache { nodes } => match bench_cache(*nodes) {
+            Ok(true) => ExitCode::SUCCESS,
+            Ok(false) => ExitCode::FAILURE,
+            Err(error) => {
+                eprintln!("error: {error}");
+                ExitCode::FAILURE
+            }
+        },
+        Bench::Suggest { nodes } => match bench_suggest(*nodes) {
             Ok(true) => ExitCode::SUCCESS,
             Ok(false) => ExitCode::FAILURE,
             Err(error) => {
@@ -493,4 +512,51 @@ fn median_list(
         .collect();
     times.sort();
     times[VIEW_RUNS / 2]
+}
+
+fn bench_suggest(nodes: usize) -> Result<bool, barrendero_core::suggest::RuleError> {
+    use barrendero_core::suggest::{self, SuggestCtx};
+
+    let rules = suggest::builtin()?;
+    let start = Instant::now();
+    let tree = synthetic_tree(nodes, 0).finish(true);
+    println!(
+        "{} nodes built in {:.2} s",
+        tree.len(),
+        start.elapsed().as_secs_f64()
+    );
+    // The whole tree is the home folder, so every `name` rule (`under = "~"`) walks it all.
+    let home = tree.root_path().to_path_buf();
+    let protector = Protector::new(
+        Os::MacOs,
+        &ProtectedInputs {
+            home: Some(home.clone()),
+            ..ProtectedInputs::default()
+        },
+    );
+    let protected = ProtectedNodes::resolve(&protector, &tree);
+    let ctx = SuggestCtx {
+        os: Os::MacOs,
+        home: Some(home),
+    };
+    let mut times = Vec::with_capacity(SUGGEST_RUNS);
+    let mut found = 0;
+    for _ in 0..SUGGEST_RUNS {
+        let start = Instant::now();
+        let plan = suggest::plan(&tree, &protected, &ctx, rules);
+        let passed = vec![true; plan.checks().len()];
+        found = suggest::finish(&tree, rules, &plan, &passed, ctx.os).len();
+        times.push(start.elapsed());
+    }
+    times.sort_unstable();
+    let median = times[SUGGEST_RUNS / 2];
+    let ok = median < SUGGEST_TARGET;
+    println!(
+        "Suggestions ({} rules, {found} found): median {:.1} ms of {SUGGEST_RUNS}; target < {} ms: {}",
+        rules.len(),
+        median.as_secs_f64() * 1000.0,
+        SUGGEST_TARGET.as_millis(),
+        verdict(ok)
+    );
+    Ok(ok)
 }

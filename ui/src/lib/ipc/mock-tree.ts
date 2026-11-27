@@ -276,6 +276,18 @@ export class MockTree {
 	}
 
 	/**
+	 * The node at `path`, if it is still in the tree (`Tree::find_path`); only for the fixture
+	 * trees: the generated huge tree has no named folders to look for (add-suggestion-rules).
+	 */
+	find(path: string): NodeId | null {
+		if (!this.store.mutable) return null;
+		for (let id = 0; id < this.store.count; id += 1) {
+			if (this.path(id) === path && this.contains(id)) return id;
+		}
+		return null;
+	}
+
+	/**
 	 * Whether `path`, one the scan reported but the fixture does not list, was inside something
 	 * deleted since: the tree would have dropped it, like `Tree::remove`.
 	 */
