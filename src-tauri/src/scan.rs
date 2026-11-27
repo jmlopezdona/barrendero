@@ -1609,6 +1609,14 @@ mod tests {
         (begun, library)
     }
 
+    /// `rel` (with `/`) below `root`, joined name by name like `Tree::path`: with backslashes on
+    /// Windows, where these macOS trees are also tested.
+    fn native(root: &str, rel: &str) -> String {
+        let mut path = std::path::PathBuf::from(root);
+        path.extend(rel.split('/'));
+        path.to_string_lossy().into_owned()
+    }
+
     #[test]
     fn the_summary_and_the_list_of_unreadable_folders_by_reason() {
         let mut state = ScanState::default();
@@ -1633,15 +1641,15 @@ mod tests {
             list.folders,
             [
                 UnreadableFolder {
-                    path: "/Volumes/T7/Library/Mail".into(),
+                    path: native("/Volumes/T7", "Library/Mail"),
                     reason: UnreadableReason::Restricted
                 },
                 UnreadableFolder {
-                    path: "/Volumes/T7/Library/Messages".into(),
+                    path: native("/Volumes/T7", "Library/Messages"),
                     reason: UnreadableReason::Restricted
                 },
                 UnreadableFolder {
-                    path: "/Volumes/T7/other".into(),
+                    path: native("/Volumes/T7", "other"),
                     reason: UnreadableReason::Denied
                 },
             ]

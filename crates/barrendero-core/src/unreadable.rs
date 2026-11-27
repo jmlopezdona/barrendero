@@ -81,6 +81,14 @@ mod tests {
         OsStr::new(name)
     }
 
+    /// `rel` (with `/`) below `root`, joined name by name like `Tree::path`: with backslashes on
+    /// Windows, where these macOS trees are also tested.
+    fn native(root: &str, rel: &str) -> String {
+        let mut path = std::path::PathBuf::from(root);
+        path.extend(rel.split('/'));
+        path.to_string_lossy().into_owned()
+    }
+
     /// /Users/ana/{Library/{Mail (restricted), Messages (restricted), Safari/Data (denied)},
     /// zeta (other), Docs (readable)}, in this order of discovery.
     fn sample() -> (Tree, NodeId) {
@@ -118,18 +126,18 @@ mod tests {
             listed(&page),
             [
                 (
-                    "/Users/ana/Library/Mail".into(),
+                    native("/Users/ana", "Library/Mail"),
                     UnreadableReason::Restricted
                 ),
                 (
-                    "/Users/ana/Library/Messages".into(),
+                    native("/Users/ana", "Library/Messages"),
                     UnreadableReason::Restricted
                 ),
                 (
-                    "/Users/ana/Library/Safari/Data".into(),
+                    native("/Users/ana", "Library/Safari/Data"),
                     UnreadableReason::Denied
                 ),
-                ("/Users/ana/zeta".into(), UnreadableReason::Other),
+                (native("/Users/ana", "zeta"), UnreadableReason::Other),
             ]
         );
     }
@@ -143,11 +151,11 @@ mod tests {
             listed(&page),
             [
                 (
-                    "/Users/ana/Library/Mail".into(),
+                    native("/Users/ana", "Library/Mail"),
                     UnreadableReason::Restricted
                 ),
                 (
-                    "/Users/ana/Library/Messages".into(),
+                    native("/Users/ana", "Library/Messages"),
                     UnreadableReason::Restricted
                 ),
             ]
@@ -182,7 +190,7 @@ mod tests {
         assert_eq!(page.total, 1);
         assert_eq!(
             listed(&page),
-            [("/Users/ana/zeta".into(), UnreadableReason::Other)]
+            [(native("/Users/ana", "zeta"), UnreadableReason::Other)]
         );
         let counts = tree.unreadable_counts();
         assert_eq!((counts.restricted, counts.denied, counts.other), (0, 0, 1));
