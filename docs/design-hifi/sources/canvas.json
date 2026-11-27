@@ -1080,6 +1080,76 @@
       "expand": "fill",
       "is_interactive": true,
       "page": "sugerencias"
+    },
+    "ExplorerSelector.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.74 · Selector Icicle / Treemap (icicle)",
+      "w": 1440,
+      "x": 0,
+      "y": 44420
+    },
+    "ExplorerTreemap.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.75 · Treemap en la raíz con Users seleccionado",
+      "w": 1440,
+      "x": 1520,
+      "y": 44420
+    },
+    "ExplorerTreemapFicheros.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.76 · Treemap: fichero grande, «Otros ficheros» y tooltip",
+      "w": 1440,
+      "x": 0,
+      "y": 45600
+    },
+    "ExplorerTreemapMenu.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.77 · Treemap: marcadas y menú contextual",
+      "w": 1440,
+      "x": 1520,
+      "y": 45600
+    },
+    "ExplorerTreemapMiles.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.78 · Treemap: carpeta con 2.000 hijos pequeños",
+      "w": 1440,
+      "x": 0,
+      "y": 46780
+    },
+    "ExplorerTreemapSelectorFoco.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.79 · Selector con el foco del teclado",
+      "w": 1440,
+      "x": 1520,
+      "y": 46780
+    },
+    "ExplorerTreemapWindows.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.80 · Treemap en Windows 11",
+      "w": 1440,
+      "x": 0,
+      "y": 47960
     }
   },
   "createdOnFiles": {
@@ -1248,7 +1318,14 @@
     "SugerenciasWindows.dc.html",
     "ExplorerSugerencias.dc.html",
     "SugerenciasExcluidas.dc.html",
-    "SugerenciasExcluidasWindows.dc.html"
+    "SugerenciasExcluidasWindows.dc.html",
+    "ExplorerSelector.dc.html",
+    "ExplorerTreemap.dc.html",
+    "ExplorerTreemapFicheros.dc.html",
+    "ExplorerTreemapMenu.dc.html",
+    "ExplorerTreemapMiles.dc.html",
+    "ExplorerTreemapSelectorFoco.dc.html",
+    "ExplorerTreemapWindows.dc.html"
   ],
   "pages": [
     {

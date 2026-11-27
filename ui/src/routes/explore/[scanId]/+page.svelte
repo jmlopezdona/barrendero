@@ -66,8 +66,10 @@
 	import MagicBroom from '#lib/icons/MagicBroom.svelte';
 	import Copy from '@lucide/svelte/icons/copy';
 	import Folder from '@lucide/svelte/icons/folder';
+	import LayoutDashboard from '@lucide/svelte/icons/layout-dashboard';
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 	import Lock from '@lucide/svelte/icons/lock';
+	import Rows3 from '@lucide/svelte/icons/rows-3';
 	import Shield from '@lucide/svelte/icons/shield';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import SquareCheck from '@lucide/svelte/icons/square-check';
@@ -90,6 +92,7 @@
 		ProgressBar,
 		RadioGroup,
 		Splitter,
+		ViewToggle,
 		Toast,
 		UnreadableList,
 		UsageBar,
@@ -131,7 +134,7 @@
 		type MenuTarget,
 		type PanelRow
 	} from '#lib/explore/panel.ts';
-	import { DEPTH, Explorer, sameSelection } from '#lib/explore/state.svelte.ts';
+	import { DEPTH, Explorer, sameSelection, TREEMAP_DEPTH } from '#lib/explore/state.svelte.ts';
 	import {
 		afterEmpty,
 		canEmpty,
@@ -153,13 +156,16 @@
 	import { formatCount } from '#lib/format/number.ts';
 	import { formatBytes } from '#lib/format/size.ts';
 	import { i18n } from '#lib/i18n/index.svelte.ts';
-	import { getBackend, type NodeId } from '#lib/ipc/index.ts';
+	import { currentBackendKind, getBackend, type NodeId } from '#lib/ipc/index.ts';
+	import { initialMapView, saveMapView, type MapView } from '#lib/explore/map-view.ts';
+	import { launchSearch } from '#lib/ipc/mock.ts';
 	import type {
 		ActionError,
 		Backend,
 		PermissionStatus,
 		RelaunchError,
-		UnreadableList as UnreadableFolders
+		UnreadableList as UnreadableFolders,
+		View
 	} from '#lib/ipc/types.ts';
 	import { displayPath } from '#lib/scan/paths.ts';
 	import { confirmRows, selectedOf } from '#lib/suggest/suggest.ts';
@@ -171,6 +177,7 @@
 		type PermissionAction
 	} from '#lib/scan/unreadable.ts';
 	import Icicle from '#lib/viz/icicle/Icicle.svelte';
+	import Treemap from '#lib/viz/treemap/Treemap.svelte';
 
 	const t = $derived(i18n.t);
 	const language = $derived(i18n.language);
@@ -383,6 +390,68 @@
 		panelShare = null;
 		forgetShare();
 	}
+
+	/**
+	 * The map drawn (add-treemap-view, D9): icicle or treemap, remembered between launches. With
+	 * the simulated backend, `?viz=` wins (and is not saved). Switching only changes the component
+	 * that draws: the focus, the selection and the cart live in `Explorer`.
+	 */
+	let mapView = $state<MapView>(initialMapView(launchSearch, currentBackendKind() === 'mock'));
+
+	/** Levels each map asks for: the treemap has room for more than the icicle. */
+	const depthOf = (view: MapView) => (view === 'treemap' ? TREEMAP_DEPTH : DEPTH);
+
+	/** The map changes once the view with its levels is there (the icicle never gets 5 levels). */
+	async function chooseMapView(next: MapView) {
+		saveMapView(next);
+		await explorer?.setDepth(depthOf(next));
+		mapView = next;
+	}
+
+	/** What the icicle and the treemap get: the same view, selection, texts and callbacks. */
+	function mapProps(view: View, rootPath: string) {
+		return {
+			view,
+			selected: explorer?.selected,
+			canGoUp: !isRoot,
+			label: t.explore.map,
+			texts: {
+				root: rootName,
+				other: t.explore.otherFiles,
+				size: (bytes: number) => formatBytes(bytes, language)
+			},
+			blockLabel: (i: number) =>
+				blockLabel(t, language, view.nodes[i], rootName, isRoot, marked.has(i)),
+			marked,
+			onmark: (i: number) => {
+				explorer?.select(i);
+				toggleMark(blockMarkTarget(view, i));
+			},
+			tooltip: (i: number) => ({
+				name: blockName(t, view.nodes[i], rootName, isRoot),
+				size: formatBytes(view.nodes[i].bytes, language),
+				path: nodePath(view, i, rootPath)
+			}),
+			announcement: t.explore.showing(focusName),
+			onselect: (i: number) => explorer?.select(i),
+			onenter: enter,
+			onup: () => {
+				menu = undefined;
+				explorer?.up();
+			},
+			oncontextmenu: (i: number, x: number, y: number, origin: HTMLElement) => {
+				explorer?.select(i);
+				openMenu(
+					blockTarget(t, language, view, i, { name: rootName, path: rootPath, isRoot }),
+					blockMarkTarget(view, i),
+					x,
+					y,
+					origin
+				);
+			},
+			onframe: (ms: number) => recordFrame(ms)
+		};
+	}
 	/** The open context menu: where, on what, and who gets the focus back. */
 	let menu = $state<
 		| {
@@ -435,6 +504,7 @@
 		(async () => {
 			backend = await getBackend();
 			const next = new Explorer(backend, scanId);
+			void next.setDepth(depthOf(mapView));
 			explorer = next;
 			checkPermissions();
 			backend
@@ -1030,58 +1100,34 @@
 				style:--panel-width={`${panelLayout.panel}px`}
 				data-testid="explore-body"
 			>
-				<section class="map" aria-label={t.explore.map}>
-					<Breadcrumbs
-						label={t.common.breadcrumbs}
-						items={crumbs(view, rootName).map((c) => ({ id: String(c.id), label: c.label }))}
-						onselect={(id) => explorer?.focus(Number(id))}
-					/>
-					<Icicle
-						{view}
-						selected={explorer.selected}
-						depth={DEPTH}
-						canGoUp={!isRoot}
-						label={t.explore.map}
-						texts={{
-							root: rootName,
-							other: t.explore.otherFiles,
-							size: (bytes) => formatBytes(bytes, language)
-						}}
-						blockLabel={(i) =>
-							blockLabel(t, language, view.nodes[i], rootName, isRoot, marked.has(i))}
-						{marked}
-						onmark={(i) => {
-							explorer?.select(i);
-							toggleMark(blockMarkTarget(view, i));
-						}}
-						tooltip={(i) => ({
-							name: blockName(t, view.nodes[i], rootName, isRoot),
-							size: formatBytes(view.nodes[i].bytes, language),
-							path: nodePath(view, i, summary.rootPath)
-						})}
-						announcement={t.explore.showing(focusName)}
-						onselect={(i) => explorer?.select(i)}
-						onenter={enter}
-						onup={() => {
-							menu = undefined;
-							explorer?.up();
-						}}
-						oncontextmenu={(i, x, y, origin) => {
-							explorer?.select(i);
-							openMenu(
-								blockTarget(t, language, view, i, {
-									name: rootName,
-									path: summary.rootPath,
-									isRoot
-								}),
-								blockMarkTarget(view, i),
-								x,
-								y,
-								origin
-							);
-						}}
-						onframe={(ms) => recordFrame(ms)}
-					/>
+				<section
+					class="map"
+					class:fill={mapView === 'treemap'}
+					aria-label={t.explore.map}
+					data-testid="explore-map"
+				>
+					<div class="map-head">
+						<Breadcrumbs
+							label={t.common.breadcrumbs}
+							items={crumbs(view, rootName).map((c) => ({ id: String(c.id), label: c.label }))}
+							onselect={(id) => explorer?.focus(Number(id))}
+						/>
+						<ViewToggle
+							data-testid="map-view"
+							label={t.explore.mapView.label}
+							value={mapView}
+							options={[
+								{ value: 'icicle', label: t.explore.mapView.icicle, icon: Rows3 },
+								{ value: 'treemap', label: t.explore.mapView.treemap, icon: LayoutDashboard }
+							]}
+							onchange={chooseMapView}
+						/>
+					</div>
+					{#if mapView === 'treemap'}
+						<Treemap {...mapProps(view, summary.rootPath)} />
+					{:else}
+						<Icicle {...mapProps(view, summary.rootPath)} depth={DEPTH} />
+					{/if}
 					<div class="foot">
 						<Legend
 							label={t.explore.legend}
@@ -1813,6 +1859,24 @@
 
 	.map :global(nav) {
 		min-height: var(--bz-target-min);
+	}
+
+	/* The breadcrumbs and the Icicle / Treemap selector (add-treemap-view): the path wraps to
+	   more lines before it pushes the selector, which does not shrink. */
+	.map-head {
+		display: flex;
+		align-items: flex-start;
+		gap: var(--bz-space-16);
+	}
+
+	.map-head :global(nav) {
+		flex: 1 1 auto;
+		min-width: 0;
+	}
+
+	/* The treemap fills the height of the body's row (D8); the icicle keeps its own. */
+	.map.fill {
+		align-self: stretch;
 	}
 
 	.foot {

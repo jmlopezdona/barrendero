@@ -44,3 +44,5 @@ export { default as Splitter } from './Splitter.svelte';
 // Cleanup suggestions screen (add-suggestions-screen).
 export { default as SuggestionCard } from './SuggestionCard.svelte';
 export { default as SelectionSummary } from './SelectionSummary.svelte';
+// Icicle / Treemap selector of the Explorer (add-treemap-view).
+export { default as ViewToggle } from './ViewToggle.svelte';

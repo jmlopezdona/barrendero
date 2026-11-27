@@ -49,6 +49,7 @@
 	--bz-focus-ring: #FFFFFF;
 	--bz-overlay-scrim: rgba(5,6,8,.72);
 	--bz-overlay-block-edge: rgba(11,13,16,.32);
+	--bz-overlay-depth: rgba(255,255,255,.1);
 	--bz-overlay-shine: rgba(255,255,255,.28);
 	--bz-overlay-shine-clear: rgba(255,255,255,0);
 	--bz-shadow-float: 0 12px 32px rgba(0,0,0,.45);
@@ -166,6 +167,16 @@
 	--bz-icicle-label-min: 64px;
 	--bz-icicle-pad-min: 40px;
 	--bz-icicle-stripe: 7px;
+	--bz-treemap-header: 20px;
+	--bz-treemap-pad: 3px;
+	--bz-treemap-gap: 3px;
+	--bz-treemap-nest-min: 48px;
+	--bz-treemap-label-min: 64px;
+	--bz-treemap-label-line: 28px;
+	--bz-treemap-label-lines: 44px;
+	--bz-treemap-draw-min: 4px;
+	--bz-treemap-min-height: 320px;
+	--bz-treemap-radius: 4px;
 	--bz-tooltip-max: 360px;
 	--bz-crumb-max: 320px;
 	--bz-menu-width: 290px;

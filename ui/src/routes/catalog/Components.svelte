@@ -12,7 +12,9 @@
 	import Folder from '@lucide/svelte/icons/folder';
 	import SquareCheck from '@lucide/svelte/icons/square-check';
 	import HardDrive from '@lucide/svelte/icons/hard-drive';
+	import LayoutDashboard from '@lucide/svelte/icons/layout-dashboard';
 	import Lock from '@lucide/svelte/icons/lock';
+	import Rows3 from '@lucide/svelte/icons/rows-3';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import X from '@lucide/svelte/icons/x';
 	import {
@@ -45,7 +47,8 @@
 		SuggestionCard,
 		Toast,
 		Tooltip,
-		UsageBar
+		UsageBar,
+		ViewToggle
 	} from '#lib/components/index.ts';
 	import { truncateMiddle } from '#lib/format/path.ts';
 
@@ -296,6 +299,12 @@
 	let splitWidth = $state(SPLIT_AUTO);
 	let splitCommits = $state(0);
 	let splitResets = $state(0);
+	// ViewToggle (add-treemap-view): the Explorer's Icicle / Treemap selector.
+	let mapView = $state<'icicle' | 'treemap'>('icicle');
+	const mapViews = [
+		{ value: 'icicle' as const, label: 'Icicle', icon: Rows3 },
+		{ value: 'treemap' as const, label: 'Treemap', icon: LayoutDashboard }
+	];
 
 	const unreadableOne = [
 		{
@@ -830,6 +839,23 @@
 					</span>
 				</div>
 			</div>
+		</article>
+		<article class="card" data-testid="view-toggles">
+			<h3>ViewToggle</h3>
+			<span class="note">
+				ViewToggle · grupo de opciones con icono; la elegida en bg.raised. ←/→ eligen y mueven el
+				foco, Inicio y Fin; un solo punto de Tab (4.2)
+			</span>
+			<ViewToggle
+				label="Vista del mapa"
+				options={mapViews}
+				value={mapView}
+				onchange={(v) => {
+					mapView = v;
+					record(`Vista: ${v}`);
+				}}
+			/>
+			<span class="note" data-testid="view-toggle-value">Vista elegida: {mapView}</span>
 		</article>
 		<article class="card wide" data-testid="cart-bars">
 			<h3>CartBar</h3>

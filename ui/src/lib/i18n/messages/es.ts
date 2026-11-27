@@ -376,6 +376,8 @@ export const es = {
 				'Barrendero se cerrará y se volverá a abrir como administrador. Podrás volver a abrir este análisis desde Unidades y reanalizar la unidad para leer las carpetas restringidas. Las unidades de red conectadas pueden no aparecer.'
 		},
 		map: 'Mapa de carpetas',
+		/** Icicle / Treemap selector next to the breadcrumbs (add-treemap-view). */
+		mapView: { label: 'Vista del mapa', icicle: 'Icicle', treemap: 'Treemap' },
 		hint: 'Clic: entrar · clic derecho: acciones · Espacio: marcar',
 		/** «78,0 % del disco · Sistema». */
 		share: (percent: string, kind: string) => `${percent} del disco · ${kind}`,

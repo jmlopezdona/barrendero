@@ -23,7 +23,12 @@ a{color:#F5B544}a:hover{color:#FFD27A}
 .bz-mi:focus-visible{outline:2px solid #F5B544;outline-offset:-2px}
 .bz-split:hover>span,.bz-split:focus-visible>span{background:#F5B544 !important}
 .bz-split:focus-visible{outline:2px solid #FFFFFF !important;outline-offset:-2px}
-@media (prefers-reduced-motion: reduce){.bz-seg,.bz-bar{transition:none}}
+.bz-tm{transition:left .45s cubic-bezier(.2,.8,.2,1),top .45s cubic-bezier(.2,.8,.2,1),width .45s cubic-bezier(.2,.8,.2,1),height .45s cubic-bezier(.2,.8,.2,1),filter .15s}
+.bz-tm:hover{filter:brightness(1.12)}
+.bz-tm:focus-visible{outline:2px solid #FFFFFF;outline-offset:-2px}
+.bz-vt:hover{background:#20242B}
+.bz-vt:focus-visible{outline:2px solid #FFFFFF !important;outline-offset:-2px}
+@media (prefers-reduced-motion: reduce){.bz-seg,.bz-bar,.bz-tm{transition:none}}
 </style>
 </helmet>
 <div data-bz-root="1" style="position: relative; width: 100%; min-height: 1060px; box-sizing: border-box; background: #111317; color: #E8EAED; font-family: Inter, system-ui, sans-serif; padding: 24px 32px 40px; display: flex; flex-direction: column; gap: 20px;">
@@ -145,7 +150,8 @@ a{color:#F5B544}a:hover{color:#FFD27A}
   <div style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start;">
 
     <section aria-label="Mapa de carpetas" style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 12px;">
-      <nav aria-label="Ruta" style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 44px;">
+      <div style="display: flex; align-items: flex-start; gap: 16px;">
+      <nav aria-label="Ruta" style="flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 44px;">
         <sc-for list="{{crumbs}}" as="c" hint-placeholder-count="3">
           <sc-if value="{{c.notFirst}}" hint-placeholder-val="{{ true }}">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6B717A" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg>
@@ -153,7 +159,55 @@ a{color:#F5B544}a:hover{color:#FFD27A}
           <button type="button" onClick="{{c.go}}" aria-current="{{c.current}}" style="min-height: 36px; padding: 0 10px; border-radius: 8px; border: none; background: {{c.bg}}; color: {{c.color}}; font: {{c.weight}} 14px Inter, sans-serif; cursor: pointer;">{{c.name}}</button>
         </sc-for>
       </nav>
+      <sc-if value="{{toggleOn}}" hint-placeholder-val="{{ false }}">
+        <div role="radiogroup" aria-label="Vista del mapa" style="flex: 0 0 auto; display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: #0C0E11; border: 1px solid #2A2E36;">
+          <button type="button" role="radio" class="bz-vt" aria-checked="{{vt.icicle.checked}}" tabindex="{{vt.icicle.tab}}" onClick="{{vt.icicle.pick}}" style="display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: none; border-radius: 8px; background: {{vt.icicle.bg}}; color: {{vt.icicle.color}}; font: {{vt.icicle.weight}} 13px Inter, sans-serif; cursor: pointer; outline: {{vt.icicle.outline}}; outline-offset: -2px;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M21 9H3"></path><path d="M21 15H3"></path></svg>
+            {{vt.icicle.label}}
+          </button>
+          <button type="button" role="radio" class="bz-vt" aria-checked="{{vt.treemap.checked}}" tabindex="{{vt.treemap.tab}}" onClick="{{vt.treemap.pick}}" style="display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: none; border-radius: 8px; background: {{vt.treemap.bg}}; color: {{vt.treemap.color}}; font: {{vt.treemap.weight}} 13px Inter, sans-serif; cursor: pointer; outline: {{vt.treemap.outline}}; outline-offset: -2px;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1"></rect><rect width="7" height="5" x="14" y="3" rx="1"></rect><rect width="7" height="9" x="14" y="12" rx="1"></rect><rect width="7" height="5" x="3" y="16" rx="1"></rect></svg>
+            {{vt.treemap.label}}
+          </button>
+        </div>
+      </sc-if>
+      </div>
 
+      <sc-if value="{{tmOn}}" hint-placeholder-val="{{ false }}">
+      <div style="position: relative; padding: 3px; border-radius: 12px; background: #0C0E11;">
+        <div style="position: relative; height: {{tm.h}}px;">
+          <sc-for list="{{tm.blocks}}" as="b" hint-placeholder-count="8">
+            <button type="button" class="bz-tm" onClick="{{b.click}}" onContextMenu="{{b.menu}}" onKeyDown="{{b.key}}" title="{{b.aria}}" aria-label="{{b.aria}}" style="position: absolute; left: {{b.left}}%; top: {{b.top}}px; width: {{b.width}}%; height: {{b.height}}px; box-sizing: border-box; border: none; border-radius: 4px; background: {{b.bg}}; box-shadow: {{b.ring}}; opacity: {{b.opacity}}; filter: {{b.filter}}; color: #0B0D10; padding: {{b.pad}}; text-align: left; overflow: hidden; cursor: pointer; display: flex; flex-direction: column; justify-content: flex-start; gap: 2px; font-family: Inter, sans-serif;">
+              <sc-if value="{{b.isHeader}}" hint-placeholder-val="{{ false }}">
+                <span style="display: flex; align-items: center; gap: 6px; height: 14px; max-width: 100%; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden;">
+                  <span style="overflow: hidden; text-overflow: ellipsis;">{{b.headerText}}</span>
+                  <span style="flex: 0 0 auto; font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 500;">{{b.size}}</span>
+                </span>
+              </sc-if>
+              <sc-if value="{{b.isLeaf}}" hint-placeholder-val="{{ true }}">
+                <span style="display: flex; align-items: center; gap: 5px; max-width: 100%; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden;">
+                  <sc-if value="{{b.isFile}}" hint-placeholder-val="{{ false }}">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#0B0D10" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 auto;"><path d="M14 3H6v18h12V7z"></path><path d="M14 3v4h4"></path></svg>
+                  </sc-if>
+                  <span style="overflow: hidden; text-overflow: ellipsis;">{{b.name}}</span>
+                </span>
+                <sc-if value="{{b.twoLines}}" hint-placeholder-val="{{ true }}">
+                  <span style="font-size: 12px; font-family: 'JetBrains Mono', monospace; white-space: nowrap;">{{b.size}}</span>
+                </sc-if>
+              </sc-if>
+            </button>
+          </sc-for>
+        </div>
+        <sc-if value="{{tm.tip.show}}" hint-placeholder-val="{{ false }}">
+          <div role="tooltip" style="position: absolute; z-index: 5; top: {{tm.tip.top}}px; left: {{tm.tip.left}}; right: {{tm.tip.right}}; max-width: 360px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 10px; background: #23272F; border: 1px solid #3A3F49; box-shadow: 0 16px 40px rgba(0,0,0,.55); pointer-events: none;">
+            <span style="display: flex; justify-content: space-between; gap: 16px; font-size: 14px; font-weight: 600; color: #E8EAED;"><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{tm.tip.name}}</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 500; flex: 0 0 auto;">{{tm.tip.size}}</span></span>
+            <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9AA0A6; white-space: nowrap;">{{tm.tip.path}}</span>
+          </div>
+        </sc-if>
+      </div>
+      </sc-if>
+
+      <sc-if value="{{icicleOn}}" hint-placeholder-val="{{ true }}">
       <div style="position: relative; display: flex; flex-direction: column; gap: 3px; padding: 3px; border-radius: 12px; background: #0C0E11;">
         <sc-if value="{{tip.show}}" hint-placeholder-val="{{ false }}">
           <div role="tooltip" style="position: absolute; z-index: 5; top: {{tip.top}}px; right: {{tip.right}}%; max-width: 360px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 10px; background: #23272F; border: 1px solid #3A3F49; box-shadow: 0 16px 40px rgba(0,0,0,.55); pointer-events: none;">
@@ -179,6 +233,7 @@ a{color:#F5B544}a:hover{color:#FFD27A}
           </div>
         </sc-for>
       </div>
+      </sc-if>
 
       <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 24px; font-size: 13px; color: #9AA0A6;">
         <div style="display: flex; flex-wrap: wrap; gap: 6px 16px;">
@@ -632,7 +687,7 @@ a{color:#F5B544}a:hover{color:#FFD27A}
   </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"platform":{"editor":"enum","options":["macOS","Windows"],"default":"macOS","section":"Vista"},"scenario":{"editor":"enum","options":["inicial","marcadas","menu","confirmar","papelera","vaciar","definitivo","ficheros","nombres","profundo","un-hijo","miles","tooltip","cargando","parcial","sin-analisis","menu-fila","miles-fila","copiada","ya-no-esta","vacia","protegida","personal","menu-protegida","dentro","muchas","muchas-abierta","confirmar-definitivo","borrando","borrado-parcial","sin-papelera","oferta","rechazada","foco-borrado","deshacer","deshaciendo","restaurado","deshacer-fallos","vaciando","vaciada","vaciar-fallos","vaciar-sin-acceso","avisos","avisos-lista","avisos-concedido","avisos-relanzar"],"default":"inicial","section":"Vista"},"alcance":{"editor":"enum","options":["completo","1.4b","1.5","2.1","2.2","2.3b","2.4","2.5","3.3b","3.3c","4.1b"],"default":"completo","section":"Vista"},"divisor":{"editor":"enum","options":["reposo","encima","arrastrando","foco"],"default":"reposo","section":"Vista"},"depth":{"editor":"range","min":2,"max":5,"step":1,"default":4,"section":"Icicle"},"ai":{"editor":"boolean","default":false,"section":"Vista"},"$preview":{"width":1440,"height":1060}}'>
+<script type="text/x-dc" data-dc-script data-props='{"platform":{"editor":"enum","options":["macOS","Windows"],"default":"macOS","section":"Vista"},"scenario":{"editor":"enum","options":["inicial","marcadas","menu","confirmar","papelera","vaciar","definitivo","ficheros","nombres","profundo","un-hijo","miles","tooltip","cargando","parcial","sin-analisis","menu-fila","miles-fila","copiada","ya-no-esta","vacia","protegida","personal","menu-protegida","dentro","muchas","muchas-abierta","confirmar-definitivo","borrando","borrado-parcial","sin-papelera","oferta","rechazada","foco-borrado","deshacer","deshaciendo","restaurado","deshacer-fallos","vaciando","vaciada","vaciar-fallos","vaciar-sin-acceso","avisos","avisos-lista","avisos-concedido","avisos-relanzar","usuarios","ficheros-tip"],"default":"inicial","section":"Vista"},"alcance":{"editor":"enum","options":["completo","1.4b","1.5","2.1","2.2","2.3b","2.4","2.5","3.3b","3.3c","4.1b","4.2"],"default":"completo","section":"Vista"},"vista":{"editor":"enum","options":["icicle","treemap"],"default":"icicle","section":"Vista"},"selector":{"editor":"enum","options":["reposo","foco"],"default":"reposo","section":"Vista"},"divisor":{"editor":"enum","options":["reposo","encima","arrastrando","foco"],"default":"reposo","section":"Vista"},"depth":{"editor":"range","min":2,"max":5,"step":1,"default":4,"section":"Icicle"},"ai":{"editor":"boolean","default":false,"section":"Vista"},"$preview":{"width":1440,"height":1060}}'>
 class Component extends DCLogic {
   constructor(props) {
     super(props);
@@ -644,14 +699,19 @@ class Component extends DCLogic {
       // 2.3b: what was already in the system's Trash is not known until 2.5, so it stays in «En uso».
       osTrash: session && !this.edge ? (win ? 4.1 : 6.8) : 0, menu: null, deleting: null, result: null, rejected: null, undoing: false, emptyBusy: false, noAccess: false };
     this.state = this.scenario(base, props.scenario ?? 'inicial', win);
+    // add-treemap-view (4.2): the map drawn, switched with the selector next to the breadcrumbs.
+    this.state.vista = props.vista ?? 'icicle';
     // Before the deletion cart (2.2) nothing can be marked.
-    if (!['completo', '2.2', '2.3b', '2.4', '2.5', '3.3b', '3.3c', '4.1b'].includes(props.alcance ?? 'completo')) this.state.marked = {};
+    if (!['completo', '2.2', '2.3b', '2.4', '2.5', '3.3b', '3.3c', '4.1b', '4.2'].includes(props.alcance ?? 'completo')) this.state.marked = {};
   }
   scenario(st, sc, win) {
     const focus = win ? 'local' : 'lib';
     const marks = win ? { temp: true, wdocker: true } : { dev: true, caches: true };
+    // add-treemap-view (4.2): a folder selected at the root, and the files of Downloads with the tooltip.
+    if (sc === 'usuarios') return { ...st, sel: 'users' };
+    if (sc === 'ficheros-tip') return { ...st, focus: win ? 'wdown' : 'downloads', sel: win ? 'iso' : 'mov', tip: win ? 'iso' : 'mov' };
     if (sc === 'ficheros') return { ...st, focus: win ? 'wdown' : 'downloads', sel: win ? 'iso' : 'mov' };
-    if (sc === 'menu') return { ...st, focus, sel: win ? 'temp' : 'derived', marked: win ? { wdocker: true } : { caches: true }, menu: { id: win ? 'temp' : 'derived', x: win ? 520 : 150, y: 430 } };
+    if (sc === 'menu') return { ...st, focus, sel: win ? 'temp' : 'derived', marked: win ? { wdocker: true } : { caches: true }, menu: { id: win ? 'temp' : 'derived', x: win ? 520 : 150, y: 430, scenario: true } };
     if (sc === 'menu-fila') return { ...st, focus: win ? 'me' : 'lib', sel: win ? 'appdata' : 'containers', rowFocus: win ? 'appdata' : 'containers', menu: { id: win ? 'appdata' : 'containers', x: 1060, y: 520, kb: true } };
     if (sc === 'miles-fila') return { ...st, focus: 'miles', sel: 'm3' };
     if (sc === 'vacia') return { ...st, focus: 'vacia', sel: 'vacia' };
@@ -1006,6 +1066,140 @@ class Component extends DCLogic {
       outline: d === 'foco' ? '2px solid #FFFFFF' : 'none'
     };
   }
+  // The treemap (add-treemap-view, 4.2): a view like the icicle's with 5 levels (the focus and 4) as
+  // nested rectangles. Each folder has a header strip with its name and size and, under it, its
+  // visible children, squarified, from biggest to smallest; what is too small for the view leaves
+  // its gap (the last place) so the areas stay proportional. A folder whose inside is smaller than
+  // NEST px is drawn flat, without its children. Sizes in px of the map (W = 990 at 1440 px).
+  squarify(vals, x, y, w, h) {
+    const out = [];
+    let i = 0;
+    while (i < vals.length) {
+      const short = Math.min(w, h);
+      if (short <= 0) break;
+      const worst = (r) => {
+        const sum = r.reduce((a, v) => a + v, 0);
+        return Math.max((short * short * Math.max(...r)) / (sum * sum), (sum * sum) / (short * short * Math.min(...r)));
+      };
+      const row = [vals[i]];
+      let j = i + 1;
+      while (j < vals.length && worst([...row, vals[j]]) <= worst(row)) { row.push(vals[j]); j++; }
+      const sum = row.reduce((a, v) => a + v, 0);
+      if (w >= h) {
+        const cw = sum / h; let yy = y;
+        row.forEach((v) => { out.push({ x, y: yy, w: cw, h: v / cw }); yy += v / cw; });
+        x += cw; w -= cw;
+      } else {
+        const rh = sum / w; let xx = x;
+        row.forEach((v) => { out.push({ x: xx, y, w: v / rh, h: rh }); xx += v / rh; });
+        y += rh; h -= rh;
+      }
+      i = j;
+    }
+    return out;
+  }
+  treemapLayout(focus, W, H, depth) {
+    const HDR = 20, PAD = 3, GAP = 3, NEST = 48, MIN = 4;
+    const out = [];
+    const place = (n, x, y, w, h, level) => {
+      const r = { n, x, y, w, h, level, header: level === 0, kids: level === 0 };
+      out.push(r);
+      const kids = (n.c || []).filter((ch) => ch._s / focus._s >= 0.003);
+      if (level >= depth - 1 || !kids.length || n._s <= 0) return;
+      const ix = x + PAD, iy = y + HDR, iw = w - 2 * PAD, ih = h - HDR - PAD;
+      // It nests only with room for its children and for its name in the header (64 px).
+      if (level > 0 && (iw < NEST || ih < NEST || w < 64)) return;
+      r.header = true; r.kids = true;
+      const area = iw * ih;
+      const vals = kids.map((ch) => (ch._s / n._s) * area);
+      const rest = area - vals.reduce((a, v) => a + v, 0);
+      if (rest > area * 0.001) vals.push(rest);
+      const rects = this.squarify(vals, ix, iy, iw, ih);
+      kids.forEach((ch, i) => {
+        const q = rects[i];
+        if (!q) return;
+        const cw = q.w - GAP, chh = q.h - GAP;
+        if (cw >= MIN && chh >= MIN) place(ch, q.x, q.y, cw, chh, level + 1);
+      });
+    };
+    place(focus, 0, 0, W, H, 0);
+    return out;
+  }
+  treemapVals(ctx) {
+    const { st, focus, map, parent, isMarked, KC, openMenu, cartOn, win, depth } = ctx;
+    const W = 990, H = 580;
+    // The treemap asks for the most levels the backend gives (5), whatever the icicle shows.
+    const rects = this.treemapLayout(focus, W, H, 5);
+    const scrim = 'linear-gradient(rgba(5,6,8,.72), rgba(5,6,8,.72))';
+    const blocks = rects.map((r) => {
+      const n = r.n;
+      const color = KC[n._k];
+      const m = isMarked(n.id);
+      // Marked: amber stripes over the block. Each level below the focus is lifted once more
+      // (rgba(255,255,255,.1)), so a folder and its children stay apart even of the same kind.
+      const lift = 'linear-gradient(rgba(255,255,255,.1), rgba(255,255,255,.1)), ';
+      const fill = (m ? 'repeating-linear-gradient(135deg, transparent 0 7px, #F5B544 7px 14px), ' : '') + lift.repeat(r.level) + color;
+      const selected = st.sel === n.id;
+      const leafLabel = !r.header && r.w >= 64 && r.h >= 28;
+      return {
+        id: n.id,
+        left: ((r.x / W) * 100).toFixed(3), top: r.y.toFixed(1),
+        width: ((r.w / W) * 100).toFixed(3), height: r.h.toFixed(1),
+        // A folder with its children inside: a bright header strip and a dark inside.
+        bg: r.kids ? scrim + ' left 3px top 20px / calc(100% - 6px) calc(100% - 23px) no-repeat, ' + fill : fill,
+        // The inner edge: the white ring when selected, 2 px on files and 1 px on folders.
+        ring: selected ? 'inset 0 0 0 3px #FFFFFF' : 'inset 0 0 0 ' + (n.file ? 2 : 1) + 'px rgba(11,13,16,.32)',
+        opacity: n.loose ? '0.55' : '1',
+        filter: st.tip === n.id ? 'brightness(1.12)' : 'none',
+        isFile: !!n.file,
+        isHeader: r.header && r.w >= 64,
+        headerText: (r.level === 0 && n.id !== 'root' ? '↑ ' : '') + n.n,
+        isLeaf: leafLabel,
+        twoLines: leafLabel && r.h >= 44,
+        name: n.n,
+        size: this.fmt(n._s),
+        pad: r.header ? '3px 8px 0' : r.w >= 40 && r.h >= 28 ? '6px 8px' : '0',
+        aria: (n.file ? 'Fichero ' : '') + n.n + ', ' + this.fmt(n._s) + (n._p ? (n.file ? ', protegido' : ', protegida') : '') + (m ? (n.file ? ', marcado' : ', marcada') : ''),
+        click: () => {
+          if (r.level === 0) { const up = parent[n.id]; this.setState({ focus: up || n.id, sel: up || n.id, menu: null }); }
+          else if (n.c && n.c.length) this.setState({ focus: n.id, sel: n.id, menu: null });
+          else this.setState({ sel: n.id, menu: null });
+        },
+        menu: openMenu(n),
+        key: (e) => {
+          if (e.key === ' ') { e.preventDefault(); if (cartOn) this.toggle(n.id, map, parent); }
+          else if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) { e.preventDefault(); openMenu(n)(e); }
+          else if (e.key === 'Backspace') { e.preventDefault(); const up = parent[focus.id]; if (up) this.setState({ focus: up, sel: up }); }
+        },
+        _r: r
+      };
+    });
+    let tip = { show: false, top: 0, left: 0, name: '', size: '', path: '' };
+    const tb = st.tip && blocks.find((b) => b.id === st.tip);
+    if (tb) {
+      const r = tb._r;
+      // Under the block, starting at the pointer (the middle of the block).
+      // Mirrored to end at the pointer when it does not fit on the right (placeTooltip).
+      const mid = ((r.x + r.w / 2) / W) * 100;
+      const mirror = mid > 55;
+      tip = { show: true, top: (3 + r.y + r.h + 8).toFixed(0), left: mirror ? 'auto' : mid.toFixed(2) + '%', right: mirror ? (100 - mid).toFixed(2) + '%' : 'auto', name: tb.name, size: tb.size, path: this.pathOf(tb.id, map, parent, win) };
+    }
+    const at = (id) => { const b = blocks.find((x) => x.id === id); return b ? b._r : null; };
+    return { h: H, blocks, tip, at };
+  }
+  viewToggleVals(vista) {
+    const focus = (this.props.selector ?? 'reposo') === 'foco';
+    const opt = (id, label) => {
+      const on = vista === id;
+      return {
+        id, label, checked: on ? 'true' : 'false', tab: on ? '0' : '-1',
+        bg: on ? '#23272F' : 'transparent', color: on ? '#E8EAED' : '#9AA0A6', weight: on ? '600' : '500',
+        outline: focus && id === 'treemap' ? '2px solid #FFFFFF' : 'none',
+        pick: () => this.setState({ vista: id, menu: null, tip: null })
+      };
+    };
+    return { icicle: opt('icicle', 'Icicle'), treemap: opt('treemap', 'Treemap') };
+  }
   renderVals() {
     const st = this.state;
     const win = (this.props.platform ?? 'macOS') === 'Windows';
@@ -1025,9 +1219,11 @@ class Component extends DCLogic {
     // 3.3c (add-resizable-panel) is 3.3b plus the panel's automatic width and its splitter.
     // 4.1b (add-suggestions-screen) is 3.3c plus «Sugerencias · <total>» in the header, with the
     // total of the suggestions of the simulated backend.
-    const t25 = alcance === '2.5' || alcance === '3.3b' || alcance === '3.3c' || alcance === '4.1b';
-    const sugg = full || alcance === '4.1b';
-    if (alcance === '4.1b') P.sugg = win ? '30,3 GB' : '98,3 GB';
+    // 4.2 (add-treemap-view) is 4.1b plus the Icicle / Treemap selector next to the breadcrumbs.
+    const t42 = alcance === '4.2';
+    const t25 = alcance === '2.5' || alcance === '3.3b' || alcance === '3.3c' || alcance === '4.1b' || t42;
+    const sugg = full || alcance === '4.1b' || t42;
+    if (alcance === '4.1b' || t42) P.sugg = win ? '30,3 GB' : '98,3 GB';
     const t24 = alcance === '2.4' || t25;
     const t23 = alcance === '2.3b' || t24;
     const lock = full || alcance === '2.1' || alcance === '2.2' || t23;
@@ -1104,6 +1300,17 @@ class Component extends DCLogic {
     };
     walk(focus, 0, 0, 100);
 
+    const toggleOn = t42;
+    const vista = toggleOn ? st.vista : 'icicle';
+    const tmOn = vista === 'treemap';
+    const tm = tmOn
+      ? this.treemapVals({ st, focus, map, parent, isMarked, KC, openMenu, cartOn, win, depth })
+      : { h: 0, blocks: [], tip: { show: false }, at: () => null };
+    // The block's menu in the treemap opens over the block (the scenarios give icicle coordinates).
+    if (tmOn && st.menu && !st.menu.kb && st.menu.scenario) {
+      const r = tm.at(st.menu.id);
+      if (r) st.menu = { ...st.menu, x: 35 + (r.x + r.w * 0.45) * (1376 - 380) / 990, y: 306 + r.y + r.h * 0.5 };
+    }
     let tip = { show: false, top: 0, right: 0, name: '', size: '', path: '' };
     if (st.tip && map[st.tip]) {
       const n = map[st.tip];
@@ -1243,6 +1450,7 @@ class Component extends DCLogic {
       P,
       full, sugg, cartOn, ready, loading, noScan, liteReady: ready && !full,
       split: this.splitVals(),
+      toggleOn, tmOn, icicleOn: !tmOn, tm, vt: this.viewToggleVals(vista),
       partial: ready && sc === 'parcial',
       tip,
       hint: cartOn ? 'Clic: entrar · clic derecho: acciones · Espacio: marcar' : panel ? 'Clic: entrar · clic derecho: acciones · Retroceso: subir' : 'Clic: entrar · flechas: moverse · Retroceso: subir',

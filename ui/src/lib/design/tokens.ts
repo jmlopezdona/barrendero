@@ -72,6 +72,7 @@ export const tokens = {
 	"overlay": {
 		"scrim": "rgba(5,6,8,.72)",
 		"block-edge": "rgba(11,13,16,.32)",
+		"depth": "rgba(255,255,255,.1)",
 		"shine": "rgba(255,255,255,.28)",
 		"shine-clear": "rgba(255,255,255,0)"
 	},
@@ -308,6 +309,18 @@ export const tokens = {
 		"pad-min": 40,
 		"stripe": 7
 	},
+	"treemap": {
+		"header": 20,
+		"pad": 3,
+		"gap": 3,
+		"nest-min": 48,
+		"label-min": 64,
+		"label-line": 28,
+		"label-lines": 44,
+		"draw-min": 4,
+		"min-height": 320,
+		"radius": 4
+	},
 	"tooltip": {
 		"max": 360
 	},
@@ -396,6 +409,7 @@ export const descriptions: Readonly<Record<string, string>> = {
 	"focus.ring": "Anillo de foco y bloque seleccionado",
 	"overlay.scrim": "Velo del diálogo",
 	"overlay.block-edge": "Borde interior de bloques de fichero",
+	"overlay.depth": "Aclarado de cada nivel anidado del treemap, para separar una carpeta de sus hijos",
 	"overlay.shine": "Brillo de la barra de progreso",
 	"overlay.shine-clear": "Extremos transparentes del brillo",
 	"shadow.float": "Toast",
@@ -474,6 +488,16 @@ export const descriptions: Readonly<Record<string, string>> = {
 	"icicle.label-min": "Ancho mínimo de un bloque para dibujar su nombre y tamaño",
 	"icicle.pad-min": "Ancho mínimo de un bloque para darle relleno interior",
 	"icicle.stripe": "Ancho de cada franja del rayado de un bloque marcado (color del tipo y accent, a 135°)",
+	"treemap.header": "Alto de la franja de cabecera de una carpeta con sus hijos dentro (y del foco)",
+	"treemap.pad": "Margen entre el borde de una carpeta y sus hijos (a los lados y abajo)",
+	"treemap.gap": "Separación entre hermanos",
+	"treemap.nest-min": "Ancho y alto mínimos del interior de una carpeta para dibujar sus hijos; si no, se pinta lisa",
+	"treemap.label-min": "Ancho mínimo de un bloque para dibujar texto",
+	"treemap.label-line": "Alto mínimo de un bloque sin hijos para dibujar su nombre",
+	"treemap.label-lines": "Alto mínimo de un bloque sin hijos para dibujar nombre y tamaño en dos líneas",
+	"treemap.draw-min": "Ancho o alto por debajo del cual un bloque no se dibuja (ni sus descendientes)",
+	"treemap.min-height": "Alto mínimo del treemap; si no, ocupa el alto que queda en la columna del mapa",
+	"treemap.radius": "Radio de las esquinas de cada bloque",
 	"tooltip.max": "Ancho máximo del tooltip del icicle",
 	"crumb.max": "Ancho máximo de un nivel de la ruta de navegación (se recorta con «…»)",
 	"menu.width": "Ancho del menú contextual",

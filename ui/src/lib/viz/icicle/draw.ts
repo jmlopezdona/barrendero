@@ -80,7 +80,7 @@ const FILE_PATHS = [
 	'M14 2v4a2 2 0 0 0 2 2h4'
 ];
 let filePaths: Path2D[] | undefined;
-function fileIcon(): Path2D[] | undefined {
+export function fileIcon(): Path2D[] | undefined {
 	if (typeof Path2D === 'undefined') return undefined;
 	filePaths ??= FILE_PATHS.map((d) => new Path2D(d));
 	return filePaths;
@@ -164,7 +164,7 @@ function drawBlock(ctx: Ctx, b: PxBlock, texts: DrawTexts, state: DrawState, m: 
 	ctx.beginPath();
 	ctx.roundRect(b.px, b.py, b.pw, b.ph, radius);
 	ctx.fill();
-	if (state.marked?.has(b.key)) drawStripes(ctx, b, radius);
+	if (state.marked?.has(b.key)) drawStripes(ctx, b.px, b.py, b.pw, b.ph, radius);
 	if ('filter' in ctx) ctx.filter = 'none';
 
 	if (state.selected === b.key || b.node.isFile) {
@@ -189,21 +189,28 @@ function drawBlock(ctx: Ctx, b: PxBlock, texts: DrawTexts, state: DrawState, m: 
 /**
  * Marked: stripes of `accent` at 135° over the kind's colour, each `icicle.stripe` wide with a gap
  * as wide (as `repeating-linear-gradient(135deg, kind 0 7px, accent 7px 14px)` in the canvas). It
- * does not depend on the colour alone (RNF-7).
+ * does not depend on the colour alone (RNF-7). Shared with the treemap (add-treemap-view, D7).
  */
-function drawStripes(ctx: Ctx, b: PxBlock, radius: number) {
+export function drawStripes(
+	ctx: Ctx,
+	px: number,
+	py: number,
+	pw: number,
+	ph: number,
+	radius: number
+) {
 	ctx.save();
 	ctx.beginPath();
-	ctx.roundRect(b.px, b.py, b.pw, b.ph, radius);
+	ctx.roundRect(px, py, pw, ph, radius);
 	ctx.clip();
 	ctx.strokeStyle = tokens.accent.default;
 	ctx.lineWidth = STRIPE;
 	// Lines going up to the right, `2 × stripe` apart across them: √2 times that along x.
 	const step = STRIPE * 2 * Math.SQRT2;
 	ctx.beginPath();
-	for (let x = b.px - b.ph; x < b.px + b.pw + step; x += step) {
-		ctx.moveTo(x, b.py + b.ph);
-		ctx.lineTo(x + b.ph, b.py);
+	for (let x = px - ph; x < px + pw + step; x += step) {
+		ctx.moveTo(x, py + ph);
+		ctx.lineTo(x + ph, py);
 	}
 	ctx.stroke();
 	ctx.restore();

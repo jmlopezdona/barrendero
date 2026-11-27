@@ -4,7 +4,7 @@ import { es } from '#lib/i18n/messages/es.ts';
 import { createMockBackend } from '#lib/ipc/mock.ts';
 import { MIN_FRACTION, MockTree, TREE_FIXTURES } from '#lib/ipc/mock-tree.ts';
 import type { Backend, ScanEvent, TrashInfo, View } from '#lib/ipc/types.ts';
-import { Explorer } from './state.svelte.ts';
+import { DEPTH, Explorer, TREEMAP_DEPTH } from './state.svelte.ts';
 import {
 	blockLabel,
 	crumbs,
@@ -254,6 +254,32 @@ describe('Explorer state', () => {
 		await again.load();
 		expect(again.status).toBe('error');
 		expect(again.error).toBe('scanNotOpen');
+	});
+
+	it('asks for more levels for the treemap and keeps the selection, or its closest folder', async () => {
+		const { explorer } = await opened();
+		expect(explorer.depth).toBe(DEPTH);
+		expect(Math.max(...explorer.view!.nodes.map((n) => n.level))).toBe(DEPTH - 1);
+		explorer.select(indexOf(explorer.view!, 'Library'));
+		await explorer.setDepth(TREEMAP_DEPTH);
+		expect(explorer.depth).toBe(TREEMAP_DEPTH);
+		expect(explorer.view!.focus).toBe(explorer.summary!.root);
+		expect(Math.max(...explorer.view!.nodes.map((n) => n.level))).toBe(TREEMAP_DEPTH - 1);
+		expect(explorer.view!.nodes[explorer.selected!].name).toBe('Library');
+
+		// A block only the treemap has: back in the icicle, its closest folder there.
+		const nodes = explorer.view!.nodes;
+		const deep = nodes.findIndex((n) => n.level === TREEMAP_DEPTH - 1 && !n.other);
+		let above = deep;
+		while (nodes[above].level > DEPTH - 1) above = nodes[above].parent!;
+		explorer.select(deep);
+		await explorer.setDepth(DEPTH);
+		expect(explorer.selection).toEqual({ node: nodes[above].id });
+		expect(explorer.view!.nodes[explorer.selected!].level).toBe(DEPTH - 1);
+		// Focus changes keep asking for the depth of the map.
+		await explorer.setDepth(TREEMAP_DEPTH);
+		await explorer.focus(idOf(explorer.view!, 'Users'));
+		expect(Math.max(...explorer.view!.nodes.map((n) => n.level))).toBe(TREEMAP_DEPTH - 1);
 	});
 
 	it('keeps the marks across focus changes (add-deletion-cart)', async () => {

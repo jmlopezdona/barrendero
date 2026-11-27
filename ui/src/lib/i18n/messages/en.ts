@@ -335,6 +335,7 @@ export const en: Messages = {
 				'Barrendero will close and open again as administrator. You can open this scan again from Drives and rescan the drive to read the restricted folders. Connected network drives may not appear.'
 		},
 		map: 'Folder map',
+		mapView: { label: 'Map view', icicle: 'Icicle', treemap: 'Treemap' },
 		hint: 'Click: open · right-click: actions · Space: mark',
 		share: (percent, kind) => `${percent} of disk · ${kind}`,
 		selection: 'Selection',

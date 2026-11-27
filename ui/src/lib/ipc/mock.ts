@@ -212,6 +212,12 @@ declare global {
 	}
 }
 
+/**
+ * The search of the URL the app was loaded with: the simulated backend's parameters (and the
+ * Explorer's `?viz=`, add-treemap-view) stay in force after navigating without them.
+ */
+export const launchSearch: string = typeof location === 'undefined' ? '' : location.search;
+
 function scenarioFromUrl(): string {
 	if (typeof location === 'undefined') return 'macos';
 	return new URLSearchParams(location.search).get('drives') ?? 'macos';

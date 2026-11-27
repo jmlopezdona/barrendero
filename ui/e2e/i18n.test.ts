@@ -300,6 +300,23 @@ test.describe('Scanning in English', () => {
 		await expectEnglish(page);
 	});
 
+	test('Explorer: the map view selector and the treemap (add-treemap-view)', async ({ page }) => {
+		await page.setViewportSize({ width: 1440, height: 1060 });
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await page.goto(`${MAC}?scan=instant&lang=en`);
+		const selector = page.getByRole('radiogroup', { name: 'Map view' });
+		await expect(selector.getByRole('radio')).toHaveText(['Icicle', 'Treemap']);
+		await selector.getByRole('radio', { name: 'Treemap' }).click();
+		const map = page.getByRole('group', { name: 'Folder map' });
+		await expect(page.getByTestId('treemap-announcer')).toHaveCount(1);
+		await map.getByRole('button', { name: /^Users,/ }).click({ position: { x: 6, y: 6 } });
+		await expect(
+			map.getByRole('button', { name: /^Users, 530\sGB\. Go up one level$/ })
+		).toBeVisible();
+		await expect(page.getByTestId('treemap-announcer')).toHaveText('Showing Users');
+		await expectEnglish(page);
+	});
+
 	test('Explorer: the panel and the context menu (add-folder-panel)', async ({ page }) => {
 		await page.setViewportSize({ width: 1440, height: 1060 });
 		await page.emulateMedia({ reducedMotion: 'reduce' });

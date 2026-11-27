@@ -1,0 +1,203 @@
+// Drawing of the treemap on a Canvas 2D (add-treemap-view, D7). Everything visual comes from the
+// tokens; this module only turns rectangles in px into canvas calls, so it is tested with the same
+// recording context as the icicle. The look is the icicle's: the kind's colour, loose files
+// dimmed, the file icon and edge, the white ring of the selection and the stripes of what is
+// marked. A folder with its children inside gets a bright header strip with its name and size,
+// and its inside covered with `overlay.scrim`, so the gap of what the view left out looks dark.
+// Each level below the focus is lifted once more with `overlay.depth`, and every block has a thin
+// inner edge (files a thicker one, as in the icicle), so a folder and its children stay apart
+// even when they all are of the same kind.
+
+import type { Kind } from '#lib/ipc/types.ts';
+import { tokens } from '#lib/design/tokens.ts';
+import {
+	drawStripes,
+	fileIcon,
+	Measurer,
+	type Ctx,
+	type DrawState,
+	type DrawTexts
+} from '../icicle/draw.ts';
+import { insideOf, labelOf, type Metrics, type Rect } from './layout.ts';
+
+const UP = '↑ ';
+const HEADER_NAME_FONT = `${tokens.type.weight.semibold} ${tokens.type.size['12']}px ${tokens.type.family.sans}`;
+const HEADER_SIZE_FONT = `${tokens.type.weight.medium} ${tokens.type.size['11']}px ${tokens.type.family.mono}`;
+const NAME_FONT = `${tokens.type.weight.semibold} ${tokens.type.size['13']}px ${tokens.type.family.sans}`;
+const SIZE_FONT = tokens.type.style['mono-sm'].font;
+const HEADER_PAD_X = tokens.space['8'];
+const HEADER_PAD_Y = tokens.space['3'];
+const HEADER_GAP = tokens.space['6'];
+const PAD_X = tokens.space['8'];
+const PAD_Y = tokens.space['6'];
+const LINE_GAP = tokens.space['2'];
+const NAME_LINE = tokens.type.size['13'] * tokens.type['line-height'].tight;
+const HEADER_LINE = tokens.type.size['12'] * tokens.type['line-height'].tight;
+const ICON = tokens.icon['12'];
+const ICON_GAP = tokens.space['4'];
+const RADIUS = tokens.treemap.radius;
+const RING = tokens.stroke['3'];
+const EDGE = tokens.stroke['2'];
+const FOLDER_EDGE = tokens.stroke['1'];
+/** Levels below the focus that are lifted once more; deeper ones keep the third lift. */
+const MAX_LIFTS = 3;
+
+/** Name shown on a rectangle. */
+export function rectName(r: Rect, texts: DrawTexts, state: DrawState): string {
+	if (r.node.other) return texts.other;
+	if (r.node.parent !== null && r.node.parent !== undefined) return r.node.name;
+	// The focus: the root is named as the drive; any other focus goes up from its header.
+	return state.canGoUp ? UP + r.node.name : texts.root;
+}
+
+/**
+ * Draws the rectangles (one frame) on a context already scaled to CSS px, clipped to
+ * `width` × `height`.
+ */
+export function drawTreemap(
+	ctx: Ctx,
+	rects: readonly Rect[],
+	width: number,
+	height: number,
+	texts: DrawTexts,
+	state: DrawState,
+	metrics: Metrics,
+	measurer: Measurer
+): void {
+	ctx.clearRect(0, 0, width, height);
+	ctx.save();
+	ctx.beginPath();
+	ctx.rect(0, 0, width, height);
+	ctx.clip();
+	ctx.textBaseline = 'top';
+	for (const r of rects) {
+		if (!r.drawn || r.w <= 0 || r.h <= 0 || r.alpha <= 0) continue;
+		if (r.x + r.w < 0 || r.x > width || r.y + r.h < 0 || r.y > height) continue;
+		drawRect(ctx, r, texts, state, metrics, measurer);
+	}
+	ctx.restore();
+}
+
+function drawRect(
+	ctx: Ctx,
+	r: Rect,
+	texts: DrawTexts,
+	state: DrawState,
+	metrics: Metrics,
+	m: Measurer
+) {
+	const radius = Math.min(RADIUS, r.w / 2, r.h / 2);
+	ctx.save();
+	ctx.globalAlpha = r.alpha * (r.node.other ? tokens.opacity.other : 1);
+	if (state.hovered === r.key && 'filter' in ctx) ctx.filter = 'brightness(1.12)';
+	ctx.fillStyle = tokens.kind[r.node.kind as Kind];
+	ctx.beginPath();
+	ctx.roundRect(r.x, r.y, r.w, r.h, radius);
+	ctx.fill();
+	// One lift per level below the focus, up to `MAX_LIFTS`: deeper, the colours would wash out,
+	// and the edges and headers already tell those levels apart.
+	ctx.fillStyle = tokens.overlay.depth;
+	for (let level = 0; level < Math.min(r.node.level, MAX_LIFTS); level++) ctx.fill();
+	if (state.marked?.has(r.key)) drawStripes(ctx, r.x, r.y, r.w, r.h, radius);
+	if ('filter' in ctx) ctx.filter = 'none';
+
+	if (r.nested) {
+		const inside = insideOf(r, metrics);
+		if (inside.w > 0 && inside.h > 0) {
+			ctx.fillStyle = tokens.overlay.scrim;
+			ctx.beginPath();
+			ctx.rect(inside.x, inside.y, inside.w, inside.h);
+			ctx.fill();
+		}
+	}
+
+	// The inner edge: the white ring when selected, thicker on files, thin on folders.
+	const selected = state.selected === r.key;
+	const edge = selected ? RING : r.node.isFile ? EDGE : FOLDER_EDGE;
+	ctx.strokeStyle = selected ? tokens.focus.ring : tokens.overlay['block-edge'];
+	ctx.lineWidth = edge;
+	ctx.beginPath();
+	ctx.roundRect(
+		r.x + edge / 2,
+		r.y + edge / 2,
+		Math.max(r.w - edge, 0),
+		Math.max(r.h - edge, 0),
+		Math.max(radius - edge / 2, 0)
+	);
+	ctx.stroke();
+
+	const label = labelOf(r, metrics);
+	if (label !== 'none') {
+		ctx.beginPath();
+		ctx.rect(r.x, r.y, r.w, r.h);
+		ctx.clip();
+		ctx.fillStyle = tokens.text['on-kind'];
+		if (label === 'header') drawHeader(ctx, r, texts, state, metrics, m);
+		else drawLeaf(ctx, r, label === 'two', texts, state, m);
+	}
+	ctx.restore();
+}
+
+/** «name · size» in one line in the header strip; the size only if it fits after the name. */
+function drawHeader(
+	ctx: Ctx,
+	r: Rect,
+	texts: DrawTexts,
+	state: DrawState,
+	metrics: Metrics,
+	m: Measurer
+) {
+	const room = r.w - HEADER_PAD_X * 2;
+	if (room <= 0) return;
+	const y = r.y + HEADER_PAD_Y + (metrics.header - HEADER_PAD_Y * 2 - HEADER_LINE) / 2;
+	const name = m.fit(HEADER_NAME_FONT, rectName(r, texts, state), room);
+	if (!name) return;
+	ctx.font = HEADER_NAME_FONT;
+	ctx.fillText(name, r.x + HEADER_PAD_X, y);
+	const used = m.width(HEADER_NAME_FONT, name) + HEADER_GAP;
+	const size = texts.size(r.node.bytes);
+	if (used + m.width(HEADER_SIZE_FONT, size) <= room) {
+		ctx.font = HEADER_SIZE_FONT;
+		ctx.fillText(size, r.x + HEADER_PAD_X + used, y + 1);
+	}
+}
+
+/** The name (with the file icon) and, with room for two lines, the size under it. */
+function drawLeaf(
+	ctx: Ctx,
+	r: Rect,
+	twoLines: boolean,
+	texts: DrawTexts,
+	state: DrawState,
+	m: Measurer
+) {
+	const room = r.w - PAD_X * 2;
+	if (room <= 0) return;
+	let x = r.x + PAD_X;
+	const y = r.y + PAD_Y;
+	let nameRoom = room;
+	const icon = r.node.isFile ? fileIcon() : undefined;
+	if (icon) {
+		ctx.save();
+		ctx.translate(x, y + (NAME_LINE - ICON) / 2);
+		ctx.scale(ICON / 24, ICON / 24);
+		ctx.strokeStyle = tokens.text['on-kind'];
+		ctx.lineWidth = tokens.stroke['2'];
+		for (const p of icon) ctx.stroke(p);
+		ctx.restore();
+		x += ICON + ICON_GAP;
+		nameRoom -= ICON + ICON_GAP;
+	}
+	const name = m.fit(NAME_FONT, rectName(r, texts, state), nameRoom);
+	if (name) {
+		ctx.font = NAME_FONT;
+		ctx.fillText(name, x, y);
+	}
+	if (!twoLines) return;
+	// A size is not cut: it is written whole or not at all.
+	const size = texts.size(r.node.bytes);
+	if (m.width(SIZE_FONT, size) <= room) {
+		ctx.font = SIZE_FONT;
+		ctx.fillText(size, r.x + PAD_X, y + NAME_LINE + LINE_GAP);
+	}
+}

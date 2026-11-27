@@ -69,6 +69,11 @@ import type {
 
 /** The icicle shows 4 levels until there is a Settings screen (RF-EXP-1). */
 export const DEPTH = 4;
+/**
+ * The treemap asks for the most levels the backend gives, 5 (add-treemap-view): its big blocks
+ * have room for what is inside, and a folder without room is drawn flat (`treemap.nest-min`).
+ */
+export const TREEMAP_DEPTH = 5;
 /** Narrowest block, as a fraction of the focus: the backend's minimum. */
 export const MIN_FRACTION = 0.003;
 /** Rows of the panel's list; the rest is summed in its footer (RF-EXP-4). */
@@ -89,6 +94,25 @@ export function blockOf(view: View, selection: Selection): number | undefined {
 		return node.other && parent?.id === selection.otherOf && i > 0;
 	});
 	return index === -1 ? undefined : index;
+}
+
+/**
+ * The selection in `next`, a view of the same focus with other levels (add-treemap-view): the
+ * same one if it has a block there, or else the closest folder above it that has one. A child
+ * selected in the list without a block stays as it is: the list does not change.
+ */
+export function selectionAcross(before: View, selection: Selection, next: View): Selection {
+	if (blockOf(next, selection) !== undefined) return selection;
+	let index = blockOf(before, selection);
+	while (index !== undefined) {
+		const node = before.nodes[index];
+		const id = node.other ? undefined : node.id;
+		if (id !== undefined && id !== null && blockOf(next, { node: id }) !== undefined) {
+			return { node: id };
+		}
+		index = node.parent ?? undefined;
+	}
+	return selection;
 }
 
 /** The selection a block of the view stands for. */
@@ -130,6 +154,8 @@ export class Explorer {
 	readonly selected = $derived(this.view ? blockOf(this.view, this.selection) : undefined);
 	/** Time from asking for a view to having it, for the RNF-2 measurement (a new object each time). */
 	lastNavigation = $state<{ ms: number } | undefined>();
+	/** Levels of the view: `DEPTH` for the icicle, `TREEMAP_DEPTH` for the treemap (`setDepth`). */
+	depth = $state(DEPTH);
 	/** What is marked for deletion (add-deletion-cart). */
 	cart = $state<Cart>(EMPTY_CART);
 	readonly markedBytes = $derived(total(this.cart));
@@ -194,7 +220,7 @@ export class Explorer {
 		const started = performance.now();
 		try {
 			const [view, children] = await Promise.all([
-				this.backend.getView(this.scanId, id, DEPTH, MIN_FRACTION),
+				this.backend.getView(this.scanId, id, this.depth, MIN_FRACTION),
 				this.backend.getChildren(this.scanId, id, LIST_LIMIT)
 			]);
 			if (ticket !== this.request) return;
@@ -204,6 +230,28 @@ export class Explorer {
 			this.children = children;
 			this.selection = { node: id };
 			this.lastNavigation = { ms: performance.now() - started };
+		} catch (error) {
+			if (ticket === this.request) this.fail(error);
+		}
+	}
+
+	/**
+	 * Asks for the view of the same focus with `depth` levels, when the map changes between the
+	 * icicle and the treemap (add-treemap-view). The selection stays, or goes to its closest folder
+	 * that the new view has; the list, the marks and the cart do not change.
+	 */
+	async setDepth(depth: number): Promise<void> {
+		if (depth === this.depth) return;
+		this.depth = depth;
+		const before = this.view;
+		if (!before) return;
+		const ticket = ++this.request;
+		try {
+			const view = await this.backend.getView(this.scanId, before.focus, depth, MIN_FRACTION);
+			if (ticket !== this.request) return;
+			if (view.generation < (this.summary?.generation ?? 0)) return;
+			this.selection = selectionAcross(before, this.selection, view);
+			this.view = view;
 		} catch (error) {
 			if (ticket === this.request) this.fail(error);
 		}
