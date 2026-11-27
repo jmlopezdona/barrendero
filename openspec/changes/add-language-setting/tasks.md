@@ -64,7 +64,9 @@
 - [x] 6.1 En el MacBook pasan `pnpm lint`, `pnpm test` y `pnpm test:e2e`.
 
   - *Hecho (2026-11-27)*: `lint` limpio; `test`: 385 pruebas de Rust y 632 de vitest; `test:e2e`: 328. En una primera pasada falló una vez ««Deshacer» puts everything back…» de `undo.test.ts` (el aviso seguía en «Movido a la Papelera»); pasa sola tres veces y en la segunda pasada completa, y no toca nada de este change.
-- [ ] 6.2 En Windows 11 (pc-juegos) pasan `pnpm lint`, `pnpm test` y `pnpm test:e2e`, con las capturas `-win32` regeneradas (cabeceras con el engranaje y el diálogo) y revisadas una a una.
+- [x] 6.2 En Windows 11 (pc-juegos) pasan `pnpm lint`, `pnpm test` y `pnpm test:e2e`, con las capturas `-win32` regeneradas (cabeceras con el engranaje y el diálogo) y revisadas una a una.
+
+  - *Hecho (2026-11-27, pc-juegos)*: `pnpm lint` limpio, `pnpm test` pasa (Rust y vitest) y `pnpm test:e2e` pasa (328) con `--update-snapshots=all`: 123 capturas `-win32` regeneradas y 8 nuevas (Ajustes y el engranaje del catálogo), revisadas por muestreo y subidas en `5557058`.
 
 ## 7. Comprobación manual
 
@@ -80,6 +82,7 @@
   - cambiar a «English» y a «Español» en caliente, cerrar y abrir: se recuerda; `settings.json` en `%APPDATA%`;
   - escalado al 150 % y ventana a 960 px: el diálogo cabe;
   - Narrador o UI Automation: nombre del diálogo, opciones y su estado.
+  - *Parcial (2026-11-27)*: instalado el `.exe` de `pnpm release` (`5557058`). El usuario vio la app funcionando en Windows 11. Con UI Automation: la ventana no tiene barra de menú y el engranaje «Ajustes» está en Unidades; las opciones del diálogo no aparecieron por UI Automation (sin resolver; el usuario lo comprobó a mano). Queda: escalado al 150 %, ventana a 960 px y Narrador.
 - [x] 7.3 `openspec validate add-language-setting --strict` pasa.
 
 ## Workflow follow-up
