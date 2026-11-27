@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { i18n, messagesFor, setLanguage } from './index.svelte.ts';
 import { en } from './messages/en.ts';
 import { es } from './messages/es.ts';
-import { languageFromTag, pickLanguage } from './pick.ts';
+import { effectiveLanguage, languageFromTag, pickLanguage } from './pick.ts';
 
 describe('pickLanguage (same cases as barrendero_core::language)', () => {
 	it('takes Spanish in any regional variant', () => {
@@ -87,6 +87,16 @@ describe('active language', () => {
 		} finally {
 			setLanguage('es');
 			globalThis.document = previous;
+		}
+	});
+});
+
+describe('effectiveLanguage (same cases as barrendero_core::settings)', () => {
+	it('follows the system with «system» and the choice otherwise', () => {
+		for (const system of ['es', 'en'] as const) {
+			expect(effectiveLanguage('system', system)).toBe(system);
+			expect(effectiveLanguage('es', system)).toBe('es');
+			expect(effectiveLanguage('en', system)).toBe('en');
 		}
 	});
 });

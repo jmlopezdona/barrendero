@@ -49,7 +49,9 @@ const SPANISH_SENTINELS = [
 	'Sin contar',
 	'No se ha podido leer',
 	'Ver los avisos',
-	'Protegida'
+	'Protegida',
+	'Ajustes',
+	'Igual que el sistema'
 ];
 
 async function expectEnglish(page: Page) {
@@ -634,4 +636,48 @@ test('what the rules left out, in English (add-suggestion-exclusions)', async ({
 	await expect(update).toContainText('Windows deletes them by itself');
 	await expectEnglish(page);
 	await expectNoOverflow(page);
+});
+
+test.describe('switching to English in Settings (add-language-setting)', () => {
+	/** Chooses «English» in Settings and closes it, without leaving the screen. */
+	async function chooseEnglish(page: Page) {
+		await mock(page);
+		await page.evaluate(() => window.__barrenderoMock!.openSettings());
+		await page
+			.getByRole('dialog', { name: 'Ajustes' })
+			.getByRole('radio', { name: 'English', exact: true })
+			.check();
+		await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+		await page.keyboard.press('Escape');
+		await expect(page.getByRole('dialog')).toHaveCount(0);
+	}
+
+	test('Drives', async ({ page }) => {
+		await page.goto('/?lang=es');
+		await expect(page.getByRole('heading', { name: 'Unidades' })).toBeVisible();
+		await chooseEnglish(page);
+		await expect(page.getByRole('article', { name: 'Samsung T7' })).toContainText('360 GB free');
+		await expectEnglish(page);
+	});
+
+	test('Analizando, without stopping the scan', async ({ page }) => {
+		await page.goto(`${MAC}?at=62&lang=es`);
+		await expect(page.getByRole('progressbar')).toBeVisible();
+		await chooseEnglish(page);
+		await expect(page.getByRole('heading', { level: 1 })).toContainText('Scanning');
+		await expectEnglish(page);
+		await page.evaluate(() => window.__barrenderoMock!.scan.finish());
+		await expect(page).toHaveURL(/\/explore\/\d+$/);
+		await expectEnglish(page);
+	});
+
+	test('Suggestions', async ({ page }) => {
+		await page.goto(`${MAC}?scan=instant&lang=es`);
+		await expect(page).toHaveURL(/\/explore\/1$/);
+		await page.getByTestId('explore-suggestions').click();
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sugerencias de limpieza');
+		await chooseEnglish(page);
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cleanup suggestions');
+		await expectEnglish(page);
+	});
 });

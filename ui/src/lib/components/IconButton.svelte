@@ -12,13 +12,32 @@
 		/** Accessible name, e.g. «Cerrar». Required. */
 		label: string;
 		variant?: 'outline' | 'ghost';
+		/**
+		 * `dense`: 36 px with a 14 px icon (lists, dialogs). `default`: 44 px with a 20 px icon, as
+		 * tall as the header buttons (the Settings gear, add-language-setting).
+		 */
+		size?: 'dense' | 'default';
 	};
 
-	let { icon, label, variant = 'ghost', type = 'button', ...rest }: Props = $props();
+	let {
+		icon,
+		label,
+		variant = 'ghost',
+		size = 'dense',
+		type = 'button',
+		...rest
+	}: Props = $props();
 </script>
 
-<button {...rest} {type} class="icon-button" data-variant={variant} aria-label={label}>
-	<Icon {icon} size="14" />
+<button
+	{...rest}
+	{type}
+	class="icon-button"
+	data-variant={variant}
+	data-size={size}
+	aria-label={label}
+>
+	<Icon {icon} size={size === 'default' ? '20' : '14'} />
 </button>
 
 <style>
@@ -37,6 +56,12 @@
 		cursor: pointer;
 		transition-property: background-color, border-color, color;
 		transition-duration: var(--bz-motion-fast-duration);
+	}
+
+	.icon-button[data-size='default'] {
+		width: var(--bz-target-min);
+		height: var(--bz-target-min);
+		border-radius: var(--bz-radius-10);
 	}
 
 	.icon-button[data-variant='outline'] {

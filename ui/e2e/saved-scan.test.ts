@@ -60,6 +60,8 @@ test('a partial saved scan opens as partial', async ({ page }) => {
 test('with the keyboard', async ({ page }) => {
 	await page.goto('/?saved=some');
 	await expect(viewLast(page, 'Macintosh HD')).toBeVisible();
+	// The Settings gear, «Analizar» and then «Ver último análisis».
+	await page.keyboard.press('Tab');
 	await page.keyboard.press('Tab');
 	await page.keyboard.press('Tab');
 	await expect(viewLast(page, 'Macintosh HD')).toBeFocused();

@@ -271,6 +271,7 @@ export const tokens = {
 		"12": 12,
 		"14": 14,
 		"18": 18,
+		"20": 20,
 		"22": 22,
 		"24": 24
 	},
@@ -465,6 +466,7 @@ export const descriptions: Readonly<Record<string, string>> = {
 	"icon.12": "Quitar de un chip",
 	"icon.14": "Botón de icono, separador de la ruta",
 	"icon.18": "Toast",
+	"icon.20": "Botón de icono de 44 px (engranaje de Ajustes, add-language-setting)",
 	"icon.22": "Aviso",
 	"icon.24": "Logo de la cabecera",
 	"control.check": "Lado de casillas y radios",

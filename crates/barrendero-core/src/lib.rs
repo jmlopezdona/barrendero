@@ -9,6 +9,7 @@ pub mod language;
 pub mod permissions;
 pub mod protected;
 pub mod scanner;
+pub mod settings;
 pub mod suggest;
 pub mod tree;
 pub mod unreadable;

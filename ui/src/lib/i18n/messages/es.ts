@@ -632,6 +632,26 @@ export const es = {
 			notAFolder: 'Solo se puede entrar en carpetas.',
 			invalidLimit: 'No se pudo leer el contenido de la carpeta.'
 		}
+	},
+	/** Settings (add-language-setting): a dialog over any screen. */
+	settings: {
+		/** Title of the dialog and accessible name of the gear that opens it. */
+		title: 'Ajustes',
+		general: 'General',
+		language: 'Idioma',
+		languageHint: 'Se aplica al momento en toda la app.',
+		/** «Igual que el sistema (Español)»: `name` is the endonym of the system's language. */
+		languageSystem: (name: string) => `Igual que el sistema (${name})`,
+		/** Each language in its own language, whatever the active one (endonyms). */
+		languageName: { es: 'Español', en: 'English' },
+		/** The language inside a sentence of the active one. */
+		languageInText: { es: 'español', en: 'inglés' },
+		saveFailedTitle: 'No se ha podido guardar la elección',
+		/** The language now and the one Barrendero will open in next time, as `languageInText`. */
+		saveFailedNext: (now: string, next: string) =>
+			`Barrendero seguirá en ${now} hasta que lo cierres y volverá a abrirse en ${next}.`,
+		/** Same language now and next time, but the choice itself is not remembered. */
+		saveFailedSame: 'Se aplica ahora, pero no se recordará al volver a abrir Barrendero.'
 	}
 };
 

@@ -3,8 +3,11 @@ import {
 	DRIVE_FIXTURES,
 	MOCK_APP_INFO,
 	MOCK_DRIVES_ERROR,
+	MOCK_SAVE_SETTINGS_DETAIL,
+	LANGUAGE_CHOICE_KEY,
 	createMockBackend,
-	languageFromEnvironment
+	languageFromEnvironment,
+	storedLanguageChoice
 } from './mock.ts';
 import type { Drive, DriveKind, DriveMedia } from './types.ts';
 
@@ -41,6 +44,83 @@ describe('mock language (add-i18n-foundation, D7)', () => {
 
 	it('getLanguage answers with it', async () => {
 		await expect(createMockBackend().getLanguage()).resolves.toMatch(/^(es|en)$/);
+	});
+});
+
+/** A `localStorage` in memory, for the tests that run in Node. */
+function memoryStorage(): Storage {
+	const map = new Map<string, string>();
+	return {
+		get length() {
+			return map.size;
+		},
+		clear: () => map.clear(),
+		getItem: (key) => map.get(key) ?? null,
+		key: (index) => [...map.keys()][index] ?? null,
+		removeItem: (key) => void map.delete(key),
+		setItem: (key, value) => void map.set(key, value)
+	};
+}
+
+describe('mock language setting (add-language-setting, D8)', () => {
+	let store: Storage;
+	beforeEach(() => {
+		store = memoryStorage();
+		vi.stubGlobal('localStorage', store);
+		vi.stubGlobal('window', {});
+	});
+	afterEach(() => vi.unstubAllGlobals());
+
+	it('follows ?lang= as the system language until something is chosen', async () => {
+		vi.stubGlobal('location', { search: '?lang=en' });
+		const backend = createMockBackend();
+		await expect(backend.getLanguageSetting()).resolves.toEqual({
+			choice: 'system',
+			active: 'en',
+			system: 'en'
+		});
+		await expect(backend.getLanguage()).resolves.toBe('en');
+	});
+
+	it('a choice wins over ?lang= and is remembered', async () => {
+		vi.stubGlobal('location', { search: '?lang=en' });
+		await expect(createMockBackend().setLanguageChoice('es')).resolves.toBe('es');
+		expect(store.getItem(LANGUAGE_CHOICE_KEY)).toBe('es');
+		const next = createMockBackend();
+		await expect(next.getLanguage()).resolves.toBe('es');
+		await expect(next.setLanguageChoice('system')).resolves.toBe('en');
+		expect(storedLanguageChoice(store)).toBe('system');
+	});
+
+	it('an unknown remembered value is «system»', () => {
+		store.setItem(LANGUAGE_CHOICE_KEY, 'fr');
+		expect(storedLanguageChoice(store)).toBe('system');
+		expect(storedLanguageChoice(null)).toBe('system');
+	});
+
+	it('&langSaveFail applies the choice and rejects with saveFailed', async () => {
+		vi.stubGlobal('location', { search: '?lang=es&langSaveFail' });
+		const backend = createMockBackend();
+		await expect(backend.setLanguageChoice('en')).rejects.toEqual({
+			code: 'saveFailed',
+			detail: MOCK_SAVE_SETTINGS_DETAIL
+		});
+		await expect(backend.getLanguage()).resolves.toBe('en');
+		expect(store.getItem(LANGUAGE_CHOICE_KEY)).toBeNull();
+		window.__barrenderoMock?.setLangSaveFail(false);
+		await expect(backend.setLanguageChoice('en')).resolves.toBe('en');
+		expect(store.getItem(LANGUAGE_CHOICE_KEY)).toBe('en');
+	});
+
+	it('openSettings plays «Ajustes…» of the app menu', async () => {
+		vi.stubGlobal('location', { search: '' });
+		const backend = createMockBackend();
+		let opened = 0;
+		const stop = await backend.onOpenSettings(() => (opened += 1));
+		window.__barrenderoMock?.openSettings();
+		stop();
+		window.__barrenderoMock?.openSettings();
+		expect(opened).toBe(1);
 	});
 });
 

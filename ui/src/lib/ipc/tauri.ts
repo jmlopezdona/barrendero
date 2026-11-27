@@ -7,6 +7,9 @@ export function createTauriBackend(): Backend {
 	return {
 		appInfo: () => commands.appInfo(),
 		getLanguage: () => commands.getLanguage(),
+		getLanguageSetting: () => commands.getLanguageSetting(),
+		setLanguageChoice: (choice) => commands.setLanguageChoice(choice),
+		onOpenSettings: (listener) => events.settingsOpen.listen(() => listener()),
 		listDrives: () => commands.listDrives(),
 		onDrivesChanged: (listener) => events.drivesChanged.listen((event) => listener(event.payload)),
 		startScan: (driveId, onEvent) => {

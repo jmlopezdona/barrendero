@@ -13,6 +13,7 @@
 	import MagicBroom from '#lib/icons/MagicBroom.svelte';
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
 	import HardDrive from '@lucide/svelte/icons/hard-drive';
+	import Settings from '@lucide/svelte/icons/settings';
 	import X from '@lucide/svelte/icons/x';
 	import {
 		Banner,
@@ -27,6 +28,7 @@
 	import { driveCard, type DriveCardModel } from '#lib/drives/card.ts';
 	import { driveChanges } from '#lib/drives/changes.ts';
 	import { i18n } from '#lib/i18n/index.svelte.ts';
+	import { settingsDialog } from '#lib/settings/state.svelte.ts';
 	import {
 		getBackend,
 		type Drive,
@@ -239,6 +241,18 @@
 			<h1 class="title" tabindex="-1" bind:this={title}>{t.common.appName}</h1>
 			<p class="subtitle">{t.drives.subtitle}</p>
 		</div>
+		<span class="header-end">
+			<IconButton
+				icon={Settings}
+				label={t.settings.title}
+				title={t.settings.title}
+				variant="outline"
+				size="default"
+				aria-haspopup="dialog"
+				data-testid="open-settings"
+				onclick={() => settingsDialog.show()}
+			/>
+		</span>
 	</header>
 
 	{#if banner !== 'hidden'}
@@ -372,6 +386,10 @@
 		display: flex;
 		align-items: center;
 		gap: var(--bz-space-14);
+	}
+
+	.header-end {
+		margin-left: auto;
 	}
 
 	.logo {

@@ -15,7 +15,7 @@ import {
 } from './mock-scan.ts';
 import { suggestionFixtureFor, suggestionsFor } from './mock-suggest.ts';
 import { countReasons, treeError, treeFor, type MockTree } from './mock-tree.ts';
-import { pickLanguage } from '#lib/i18n/pick.ts';
+import { effectiveLanguage, pickLanguage } from '#lib/i18n/pick.ts';
 import type {
 	ActionError,
 	AppInfo,
@@ -26,12 +26,14 @@ import type {
 	EmptyTrashError,
 	FailedEntry,
 	Language,
+	LanguageChoice,
 	NodeId,
 	OpenSavedScanError,
 	PermissionError,
 	PermissionStatus,
 	RelaunchError,
 	SavedScan,
+	SaveSettingsError,
 	ScanFinished,
 	StartScanError,
 	SuggestError,
@@ -76,6 +78,13 @@ export interface MockControls {
 	 * user granted Full Disk Access in System Settings, or took it away.
 	 */
 	setPermissions(perm: string): void;
+	/**
+	 * As if «Ajustes…» were chosen in the macOS app menu (`settings://open`, add-language-setting),
+	 * which the browser has no way to show.
+	 */
+	openSettings(): void;
+	/** Whether saving the language choice fails from now on (`&langSaveFail` at start). */
+	setLangSaveFail(fail: boolean): void;
 	scan: {
 		/** Jumps to this percentage of the used space. */
 		advanceTo(pct: number): void;
@@ -138,6 +147,11 @@ export interface MockScanSettings {
 	 * as the boards before 3.3 assume; a scan that ends in the session is saved either way.
 	 */
 	saved?: string | null;
+	/**
+	 * Saving the language choice fails (add-language-setting, `&langSaveFail`): the choice is
+	 * applied and `setLanguageChoice` rejects with `saveFailed`.
+	 */
+	langSaveFail?: boolean;
 	/**
 	 * The permissions of the process (add-permissions-onboarding, `?perm=`): `granted` (by
 	 * default, as the boards assume: on Windows, elevated), `missing` (macOS without Full Disk
@@ -245,7 +259,8 @@ function scanSettingsFromUrl(): MockScanSettings {
 		suggest: params.get('suggest'),
 		suggestFail: params.get('suggestFail') === 'once' ? 'once' : params.has('suggestFail'),
 		suggestDelayMs: number('suggestDelay'),
-		instant: params.has('instant')
+		instant: params.has('instant'),
+		langSaveFail: params.has('langSaveFail')
 	};
 }
 
@@ -318,6 +333,26 @@ export function languageFromEnvironment(
 	return pickLanguage(preferred);
 }
 
+/** Where the simulated backend remembers the language choice, as the real one does in its file. */
+export const LANGUAGE_CHOICE_KEY = 'barrendero.settings.language';
+
+/** The detail of the simulated failure to save the settings (`&langSaveFail`). */
+export const MOCK_SAVE_SETTINGS_DETAIL = 'No space left on device (os error 28)';
+
+function storage(): Storage | null {
+	try {
+		return typeof localStorage === 'undefined' ? null : localStorage;
+	} catch {
+		return null;
+	}
+}
+
+/** The language choice remembered in `localStorage`; unknown or missing, «system». */
+export function storedLanguageChoice(store: Storage | null = storage()): LanguageChoice {
+	const value = store?.getItem(LANGUAGE_CHOICE_KEY);
+	return value === 'es' || value === 'en' ? value : 'system';
+}
+
 function scanFixture(scenario: string | null | undefined, root: string): ScanFixture {
 	if (scenario && SCAN_FIXTURES[scenario]) return SCAN_FIXTURES[scenario];
 	return /^[A-Za-z]:\\/.test(root) ? SCAN_FIXTURES.windows : SCAN_FIXTURES.normal;
@@ -385,9 +420,19 @@ export function createMockBackend(
 	};
 
 	let perm = scanSettings.perm ?? 'granted';
+	/** The language choice of this session and whether saving it fails (add-language-setting). */
+	let languageChoice = storedLanguageChoice();
+	let langSaveFail = scanSettings.langSaveFail ?? false;
+	const settingsListeners = new Set<() => void>();
 	const controls: MockControls = {
 		setPermissions(next) {
 			perm = next;
+		},
+		openSettings() {
+			for (const listener of settingsListeners) listener();
+		},
+		setLangSaveFail(fail) {
+			langSaveFail = fail;
 		},
 		setDrives(next) {
 			drives = typeof next === 'string' ? fixture(next) : structuredClone(next);
@@ -409,7 +454,29 @@ export function createMockBackend(
 			return { ...MOCK_APP_INFO };
 		},
 		async getLanguage() {
-			return languageFromEnvironment();
+			// `?lang=` (or the browser's languages) plays the system's language (D8).
+			return effectiveLanguage(languageChoice, languageFromEnvironment());
+		},
+		async getLanguageSetting() {
+			const system = languageFromEnvironment();
+			return {
+				choice: languageChoice,
+				active: effectiveLanguage(languageChoice, system),
+				system
+			};
+		},
+		async setLanguageChoice(choice) {
+			languageChoice = choice;
+			if (langSaveFail) {
+				const error: SaveSettingsError = { code: 'saveFailed', detail: MOCK_SAVE_SETTINGS_DETAIL };
+				throw error;
+			}
+			storage()?.setItem(LANGUAGE_CHOICE_KEY, choice);
+			return effectiveLanguage(choice, languageFromEnvironment());
+		},
+		async onOpenSettings(listener) {
+			settingsListeners.add(listener);
+			return () => settingsListeners.delete(listener);
 		},
 		listDrives() {
 			if (scenario === 'loading') return new Promise<Drive[]>(() => {});

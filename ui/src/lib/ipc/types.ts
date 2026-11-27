@@ -19,6 +19,8 @@ import type {
 	Group,
 	Kind,
 	Language,
+	LanguageChoice,
+	LanguageSetting,
 	NodeDetail,
 	NodeId,
 	OpenSavedScanError,
@@ -26,6 +28,7 @@ import type {
 	Protection,
 	Safety,
 	SavedScan,
+	SaveSettingsError,
 	Drive_Serialize as Drive,
 	ScanEvent,
 	ScanFailed,
@@ -87,6 +90,8 @@ export type {
 	Group,
 	Kind,
 	Language,
+	LanguageChoice,
+	LanguageSetting,
 	NodeDetail,
 	NodeId,
 	OpenSavedScanError,
@@ -94,6 +99,7 @@ export type {
 	Protection,
 	Safety,
 	SavedScan,
+	SaveSettingsError,
 	ScanEvent,
 	ScanFailed,
 	ScanFailure,
@@ -134,8 +140,21 @@ export type {
 export interface Backend {
 	/** Diagnostic command: application name, version and platform. */
 	appInfo(): Promise<AppInfo>;
-	/** Interface language: the OS's, if it is Spanish or English; otherwise English (RNF-9). */
+	/**
+	 * Interface language (RNF-9): the one chosen in Settings or, with «Igual que el sistema», the
+	 * OS's if it is Spanish or English; otherwise English.
+	 */
 	getLanguage(): Promise<Language>;
+	/** The language setting: the choice, the active language and the system's (add-language-setting). */
+	getLanguageSetting(): Promise<LanguageSetting>;
+	/**
+	 * Chooses the interface language, saves it and rebuilds the macOS app menu; resolves with the
+	 * active language. If it cannot be saved, it is applied anyway and the promise is rejected
+	 * with a `SaveSettingsError` code (`saveFailed` with the OS's `detail`).
+	 */
+	setLanguageChoice(choice: LanguageChoice): Promise<Language>;
+	/** Calls `listener` when «Ajustes…» is chosen in the macOS app menu (`settings://open`). */
+	onOpenSettings(listener: () => void): Promise<() => void>;
 	/** Mounted drives, boot drive first. Rejects with the OS message if they cannot be listed. */
 	listDrives(): Promise<Drive[]>;
 	/** Calls `listener` with the whole list whenever it changes (`drives://changed`). */

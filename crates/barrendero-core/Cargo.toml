@@ -22,6 +22,8 @@ zstd = { version = "0.14", default-features = false }
 unicode-normalization = "0.1"
 # Suggestion rules (add-suggestion-rules): rules/suggestions.toml, read once.
 toml = { version = "1", default-features = false, features = ["std", "parse", "serde"] }
+# The settings file (add-language-setting): settings.json, read field by field.
+serde_json = { workspace = true }
 specta = { workspace = true, optional = true }
 specta-typescript = { workspace = true, optional = true }
 
@@ -54,7 +56,6 @@ windows = { version = "0.62", features = [
 windows-core = "0.62"
 
 [dev-dependencies]
-serde_json = { workspace = true }
 proptest = "1"
 tempfile = "3"
 

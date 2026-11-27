@@ -15,6 +15,7 @@
 	import LayoutDashboard from '@lucide/svelte/icons/layout-dashboard';
 	import Lock from '@lucide/svelte/icons/lock';
 	import Rows3 from '@lucide/svelte/icons/rows-3';
+	import Settings from '@lucide/svelte/icons/settings';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import X from '@lucide/svelte/icons/x';
 	import {
@@ -61,6 +62,7 @@
 	let marked = $state(true);
 	let mixed = $state(true);
 	let mode = $state<'trash' | 'permanent'>('trash');
+	let language = $state<'system' | 'es' | 'en'>('system');
 	// Before / after deleting 110 GB, to see the resize animation (motion.resize).
 	const GB = 1e9;
 	let deleted = $state(false);
@@ -387,6 +389,19 @@
 				<IconButton icon={X} label="Cerrar" onclick={() => record('Cerrar')} />
 				<span class="note">IconButton · outline / ghost · siempre con aria-label</span>
 			</div>
+			<div class="row">
+				<IconButton
+					icon={Settings}
+					label="Ajustes"
+					variant="outline"
+					size="default"
+					data-testid="icon-button-default"
+					onclick={() => record('Ajustes')}
+				/>
+				<span class="note">
+					IconButton · size="default": 44 px con icono de 20 px (engranaje de Ajustes, 3.5)
+				</span>
+			</div>
 		</article>
 
 		<article class="card" data-testid="selection">
@@ -406,6 +421,19 @@
 					{ value: 'permanent', label: 'Definitivo', variant: 'danger' }
 				]}
 				onchange={(value) => record(`Modo: ${value}`)}
+			/>
+			<RadioGroup
+				legend="Idioma"
+				showLegend
+				name="catalog-language"
+				orientation="vertical"
+				bind:value={language}
+				options={[
+					{ value: 'system', label: 'Igual que el sistema (Español)' },
+					{ value: 'es', label: 'Español', lang: 'es' },
+					{ value: 'en', label: 'English', lang: 'en' }
+				]}
+				onchange={(value) => record(`Idioma: ${value}`)}
 			/>
 			<div class="row badges">
 				<Badge variant="safe">Seguro</Badge>

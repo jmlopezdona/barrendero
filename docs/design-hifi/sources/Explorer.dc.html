@@ -28,6 +28,8 @@ a{color:#F5B544}a:hover{color:#FFD27A}
 .bz-tm:focus-visible{outline:2px solid #FFFFFF;outline-offset:-2px}
 .bz-vt:hover{background:#20242B}
 .bz-vt:focus-visible{outline:2px solid #FFFFFF !important;outline-offset:-2px}
+.bz-gear:hover{background:#20242B !important;border-color:#4A4F59 !important;color:#E8EAED !important}
+.bz-gear:focus-visible{outline:2px solid #FFFFFF;outline-offset:2px}
 @media (prefers-reduced-motion: reduce){.bz-seg,.bz-bar,.bz-tm{transition:none}}
 </style>
 </helmet>
@@ -72,6 +74,11 @@ a{color:#F5B544}a:hover{color:#FFD27A}
       </a>
       </sc-if>
       <button type="button" style="min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid #3A3F49; background: transparent; color: #E8EAED; font: 500 14px Inter, sans-serif; cursor: pointer;">Reanalizar</button>
+      <sc-if value="{{gear}}" hint-placeholder-val="{{ false }}">
+      <button type="button" class="bz-gear" aria-label="Ajustes" title="Ajustes" aria-haspopup="dialog" style="width: 44px; height: 44px; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 10px; border: 1px solid #3A3F49; background: transparent; color: #C3C8CF; cursor: pointer;">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"></path><circle cx="12" cy="12" r="3"></circle></svg>
+      </button>
+      </sc-if>
     </div>
     </sc-if>
   </header>
@@ -687,7 +694,7 @@ a{color:#F5B544}a:hover{color:#FFD27A}
   </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"platform":{"editor":"enum","options":["macOS","Windows"],"default":"macOS","section":"Vista"},"scenario":{"editor":"enum","options":["inicial","marcadas","menu","confirmar","papelera","vaciar","definitivo","ficheros","nombres","profundo","un-hijo","miles","tooltip","cargando","parcial","sin-analisis","menu-fila","miles-fila","copiada","ya-no-esta","vacia","protegida","personal","menu-protegida","dentro","muchas","muchas-abierta","confirmar-definitivo","borrando","borrado-parcial","sin-papelera","oferta","rechazada","foco-borrado","deshacer","deshaciendo","restaurado","deshacer-fallos","vaciando","vaciada","vaciar-fallos","vaciar-sin-acceso","avisos","avisos-lista","avisos-concedido","avisos-relanzar","usuarios","ficheros-tip"],"default":"inicial","section":"Vista"},"alcance":{"editor":"enum","options":["completo","1.4b","1.5","2.1","2.2","2.3b","2.4","2.5","3.3b","3.3c","4.1b","4.2"],"default":"completo","section":"Vista"},"vista":{"editor":"enum","options":["icicle","treemap"],"default":"icicle","section":"Vista"},"selector":{"editor":"enum","options":["reposo","foco"],"default":"reposo","section":"Vista"},"divisor":{"editor":"enum","options":["reposo","encima","arrastrando","foco"],"default":"reposo","section":"Vista"},"depth":{"editor":"range","min":2,"max":5,"step":1,"default":4,"section":"Icicle"},"ai":{"editor":"boolean","default":false,"section":"Vista"},"$preview":{"width":1440,"height":1060}}'>
+<script type="text/x-dc" data-dc-script data-props='{"platform":{"editor":"enum","options":["macOS","Windows"],"default":"macOS","section":"Vista"},"scenario":{"editor":"enum","options":["inicial","marcadas","menu","confirmar","papelera","vaciar","definitivo","ficheros","nombres","profundo","un-hijo","miles","tooltip","cargando","parcial","sin-analisis","menu-fila","miles-fila","copiada","ya-no-esta","vacia","protegida","personal","menu-protegida","dentro","muchas","muchas-abierta","confirmar-definitivo","borrando","borrado-parcial","sin-papelera","oferta","rechazada","foco-borrado","deshacer","deshaciendo","restaurado","deshacer-fallos","vaciando","vaciada","vaciar-fallos","vaciar-sin-acceso","avisos","avisos-lista","avisos-concedido","avisos-relanzar","usuarios","ficheros-tip"],"default":"inicial","section":"Vista"},"alcance":{"editor":"enum","options":["completo","1.4b","1.5","2.1","2.2","2.3b","2.4","2.5","3.3b","3.3c","4.1b","4.2","3.5"],"default":"completo","section":"Vista"},"vista":{"editor":"enum","options":["icicle","treemap"],"default":"icicle","section":"Vista"},"selector":{"editor":"enum","options":["reposo","foco"],"default":"reposo","section":"Vista"},"divisor":{"editor":"enum","options":["reposo","encima","arrastrando","foco"],"default":"reposo","section":"Vista"},"depth":{"editor":"range","min":2,"max":5,"step":1,"default":4,"section":"Icicle"},"ai":{"editor":"boolean","default":false,"section":"Vista"},"$preview":{"width":1440,"height":1060}}'>
 class Component extends DCLogic {
   constructor(props) {
     super(props);
@@ -702,7 +709,7 @@ class Component extends DCLogic {
     // add-treemap-view (4.2): the map drawn, switched with the selector next to the breadcrumbs.
     this.state.vista = props.vista ?? 'icicle';
     // Before the deletion cart (2.2) nothing can be marked.
-    if (!['completo', '2.2', '2.3b', '2.4', '2.5', '3.3b', '3.3c', '4.1b', '4.2'].includes(props.alcance ?? 'completo')) this.state.marked = {};
+    if (!['completo', '2.2', '2.3b', '2.4', '2.5', '3.3b', '3.3c', '4.1b', '4.2', '3.5'].includes(props.alcance ?? 'completo')) this.state.marked = {};
   }
   scenario(st, sc, win) {
     const focus = win ? 'local' : 'lib';
@@ -1220,7 +1227,9 @@ class Component extends DCLogic {
     // 4.1b (add-suggestions-screen) is 3.3c plus «Sugerencias · <total>» in the header, with the
     // total of the suggestions of the simulated backend.
     // 4.2 (add-treemap-view) is 4.1b plus the Icicle / Treemap selector next to the breadcrumbs.
-    const t42 = alcance === '4.2';
+    // add-language-setting (3.5): 4.2 plus the Settings gear in the header.
+    const t35 = alcance === '3.5';
+    const t42 = alcance === '4.2' || t35;
     const t25 = alcance === '2.5' || alcance === '3.3b' || alcance === '3.3c' || alcance === '4.1b' || t42;
     const sugg = full || alcance === '4.1b' || t42;
     if (alcance === '4.1b' || t42) P.sugg = win ? '30,3 GB' : '98,3 GB';
@@ -1447,6 +1456,7 @@ class Component extends DCLogic {
     if (toastError.show) toast = { show: false, title: '', sub: '', canUndo: false, canEmpty: false, ...undoBusy };
 
     return {
+      gear: t35,
       P,
       full, sugg, cartOn, ready, loading, noScan, liteReady: ready && !full,
       split: this.splitVals(),

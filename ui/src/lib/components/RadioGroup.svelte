@@ -15,6 +15,11 @@
 		description?: string;
 		variant?: 'default' | 'danger';
 		disabled?: boolean;
+		/**
+		 * Language of the label if it differs from the page's, so screen readers pronounce it right
+		 * («English» in a Spanish interface, add-language-setting).
+		 */
+		lang?: string;
 	};
 
 	type Props = {
@@ -63,7 +68,7 @@
 					onchange={() => onchange?.(option.value)}
 				/>
 				<span class="text">
-					<span>{option.label}</span>
+					<span lang={option.lang}>{option.label}</span>
 					{#if option.description}<span class="description">{option.description}</span>{/if}
 				</span>
 			</label>

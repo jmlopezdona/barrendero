@@ -13,6 +13,8 @@
 <style>
 body{margin:0;background:#111317}
 a{color:#F5B544}a:hover{color:#FFD27A}
+.bz-gear:hover{background:#20242B !important;border-color:#4A4F59 !important;color:#E8EAED !important}
+.bz-gear:focus-visible,.bz-radio:focus-visible{outline:2px solid #FFFFFF;outline-offset:2px}
 </style>
 </helmet>
 <div style="position: relative; width: 100%; min-height: 800px; box-sizing: border-box; background: #111317; color: #E8EAED; font-family: Inter, system-ui, sans-serif; padding: 40px 48px 56px; display: flex; flex-direction: column; gap: 32px;">
@@ -24,9 +26,14 @@ a{color:#F5B544}a:hover{color:#FFD27A}
       </div>
       <div style="display: flex; flex-direction: column; gap: 2px;">
         <h1 style="margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em;">Barrendero</h1>
-        <p style="margin: 0; font-size: 14px; color: #9AA0A6;">Elige una unidad para ver qué carpetas ocupan el espacio</p>
+        <p style="margin: 0; font-size: 14px; color: #9AA0A6;">{{tx.subtitle}}</p>
       </div>
     </div>
+    <sc-if value="{{gear}}" hint-placeholder-val="{{ false }}">
+      <button type="button" class="bz-gear" aria-label="{{tx.settings}}" title="{{tx.settings}}" aria-haspopup="dialog" style="width: 44px; height: 44px; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 10px; border: 1px solid #3A3F49; background: transparent; color: #C3C8CF; cursor: pointer;">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"></path><circle cx="12" cy="12" r="3"></circle></svg>
+      </button>
+    </sc-if>
   </header>
 
   <sc-if value="{{showBanner}}" hint-placeholder-val="{{ true }}">
@@ -38,19 +45,19 @@ a{color:#F5B544}a:hover{color:#FFD27A}
       </div>
       <div style="flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 10px;">
         <sc-if value="{{bannerReopen}}" hint-placeholder-val="{{ false }}">
-          <button type="button" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid #6B5528; background: transparent; color: #F7E3B8; font: 600 14px Inter, sans-serif; cursor: pointer;">Reabrir Barrendero</button>
+          <button type="button" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid #6B5528; background: transparent; color: #F7E3B8; font: 600 14px Inter, sans-serif; cursor: pointer;">{{tx.reopen}}</button>
           <button type="button" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid transparent; background: transparent; color: #E8EAED; font: 500 14px Inter, sans-serif; cursor: pointer;">{{bannerAction}}</button>
         </sc-if>
         <sc-if value="{{bannerAsk}}" hint-placeholder-val="{{ true }}">
           <button type="button" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid #6B5528; background: transparent; color: #F7E3B8; font: 600 14px Inter, sans-serif; cursor: pointer;">{{bannerAction}}</button>
         </sc-if>
-        <button type="button" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid transparent; background: transparent; color: #E8EAED; font: 500 14px Inter, sans-serif; cursor: pointer;">Ahora no</button>
+        <button type="button" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid transparent; background: transparent; color: #E8EAED; font: 500 14px Inter, sans-serif; cursor: pointer;">{{tx.notNow}}</button>
       </div>
     </section>
   </sc-if>
 
-  <section aria-label="Unidades" aria-busy="{{busy}}" style="display: flex; flex-direction: column; gap: 16px;">
-    <h2 style="margin: 0; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: #9AA0A6;">Unidades</h2>
+  <section aria-label="{{tx.drives}}" aria-busy="{{busy}}" style="display: flex; flex-direction: column; gap: 16px;">
+    <h2 style="margin: 0; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: #9AA0A6;">{{tx.drives}}</h2>
 
     <sc-if value="{{isLoading}}" hint-placeholder-val="{{ false }}">
       <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px;">
@@ -117,7 +124,8 @@ a{color:#F5B544}a:hover{color:#FFD27A}
                   <div style="height: 100%; width: {{d.pct}}%; background: {{d.barColor}}; border-radius: 6px;"></div>
                 </div>
                 <div style="display: flex; justify-content: space-between; gap: 8px; font-size: 13px;">
-                  <span style="color: {{d.freeColor}}; font-weight: 500;">{{d.freeLabel}} libres</span>
+                  <sc-if value="{{tx.isEs}}" hint-placeholder-val="{{ true }}"><span style="color: {{d.freeColor}}; font-weight: 500;">{{d.freeLabel}} libres</span></sc-if>
+                  <sc-if value="{{tx.isEn}}" hint-placeholder-val="{{ false }}"><span style="color: {{d.freeColor}}; font-weight: 500;">{{d.freeLabel}} free</span></sc-if>
                   <span style="color: #9AA0A6;">{{d.last}}</span>
                 </div>
               </div>
@@ -137,19 +145,19 @@ a{color:#F5B544}a:hover{color:#FFD27A}
 
             <div style="display: flex; gap: 10px; flex-wrap: wrap;">
               <sc-if value="{{d.responds}}" hint-placeholder-val="{{ true }}">
-                <a href="Scan.dc.html" style="flex: 1 1 auto; min-height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 10px; background: #F5B544; color: #111317; font-weight: 600; font-size: 14px; text-decoration: none;">Analizar</a>
+                <a href="Scan.dc.html" style="flex: 1 1 auto; min-height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 10px; background: #F5B544; color: #111317; font-weight: 600; font-size: 14px; text-decoration: none;">{{tx.scan}}</a>
               </sc-if>
               <sc-if value="{{d.unresponsive}}" hint-placeholder-val="{{ false }}">
                 <button type="button" disabled="disabled" style="flex: 1 1 auto; min-height: 44px; border-radius: 10px; border: none; background: #3A3326; color: #9C8F74; font: 600 14px Inter, sans-serif;">Analizar</button>
               </sc-if>
               <sc-if value="{{d.prevIdle}}" hint-placeholder-val="{{ true }}">
-                <a href="Explorer.dc.html" aria-label="Ver último análisis de {{d.name}}" style="flex: 1 1 auto; min-height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 10px; border: 1px solid #3A3F49; color: #E8EAED; font-weight: 500; font-size: 14px; text-decoration: none;">Ver último análisis</a>
+                <a href="Explorer.dc.html" aria-label="{{d.viewLabel}}" style="flex: 1 1 auto; min-height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 10px; border: 1px solid #3A3F49; color: #E8EAED; font-weight: 500; font-size: 14px; text-decoration: none;">{{tx.viewLast}}</a>
               </sc-if>
               <sc-if value="{{d.prevOpening}}" hint-placeholder-val="{{ false }}">
-                <button type="button" aria-busy="true" aria-label="Ver último análisis de {{d.name}}" style="position: relative; flex: 1 1 auto; min-height: 44px; border-radius: 10px; border: 1px solid #3A3F49; background: transparent; color: #E8EAED; font: 500 14px Inter, sans-serif; cursor: progress;"><span style="visibility: hidden;">Ver último análisis</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#E8EAED" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" style="position: absolute; left: calc(50% - 9px); top: calc(50% - 9px);"><path d="M21 12a9 9 0 1 1-6.219-8.56"></path></svg></button>
+                <button type="button" aria-busy="true" aria-label="{{d.viewLabel}}" style="position: relative; flex: 1 1 auto; min-height: 44px; border-radius: 10px; border: 1px solid #3A3F49; background: transparent; color: #E8EAED; font: 500 14px Inter, sans-serif; cursor: progress;"><span style="visibility: hidden;">Ver último análisis</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#E8EAED" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" style="position: absolute; left: calc(50% - 9px); top: calc(50% - 9px);"><path d="M21 12a9 9 0 1 1-6.219-8.56"></path></svg></button>
               </sc-if>
               <sc-if value="{{d.prevBlocked}}" hint-placeholder-val="{{ false }}">
-                <button type="button" disabled="disabled" aria-label="Ver último análisis de {{d.name}}" style="flex: 1 1 auto; min-height: 44px; border-radius: 10px; border: 1px solid #2A2E36; background: transparent; color: #6B717A; font: 500 14px Inter, sans-serif;">Ver último análisis</button>
+                <button type="button" disabled="disabled" aria-label="{{d.viewLabel}}" style="flex: 1 1 auto; min-height: 44px; border-radius: 10px; border: 1px solid #2A2E36; background: transparent; color: #6B717A; font: 500 14px Inter, sans-serif;">Ver último análisis</button>
               </sc-if>
             </div>
           </article>
@@ -158,7 +166,7 @@ a{color:#F5B544}a:hover{color:#FFD27A}
     </sc-if>
   </section>
 
-  <p style="margin: 0; font-size: 13px; color: #9AA0A6;">Los porcentajes vienen del sistema de ficheros y se muestran al instante; el análisis de carpetas empieza solo cuando pulsas «Analizar».</p>
+  <p style="margin: 0; font-size: 13px; color: #9AA0A6;">{{tx.footnote}}</p>
 
   <sc-if value="{{showToast}}" hint-placeholder-val="{{ false }}">
     <div role="status" style="position: absolute; left: 48px; bottom: 32px; display: flex; align-items: center; gap: 14px; padding: 12px 18px; border-radius: 12px; background: #E8EAED; color: #111317; font-size: 14px; box-shadow: 0 12px 32px rgba(0,0,0,.45);">
@@ -176,18 +184,102 @@ a{color:#F5B544}a:hover{color:#FFD27A}
       </button>
     </div>
   </sc-if>
+
+  <sc-if value="{{set.open}}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; inset: 0; background: rgba(5,6,8,.72); display: flex; align-items: flex-start; justify-content: center; padding: 96px 24px 24px; z-index: 30;">
+      <div role="dialog" aria-modal="true" aria-labelledby="bz-settings-title" style="width: 100%; max-width: 520px; box-sizing: border-box; display: flex; flex-direction: column; gap: 22px; padding: 26px; border-radius: 16px; background: #1A1D23; border: 1px solid #3A3F49; box-shadow: 0 24px 64px rgba(0,0,0,.5);">
+        <h2 id="bz-settings-title" style="margin: 0; font-size: 20px; font-weight: 700;">{{tx.settings}}</h2>
+        <section aria-labelledby="bz-settings-general" style="display: flex; flex-direction: column; gap: 14px;">
+          <h3 id="bz-settings-general" style="margin: 0; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: #9AA0A6;">{{tx.general}}</h3>
+          <fieldset style="margin: 0; padding: 0; border: none; min-width: 0; display: flex; flex-direction: column; gap: 10px;">
+            <legend style="padding: 0; margin: 0 0 10px; display: flex; flex-direction: column; gap: 4px;">
+              <span style="font-size: 15px; font-weight: 600; color: #E8EAED;">{{tx.language}}</span>
+              <span style="font-size: 13px; color: #9AA0A6; line-height: 1.45;">{{tx.languageHint}}</span>
+            </legend>
+            <div style="display: flex; flex-direction: column; gap: 8px;">
+              <sc-for list="{{set.options}}" as="o" hint-placeholder-count="3">
+                <label style="display: inline-flex; align-items: center; gap: 8px; min-height: 36px; color: #E8EAED; font-size: 14px; cursor: pointer;">
+                  <input type="radio" name="bz-language" class="bz-radio" style="flex: none; width: 18px; height: 18px; margin: 0; appearance: none; -webkit-appearance: none; box-sizing: border-box; border-radius: 999px; border: {{o.border}}; background: {{o.bg}}; outline: {{o.outline}}; outline-offset: 2px; cursor: inherit;">
+                  <span lang="{{o.lang}}">{{o.label}}</span>
+                </label>
+              </sc-for>
+            </div>
+          </fieldset>
+          <sc-if value="{{set.failed}}" hint-placeholder-val="{{ false }}">
+            <div role="alert" style="display: flex; gap: 12px;">
+              <span style="display: inline-flex; flex: 0 0 auto; padding-top: 2px; color: #F5B544;">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg>
+              </span>
+              <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0;">
+                <strong style="font-size: 14px; font-weight: 600; color: #E8EAED;">{{tx.saveFailedTitle}}</strong>
+                <span style="font-size: 13px; line-height: 1.45; color: #9AA0A6;">{{set.saveFailedText}}</span>
+                <span style="font-size: 13px; color: #9AA0A6; font-family: 'JetBrains Mono', monospace;">No space left on device (os error 28)</span>
+              </div>
+            </div>
+          </sc-if>
+        </section>
+        <div style="display: flex; justify-content: flex-end; gap: 10px;">
+          <button type="button" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid #3A3F49; background: transparent; color: #E8EAED; font: 500 14px Inter, sans-serif; cursor: pointer;">{{tx.close}}</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"platform":{"editor":"enum","options":["macOS","Windows"],"default":"macOS"},"scenario":{"editor":"enum","options":["normal","loading","error","single","disconnected","unresponsive","saved","opening","open-failed","permission","permission-reopen"],"default":"normal"},"$preview":{"width":1280,"height":800}}'>
+<script type="text/x-dc" data-dc-script data-props='{"platform":{"editor":"enum","options":["macOS","Windows"],"default":"macOS"},"scenario":{"editor":"enum","options":["normal","loading","error","single","disconnected","unresponsive","saved","opening","open-failed","permission","permission-reopen"],"default":"normal"},"gear":{"editor":"boolean","default":false},"ajustes":{"editor":"enum","options":["cerrado","abierto","sin-guardar","foco"],"default":"cerrado"},"idioma":{"editor":"enum","options":["es","en"],"default":"es"},"eleccion":{"editor":"enum","options":["sistema","es","en"],"default":"sistema"},"sistema":{"editor":"enum","options":["es","en"],"default":"es"},"$preview":{"width":1280,"height":800}}'>
 class Component extends DCLogic {
   fmt(g) {
-    if (g >= 1000) return (g / 1000).toFixed(1).replace('.', ',') + ' TB';
+    const sep = this.en ? '.' : ',';
+    if (g >= 1000) return (g / 1000).toFixed(1).replace('.', sep) + ' TB';
     if (g >= 100) return Math.round(g) + ' GB';
-    return g.toFixed(1).replace('.', ',') + ' GB';
+    return g.toFixed(1).replace('.', sep) + ' GB';
   }
   renderVals() {
     const win = (this.props.platform ?? 'macOS') === 'Windows';
     const scenario = this.props.scenario ?? 'normal';
+    // add-language-setting (3.5): the screen in English (only what the macOS scenarios
+    // `normal` and `saved` show) and the Settings dialog over it.
+    const en = (this.props.idioma ?? 'es') === 'en';
+    this.en = en;
+    const tx = en ? {
+      subtitle: 'Choose a drive to see which folders take up its space',
+      drives: 'Drives',
+      isEn: true,
+      isEs: false,
+      scan: 'Scan',
+      viewLast: 'View last scan',
+      reopen: 'Reopen Barrendero',
+      notNow: 'Not now',
+      footnote: 'Percentages come from the file system and show up instantly; scanning folders only starts when you click “Scan”.',
+      settings: 'Settings',
+      general: 'General',
+      language: 'Language',
+      languageHint: 'Applies right away to the whole app.',
+      system: (name) => `Same as system (${name})`,
+      close: 'Close',
+      saveFailedTitle: 'Couldn’t save your choice',
+      saveFailed: (lang) => `Barrendero will stay in English until you close it, and will open in ${lang} next time.`,
+      langName: { es: 'Spanish', en: 'English' }
+    } : {
+      subtitle: 'Elige una unidad para ver qué carpetas ocupan el espacio',
+      drives: 'Unidades',
+      isEn: false,
+      isEs: true,
+      scan: 'Analizar',
+      viewLast: 'Ver último análisis',
+      reopen: 'Reabrir Barrendero',
+      notNow: 'Ahora no',
+      footnote: 'Los porcentajes vienen del sistema de ficheros y se muestran al instante; el análisis de carpetas empieza solo cuando pulsas «Analizar».',
+      settings: 'Ajustes',
+      general: 'General',
+      language: 'Idioma',
+      languageHint: 'Se aplica al momento en toda la app.',
+      system: (name) => `Igual que el sistema (${name})`,
+      close: 'Cerrar',
+      saveFailedTitle: 'No se ha podido guardar la elección',
+      saveFailed: (lang) => `Barrendero seguirá en español hasta que lo cierres y volverá a abrirse en ${lang}.`,
+      langName: { es: 'español', en: 'inglés' }
+    };
     const normal = scenario === 'normal';
     // add-permissions-onboarding (3.2): the Full Disk Access banner on a first launch (no saved
     // scans) and after coming back from System Settings without the permission applied.
@@ -200,6 +292,11 @@ class Component extends DCLogic {
       { name: 'Macintosh HD', sub: 'SSD interno · APFS', total: 994.7, used: 782.3, last: 'Analizado hace 2 días', hasPrev: true },
       { name: 'Samsung T7', sub: 'SSD externo · exFAT', total: 1000.2, used: 640.5, last: 'Sin analizar', hasPrev: false },
       { name: 'Backups', sub: 'Unidad de red · SMB', total: 3998, used: 2710, last: 'Sin analizar', hasPrev: false }
+    ];
+    if (en && !win) raw = [
+      { name: 'Macintosh HD', sub: 'Internal SSD · APFS', total: 994.7, used: 782.3, last: 'Scanned 2 days ago', hasPrev: true },
+      { name: 'Samsung T7', sub: 'External SSD · exFAT', total: 1000.2, used: 640.5, last: 'Not scanned', hasPrev: false },
+      { name: 'Backups', sub: 'Network drive · SMB', total: 3998, used: 2710, last: 'Not scanned', hasPrev: false }
     ];
     // add-scan-cache (3.3): saved scans, a partial one, opening one and one that could not be
     // opened (damaged: discarded, the card goes back to «Sin analizar»).
@@ -230,14 +327,46 @@ class Component extends DCLogic {
         usedLabel: this.fmt(d.used),
         totalLabel: this.fmt(d.total),
         freeLabel: this.fmt(d.total - d.used),
+        viewLabel: (en ? 'View last scan of ' : 'Ver último análisis de ') + d.name,
         barColor: warn ? '#F08A3C' : '#5B9BF8',
         freeColor: warn ? '#F6A66A' : '#C3C8CF',
         aria: Math.round(pct) + ' % usado: ' + this.fmt(d.used) + ' de ' + this.fmt(d.total) + ', ' + this.fmt(d.total - d.used) + ' libres'
       };
     });
+    // The language options: «Same as system» says which language the system gives; «Español»
+    // and «English» are always written in their own language.
+    const ajustes = this.props.ajustes ?? 'cerrado';
+    const choice = this.props.eleccion ?? 'sistema';
+    const sys = this.props.sistema ?? 'es';
+    const endonym = { es: 'Español', en: 'English' };
+    const options = [
+      { id: 'sistema', label: tx.system(endonym[sys]), lang: en ? 'en' : 'es' },
+      { id: 'es', label: 'Español', lang: 'es' },
+      { id: 'en', label: 'English', lang: 'en' }
+    ].map((o, i) => {
+      const checked = o.id === choice;
+      return {
+        ...o,
+        checked,
+        border: checked ? '2px solid #F5B544' : '1px solid #4A4F59',
+        bg: checked ? 'radial-gradient(circle, #F5B544 0 40%, transparent 45%)' : '#23272F',
+        outline: ajustes === 'foco' && i === 1 ? '2px solid #FFFFFF' : 'none'
+      };
+    });
+    // The language the app opens in next time if the choice could not be saved.
+    const next = sys;
+    const set = {
+      open: ajustes !== 'cerrado',
+      failed: ajustes === 'sin-guardar',
+      options,
+      saveFailedText: tx.saveFailed(tx.langName[next])
+    };
     const isLoading = scenario === 'loading';
     const isError = scenario === 'error';
     return {
+      tx,
+      set,
+      gear: !!this.props.gear || set.open,
       drives,
       skeletons: [1, 2, 3],
       isLoading,
@@ -252,11 +381,13 @@ class Component extends DCLogic {
       showOpenError: scenario === 'open-failed',
       openErrorDrive: raw[0].name,
       errorReason: win ? 'Acceso denegado (os error 5)' : 'No se pudo consultar el sistema de ficheros (os error 5)',
-      bannerTitle: 'Concede «Acceso total al disco» a Barrendero',
+      bannerTitle: en ? 'Give Barrendero Full Disk Access' : 'Concede «Acceso total al disco» a Barrendero',
       bannerText: reopen
         ? 'Si ya lo has concedido, reabre Barrendero para que surta efecto.'
-        : 'Sin este permiso macOS oculta parte de ~/Library, Mail y Mensajes, y el análisis se queda corto en el espacio usado.',
-      bannerAction: 'Abrir Ajustes del Sistema'
+        : en
+          ? 'Without it, macOS hides part of ~/Library, Mail and Messages, and the scan falls short of the space in use.'
+          : 'Sin este permiso macOS oculta parte de ~/Library, Mail y Mensajes, y el análisis se queda corto en el espacio usado.',
+      bannerAction: en ? 'Open System Settings' : 'Abrir Ajustes del Sistema'
     };
   }
 }

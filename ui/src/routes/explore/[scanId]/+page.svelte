@@ -70,6 +70,7 @@
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 	import Lock from '@lucide/svelte/icons/lock';
 	import Rows3 from '@lucide/svelte/icons/rows-3';
+	import Settings from '@lucide/svelte/icons/settings';
 	import Shield from '@lucide/svelte/icons/shield';
 	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import SquareCheck from '@lucide/svelte/icons/square-check';
@@ -156,6 +157,7 @@
 	import { formatCount } from '#lib/format/number.ts';
 	import { formatBytes } from '#lib/format/size.ts';
 	import { i18n } from '#lib/i18n/index.svelte.ts';
+	import { settingsDialog } from '#lib/settings/state.svelte.ts';
 	import { currentBackendKind, getBackend, type NodeId } from '#lib/ipc/index.ts';
 	import { initialMapView, saveMapView, type MapView } from '#lib/explore/map-view.ts';
 	import { launchSearch } from '#lib/ipc/mock.ts';
@@ -979,6 +981,16 @@
 							: t.suggest.openWithTotal(formatBytes(suggestTotal, language))}
 					</Button>
 					<Button onclick={rescan}>{t.explore.rescan}</Button>
+					<IconButton
+						icon={Settings}
+						label={t.settings.title}
+						title={t.settings.title}
+						variant="outline"
+						size="default"
+						aria-haspopup="dialog"
+						data-testid="open-settings"
+						onclick={() => settingsDialog.show()}
+					/>
 				</div>
 			{/if}
 		</header>

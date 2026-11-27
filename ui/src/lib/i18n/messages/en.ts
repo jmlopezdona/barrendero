@@ -539,5 +539,18 @@ export const en: Messages = {
 			notAFolder: 'Only folders can be opened.',
 			invalidLimit: 'The folder’s contents could not be read.'
 		}
+	},
+	settings: {
+		title: 'Settings',
+		general: 'General',
+		language: 'Language',
+		languageHint: 'Applies right away to the whole app.',
+		languageSystem: (name) => `Same as system (${name})`,
+		languageName: { es: 'Español', en: 'English' },
+		languageInText: { es: 'Spanish', en: 'English' },
+		saveFailedTitle: 'Couldn’t save your choice',
+		saveFailedNext: (now, next) =>
+			`Barrendero will stay in ${now} until you close it, and will open in ${next} next time.`,
+		saveFailedSame: 'It applies now, but Barrendero won’t remember it next time it opens.'
 	}
 };

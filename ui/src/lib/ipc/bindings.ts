@@ -9,10 +9,17 @@ export const commands = {
 	/**  Diagnostic command: application name, version and platform. */
 	appInfo: (options?: InvokeOptions) => __TAURI_INVOKE<AppInfo_Serialize>("app_info", undefined, options),
 	/**
-	 *  The interface language (RNF-9): the first of the OS's preferred languages that is Spanish or
-	 *  English, or English. Debug builds honour `BARRENDERO_LANG` (add-i18n-foundation, D5).
+	 *  The interface language (RNF-9): the one chosen in Settings or, with «Igual que el sistema»,
+	 *  the first of the OS's preferred languages that is Spanish or English, or English.
 	 */
 	getLanguage: (options?: InvokeOptions) => __TAURI_INVOKE<Language>("get_language", undefined, options),
+	/**  The language setting: the choice, the active language and the system's. */
+	getLanguageSetting: (options?: InvokeOptions) => __TAURI_INVOKE<LanguageSetting>("get_language_setting", undefined, options),
+	/**
+	 *  Chooses the interface language, saves it and rebuilds the macOS app menu. Returns the active
+	 *  language. If it cannot be saved, it is applied anyway and the promise is rejected.
+	 */
+	setLanguageChoice: (choice: LanguageChoice, options?: InvokeOptions) => __TAURI_INVOKE<Language>("set_language_choice", { choice }, options),
 	/**
 	 *  Mounted drives with the space the OS reports (RF-DRV-1, 2). Runs off the main thread: a
 	 *  network drive may take up to the probe timeout (2 s) to answer.
@@ -142,6 +149,7 @@ export const commands = {
 /** Events */
 export const events = {
 	drivesChanged: makeEvent<DrivesChanged_Serialize, DrivesChanged_Deserialize>("drives://changed"),
+	settingsOpen: makeEvent<OpenSettings, OpenSettings>("settings://open"),
 };
 
 /* Types */
@@ -507,6 +515,21 @@ export type Kind = "sys" | "docs" | "cache" | "dev" | "media" | "apps";
 /**  A language the interface is available in. */
 export type Language = "es" | "en";
 
+/**  The language the user chose in Settings. */
+export type LanguageChoice = 
+/**  Follow the OS's preferred languages (RNF-9): the default. */
+"system" | "es" | "en";
+
+/**  The language setting as Settings shows it. */
+export type LanguageSetting = {
+	/**  What the user chose. */
+	choice: LanguageChoice,
+	/**  The language of the interface now. */
+	active: Language,
+	/**  The language the system gives (for «Igual que el sistema (…)»). */
+	system: Language,
+};
+
 /**  One folder or large file (`get_node`). */
 export type NodeDetail = {
 	id: NodeId,
@@ -536,6 +559,9 @@ export type OpenSavedScanError =
 { code: "alreadyRunning" } | 
 /**  The saved scan was damaged; it has been deleted. */
 { code: "damaged" };
+
+/**  «Ajustes…» was chosen in the app menu (or ⌘, pressed): the UI opens Settings. */
+export type OpenSettings = null;
 
 /**  What happened to one item (D5). */
 export type Outcome = 
@@ -582,6 +608,14 @@ export type RelaunchError =
 
 /**  Whether deleting it is safe (it comes back by itself) or worth a look first (RF-SUG-2). */
 export type Safety = "safe" | "review";
+
+/**
+ *  Why a setting could not be saved. A code: the UI writes the text. The setting is applied
+ *  anyway for this session.
+ */
+export type SaveSettingsError = 
+/**  The file could not be written; `detail` is the OS's message, untranslated. */
+{ code: "saveFailed"; detail: string };
 
 /**  The saved scan of a mounted drive (`list_saved_scans`). */
 export type SavedScan = {

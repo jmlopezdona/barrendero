@@ -42,6 +42,9 @@ test.describe('Full Disk Access banner in Unidades (macOS)', () => {
 	test('Tab reaches its buttons before the drives', async ({ page }) => {
 		await page.goto('/?perm=missing');
 		await expect(banner(page)).toBeVisible();
+		// After the Settings gear of the header (add-language-setting).
+		await page.keyboard.press('Tab');
+		await expect(page.getByRole('button', { name: 'Ajustes', exact: true })).toBeFocused();
 		await page.keyboard.press('Tab');
 		await expect(page.getByRole('button', { name: 'Abrir Ajustes del Sistema' })).toBeFocused();
 		await page.keyboard.press('Tab');

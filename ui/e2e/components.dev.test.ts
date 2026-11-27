@@ -132,6 +132,40 @@ test.describe('Checkbox and RadioGroup', () => {
 		await expect(trash).not.toBeChecked();
 		await expect(lastAction(page)).toHaveText('Modo: permanent');
 	});
+
+	test('an option can declare its own language (add-language-setting)', async ({ page }) => {
+		const group = page.getByRole('group', { name: 'Idioma' });
+		await expect(
+			group.getByRole('radio', { name: 'Igual que el sistema (Español)' })
+		).toBeChecked();
+		await expect(group.getByText('English', { exact: true })).toHaveAttribute('lang', 'en');
+		await expect(group.getByText('Español', { exact: true })).toHaveAttribute('lang', 'es');
+		await expect(group.getByText('Igual que el sistema (Español)')).not.toHaveAttribute('lang');
+		await group.getByRole('radio', { name: 'English' }).check();
+		await expect(lastAction(page)).toHaveText('Idioma: en');
+	});
+});
+
+test('the default IconButton is 44 px with a 20 px icon (add-language-setting)', async ({
+	page
+}) => {
+	const button = page.getByTestId('icon-button-default');
+	await expect(button).toHaveAccessibleName('Ajustes');
+	const box = await button.boundingBox();
+	expect([box!.width, box!.height]).toEqual([44, 44]);
+	const icon = await button.locator('svg').boundingBox();
+	expect([icon!.width, icon!.height]).toEqual([20, 20]);
+	await button.click();
+	await expect(lastAction(page)).toHaveText('Ajustes');
+	// From the keyboard, so that :focus-visible applies.
+	await button.focus();
+	await page.keyboard.press('Shift+Tab');
+	await page.keyboard.press('Tab');
+	await expect(button).toBeFocused();
+	await expect(button).toHaveCSS('outline-width', '2px');
+	await expect(button.locator('..')).toHaveScreenshot('icon-button-default-focus.png', {
+		animations: 'disabled'
+	});
 });
 
 test('removing a chip reports it, with Enter too', async ({ page }) => {

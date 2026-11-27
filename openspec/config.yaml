@@ -28,7 +28,7 @@ context: |
   # Capacidades (nombres de spec)
   design-system, drive-listing, disk-scan, folder-explorer, protected-paths,
   folder-deletion, permissions, scan-cache, fs-sync, cleanup-suggestions, ai-explain,
-  localization.
+  localization, app-settings.
 
   # Convenciones
   - Nombres de carpetas y ficheros de código en inglés; documentación en español.

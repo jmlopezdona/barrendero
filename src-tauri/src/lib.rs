@@ -1,9 +1,11 @@
 //! Tauri layer: exposes `barrendero-core` as IPC commands. No business logic lives here.
 
 pub mod delete;
+pub mod menu;
 pub mod permissions;
 pub mod saved;
 pub mod scan;
+pub mod settings;
 pub mod suggest;
 
 use std::sync::{Arc, Mutex};
@@ -62,11 +64,10 @@ fn language_override(value: Option<&str>) -> Option<Language> {
     }
 }
 
-/// The interface language (RNF-9): the first of the OS's preferred languages that is Spanish or
-/// English, or English. Debug builds honour `BARRENDERO_LANG` (add-i18n-foundation, D5).
-#[tauri::command]
-#[specta::specta]
-fn get_language() -> Language {
+/// The language the system gives (RNF-9): the first of the OS's preferred languages that is
+/// Spanish or English, or English. Debug builds take `BARRENDERO_LANG` as the system's language
+/// (add-language-setting, D4), so a language chosen in Settings still wins over it.
+fn system_language() -> Language {
     #[cfg(debug_assertions)]
     if let Some(forced) = language_override(std::env::var(LANGUAGE_OVERRIDE_VAR).ok().as_deref()) {
         return forced;
@@ -578,7 +579,9 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
     Builder::<tauri::Wry>::new()
         .commands(collect_commands![
             app_info,
-            get_language,
+            settings::get_language,
+            settings::get_language_setting,
+            settings::set_language_choice,
             list_drives,
             start_scan,
             list_saved_scans,
@@ -603,7 +606,7 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             permissions::restart_app,
             permissions::relaunch_elevated
         ])
-        .events(collect_events![DrivesChanged])
+        .events(collect_events![DrivesChanged, menu::OpenSettings])
 }
 
 /// Exports the TypeScript bindings for the registered commands to `path`.
@@ -637,6 +640,18 @@ pub fn run() {
         .invoke_handler(builder.invoke_handler())
         .setup(move |app| {
             builder.mount_events(app);
+            // Settings live in the app's config folder (add-language-setting, D3); the menu of
+            // macOS is built in the chosen language before the window shows anything.
+            let settings =
+                settings::SettingsState::load(app.path().app_config_dir().ok(), system_language());
+            menu::install(app.handle(), settings.active());
+            app.manage(Mutex::new(settings));
+            app.on_menu_event(|app, event| {
+                if event.id() == menu::SETTINGS_ITEM_ID {
+                    // Emitting only fails if the app is shutting down.
+                    let _ = menu::OpenSettings.emit(app);
+                }
+            });
             // Saved scans live in the app's data folder (add-scan-cache, D2): without one,
             // nothing is saved and no drive offers its last scan.
             let scans = match app.path().app_data_dir() {

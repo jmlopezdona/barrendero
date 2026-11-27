@@ -54,6 +54,9 @@ test('bars and buttons have accessible names', async ({ page }) => {
 test('Tab goes through «Analizar» in card order', async ({ page }) => {
 	await open(page);
 	await expect(cards(page)).toHaveCount(3);
+	// The Settings gear of the header comes first (add-language-setting).
+	await page.keyboard.press('Tab');
+	await expect(page.getByRole('button', { name: 'Ajustes' })).toBeFocused();
 	for (const name of ['Macintosh HD', 'Samsung T7', 'Backups']) {
 		await page.keyboard.press('Tab');
 		await expect(page.getByRole('button', { name: `Analizar ${name}` })).toBeFocused();
