@@ -352,7 +352,7 @@ El Explorador SHALL mostrar el espacio libre de la unidad sobre su total y una b
 - **THEN** el Explorador funciona con el árbol, nombra la unidad por su ruta y no muestra la barra de espacio
 
 ### Requirement: Cabecera del Explorador
-La cabecera SHALL mostrar el botón de la app, que vuelve a Unidades y cierra el análisis; el nombre de la unidad; cuánto hace que terminó el análisis (también tras reabrir la app) y cuántos ficheros contó; «Análisis parcial» cuando lo es; el acceso «N carpetas sin acceso» a los avisos del análisis, solo si hay carpetas sin permiso; y «Reanalizar», que cierra el análisis y vuelve a analizar la misma unidad.
+La cabecera SHALL mostrar el botón de la app (vuelve a Unidades y cierra el análisis), el nombre de la unidad, cuánto hace que terminó el análisis y cuántos ficheros contó, «Análisis parcial» si lo es, «N carpetas sin acceso» solo si hay carpetas sin permiso, «Sugerencias» (abre esa pantalla; con su total cuando se conoce) y «Reanalizar», que cierra el análisis y vuelve a analizar la misma unidad.
 
 #### Scenario: Volver a Unidades
 - **WHEN** el usuario pulsa el botón de la app
@@ -377,6 +377,19 @@ La cabecera SHALL mostrar el botón de la app, que vuelve a Unidades y cierra el
 #### Scenario: Se borran todas las carpetas sin permiso
 - **WHEN** se mueve a la Papelera la única carpeta que contenía las carpetas sin permiso
 - **THEN** el acceso desaparece de la cabecera
+
+#### Scenario: Acceso a Sugerencias
+- **GIVEN** un análisis de «Macintosh HD» cuyas sugerencias suman 128 GB
+- **WHEN** se abre el Explorador
+- **THEN** la cabecera muestra «Sugerencias · 128 GB» en cuanto llegan (solo «Sugerencias» mientras tanto, sin hacer esperar al Explorador) y, al activarlo con el ratón o el teclado, se abre la pantalla Sugerencias de ese análisis
+
+#### Scenario: Sin sugerencias
+- **WHEN** el análisis no tiene sugerencias o no se han podido calcular
+- **THEN** la cabecera muestra «Sugerencias» sin tamaño, y abrirlo lleva a la pantalla con su estado vacío o de error
+
+#### Scenario: Total tras borrar
+- **WHEN** se borra desde el Explorador una carpeta que formaba parte de una sugerencia
+- **THEN** las sugerencias se vuelven a pedir y el total de «Sugerencias» se actualiza
 
 ### Requirement: Teclado en el icicle
 El icicle SHALL ser un único punto de tabulación que lleva al bloque activo (al entrar, el seleccionado), con estas teclas (RF-EXP-7): ←/→ mueven la selección al bloque anterior o siguiente de la misma fila; ↓ selecciona el primer hijo visible; ↑ selecciona el bloque de arriba; Intro sobre un bloque con subcarpetas lo convierte en el foco; Retroceso sube el foco un nivel; Espacio marca o desmarca el bloque seleccionado si se puede marcar. El bloque activo MUST tener foco visible.

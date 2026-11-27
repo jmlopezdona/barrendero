@@ -33,7 +33,7 @@ La UI SHALL ofrecer un resumen presentacional de lo seleccionado sobre una tarje
 ## MODIFIED Requirements
 
 ### Requirement: Lista de rutas a borrar
-La UI SHALL ofrecer una lista de rutas con su tamaño para la confirmación de borrado: cada ruta completa en monoespaciada sobre `bg.code`, recortada por el centro si no cabe (completa en el `title` y para el lector de pantalla), con el tamaño alineado a la derecha. Cada fila MAY llevar además un título encima de la ruta (en la tipografía de la interfaz) y un detalle tras la ruta (p. ej. «23 carpetas»), que también forman parte de lo que oye el lector de pantalla. Con muchas rutas, la lista MUST tener alto máximo y desplazamiento propio. Es presentacional: recibe los textos ya formateados.
+La UI SHALL ofrecer una lista de rutas con su tamaño para la confirmación de borrado: cada ruta completa en monoespaciada sobre `bg.code`, recortada por el centro si no cabe (completa en el `title` y para el lector de pantalla), con el tamaño a la derecha y, si se da, un título encima y un detalle tras la ruta. Con muchas rutas, la lista MUST tener alto máximo y desplazamiento propio. Recibe los textos ya formateados.
 
 #### Scenario: Dos rutas
 - **WHEN** recibe `/Users/<usuario>/Library/Developer` (78,7 GB) y `/Users/<usuario>/Library/Caches` (29,4 GB)

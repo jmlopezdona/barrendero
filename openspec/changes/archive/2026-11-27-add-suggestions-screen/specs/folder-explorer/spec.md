@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Cabecera del Explorador
-La cabecera SHALL mostrar el botón de la app, que vuelve a Unidades y cierra el análisis; el nombre de la unidad; cuánto hace que terminó el análisis (también tras reabrir la app) y cuántos ficheros contó; «Análisis parcial» cuando lo es; el acceso «N carpetas sin acceso» a los avisos del análisis, solo si hay carpetas sin permiso; «Sugerencias», que abre la pantalla Sugerencias del mismo análisis y muestra el total de las sugerencias cuando se conoce; y «Reanalizar», que cierra el análisis y vuelve a analizar la misma unidad.
+La cabecera SHALL mostrar el botón de la app (vuelve a Unidades y cierra el análisis), el nombre de la unidad, cuánto hace que terminó el análisis y cuántos ficheros contó, «Análisis parcial» si lo es, «N carpetas sin acceso» solo si hay carpetas sin permiso, «Sugerencias» (abre esa pantalla; con su total cuando se conoce) y «Reanalizar», que cierra el análisis y vuelve a analizar la misma unidad.
 
 #### Scenario: Volver a Unidades
 - **WHEN** el usuario pulsa el botón de la app
