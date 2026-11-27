@@ -21,8 +21,13 @@ use crate::tree::{Flags, NodeId, Tree, TreeBuilder};
 /// The first bytes of every saved scan.
 pub const MAGIC: [u8; 8] = *b"BZSCAN\0\0";
 
-/// The version of the format. A file of another version is ignored (it is scanned again).
-pub const FORMAT_VERSION: u32 = 1;
+/// The version of the format: 2 since add-folder-rescan, which added
+/// [`SavedMeta::expected_used`]. Version 1 is still read (the body is the same); a file of any
+/// other version is ignored (it is scanned again).
+pub const FORMAT_VERSION: u32 = 2;
+
+/// The version of add-scan-cache, read without the expected space in use.
+const FORMAT_V1: u32 = 1;
 
 /// The header is small (a key, a path and a few numbers); anything bigger is damaged.
 const MAX_HEADER: u32 = 64 * 1024;
@@ -44,6 +49,42 @@ pub struct SavedMeta {
     pub nodes: u32,
     /// Length of the body before compression.
     pub body_len: u64,
+    /// The space the OS should report in use on the drive if nothing changed outside
+    /// Barrendero (RF-SYN-2; add-folder-rescan, D4). `None` for a file of version 1, or when the
+    /// drive did not report its space.
+    pub expected_used: Option<u64>,
+}
+
+/// The header of version 1 (add-scan-cache): [`SavedMeta`] without `expected_used`. `postcard`
+/// does not describe itself, so it is read with its own shape.
+#[derive(Debug, Serialize, Deserialize)]
+struct SavedMetaV1 {
+    volume_key: String,
+    root_path: String,
+    scanned_at: u64,
+    complete: bool,
+    bytes: u64,
+    files: u32,
+    dirs: u32,
+    nodes: u32,
+    body_len: u64,
+}
+
+impl From<SavedMetaV1> for SavedMeta {
+    fn from(v1: SavedMetaV1) -> Self {
+        Self {
+            volume_key: v1.volume_key,
+            root_path: v1.root_path,
+            scanned_at: v1.scanned_at,
+            complete: v1.complete,
+            bytes: v1.bytes,
+            files: v1.files,
+            dirs: v1.dirs,
+            nodes: v1.nodes,
+            body_len: v1.body_len,
+            expected_used: None,
+        }
+    }
 }
 
 /// One node of the body. `parent_delta` is how many nodes back its parent is (0 for the root).
@@ -107,12 +148,18 @@ impl Encoded {
     }
 }
 
-/// Encodes `tree` in preorder from its root, leaving out what was removed by a deletion.
+/// Encodes `tree` in preorder from its root, leaving out what was removed by a deletion, with
+/// the space the drive should have in use (`expected_used`, add-folder-rescan).
 ///
 /// # Panics
 ///
 /// Never in practice: postcard only fails to write into a `Vec` when out of memory.
-pub fn encode(tree: &Tree, volume_key: &str, scanned_at: u64) -> Encoded {
+pub fn encode(
+    tree: &Tree,
+    volume_key: &str,
+    scanned_at: u64,
+    expected_used: Option<u64>,
+) -> Encoded {
     let mut body = Vec::with_capacity(tree.len() * 24);
     let mut stack: Vec<(NodeId, u32)> = vec![(tree.root(), 0)];
     let mut count: u32 = 0;
@@ -143,6 +190,7 @@ pub fn encode(tree: &Tree, volume_key: &str, scanned_at: u64) -> Encoded {
             dirs: root.dirs,
             nodes: count,
             body_len: body.len() as u64,
+            expected_used,
         },
         body,
     }
@@ -151,24 +199,33 @@ pub fn encode(tree: &Tree, volume_key: &str, scanned_at: u64) -> Encoded {
 /// The fixed part before the header: magic, version and header length.
 pub(crate) const PREFIX: usize = 16;
 
-/// The header length after checking the magic and the version of the first [`PREFIX`] bytes.
-pub(crate) fn header_len(prefix: &[u8]) -> Result<usize, CacheError> {
+/// The header length and the version of the format, after checking the magic and the version
+/// of the first [`PREFIX`] bytes.
+pub(crate) fn header_len(prefix: &[u8]) -> Result<(usize, u32), CacheError> {
     if prefix.len() < PREFIX || prefix[..8] != MAGIC {
         return Err(CacheError::Damaged("prefix"));
     }
     let version = u32::from_le_bytes(prefix[8..12].try_into().expect("4 bytes"));
-    if version != FORMAT_VERSION {
+    if version != FORMAT_VERSION && version != FORMAT_V1 {
         return Err(CacheError::OtherVersion);
     }
     let len = u32::from_le_bytes(prefix[12..16].try_into().expect("4 bytes"));
     if len > MAX_HEADER {
         return Err(CacheError::Damaged("header length"));
     }
-    Ok(len as usize)
+    Ok((len as usize, version))
 }
 
-pub(crate) fn parse_meta(header: &[u8]) -> Result<SavedMeta, CacheError> {
-    postcard::from_bytes(header).map_err(|_| CacheError::Damaged("header"))
+/// The header of a file of `version` (one [`header_len`] accepted).
+pub(crate) fn parse_meta(header: &[u8], version: u32) -> Result<SavedMeta, CacheError> {
+    let damaged = |_| CacheError::Damaged("header");
+    if version == FORMAT_V1 {
+        postcard::from_bytes::<SavedMetaV1>(header)
+            .map(SavedMeta::from)
+            .map_err(damaged)
+    } else {
+        postcard::from_bytes(header).map_err(damaged)
+    }
 }
 
 /// Reads only the header of a saved scan.
@@ -177,11 +234,11 @@ pub(crate) fn parse_meta(header: &[u8]) -> Result<SavedMeta, CacheError> {
 ///
 /// [`CacheError::OtherVersion`] or [`CacheError::Damaged`].
 pub fn read_meta(bytes: &[u8]) -> Result<SavedMeta, CacheError> {
-    let len = header_len(bytes)?;
+    let (len, version) = header_len(bytes)?;
     let header = bytes
         .get(PREFIX..PREFIX + len)
         .ok_or(CacheError::Damaged("header"))?;
-    parse_meta(header)
+    parse_meta(header, version)
 }
 
 /// Rebuilds the tree of a saved scan, rooted at `root_path` (where the drive is mounted now).
@@ -191,11 +248,11 @@ pub fn read_meta(bytes: &[u8]) -> Result<SavedMeta, CacheError> {
 /// [`CacheError::OtherVersion`] for another version of the format, [`CacheError::Damaged`] for
 /// anything that does not check out.
 pub fn decode(bytes: &[u8], root_path: &Path) -> Result<(SavedMeta, Tree), CacheError> {
-    let len = header_len(bytes)?;
+    let (len, version) = header_len(bytes)?;
     let header = bytes
         .get(PREFIX..PREFIX + len)
         .ok_or(CacheError::Damaged("header"))?;
-    let meta = parse_meta(header)?;
+    let meta = parse_meta(header, version)?;
     let body = decompress(&bytes[PREFIX + len..], meta.body_len)?;
     let tree = rebuild(&meta, &body, root_path).map_err(CacheError::Damaged)?;
     Ok((meta, tree))
@@ -362,7 +419,7 @@ mod tests {
     }
 
     fn round_trip(tree: &Tree) -> (SavedMeta, Tree) {
-        let file = encode(tree, "uuid:X", 1_700_000_000_000)
+        let file = encode(tree, "uuid:X", 1_700_000_000_000, None)
             .to_file_bytes()
             .unwrap();
         decode(&file, tree.root_path()).unwrap()
@@ -468,7 +525,7 @@ mod tests {
     #[test]
     fn a_new_root_path_is_used() {
         let tree = sample();
-        let file = encode(&tree, "uuid:X", 1).to_file_bytes().unwrap();
+        let file = encode(&tree, "uuid:X", 1, None).to_file_bytes().unwrap();
         let (meta, back) = decode(&file, Path::new("/Volumes/Otro")).unwrap();
         assert_eq!(meta.root_path, "/r");
         assert_eq!(back.root_path(), Path::new("/Volumes/Otro"));
@@ -480,10 +537,10 @@ mod tests {
 
     #[test]
     fn meta_is_read_without_the_body() {
-        let file = encode(&sample(), "mount:/Volumes/Backups", 5)
+        let file = encode(&sample(), "mount:/Volumes/Backups", 5, None)
             .to_file_bytes()
             .unwrap();
-        let header_end = PREFIX + header_len(&file).unwrap();
+        let header_end = PREFIX + header_len(&file).unwrap().0;
         let meta = read_meta(&file[..header_end]).unwrap();
         assert_eq!(meta.volume_key, "mount:/Volumes/Backups");
         assert_eq!(meta.bytes, 5_000_000_147);
@@ -491,7 +548,9 @@ mod tests {
 
     #[test]
     fn every_truncation_is_damaged_never_a_panic() {
-        let file = encode(&sample(), "uuid:X", 1).to_file_bytes().unwrap();
+        let file = encode(&sample(), "uuid:X", 1, None)
+            .to_file_bytes()
+            .unwrap();
         for len in 0..file.len() {
             let result = decode(&file[..len], Path::new("/r"));
             assert!(
@@ -502,9 +561,83 @@ mod tests {
     }
 
     #[test]
+    fn the_expected_space_in_use_round_trips() {
+        for expected in [Some(300_000_000_000), None] {
+            let file = encode(&sample(), "uuid:X", 1, expected)
+                .to_file_bytes()
+                .unwrap();
+            assert_eq!(file[8..12], FORMAT_VERSION.to_le_bytes());
+            let (meta, _) = decode(&file, Path::new("/r")).unwrap();
+            assert_eq!(meta.expected_used, expected);
+            assert_eq!(read_meta(&file).unwrap().expected_used, expected);
+        }
+    }
+
+    /// The file add-scan-cache wrote for `tree`: version 1 and its header without
+    /// `expected_used`.
+    fn version_1_file(tree: &Tree) -> Vec<u8> {
+        let encoded = encode(tree, "uuid:X", 1_700_000_000_000, Some(1));
+        let meta = &encoded.meta;
+        let v1 = SavedMetaV1 {
+            volume_key: meta.volume_key.clone(),
+            root_path: meta.root_path.clone(),
+            scanned_at: meta.scanned_at,
+            complete: meta.complete,
+            bytes: meta.bytes,
+            files: meta.files,
+            dirs: meta.dirs,
+            nodes: meta.nodes,
+            body_len: meta.body_len,
+        };
+        let header = postcard::to_stdvec(&v1).unwrap();
+        let v2 = encoded.to_file_bytes().unwrap();
+        let v2_header = u32::from_le_bytes(v2[12..16].try_into().unwrap()) as usize;
+        let mut file = MAGIC.to_vec();
+        file.extend_from_slice(&FORMAT_V1.to_le_bytes());
+        file.extend_from_slice(&u32::try_from(header.len()).unwrap().to_le_bytes());
+        file.extend_from_slice(&header);
+        file.extend_from_slice(&v2[PREFIX + v2_header..]);
+        file
+    }
+
+    #[test]
+    fn a_file_of_version_1_opens_without_the_expected_space() {
+        let tree = sample();
+        let file = version_1_file(&tree);
+        let (meta, back) = decode(&file, Path::new("/r")).unwrap();
+        assert_eq!(meta.expected_used, None);
+        assert_eq!(meta.scanned_at, 1_700_000_000_000);
+        assert_eq!(snapshot(&back), snapshot(&tree));
+        let read = read_meta(&file).unwrap();
+        assert_eq!((read.expected_used, read.nodes), (None, meta.nodes));
+        // Saved again, it is a file of the current version, still without it.
+        let again = encode(&back, &meta.volume_key, meta.scanned_at, meta.expected_used)
+            .to_file_bytes()
+            .unwrap();
+        assert_eq!(again[8..12], FORMAT_VERSION.to_le_bytes());
+        assert_eq!(read_meta(&again).unwrap().expected_used, None);
+    }
+
+    #[test]
+    fn every_truncation_of_a_version_1_file_is_damaged() {
+        let file = version_1_file(&sample());
+        for len in 0..file.len() {
+            assert!(
+                matches!(
+                    decode(&file[..len], Path::new("/r")),
+                    Err(CacheError::Damaged(_))
+                ),
+                "truncated at {len}"
+            );
+        }
+    }
+
+    #[test]
     fn other_version_is_not_damaged() {
-        let mut file = encode(&sample(), "uuid:X", 1).to_file_bytes().unwrap();
-        file[8..12].copy_from_slice(&2u32.to_le_bytes());
+        let mut file = encode(&sample(), "uuid:X", 1, None)
+            .to_file_bytes()
+            .unwrap();
+        file[8..12].copy_from_slice(&3u32.to_le_bytes());
         assert!(matches!(
             decode(&file, Path::new("/r")),
             Err(CacheError::OtherVersion)
@@ -546,6 +679,7 @@ mod tests {
             dirs,
             nodes,
             body_len: 0,
+            expected_used: None,
         }
     }
 
@@ -712,7 +846,7 @@ mod tests {
     #[test]
     fn a_body_longer_than_said_is_damaged() {
         let tree = sample();
-        let mut encoded = encode(&tree, "uuid:X", 1);
+        let mut encoded = encode(&tree, "uuid:X", 1, None);
         encoded.meta.body_len -= 1;
         let file = encoded.to_file_bytes().unwrap();
         assert!(matches!(

@@ -190,7 +190,7 @@ test.describe('choosing the language', () => {
 		await expect
 			.poll(() => canvas.evaluate((c) => (c as HTMLCanvasElement).toDataURL()))
 			.not.toBe(before);
-		await expect(page.getByRole('button', { name: 'Rescan' })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Rescan', exact: true })).toBeVisible();
 
 		// The treemap too.
 		await page.getByRole('radio', { name: 'Treemap' }).check();

@@ -11,8 +11,8 @@ use std::collections::HashMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use barrendero_core::delete::{
-    self, Context, DeleteMode, DeletedItem, DriveTrashes, EmptyError, FailedEntry, PlanError,
-    TrashBin, TrashState, UndoOutcome, UndoRecord, UndoneItem,
+    self, Context, DeleteMode, DeletedItem, DriveTrashes, EmptyError, FailedEntry, Outcome,
+    PlanError, TrashBin, TrashState, TreeChange, UndoOutcome, UndoRecord, UndoneItem,
 };
 use barrendero_core::drives::Drive;
 use barrendero_core::protected::Protection;
@@ -200,6 +200,8 @@ pub struct PendingUndo {
 }
 
 /// The deletions of the app: at most one running, and what went to the Trash per drive.
+/// `running` covers every change to the tree that touches the disk or reads it again: a
+/// deletion, an undo, emptying a Trash and scanning a folder again (add-folder-rescan, D2).
 #[derive(Debug, Default)]
 pub struct DeleteState {
     running: bool,
@@ -221,7 +223,17 @@ pub fn lock(state: &Mutex<DeleteState>) -> MutexGuard<'_, DeleteState> {
 }
 
 /// Clears `running` however the deletion ends, panics included.
-struct Running<'a>(&'a Mutex<DeleteState>);
+pub(crate) struct Running<'a>(&'a Mutex<DeleteState>);
+
+/// Takes `running` for a change to the tree, or `None` if another one is running.
+pub(crate) fn try_begin(state: &Mutex<DeleteState>) -> Option<Running<'_>> {
+    let mut guard = lock(state);
+    if guard.running {
+        return None;
+    }
+    guard.running = true;
+    Some(Running(state))
+}
 
 impl Drop for Running<'_> {
     fn drop(&mut self) {
@@ -289,7 +301,16 @@ pub fn delete(
     let generation = {
         let mut scans = crate::scan::lock(scans);
         let generation = scans.open_mut(scan_id).ok().map(|open| {
+            open.adjust_expected_used(expected_used_change(mode, &results));
             let forgotten = delete::apply(&mut open.tree, &results);
+            // What was left of a partial deletion was grafted with new nodes (add-folder-rescan,
+            // D1).
+            if results
+                .iter()
+                .any(|(_, change)| matches!(change, TreeChange::Replace(_)))
+            {
+                open.refresh_protected();
+            }
             if let Some(record) = delete::undo_record(mode, &results, forgotten) {
                 let id = {
                     let mut state = lock(deletions);
@@ -329,6 +350,21 @@ pub fn delete(
         items: results.into_iter().map(|(item, _)| item).collect(),
         undo_id,
     })
+}
+
+/// How a deletion moves the space the scan expects in use (add-folder-rescan, D4): down by what
+/// it freed for good, and by what was already gone (it went outside Barrendero, and the tree no
+/// longer counts it). Moving to the Trash frees nothing: the Trash is on the same drive.
+fn expected_used_change(mode: DeleteMode, results: &[(DeletedItem, TreeChange)]) -> i128 {
+    results
+        .iter()
+        .map(|(item, _)| match item.outcome {
+            Outcome::Gone { bytes } => i128::from(bytes),
+            _ if mode == DeleteMode::Permanent => i128::from(item.outcome.freed_bytes()),
+            _ => 0,
+        })
+        .sum::<i128>()
+        .saturating_neg()
 }
 
 /// Undoes deletion `undo_id` of scan `scan_id` (D5): takes its record with the scan's lock (so it
@@ -467,11 +503,13 @@ pub fn empty_trash(
 
     let outcome = trashes.empty(drive)?;
 
-    // What was in the Trash can no longer be put back (D3).
+    // What was in the Trash can no longer be put back (D3), and its space is free now
+    // (add-folder-rescan, D4).
     if let Some(open) = crate::scan::lock(scans).last_open_mut()
         && open.drive_id == drive.id
     {
         open.undo = None;
+        open.adjust_expected_used(-i128::from(outcome.freed_bytes));
     }
     let trashed_bytes = {
         let mut state = lock(deletions);
@@ -520,6 +558,7 @@ fn refresh_trash_folder(
     let open = scans.open_mut(scan_id).ok()?;
     let node = open.tree.find_path(&folder)?;
     open.tree.replace_contents(node, &fresh);
+    open.refresh_protected();
     let generation = open.tree.generation();
     scans.save(scan_id);
     Some(generation)
@@ -612,8 +651,56 @@ mod tests {
         let begun = scan::lock(&f.scans)
             .begin(drive, classifier, protector)
             .unwrap();
-        scan::run(&f.scans, &begun, &f.root, 0, &|| true, &|_| {});
+        scan::run(
+            &f.scans,
+            &begun,
+            &f.root,
+            0,
+            &|| true,
+            &|| Some(USED),
+            &|_| {},
+        );
         begun.id
+    }
+
+    /// What the fake drive says is in use when a scan of it ends.
+    const USED: u64 = 1_000_000_000;
+
+    fn expected_used(f: &Fixture, id: u32) -> Option<u64> {
+        scan::lock(&f.scans).open(id).unwrap().expected_used
+    }
+
+    #[test]
+    fn the_expected_space_in_use_follows_what_the_app_frees() {
+        let (f, id) = fixture("/Volumes/T7");
+        assert_eq!(expected_used(&f, id), Some(USED));
+        // To the Trash, and back: nothing freed.
+        let trashed = run(&f, id, &[node(&f, id, "a")], DeleteMode::Trash);
+        assert_eq!(expected_used(&f, id), Some(USED));
+        undo_it(&f, id, trashed.undo_id.unwrap()).unwrap();
+        assert_eq!(expected_used(&f, id), Some(USED));
+        // For good: down by what was freed.
+        let gone = run(&f, id, &[node(&f, id, "b")], DeleteMode::Permanent);
+        assert!(gone.freed_bytes > 0);
+        assert_eq!(expected_used(&f, id), Some(USED - gone.freed_bytes));
+        // Deleted outside meanwhile: it was gone already, and the tree no longer counts it.
+        let c = node(&f, id, "c");
+        let c_bytes = scan::lock(&f.scans).open(id).unwrap().tree.total_bytes(c);
+        fs::remove_dir_all(f.root.join("c")).unwrap();
+        let report = run(&f, id, &[c], DeleteMode::Trash);
+        assert!(matches!(report.items[0].outcome, Outcome::Gone { .. }));
+        assert_eq!(
+            expected_used(&f, id),
+            Some(USED - gone.freed_bytes - c_bytes)
+        );
+    }
+
+    #[test]
+    fn emptying_the_trash_lowers_the_expected_space_in_use() {
+        let (f, id, trashes) = with_drive_trash();
+        let report = empty_it(&f, Some(id), &trashes).unwrap();
+        assert!(report.freed_bytes >= 8192);
+        assert_eq!(expected_used(&f, id), Some(USED - report.freed_bytes));
     }
 
     fn node(f: &Fixture, id: u32, name: &str) -> NodeId {
@@ -691,7 +778,15 @@ mod tests {
             .unwrap();
         begun.volume_key = "uuid:T7".to_owned();
         *scan::lock(&f.scans) = scans;
-        scan::run(&f.scans, &begun, &f.root, 0, &|| true, &|_| {});
+        scan::run(
+            &f.scans,
+            &begun,
+            &f.root,
+            0,
+            &|| true,
+            &|| Some(USED),
+            &|_| {},
+        );
         saver.flush();
         let drive = Drive {
             id: f.root.to_string_lossy().into_owned(),
@@ -742,6 +837,9 @@ mod tests {
         // Deleted from outside since the scan was saved.
         fs::remove_dir_all(f.root.join("b")).unwrap();
         let b = node(&f, id, "b");
+        // The space in use it expects came back with it (add-folder-rescan).
+        assert_eq!(expected_used(&f, id), Some(USED));
+        let b_bytes = scan::lock(&f.scans).open(id).unwrap().tree.total_bytes(b);
         let report = run(&f, id, &[b], DeleteMode::Trash);
         assert!(
             matches!(report.items[0].outcome, Outcome::Gone { .. }),
@@ -755,6 +853,7 @@ mod tests {
         assert!(back.find_path(&f.root.join("b")).is_none());
         assert!(back.find_path(&f.root.join("a")).is_some());
         assert_eq!(meta.bytes, back.total_bytes(back.root()));
+        assert_eq!(meta.expected_used, Some(USED - b_bytes));
     }
 
     #[test]

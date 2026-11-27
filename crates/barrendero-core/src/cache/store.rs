@@ -136,10 +136,10 @@ fn read_header(path: &Path) -> Result<SavedMeta, CacheError> {
     let mut file = File::open(path)?;
     let mut prefix = [0u8; PREFIX];
     file.read_exact(&mut prefix)?;
-    let len = format::header_len(&prefix)?;
+    let (len, version) = format::header_len(&prefix)?;
     let mut header = vec![0u8; len];
     file.read_exact(&mut header)?;
-    format::parse_meta(&header)
+    format::parse_meta(&header, version)
 }
 
 #[cfg(test)]
@@ -163,8 +163,12 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let store = ScanStore::new(dir.path().join("scans"));
         assert!(matches!(store.meta("uuid:A"), Err(CacheError::NotFound)));
-        store.save(&encode(&tree("/v", 10), "uuid:A", 1)).unwrap();
-        store.save(&encode(&tree("/v", 20), "uuid:A", 2)).unwrap();
+        store
+            .save(&encode(&tree("/v", 10), "uuid:A", 1, None))
+            .unwrap();
+        store
+            .save(&encode(&tree("/v", 20), "uuid:A", 2, None))
+            .unwrap();
         let meta = store.meta("uuid:A").unwrap();
         assert_eq!((meta.scanned_at, meta.bytes), (2, 20));
         let (_, back) = store.open("uuid:A", Path::new("/v")).unwrap();
@@ -178,7 +182,9 @@ mod tests {
     fn a_save_cut_short_leaves_the_previous_one() {
         let dir = tempfile::tempdir().unwrap();
         let store = ScanStore::new(dir.path());
-        store.save(&encode(&tree("/v", 10), "uuid:A", 1)).unwrap();
+        store
+            .save(&encode(&tree("/v", 10), "uuid:A", 1, None))
+            .unwrap();
         // What a process killed while writing leaves: a half temporary file.
         let tmp = store.file_for("uuid:A").with_extension("bzscan.tmp-999999");
         fs::write(&tmp, b"BZSCAN").unwrap();
@@ -192,13 +198,19 @@ mod tests {
     fn a_failed_save_keeps_the_previous_one() {
         let dir = tempfile::tempdir().unwrap();
         let store = ScanStore::new(dir.path());
-        store.save(&encode(&tree("/v", 10), "uuid:A", 1)).unwrap();
+        store
+            .save(&encode(&tree("/v", 10), "uuid:A", 1, None))
+            .unwrap();
         // The temporary file cannot be created: a folder is in its place.
         let tmp = store
             .file_for("uuid:A")
             .with_extension(format!("bzscan.tmp-{}", std::process::id()));
         fs::create_dir(&tmp).unwrap();
-        assert!(store.save(&encode(&tree("/v", 20), "uuid:A", 2)).is_err());
+        assert!(
+            store
+                .save(&encode(&tree("/v", 20), "uuid:A", 2, None))
+                .is_err()
+        );
         assert_eq!(store.meta("uuid:A").unwrap().bytes, 10);
     }
 
@@ -206,15 +218,18 @@ mod tests {
     fn several_volumes_and_damaged_files() {
         let dir = tempfile::tempdir().unwrap();
         let store = ScanStore::new(dir.path());
-        store.save(&encode(&tree("/", 1), "uuid:A", 1)).unwrap();
         store
-            .save(&encode(&tree("/Volumes/B", 2), "uuid:B", 1))
+            .save(&encode(&tree("/", 1), "uuid:A", 1, None))
+            .unwrap();
+        store
+            .save(&encode(&tree("/Volumes/B", 2), "uuid:B", 1, None))
             .unwrap();
         store
             .save(&encode(
                 &tree("/Volumes/Backups", 3),
                 "mount:/Volumes/Backups",
                 1,
+                None,
             ))
             .unwrap();
         // Truncate B's body: its header still lists, opening it says damaged.
@@ -238,7 +253,9 @@ mod tests {
     fn a_file_of_another_key_is_not_its_scan() {
         let dir = tempfile::tempdir().unwrap();
         let store = ScanStore::new(dir.path());
-        store.save(&encode(&tree("/v", 1), "uuid:A", 1)).unwrap();
+        store
+            .save(&encode(&tree("/v", 1), "uuid:A", 1, None))
+            .unwrap();
         // As if two keys had the same hash: B's file holds A's scan.
         fs::copy(store.file_for("uuid:A"), store.file_for("uuid:B")).unwrap();
         assert!(matches!(store.meta("uuid:B"), Err(CacheError::NotFound)));

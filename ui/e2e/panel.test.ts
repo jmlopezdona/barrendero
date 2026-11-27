@@ -182,7 +182,8 @@ test('menu of a block: right click, its header and the actions; Esc closes it (0
 	await expect(menu(page).getByRole('menuitem')).toHaveText([
 		/^\s*Marcar para borrar\s*Espacio\s*$/,
 		/^\s*Mostrar en Finder\s*$/,
-		/^\s*Copiar ruta\s*$/
+		/^\s*Copiar ruta\s*$/,
+		/^\s*Volver a analizar esta carpeta\s*$/
 	]);
 	await expect(card(page)).toContainText('DerivedData');
 	await screenshot(page, 'panel-menu-block.png');
@@ -212,7 +213,9 @@ test('Windows: menu of a row with the keyboard, focus back on Esc (03.21)', asyn
 	await expect(menu(page).getByRole('menuitem')).toHaveText([
 		/^\s*Marcar para borrar\s*Espacio\s*$/,
 		/^\s*Mostrar en el Explorador\s*$/,
-		/^\s*Copiar ruta\s*$/
+		/^\s*Copiar ruta\s*$/,
+		// Reading it again deletes nothing: also for a protected folder (add-folder-rescan).
+		/^\s*Volver a analizar esta carpeta\s*$/
 	]);
 	await expect(
 		menu(page).getByRole('menuitem', { name: 'Mostrar en el Explorador' })

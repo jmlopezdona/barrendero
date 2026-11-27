@@ -487,6 +487,8 @@
 			<div class="stack">
 				<span class="note">ProgressBar · detenida (cancelando)</span>
 				<ProgressBar value={62} label="Análisis detenido" paused />
+				<span class="note">ProgressBar · indeterminada (volver a analizar una carpeta)</span>
+				<ProgressBar label="Avance del análisis de una carpeta" indeterminate />
 			</div>
 			<div class="row">
 				<Button size="dense" onclick={() => (deleted = !deleted)}>

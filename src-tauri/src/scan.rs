@@ -12,7 +12,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use barrendero_core::cache;
 
 use barrendero_core::children::{self, ChildrenError, ChildrenRequest, FolderChildren};
-use barrendero_core::drives::Drive;
+use barrendero_core::drives::{self, Drive};
 use barrendero_core::kind::{Classifier, Kind};
 use barrendero_core::protected::{ProtectedNodes, Protector};
 use barrendero_core::scanner::{self, Progress, ScanError, ScanOptions};
@@ -317,6 +317,23 @@ pub(crate) struct Open {
     volume_key: String,
     scanned_at: u64,
     saved_generation: Option<u64>,
+    /// The space the OS should report in use on the drive if nothing changed outside
+    /// Barrendero: what it reported when the scan ended, moved by what the app changed since
+    /// (RF-SYN-2; add-folder-rescan, D4). `None` if unknown.
+    pub(crate) expected_used: Option<u64>,
+}
+
+impl Open {
+    /// Resolves the protected nodes again after a graft gave the tree nodes the previous
+    /// resolution does not know (add-folder-rescan, D1).
+    pub(crate) fn refresh_protected(&mut self) {
+        self.protected = ProtectedNodes::resolve(&self.protector, &self.tree);
+    }
+
+    /// Moves the expected space in use by `change` bytes (negative: freed by the app).
+    pub(crate) fn adjust_expected_used(&mut self, change: i128) {
+        self.expected_used = barrendero_core::fs_sync::adjust_expected(self.expected_used, change);
+    }
 }
 
 /// The scan sessions of the app: at most one running, and the tree of the last one.
@@ -359,17 +376,24 @@ impl ScanState {
             return;
         }
         open.saved_generation = Some(generation);
-        saver.enqueue(cache::encode(&open.tree, &open.volume_key, open.scanned_at));
+        saver.enqueue(cache::encode(
+            &open.tree,
+            &open.volume_key,
+            open.scanned_at,
+            open.expected_used,
+        ));
     }
 
     /// Installs `tree`, read back from the saved scan of `drive`, as the open scan in place of
     /// the previous one (add-scan-cache, D5), with the content types and protected paths of
-    /// today's rules. Its id, or `None` if a scan is running.
+    /// today's rules and the space in use it expects. Its id, or `None` if a scan is running.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn install_saved(
         &mut self,
         drive: &Drive,
         tree: Tree,
         scanned_at: u64,
+        expected_used: Option<u64>,
         classifier: Classifier,
         protector: Arc<Protector>,
     ) -> Option<u32> {
@@ -389,6 +413,7 @@ impl ScanState {
             undo: None,
             volume_key: drive.volume_key.clone(),
             scanned_at,
+            expected_used,
         });
         Some(self.next_id)
     }
@@ -463,8 +488,9 @@ impl ScanState {
     }
 
     /// Records the end of scan `begun`, keeping `tree` if there is one with its protected nodes
-    /// (design D5 of `add-protected-paths`).
-    fn finish(&mut self, begun: &Begun, tree: Option<Tree>) {
+    /// (design D5 of `add-protected-paths`) and `used_bytes`, the space the OS reported in use
+    /// when it ended (add-folder-rescan, D4).
+    fn finish(&mut self, begun: &Begun, tree: Option<Tree>, used_bytes: Option<u64>) {
         if self.running.as_ref().is_some_and(|r| r.id == begun.id) {
             self.running = None;
         }
@@ -480,6 +506,7 @@ impl ScanState {
             volume_key: begun.volume_key.clone(),
             scanned_at: now_ms(),
             saved_generation: None,
+            expected_used: used_bytes,
         });
         // Partial ones too (decision of the user); a failed or discarded scan has no tree and
         // leaves the saved one as it was.
@@ -489,7 +516,7 @@ impl ScanState {
     /// [`ScanState::finish`], for the tests of other modules.
     #[cfg(test)]
     pub(crate) fn finish_for_test(&mut self, begun: &Begun, tree: Option<Tree>) {
-        self.finish(begun, tree);
+        self.finish(begun, tree, None);
     }
 
     /// Whether a scan is running.
@@ -708,6 +735,78 @@ pub struct Target {
     pub volume_key: String,
 }
 
+/// Whether the open scan still matches its drive (RF-SYN-2; add-folder-rescan, D4).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum DriftState {
+    /// Nothing to compare: a scan saved with the previous format, or a drive that does not
+    /// report its space.
+    Unknown,
+    /// The space in use is within the threshold of what the scan expects.
+    Current,
+    /// It moved by the threshold or more, either way: the scan is stale.
+    Stale,
+}
+
+/// How far the space in use of the drive is from what the scan expects.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ScanDrift {
+    pub state: DriftState,
+    /// In use now minus expected: positive if the drive holds more than the scan expects; 0 when
+    /// unknown.
+    #[specta(type = specta_typescript::Number)]
+    pub delta_bytes: i64,
+}
+
+/// The drift of scan `scan_id` against its drive in `drives` (the drives now).
+///
+/// # Errors
+///
+/// [`TreeError::ScanNotOpen`] if the scan is running, closed or replaced.
+pub fn scan_drift(
+    state: &ScanState,
+    scan_id: u32,
+    drives: &[Drive],
+) -> Result<ScanDrift, TreeError> {
+    use barrendero_core::fs_sync::{Drift, drift};
+    let open = state.open(scan_id)?;
+    let space = drives
+        .iter()
+        .find(|drive| drive.id == open.drive_id)
+        .and_then(|drive| drive.space.as_ref());
+    Ok(match drift(open.expected_used, space) {
+        Drift::Unknown => ScanDrift {
+            state: DriftState::Unknown,
+            delta_bytes: 0,
+        },
+        Drift::Current { delta } => ScanDrift {
+            state: DriftState::Current,
+            delta_bytes: delta,
+        },
+        Drift::Stale { delta } => ScanDrift {
+            state: DriftState::Stale,
+            delta_bytes: delta,
+        },
+    })
+}
+
+/// The space in use of drive `drive_id` now, as the OS reports it; `None` if it is gone or does
+/// not respond (add-folder-rescan, D4).
+pub fn used_bytes_of(drive_id: &str) -> Option<u64> {
+    used_bytes_in(&drives::list_drives().ok()?, drive_id)
+}
+
+/// [`used_bytes_of`] in a list of drives.
+pub fn used_bytes_in(drives: &[Drive], drive_id: &str) -> Option<u64> {
+    drives
+        .iter()
+        .find(|drive| drive.id == drive_id)?
+        .space
+        .as_ref()
+        .map(|space| space.used_bytes)
+}
+
 /// The drive `drive_id` to scan.
 ///
 /// # Errors
@@ -775,13 +874,17 @@ fn progress_event(progress: &Progress, root: &Path, classifier: &Classifier) -> 
 /// Runs scan `begun` of `root` to the end on this thread, sending its events to `send`, and
 /// records the result in `state`. `still_mounted` is asked when the walk ends: a drive pulled
 /// out mid-scan makes its folders vanish and the walk end early, maybe before the drive poller
-/// notices (D5), so the scan fails as unmounted instead of finishing «complete».
+/// notices (D5), so the scan fails as unmounted instead of finishing «complete». `used_now` gives
+/// the space in use of the drive when the walk ends, which the scan expects from then on
+/// (add-folder-rescan, D4).
+#[allow(clippy::too_many_arguments)]
 pub fn run(
     state: &Mutex<ScanState>,
     begun: &Begun,
     root: &Path,
     used_bytes: u64,
     still_mounted: &dyn Fn() -> bool,
+    used_now: &dyn Fn() -> Option<u64>,
     send: &(dyn Fn(ScanEvent) + Sync),
 ) {
     send(ScanEvent::Started(ScanStarted {
@@ -845,8 +948,9 @@ pub fn run(
         }
         Err(error) => (failure(ScanFailure::Unreadable, error.to_string()), None),
     };
+    let used_bytes = tree.as_ref().and_then(|_| used_now());
     // Record first, so the tree is there when the UI reacts to the last message.
-    lock(state).finish(begun, tree);
+    lock(state).finish(begun, tree, used_bytes);
     send(event);
 }
 
@@ -899,7 +1003,7 @@ mod tests {
             StartScanError::AlreadyRunning
         );
         assert!(state.is_running());
-        state.finish(&first, None);
+        state.finish(&first, None, None);
         assert!(
             state
                 .begin("/Volumes/T7", classifier(), protector())
@@ -912,7 +1016,11 @@ mod tests {
         let mut state = ScanState::default();
         let before = now_ms();
         let begun = state.begin("/", classifier(), protector()).unwrap();
-        state.finish(&begun, Some(TreeBuilder::new(Path::new("/")).finish(true)));
+        state.finish(
+            &begun,
+            Some(TreeBuilder::new(Path::new("/")).finish(true)),
+            None,
+        );
         let summary = tree_summary(&state, begun.id, &DeleteState::default()).unwrap();
         assert!(summary.scanned_at >= before && summary.scanned_at <= now_ms());
         let json = serde_json::to_value(&summary).unwrap();
@@ -923,7 +1031,7 @@ mod tests {
     fn cancelling_a_finished_scan_does_nothing() {
         let mut state = ScanState::default();
         let begun = state.begin("/", classifier(), protector()).unwrap();
-        state.finish(&begun, None);
+        state.finish(&begun, None, None);
         state.cancel(begun.id);
         assert!(!begun.cancel.load(Ordering::SeqCst));
     }
@@ -940,7 +1048,7 @@ mod tests {
         .unwrap();
         let mut state = ScanState::default();
         let begun = state.begin("/", classifier(), protector()).unwrap();
-        state.finish(&begun, Some(tree));
+        state.finish(&begun, Some(tree), None);
         assert!(state.tree(begun.id).is_some());
         state.close(999);
         assert!(state.tree(begun.id).is_some());
@@ -960,7 +1068,7 @@ mod tests {
         .unwrap();
         let mut state = ScanState::default();
         let first = state.begin("/", classifier(), protector()).unwrap();
-        state.finish(&first, Some(tree));
+        state.finish(&first, Some(tree), None);
         let second = state.begin("/", classifier(), protector()).unwrap();
         assert!(state.tree(first.id).is_none());
         assert_ne!(first.id, second.id);
@@ -1023,7 +1131,7 @@ mod tests {
         mounted: &dyn Fn() -> bool,
         send: &(dyn Fn(ScanEvent) + Sync),
     ) {
-        run(state, begun, root, 1_000_000, mounted, send);
+        run(state, begun, root, 1_000_000, mounted, &|| Some(400), send);
     }
 
     fn run_and_record(state: &Mutex<ScanState>, begun: &Begun, root: &Path) -> Vec<ScanEvent> {
@@ -1365,7 +1473,7 @@ mod tests {
         let begun = state
             .begin("/Volumes/T7", classifier(), protector())
             .unwrap();
-        state.finish(&begun, Some(builder.finish(true)));
+        state.finish(&begun, Some(builder.finish(true)), None);
 
         let missing = NodeId::from_index(10);
         assert_eq!(
@@ -1425,7 +1533,7 @@ mod tests {
         ));
         let mut state = ScanState::default();
         let begun = state.begin(r"C:\", classifier(), protector).unwrap();
-        state.finish(&begun, Some(builder.finish(true)));
+        state.finish(&begun, Some(builder.finish(true)), None);
 
         let detail = |node| node_detail(&state, begun.id, node).unwrap().protected;
         assert!(detail(root) && detail(windows) && detail(winsxs));
@@ -1475,7 +1583,7 @@ mod tests {
         let begun = state
             .begin("/Users/ana/Library", classifier(), protector())
             .unwrap();
-        state.finish(&begun, Some(builder.finish(true)));
+        state.finish(&begun, Some(builder.finish(true)), None);
         assert_eq!(
             node_path(&state, begun.id, derived).unwrap(),
             Path::new("/Users/ana/Library")
@@ -1507,7 +1615,7 @@ mod tests {
         let app_data = builder.add_dir(ana, std::ffi::OsStr::new("AppData"));
         let mut state = ScanState::default();
         let begun = state.begin("C:\\", classifier(), protector()).unwrap();
-        state.finish(&begun, Some(builder.finish(true)));
+        state.finish(&begun, Some(builder.finish(true)), None);
         assert_eq!(
             text(&node_path(&state, begun.id, app_data).unwrap()),
             "C:\\Users\\ana\\AppData"
@@ -1605,7 +1713,7 @@ mod tests {
         let begun = state
             .begin("/Volumes/T7", classifier(), protector())
             .unwrap();
-        state.finish(&begun, Some(b.finish(true)));
+        state.finish(&begun, Some(b.finish(true)), None);
         (begun, library)
     }
 
@@ -1716,7 +1824,7 @@ mod tests {
         builder.mark_unreadable_for(svi, UnreadableReason::Denied);
         let mut state = ScanState::default();
         let begun = state.begin("C:\\", classifier(), protector()).unwrap();
-        state.finish(&begun, Some(builder.finish(true)));
+        state.finish(&begun, Some(builder.finish(true)), None);
         let list = unreadable_folders(&state, begun.id, 10).unwrap();
         assert_eq!(list.folders[0].path, "C:\\System Volume Information");
     }

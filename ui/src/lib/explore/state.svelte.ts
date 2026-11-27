@@ -21,6 +21,9 @@
 //
 // From add-suggestions-screen (D2, D3) it also keeps the suggestions of the scan, asked for again
 // whenever the tree changes, and opens the same confirmation with the selected suggestions.
+//
+// From add-folder-rescan (D5) it also scans one folder again, never at the same time as a
+// deletion, an undo or an emptying, and knows whether the scan still matches its drive (drift).
 
 import {
 	EMPTY_CART,
@@ -46,6 +49,8 @@ import {
 	type DeletionState
 } from './deletion.ts';
 import { emptyRejectionOf } from './trash.ts';
+import { focusAfterRescan, prunedCart, rescanRejectionOf, selectionAfterRescan } from './rescan.ts';
+import type { Mark } from './cart.ts';
 import { Suggestions } from '#lib/suggest/state.svelte.ts';
 import { inScreenOrder, selectedOf, type ConfirmRow } from '#lib/suggest/suggest.ts';
 import type {
@@ -58,6 +63,10 @@ import type {
 	Drive,
 	FolderChildren,
 	NodeId,
+	RescanError,
+	RescanProgress,
+	RescanReport,
+	ScanDrift,
 	Suggestion,
 	TrashInfo,
 	TreeError,
@@ -171,9 +180,24 @@ export class Explorer {
 	openingEmpty = $state(false);
 	/** The cleanup suggestions of the scan (add-suggestions-screen). */
 	readonly suggestions: Suggestions;
-	/** Whether a deletion, an undo or an emptying is open or running: nothing else starts. */
+	/**
+	 * The folder being scanned again (add-folder-rescan): its name, path and what has been
+	 * counted; `undefined` when there is none.
+	 */
+	rescanning = $state<{
+		id: NodeId;
+		name: string;
+		path: string;
+		progress?: RescanProgress;
+	}>();
+	/** How the space in use of the drive compares with what the scan expects (RF-SYN-2). */
+	drift = $state<ScanDrift | undefined>();
+	/** Whether a deletion, an undo, an emptying or a rescan is open or running: nothing else starts. */
 	readonly busy = $derived(
-		this.deletion.step !== 'closed' || this.undoing || this.empty.step !== 'closed'
+		this.deletion.step !== 'closed' ||
+			this.undoing ||
+			this.empty.step !== 'closed' ||
+			this.rescanning !== undefined
 	);
 
 	private request = 0;
@@ -591,6 +615,69 @@ export class Explorer {
 		if (!view || target === undefined) return;
 		await this.focus(target);
 		if (this.view) this.selection = keptSelection(before, view.focus, this.view, this.children);
+	}
+
+	/**
+	 * Scans folder `id` again (add-folder-rescan, D5), once at a time and never during a deletion,
+	 * an undo or an emptying. Then the marks inside it leave the cart, the focus and the selection
+	 * inside it go up to it (to its parent if it is gone), and the new summary, drive, Trash, views
+	 * and suggestions arrive. Returns the report and the marks taken out, or why it was refused
+	 * (nothing changed then).
+	 */
+	async rescan(
+		id: NodeId,
+		name: string,
+		path: string
+	): Promise<{ report: RescanReport; removed: Mark[] } | { error: RescanError } | undefined> {
+		if (this.busy) return undefined;
+		this.rescanning = { id, name, path };
+		try {
+			let report: RescanReport;
+			try {
+				report = await this.backend.rescanFolder(this.scanId, id, (progress) => {
+					if (this.rescanning?.id === id) this.rescanning = { ...this.rescanning, progress };
+				});
+			} catch (error) {
+				const rejection = rescanRejectionOf(error);
+				if (rejection.code === 'scanNotOpen') this.lost();
+				return { error: rejection };
+			}
+			const pruned = prunedCart(this.cart, id, report.gone);
+			this.cart = pruned.cart;
+			const view = this.view;
+			const selection = view && selectionAfterRescan(view, this.selection, id, report.gone);
+			await this.refresh(view && focusAfterRescan(view, id, report.gone));
+			const nextView = this.view;
+			if (selection && nextView && 'node' in selection) {
+				const shown =
+					nextView.nodes.some((n) => n.id === selection.node) ||
+					nextView.focus === selection.node ||
+					(this.children?.items.some((c) => c.id === selection.node) ?? false);
+				if (shown) this.selection = selection;
+			}
+			// The marks kept may have changed size (the folder itself, or one holding it).
+			await this.refreshMarks();
+			return { report, removed: pruned.removed };
+		} finally {
+			this.rescanning = undefined;
+		}
+	}
+
+	/** «Cancelar» while a folder is scanned again: it ends with `cancelled`, nothing changed. */
+	async cancelRescan(): Promise<void> {
+		if (this.rescanning) await this.backend.cancelRescan(this.scanId).catch(() => {});
+	}
+
+	/**
+	 * Asks whether the scan still matches its drive (RF-SYN-2): when the Explorer opens, when the
+	 * window comes back and when the space of the drives changes. A failure keeps what was known.
+	 */
+	async checkDrift(): Promise<void> {
+		try {
+			this.drift = await this.backend.getScanDrift(this.scanId);
+		} catch {
+			// Nothing to tell: the banner keeps its state.
+		}
 	}
 
 	/** An action of the menu found the scan closed: show «No hay ningún análisis abierto». */

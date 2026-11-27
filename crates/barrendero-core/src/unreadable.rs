@@ -199,7 +199,9 @@ mod tests {
     #[test]
     fn a_saved_scan_lists_the_same_folders() {
         let (tree, _) = sample();
-        let file = cache::encode(&tree, "uuid:X", 1).to_file_bytes().unwrap();
+        let file = cache::encode(&tree, "uuid:X", 1, None)
+            .to_file_bytes()
+            .unwrap();
         let (_, back) = cache::decode(&file, tree.root_path()).unwrap();
         assert_eq!(
             unreadable_folders(&back, 200).unwrap(),

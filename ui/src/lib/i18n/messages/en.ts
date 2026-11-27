@@ -369,7 +369,8 @@ export const en: Messages = {
 			copyPath: 'Copy path',
 			mark: 'Mark for deletion',
 			unmark: 'Remove from “To delete”',
-			spaceKey: 'Space'
+			spaceKey: 'Space',
+			rescanFolder: 'Rescan this folder'
 		},
 		cart: {
 			title: 'To delete',
@@ -521,6 +522,37 @@ export const en: Messages = {
 		},
 		copied: 'Path copied',
 		closeNotice: 'Close notice',
+		folderRescan: {
+			title: (name) => `Rescanning “${name}”`,
+			progress: (files, size) => `${files} files · ${size}`,
+			progressLabel: 'Scan progress',
+			text: 'Only this folder is read again; the rest of the scan stays as it is.',
+			cancel: 'Cancel',
+			updated: (name) => `Folder updated: “${name}”`,
+			beforeAfter: (before, after) => `Before ${before} · now ${after}`,
+			gone: (name) => `No longer there: “${name}”`,
+			goneText: 'It has been taken out of the scan.',
+			unmarked: (n) =>
+				n === 1
+					? '1 mark inside the folder was removed.'
+					: `${n} marks inside the folder were removed.`,
+			errors: {
+				busy: 'Can’t rescan right now',
+				busyText: 'Another operation is running. Try again when it ends.',
+				notAFolder: 'No longer a folder',
+				notAFolderText: (name) =>
+					`Something else is where “${name}” was. Rescan the folder that holds it.`,
+				failed: 'Couldn’t rescan the folder'
+			}
+		},
+		drift: {
+			title: 'This drive has changed since the scan',
+			more: (size) =>
+				`${size} more in use than when it was scanned. Rescan the drive to see it up to date.`,
+			less: (size) =>
+				`${size} less in use than when it was scanned. Rescan the drive to see it up to date.`,
+			close: 'Close'
+		},
 		actionErrors: {
 			pathGone: 'It’s no longer on the disk',
 			pathGoneText: (name) => `“${name}” was moved or deleted after the scan.`,

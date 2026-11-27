@@ -4,6 +4,7 @@ pub mod cache;
 pub mod children;
 pub mod delete;
 pub mod drives;
+pub mod fs_sync;
 pub mod kind;
 pub mod language;
 pub mod permissions;

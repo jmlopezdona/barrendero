@@ -54,6 +54,11 @@ import type {
 	PermissionError,
 	PermissionStatus,
 	RelaunchError,
+	DriftState,
+	RescanError,
+	RescanProgress,
+	RescanReport,
+	ScanDrift,
 	UndoError,
 	UndoFailure,
 	UndoneItem,
@@ -124,6 +129,11 @@ export type {
 	PermissionError,
 	PermissionStatus,
 	RelaunchError,
+	DriftState,
+	RescanError,
+	RescanProgress,
+	RescanReport,
+	ScanDrift,
 	UndoError,
 	UndoFailure,
 	UndoneItem,
@@ -236,6 +246,19 @@ export interface Backend {
 	 * with the new `generation`. Rejects with an `UndoError` code, touching nothing.
 	 */
 	undoDelete(scanId: number, undoId: number): Promise<UndoReport>;
+	/**
+	 * Scans folder `node` again and grafts it into the tree (RF-SYN-1; add-folder-rescan). Rejects
+	 * with a `RescanError` code without changing the tree.
+	 */
+	rescanFolder(
+		scanId: number,
+		node: NodeId,
+		onProgress: (progress: RescanProgress) => void
+	): Promise<RescanReport>;
+	/** Cancels the rescan of a folder of `scanId`: it ends with `cancelled`. */
+	cancelRescan(scanId: number): Promise<void>;
+	/** The space in use of the drive against what the scan expects (RF-SYN-2). */
+	getScanDrift(scanId: number): Promise<ScanDrift>;
 	/**
 	 * How the Trash of a drive is (add-empty-trash): its total size and items, or that it cannot be
 	 * read (macOS without Full Disk Access) or does not exist, with what Barrendero moved to it.

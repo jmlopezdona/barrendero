@@ -83,6 +83,24 @@ export const commands = {
 	 */
 	getSuggestions: (scanId: number, options?: InvokeOptions) => __TAURI_INVOKE<SuggestionList_Serialize>("get_suggestions", { scanId }, options),
 	/**
+	 *  Whether the open scan still matches its drive (RF-SYN-2; add-folder-rescan, D4): the space
+	 *  in use the OS reports now against what the scan expects. Reads the drives, as `list_drives`.
+	 */
+	getScanDrift: (scanId: number, options?: InvokeOptions) => __TAURI_INVOKE<ScanDrift>("get_scan_drift", { scanId }, options),
+	/**
+	 *  Scans one folder of a finished scan again (RF-SYN-1; add-folder-rescan): only that folder,
+	 *  with the scan's options, sending a [`RescanProgress`] as it counts, then grafts it into the
+	 *  tree (its ancestors follow, nothing else is read) and saves the scan. A folder that is gone is
+	 *  taken out of the tree. Refuses with a [`RescanError`] code without changing the tree; one
+	 *  change to the tree at a time.
+	 */
+	rescanFolder: (scanId: number, node: NodeId, onProgress: Channel<RescanProgress>, options?: InvokeOptions) => __TAURI_INVOKE<RescanReport>("rescan_folder", { scanId, node, onProgress }, options),
+	/**
+	 *  Cancels the rescan of a folder of scan `scan_id`, if one is running: it ends with the code
+	 *  `cancelled` and the tree as it was.
+	 */
+	cancelRescan: (scanId: number, options?: InvokeOptions) => __TAURI_INVOKE<void>("cancel_rescan", { scanId }, options),
+	/**
 	 *  Deletes folders and large files of a finished scan (RF-DEL-3, 4, 7, 9; add-folder-deletion):
 	 *  to the Trash (never for good) or for good, as `mode` says, with no default. Checks the whole
 	 *  request first (protected paths always, RF-PRT-2) and refuses it with a [`DeleteError`] code
@@ -329,6 +347,18 @@ export type DeletedItem = {
 	path: string,
 	outcome: Outcome,
 };
+
+/**  Whether the open scan still matches its drive (RF-SYN-2; add-folder-rescan, D4). */
+export type DriftState = 
+/**
+ *  Nothing to compare: a scan saved with the previous format, or a drive that does not
+ *  report its space.
+ */
+"unknown" | 
+/**  The space in use is within the threshold of what the scan expects. */
+"current" | 
+/**  It moved by the threshold or more, either way: the scan is stale. */
+"stale";
 
 /**  A mounted drive the user can choose to analyse. */
 export type Drive = Drive_Serialize | Drive_Deserialize;
@@ -606,6 +636,39 @@ export type RelaunchError =
 /**  The system refused for another reason. */
 { code: "failed"; detail: string };
 
+/**  Why `rescan_folder` did not change the tree. A code, not a text. */
+export type RescanError = 
+/**  The scan was closed, replaced by another one, or has not finished. */
+{ code: "scanNotOpen" } | 
+/**  The node is not in the scan's tree. */
+{ code: "noSuchNode" } | 
+/**  The node is a large file, or something other than a folder is at its path now. */
+{ code: "notAFolder" } | 
+/**  A deletion, an undo, emptying a Trash or another rescan is running. */
+{ code: "busy" } | 
+/**  Cancelled with `cancel_rescan`: nothing changed. */
+{ code: "cancelled" } | 
+/**  It stopped unexpectedly (a bug), with what the system said. */
+{ code: "failed"; detail: string };
+
+/**  What has been counted so far. */
+export type RescanProgress = {
+	files: number,
+	dirs: number,
+	bytes: number,
+};
+
+/**  What scanning the folder again did. */
+export type RescanReport = {
+	/**  Version of the tree after the change. */
+	generation: number,
+	/**  Size of the folder in the tree before, and now (0 if it is gone). */
+	beforeBytes: number,
+	afterBytes: number,
+	/**  The folder no longer existed and was taken out of the tree. */
+	gone: boolean,
+};
+
 /**  Whether deleting it is safe (it comes back by itself) or worth a look first (RF-SUG-2). */
 export type Safety = "safe" | "review";
 
@@ -623,6 +686,16 @@ export type SavedScan = {
 	/**  When the scan ended, in milliseconds since 1970. */
 	scannedAt: number,
 	complete: boolean,
+};
+
+/**  How far the space in use of the drive is from what the scan expects. */
+export type ScanDrift = {
+	state: DriftState,
+	/**
+	 *  In use now minus expected: positive if the drive holds more than the scan expects; 0 when
+	 *  unknown.
+	 */
+	deltaBytes: number,
 };
 
 /**

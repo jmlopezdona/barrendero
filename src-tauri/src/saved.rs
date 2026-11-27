@@ -187,7 +187,14 @@ pub fn open(
     };
     let classifier = Classifier::for_scan(&root, drive.is_boot);
     crate::scan::lock(state)
-        .install_saved(drive, tree, meta.scanned_at, classifier, protector)
+        .install_saved(
+            drive,
+            tree,
+            meta.scanned_at,
+            meta.expected_used,
+            classifier,
+            protector,
+        )
         .ok_or(OpenSavedScanError::AlreadyRunning)
 }
 

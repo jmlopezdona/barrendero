@@ -25,6 +25,7 @@ import type {
 	Kind,
 	NodeDetail,
 	NodeId,
+	RescanError,
 	TreeError,
 	TreeSummary,
 	UnreadableCounts,
@@ -408,6 +409,38 @@ export class MockTree {
 		(this.store.node(node.parent).children as number[]).push(id);
 		this.change(id, node.totalBytes, node.files, node.dirs + (node.isFile ? 0 : 1));
 		return true;
+	}
+
+	/**
+	 * Scans folder `id` again (add-folder-rescan), as the fixture cannot say what changed on the
+	 * disk: `shrink` leaves 10 % of it as loose files (its node_modules went away), `grow` adds
+	 * half of it as loose files, `gone` takes it out like `Tree::remove`. A folder that could not
+	 * be read reads now. Its size before and after; throws `notAFolder` / `noSuchNode` like the
+	 * backend (`RescanError`).
+	 */
+	rescan(id: NodeId, change: 'shrink' | 'grow' | 'gone'): { before: number; after: number } {
+		if (!this.contains(id)) throw { code: 'noSuchNode' } satisfies RescanError;
+		const node = this.store.node(id);
+		if (node.isFile) throw { code: 'notAFolder' } satisfies RescanError;
+		if (!this.store.mutable) throw new Error('This simulated tree cannot be scanned again');
+		const before = node.totalBytes;
+		if (change === 'gone') {
+			if (id === this.root)
+				throw { code: 'failed', detail: 'the root is gone' } satisfies RescanError;
+			this.remove(id);
+			return { before, after: 0 };
+		}
+		node.unreadable = false;
+		delete node.reason;
+		if (change === 'shrink') {
+			this.keepOnly(id, Math.round(before / 10));
+		} else {
+			const added = Math.round(before / 2);
+			node.ownBytes += added;
+			node.totalBytes += added;
+			this.change(id, added, 0, 0);
+		}
+		return { before, after: node.totalBytes };
 	}
 
 	/**

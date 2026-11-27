@@ -3,6 +3,7 @@
 pub mod delete;
 pub mod menu;
 pub mod permissions;
+pub mod rescan;
 pub mod saved;
 pub mod scan;
 pub mod settings;
@@ -28,9 +29,11 @@ use delete::{
     DeleteError, DeleteProgress, DeleteReport, DeleteState, EmptyTrashError, EmptyTrashReport,
     TrashInfo, UndoError, UndoReport,
 };
+use rescan::{RescanError, RescanProgress, RescanReport, RescanState};
 use saved::{OpenSavedScanError, SavedScan, Saver};
 use scan::{
-    ActionError, Fraction, NodeDetail, ScanEvent, ScanState, StartScanError, TreeError, TreeSummary,
+    ActionError, Fraction, NodeDetail, ScanDrift, ScanEvent, ScanState, StartScanError, TreeError,
+    TreeSummary,
 };
 use serde::{Deserialize, Serialize};
 use tauri::Manager;
@@ -142,12 +145,14 @@ async fn start_scan(
         let state = app.state::<Mutex<ScanState>>();
         let root = target.root;
         let still_mounted = || root.exists();
+        let used_now = || scan::used_bytes_of(&drive_id);
         scan::run(
             &state,
             &begun,
             &root,
             target.used_bytes,
             &still_mounted,
+            &used_now,
             &|event| {
                 // The UI may have gone away; the scan still ends and records its result.
                 let _ = on_event.send(event);
@@ -379,6 +384,67 @@ async fn delete_nodes(
     })?
 }
 
+/// Whether the open scan still matches its drive (RF-SYN-2; add-folder-rescan, D4): the space
+/// in use the OS reports now against what the scan expects. Reads the drives, as `list_drives`.
+#[tauri::command]
+#[specta::specta]
+async fn get_scan_drift(app: tauri::AppHandle, scan_id: u32) -> Result<ScanDrift, TreeError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let drives = drives::list_drives().unwrap_or_default();
+        scan::scan_drift(
+            &scan::lock(&app.state::<Mutex<ScanState>>()),
+            scan_id,
+            &drives,
+        )
+    })
+    .await
+    .map_err(|_| TreeError::ScanNotOpen)?
+}
+
+/// Scans one folder of a finished scan again (RF-SYN-1; add-folder-rescan): only that folder,
+/// with the scan's options, sending a [`RescanProgress`] as it counts, then grafts it into the
+/// tree (its ancestors follow, nothing else is read) and saves the scan. A folder that is gone is
+/// taken out of the tree. Refuses with a [`RescanError`] code without changing the tree; one
+/// change to the tree at a time.
+#[tauri::command]
+#[specta::specta]
+async fn rescan_folder(
+    app: tauri::AppHandle,
+    scan_id: u32,
+    node: NodeId,
+    on_progress: Channel<RescanProgress>,
+) -> Result<RescanReport, RescanError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        rescan::rescan(
+            &app.state::<Mutex<ScanState>>(),
+            &app.state::<Mutex<DeleteState>>(),
+            &app.state::<Mutex<RescanState>>(),
+            scan_id,
+            node,
+            &|progress| {
+                // The UI may have gone away; the rescan still ends and updates the tree.
+                let _ = on_progress.send(progress);
+            },
+        )
+    })
+    .await
+    .map_err(|error| RescanError::Failed {
+        detail: error.to_string(),
+    })?
+}
+
+/// Cancels the rescan of a folder of scan `scan_id`, if one is running: it ends with the code
+/// `cancelled` and the tree as it was.
+#[tauri::command]
+#[specta::specta]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri injects State by value"
+)]
+fn cancel_rescan(state: tauri::State<'_, Mutex<RescanState>>, scan_id: u32) {
+    rescan::cancel(&state, scan_id);
+}
+
 /// Undoes the last deletion to the Trash of a scan (RF-DEL-6; add-undo-delete): moves each item
 /// back to its place, never over something that took it (that one stays in the Trash), and puts
 /// it back in the tree without scanning. `undo_id` is the one `delete_nodes` gave; the paths come
@@ -594,6 +660,9 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             get_children,
             get_unreadable_folders,
             get_suggestions,
+            get_scan_drift,
+            rescan_folder,
+            cancel_rescan,
             delete_nodes,
             undo_delete,
             get_trash_info,
@@ -637,6 +706,7 @@ pub fn run() {
         // Used only from Rust (`copy_path`): the window's capability grants it nothing (RNF-6).
         .plugin(tauri_plugin_clipboard_manager::init())
         .manage(Mutex::new(DeleteState::default()))
+        .manage(Mutex::new(RescanState::default()))
         .invoke_handler(builder.invoke_handler())
         .setup(move |app| {
             builder.mount_events(app);

@@ -135,6 +135,7 @@
 	--bz-motion-shimmer-duration: 1600ms;
 	--bz-motion-spin-duration: 1000ms;
 	--bz-motion-toast-duration: 5000ms;
+	--bz-motion-reveal-delay: 300ms;
 	--bz-stroke-1: 1px;
 	--bz-stroke-2: 2px;
 	--bz-stroke-3: 3px;

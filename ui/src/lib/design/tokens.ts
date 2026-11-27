@@ -255,6 +255,9 @@ export const tokens = {
 		},
 		"toast": {
 			"duration": 5000
+		},
+		"reveal": {
+			"delay": 300
 		}
 	},
 	"stroke": {
@@ -457,6 +460,7 @@ export const descriptions: Readonly<Record<string, string>> = {
 	"motion.shimmer.duration": "Brillo de la barra de progreso",
 	"motion.spin.duration": "Giro del indicador de carga de los botones",
 	"motion.toast.duration": "Tiempo visible del aviso de unidad conectada o desconectada",
+	"motion.reveal.delay": "Espera antes de mostrar el avance de una operación que suele ser corta (volver a analizar una carpeta), para que no parpadee",
 	"stroke.1": "Bordes",
 	"stroke.2": "Anillo de foco, borde interior de fichero",
 	"stroke.3": "Bloque seleccionado, separación entre bloques",

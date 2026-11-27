@@ -839,3 +839,53 @@ fn grafted_nodes_are_never_protected() {
         &["Users", "ana", "AppData", "Local", "Temp"],
     );
 }
+
+/// A tree of `root` down to `chain`, the last of which is grafted again with `fresh` names
+/// below it (add-folder-rescan, D1). The marks resolved before grafting do not know the new
+/// nodes; resolving again does, and the rules keep saying no to them.
+fn assert_rescan_keeps_protected(
+    protector: &Protector,
+    root: &str,
+    chain: &[&str],
+    fresh: &[&str],
+) {
+    let mut b = TreeBuilder::new(Path::new(root));
+    let mut parent = b.root();
+    for name in chain {
+        parent = b.add_dir(parent, OsStr::new(name));
+    }
+    let mut tree = b.finish(true);
+    let target = NodeId::from_index(chain.len());
+    let mut graft = TreeBuilder::new(&tree.path(target));
+    for name in fresh {
+        graft.add_dir(graft.root(), OsStr::new(name));
+    }
+    let graft = graft.finish(true);
+    assert!(tree.replace_contents(target, &graft));
+
+    let nodes = ProtectedNodes::resolve(protector, &tree);
+    for child in tree.children(target).collect::<Vec<_>>() {
+        let path = tree.path(child);
+        assert!(
+            nodes.is_protected(&tree, child),
+            "{} is not marked",
+            path.display()
+        );
+        assert!(
+            protector.check(&path).is_some(),
+            "{} is not protected",
+            path.display()
+        );
+    }
+}
+
+#[test]
+fn protected_folders_keep_their_lock_after_a_rescan() {
+    assert_rescan_keeps_protected(
+        &mac(),
+        "/",
+        &["Users", "ana"],
+        &["Documents", "Library", "Desktop"],
+    );
+    assert_rescan_keeps_protected(&win(), r"C:\", &["Users", "ana"], &["AppData", "Documents"]);
+}

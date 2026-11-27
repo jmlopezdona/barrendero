@@ -548,10 +548,19 @@ impl Tree {
         target.total_bytes = root.total_bytes;
         target.files = root.files;
         target.dirs = root.dirs;
-        if root.flags.contains(Flags::UNREADABLE) && !target.flags.contains(Flags::UNREADABLE) {
+        // The folder takes the readability of its new scan, with its reason: one that could not
+        // be read before may be readable now (add-folder-rescan, D1).
+        let was_unreadable = target.flags.contains(Flags::UNREADABLE);
+        target.flags.remove(Flags::UNREADABLE);
+        target.flags.remove(Flags::REASONS);
+        if root.flags.contains(Flags::UNREADABLE) {
             target.flags.insert(Flags::UNREADABLE);
             target.flags.insert(Flags(root.flags.0 & Flags::REASONS.0));
-            self.unreadable.push(id);
+            if !was_unreadable {
+                self.unreadable.push(id);
+            }
+        } else if was_unreadable {
+            self.unreadable.retain(|&n| n != id);
         }
         self.own_bytes[id.index()] = fresh.own_bytes[0];
         self.add_to_ancestors(id, |n| {
@@ -1162,6 +1171,71 @@ mod tests {
         assert_eq!(names(&tree, library), ["Caches", "Developer", "Logs"]);
         assert_eq!(tree.generation(), 1);
         assert!(!tree.replace_contents(derived, &fresh));
+    }
+
+    /// A home whose `Library/Mail` could not be read (`restricted`) and holds an unreadable
+    /// `Mail/V9` (`denied`), as after a scan without Full Disk Access.
+    fn home_with_locked_mail() -> (Tree, NodeId, NodeId) {
+        let mut b = TreeBuilder::new(Path::new("/Users/ana"));
+        let library = b.add_dir(b.root(), os("Library"));
+        b.add_loose(library, 5_000, 1);
+        let mail = b.add_dir(library, os("Mail"));
+        b.mark_unreadable_for(mail, UnreadableReason::Restricted);
+        let v9 = b.add_dir(mail, os("V9"));
+        b.mark_unreadable_for(v9, UnreadableReason::Denied);
+        (b.finish(true), library, mail)
+    }
+
+    #[test]
+    fn replace_contents_clears_unreadable_when_the_folder_reads_now() {
+        let (mut tree, library, mail) = home_with_locked_mail();
+        assert_eq!(tree.unreadable_counts().restricted, 1);
+        assert_eq!(tree.unreadable_counts().denied, 1);
+        let mut b = TreeBuilder::new(Path::new("/Users/ana/Library/Mail"));
+        b.add_loose(b.root(), 7_000, 3);
+        let fresh = b.finish(true);
+
+        assert!(tree.replace_contents(mail, &fresh));
+        assert_eq!(tree.unreadable_reason(mail), None);
+        assert!(!tree.node(mail).flags.contains(Flags::UNREADABLE));
+        assert_eq!(tree.unreadable(), []);
+        let counts = tree.unreadable_counts();
+        assert_eq!((counts.restricted, counts.denied), (0, 0));
+        assert_eq!(tree.total_bytes(library), 12_000);
+    }
+
+    #[test]
+    fn replace_contents_keeps_a_folder_that_still_cannot_be_read() {
+        let (mut tree, _, mail) = home_with_locked_mail();
+        let mut b = TreeBuilder::new(Path::new("/Users/ana/Library/Mail"));
+        let root = b.root();
+        b.mark_unreadable_for(root, UnreadableReason::Restricted);
+        let fresh = b.finish(true);
+
+        assert!(tree.replace_contents(mail, &fresh));
+        assert_eq!(
+            tree.unreadable_reason(mail),
+            Some(UnreadableReason::Restricted)
+        );
+        // Mail once; V9 was inside and is gone with the old contents.
+        assert_eq!(tree.unreadable(), [mail]);
+        assert_eq!(tree.unreadable_counts().restricted, 1);
+        assert_eq!(tree.unreadable_counts().denied, 0);
+    }
+
+    #[test]
+    fn replace_contents_swaps_the_unreadable_folders_inside() {
+        let (mut tree, _, mail) = home_with_locked_mail();
+        let mut b = TreeBuilder::new(Path::new("/Users/ana/Library/Mail"));
+        let v10 = b.add_dir(b.root(), os("V10"));
+        b.mark_unreadable_for(v10, UnreadableReason::Other);
+        let fresh = b.finish(true);
+
+        assert!(tree.replace_contents(mail, &fresh));
+        let v10 = tree.children(mail).next().unwrap();
+        assert_eq!(tree.unreadable(), [v10]);
+        let counts = tree.unreadable_counts();
+        assert_eq!((counts.restricted, counts.denied, counts.other), (0, 0, 1));
     }
 
     #[test]

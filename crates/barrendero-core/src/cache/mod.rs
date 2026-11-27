@@ -53,6 +53,7 @@ mod tests {
             dirs: 0,
             nodes: 1,
             body_len: 0,
+            expected_used: None,
         }
     }
 

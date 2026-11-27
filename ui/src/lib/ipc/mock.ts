@@ -32,7 +32,9 @@ import type {
 	PermissionError,
 	PermissionStatus,
 	RelaunchError,
+	RescanError,
 	SavedScan,
+	ScanDrift,
 	SaveSettingsError,
 	ScanFinished,
 	StartScanError,
@@ -85,6 +87,12 @@ export interface MockControls {
 	openSettings(): void;
 	/** Whether saving the language choice fails from now on (`&langSaveFail` at start). */
 	setLangSaveFail(fail: boolean): void;
+	/**
+	 * The drift `getScanDrift` answers from now on (`more`, `less`, `unknown` or `current`, as
+	 * `&drift=`); with `notify`, the drive list is sent again, like `drives://changed` when the
+	 * space of a drive changes (add-folder-rescan).
+	 */
+	setDrift(drift: string, notify?: boolean): void;
 	scan: {
 		/** Jumps to this percentage of the used space. */
 		advanceTo(pct: number): void;
@@ -176,6 +184,20 @@ export interface MockScanSettings {
 	suggestFail?: boolean | 'once';
 	/** How long `getSuggestions` takes, in ms (`&suggestDelay=`, add-suggestions-screen). */
 	suggestDelayMs?: number | null;
+	/**
+	 * How scanning a folder again ends (add-folder-rescan, `&rescan=`): by default the folder
+	 * shrinks to a tenth (its node_modules went away); `grow` adds half of it; `gone` it is no
+	 * longer there; `notAFolder`, `busy` and `fail` reject with that `RescanError`.
+	 */
+	rescan?: string | null;
+	/** How long a rescan takes, in ms (`&rescanDelay=`, to see its dialog and cancel it). */
+	rescanDelayMs?: number | null;
+	/**
+	 * How the space in use of the drive compares with what the scan expects (add-folder-rescan,
+	 * `&drift=`): `more` (12,4 GB more, stale), `less` (8 GB less, stale) or `unknown`; by
+	 * default it is current. `window.__barrenderoMock.setDrift()` changes it later.
+	 */
+	drift?: string | null;
 	clock?: Clock;
 	/** Now, in ms since 1970 (tests fix it). */
 	now?: () => number;
@@ -211,6 +233,7 @@ export interface MockAction {
 		| 'delete'
 		| 'undo'
 		| 'emptyTrash'
+		| 'rescan'
 		| 'openTrash'
 		| 'openPermissionSettings'
 		| 'restartApp'
@@ -260,6 +283,9 @@ function scanSettingsFromUrl(): MockScanSettings {
 		suggestFail: params.get('suggestFail') === 'once' ? 'once' : params.has('suggestFail'),
 		suggestDelayMs: number('suggestDelay'),
 		instant: params.has('instant'),
+		rescan: params.get('rescan'),
+		rescanDelayMs: number('rescanDelay'),
+		drift: params.get('drift'),
 		langSaveFail: params.has('langSaveFail')
 	};
 }
@@ -420,6 +446,10 @@ export function createMockBackend(
 	};
 
 	let perm = scanSettings.perm ?? 'granted';
+	/** What `getScanDrift` answers (add-folder-rescan). */
+	let drift = scanSettings.drift ?? 'current';
+	/** The rescan in progress, to cancel it. */
+	let rescanning: { scanId: number; cancelled: boolean } | null = null;
 	/** The language choice of this session and whether saving it fails (add-language-setting). */
 	let languageChoice = storedLanguageChoice();
 	let langSaveFail = scanSettings.langSaveFail ?? false;
@@ -433,6 +463,10 @@ export function createMockBackend(
 		},
 		setLangSaveFail(fail) {
 			langSaveFail = fail;
+		},
+		setDrift(next, notify = false) {
+			drift = next;
+			if (notify) for (const listener of listeners) listener(structuredClone(drives));
 		},
 		setDrives(next) {
 			drives = typeof next === 'string' ? fixture(next) : structuredClone(next);
@@ -718,6 +752,67 @@ export function createMockBackend(
 			} finally {
 				deleting = false;
 			}
+		},
+		async rescanFolder(scanId, node, onProgress) {
+			// Like the real backend (D2): one change to the tree at a time, checked first, the tree
+			// changed at the end, nothing changed if cancelled.
+			const outcome = scanSettings.rescan;
+			if (open?.scanId !== scanId) throw { code: 'scanNotOpen' } satisfies RescanError;
+			const current = open;
+			if (!current.tree.contains(node)) throw { code: 'noSuchNode' } satisfies RescanError;
+			if (current.tree.detail(node).isFile || outcome === 'notAFolder') {
+				throw { code: 'notAFolder' } satisfies RescanError;
+			}
+			if (deleting || rescanning || outcome === 'busy') {
+				throw { code: 'busy' } satisfies RescanError;
+			}
+			deleting = true;
+			const run = { scanId, cancelled: false };
+			rescanning = run;
+			try {
+				const bytes = current.tree.detail(node).bytes;
+				const steps = 4;
+				for (let step = 1; step <= steps; step += 1) {
+					const delay = scanSettings.rescanDelayMs;
+					if (delay) await new Promise((resolve) => setTimeout(resolve, delay / steps));
+					if (run.cancelled) throw { code: 'cancelled' } satisfies RescanError;
+					onProgress({
+						files: Math.round(12_480 * (step / steps)),
+						dirs: Math.round(1_310 * (step / steps)),
+						bytes: Math.round((bytes / 10) * (step / steps))
+					});
+				}
+				if (open?.scanId !== scanId) throw { code: 'scanNotOpen' } satisfies RescanError;
+				if (outcome === 'fail') {
+					throw { code: 'failed', detail: 'simulated failure' } satisfies RescanError;
+				}
+				const change = outcome === 'gone' ? 'gone' : outcome === 'grow' ? 'grow' : 'shrink';
+				record('rescan', current.tree.path(node));
+				const { before, after } = current.tree.rescan(node, change);
+				// The scan moved: the previous deletion can no longer be undone.
+				undoable = null;
+				return {
+					generation: current.tree.generation,
+					beforeBytes: before,
+					afterBytes: after,
+					gone: change === 'gone'
+				};
+			} finally {
+				deleting = false;
+				rescanning = null;
+			}
+		},
+		async cancelRescan(scanId) {
+			if (rescanning?.scanId === scanId) rescanning.cancelled = true;
+		},
+		async getScanDrift(scanId) {
+			openTree(scanId);
+			const answers: Record<string, ScanDrift> = {
+				more: { state: 'stale', deltaBytes: 12_400_000_000 },
+				less: { state: 'stale', deltaBytes: -8_000_000_000 },
+				unknown: { state: 'unknown', deltaBytes: 0 }
+			};
+			return answers[drift] ?? { state: 'current', deltaBytes: 0 };
 		},
 		async undoDelete(scanId, undoId) {
 			// Like the real backend (D4, D5): it counts as a deletion, only the last deletion to the

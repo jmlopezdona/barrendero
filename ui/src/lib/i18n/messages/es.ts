@@ -424,7 +424,9 @@ export const es = {
 			mark: 'Marcar para borrar',
 			unmark: 'Quitar de «Para borrar»',
 			/** Shortcut shown after «Marcar para borrar». */
-			spaceKey: 'Espacio'
+			spaceKey: 'Espacio',
+			/** Scanning one folder again (add-folder-rescan); also in the selection card. */
+			rescanFolder: 'Volver a analizar esta carpeta'
 		},
 		/** The deletion cart (add-deletion-cart). */
 		cart: {
@@ -613,6 +615,42 @@ export const es = {
 		},
 		copied: 'Ruta copiada',
 		closeNotice: 'Cerrar aviso',
+		/** Scanning one folder again (add-folder-rescan, RF-SYN-1). */
+		folderRescan: {
+			title: (name: string) => `Volviendo a analizar «${name}»`,
+			/** Files and size counted so far, already formatted. */
+			progress: (files: string, size: string) => `${files} ficheros · ${size}`,
+			progressLabel: 'Avance del análisis',
+			text: 'Solo se vuelve a leer esta carpeta; el resto del análisis no cambia.',
+			cancel: 'Cancelar',
+			updated: (name: string) => `Carpeta actualizada: «${name}»`,
+			beforeAfter: (before: string, after: string) => `Antes ${before} · ahora ${after}`,
+			gone: (name: string) => `Ya no estaba: «${name}»`,
+			goneText: 'Se ha quitado del análisis.',
+			/** Read by the screen reader when marks inside the folder leave the cart. */
+			unmarked: (n: number) =>
+				n === 1
+					? 'Se ha quitado 1 marca de dentro de la carpeta.'
+					: `Se han quitado ${n} marcas de dentro de la carpeta.`,
+			errors: {
+				busy: 'No se puede volver a analizar ahora',
+				busyText: 'Hay otra operación en curso. Inténtalo cuando termine.',
+				notAFolder: 'Ya no es una carpeta',
+				notAFolderText: (name: string) =>
+					`Donde estaba «${name}» ahora hay otra cosa. Vuelve a analizar la carpeta que la contiene.`,
+				failed: 'No se ha podido volver a analizar la carpeta'
+			}
+		},
+		/** The scan no longer matches the drive (add-folder-rescan, RF-SYN-2). */
+		drift: {
+			title: 'El disco ha cambiado desde el análisis',
+			/** `size` already formatted. */
+			more: (size: string) =>
+				`Hay ${size} más en uso que cuando se analizó. Reanaliza la unidad para verlo al día.`,
+			less: (size: string) =>
+				`Hay ${size} menos en uso que cuando se analizó. Reanaliza la unidad para verlo al día.`,
+			close: 'Cerrar'
+		},
 		/** Why «Mostrar en…» or «Copiar ruta» failed. */
 		actionErrors: {
 			pathGone: 'Ya no está en el disco',

@@ -344,7 +344,8 @@ test.describe('Scanning in English', () => {
 		await expect(menu.getByRole('menuitem')).toHaveText([
 			/^\s*Mark for deletion\s*Space\s*$/,
 			/^\s*Show in Finder\s*$/,
-			/^\s*Copy path\s*$/
+			/^\s*Copy path\s*$/,
+			/^\s*Rescan this folder\s*$/
 		]);
 		await expectEnglish(page);
 		await expectNoOverflow(page);
@@ -636,6 +637,31 @@ test('what the rules left out, in English (add-suggestion-exclusions)', async ({
 	await expect(update).toContainText('Windows deletes them by itself');
 	await expectEnglish(page);
 	await expectNoOverflow(page);
+});
+
+test.describe('Scanning a folder again and the drift in English (add-folder-rescan)', () => {
+	test('the dialog, the result and the drift banner', async ({ page }) => {
+		await page.goto(`${MAC}?scan=instant&drift=more&rescanDelay=2000&lang=en`);
+		await expect(page).toHaveURL(/\/explore\/1$/);
+		const drift = page.getByTestId('explore-drift');
+		await expect(drift).toContainText('This drive has changed since the scan');
+		await expect(drift).toContainText('12.4\u00a0GB more in use');
+		await expect(drift.getByRole('button', { name: 'Rescan', exact: true })).toBeVisible();
+		await expect(drift.getByRole('button', { name: 'Close' })).toBeVisible();
+		const panel = page.getByTestId('children-panel');
+		await panel.getByRole('option', { name: /^Users,/ }).click();
+		await expect(panel.getByRole('heading')).toHaveText('Inside Users');
+		await page.getByTestId('selection-rescan').click();
+		const dialog = page.getByRole('dialog', { name: 'Rescanning “Users”' });
+		await expect(dialog).toContainText(/files · /);
+		await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+		await expectEnglish(page);
+		await expectNoOverflow(page);
+		const status = page.getByTestId('explore-notice').getByRole('status');
+		await expect(status).toContainText('Folder updated: “Users”', { timeout: 10_000 });
+		await expect(status).toContainText(/Before .* · now /);
+		await expectEnglish(page);
+	});
 });
 
 test.describe('switching to English in Settings (add-language-setting)', () => {

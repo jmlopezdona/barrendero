@@ -262,7 +262,7 @@ fn bench_cache(nodes: usize) -> std::io::Result<bool> {
     let store = ScanStore::new(dir.path());
 
     let start = Instant::now();
-    let encoded = cache::encode(&tree, "uuid:BENCH", 0);
+    let encoded = cache::encode(&tree, "uuid:BENCH", 0, None);
     let encode = start.elapsed();
     let start = Instant::now();
     store.save(&encoded)?;

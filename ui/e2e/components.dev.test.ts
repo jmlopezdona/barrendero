@@ -787,6 +787,13 @@ test.describe('PathBox, SizeRow, Notice and paused ProgressBar (add-scan-progres
 		await expect(lastAction(page)).toHaveText('Ver lista (protegidas)');
 	});
 
+	test('an indeterminate progress bar announces no value (add-folder-rescan)', async ({ page }) => {
+		const bar = page.getByRole('progressbar', { name: 'Avance del análisis de una carpeta' });
+		await expect(bar).toBeVisible();
+		await expect(bar).not.toHaveAttribute('aria-valuenow');
+		await expect(bar.locator('div')).toHaveCount(1);
+	});
+
 	test('a paused progress bar is grey and has no shine', async ({ page }) => {
 		const fill = page.getByRole('progressbar', { name: 'Análisis detenido' }).locator('div');
 		await expect(fill).toHaveCSS('background-color', 'rgb(107, 113, 122)');

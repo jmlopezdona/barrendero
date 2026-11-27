@@ -74,6 +74,21 @@ Para ver el Explorador de casos extremos con su unidad, `?drives=edge-cases` lis
 
 Menú contextual (add-folder-panel): «Mostrar en Finder» y «Copiar ruta» construyen la ruta como el backend y la anotan en `window.__barrenderoMockActions` (`{ action: 'reveal' | 'copy', path }`); «Copiar ruta» la escribe además en el portapapeles del navegador si lo permite. `&gone=<nombre>` hace que las dos acciones rechacen con `pathGone` para los nodos con ese nombre, para ver el aviso «Ya no está en el disco»: `/scan/%2F?scan=instant&gone=Containers`.
 
+Volver a analizar una carpeta y desfase (add-folder-rescan): como el fixture no sabe qué cambió en el disco, `rescanFolder` simula el resultado sobre el árbol, con el mismo contrato que `rescan_folder` (antepasados ajustados, `generation` nueva, «Deshacer» anulado, `busy` con un borrado en curso y nada cambiado si se cancela). La anota en `window.__barrenderoMockActions` (`{ action: 'rescan', path }`). `getScanDrift` responde lo que diga la URL, y `window.__barrenderoMock.setDrift(<valor>, true)` lo cambia y avisa como `drives://changed`.
+
+| URL                  | Efecto                                                                                     |
+| -------------------- | ------------------------------------------------------------------------------------------ |
+| (sin parámetro)      | La carpeta reanalizada se queda en una décima parte (se fue su `node_modules`)             |
+| `&rescan=grow`       | Crece la mitad                                                                             |
+| `&rescan=gone`       | Ya no estaba: se quita del árbol                                                           |
+| `&rescan=notAFolder` | Se rechaza con `notAFolder` (también, siempre, en un fichero grande)                       |
+| `&rescan=busy`       | Se rechaza con `busy`                                                                      |
+| `&rescan=fail`       | Se rechaza con `{ code: "failed", detail }`                                                |
+| `&rescanDelay=<ms>`  | El reanálisis tarda eso, con avance, para ver su diálogo y cancelarlo                      |
+| `&drift=more`        | El análisis está desfasado: 12,4 GB más en uso                                             |
+| `&drift=less`        | Desfasado: 8 GB menos en uso                                                               |
+| `&drift=unknown`     | No se puede saber (un análisis guardado con el formato anterior); sin el parámetro, al día |
+
 ## Análisis guardados (`saved/`)
 
 Análisis guardados para las tarjetas de Unidades (`add-scan-cache`), con los datos de las mesas `docs/design-hifi/01.6`–`01.9`: por id de unidad, hace cuánto terminó (`ageMs`) y si es completo. Sin `?saved=` no hay ninguno (las capturas anteriores a 3.3 lo suponen), aunque un análisis que termina en la sesión se guarda igual que en la app.

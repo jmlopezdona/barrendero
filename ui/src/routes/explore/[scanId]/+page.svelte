@@ -35,6 +35,14 @@
   its confirmation) or the suggestion to rescan once it is granted, the folders by reason and what
   the scan does not walk. Without unreadable folders the header shows nothing. States:
   docs/design-hifi/03.64–03.68.
+
+  Scanning a folder again and the drift (add-folder-rescan, D5): «Volver a analizar esta carpeta»
+  in the menu and the selection card (folders that are not the root) scans only that folder, with
+  a dialog that shows what has been counted and can cancel it (it shows after a short wait, so a
+  small folder does not flicker), and ends in a toast with the size before and now, or that it was
+  gone. When the space in use of the drive moved away from what the scan expects, a banner below
+  the header says how much, with «Reanalizar» and «Cerrar»; it is asked when the Explorer opens,
+  when the window comes back and when the drives change. States: docs/design-hifi/03.82–03.88.
 -->
 <script lang="ts" module>
 	/** `kind.cache` → `var(--bz-kind-cache)`. */
@@ -69,6 +77,7 @@
 	import LayoutDashboard from '@lucide/svelte/icons/layout-dashboard';
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 	import Lock from '@lucide/svelte/icons/lock';
+	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import Rows3 from '@lucide/svelte/icons/rows-3';
 	import Settings from '@lucide/svelte/icons/settings';
 	import Shield from '@lucide/svelte/icons/shield';
@@ -78,6 +87,7 @@
 	import X from '@lucide/svelte/icons/x';
 	import {
 		Badge,
+		Banner,
 		Breadcrumbs,
 		Button,
 		CartBar,
@@ -120,6 +130,7 @@
 		undoRejectionNotice
 	} from '#lib/explore/deletion.ts';
 	import { listKey } from '#lib/explore/list-keys.ts';
+	import { driftNotice, rescanErrorNotice, rescanNotice } from '#lib/explore/rescan.ts';
 	import {
 		forgetShare,
 		layout as panelLayoutOf,
@@ -262,6 +273,37 @@
 	/** The permissions of the process now (add-permissions-onboarding); `null` until known. */
 	let permissions = $state<PermissionStatus | null>(null);
 	let noticesOpen = $state(false);
+	/** The rescan dialog shows only after a short wait (`motion.reveal.delay`). */
+	let rescanShown = $state(false);
+	/** «Cerrar» in the drift banner: hidden until the scan is opened again. */
+	let driftClosed = $state(false);
+	const drift = $derived(
+		driftClosed ? undefined : driftNotice(explorer?.drift, t.explore.drift, language)
+	);
+	/**
+	 * What «Volver a analizar esta carpeta» would scan from the selection card: a folder that is
+	 * not the root (nor a large file, nor «Otros ficheros»).
+	 */
+	const cardRescan = $derived.by(() => {
+		const selection = explorer?.selection;
+		if (!card || !summary || !selection || !('node' in selection)) return undefined;
+		if (card.isFile || selection.node === summary.root) return undefined;
+		return { id: selection.node, name: card.name, path: card.path };
+	});
+	/** The rescan in progress: what has been counted (there is no total: it may shrink or grow). */
+	const rescanProgress = $derived.by(() => {
+		const r = explorer?.rescanning;
+		if (!r) return undefined;
+		const counted = r.progress;
+		return {
+			title: t.explore.folderRescan.title(r.name),
+			path: r.path,
+			line: t.explore.folderRescan.progress(
+				formatCount(counted?.files ?? 0, language),
+				formatBytes(counted?.bytes ?? 0, language)
+			)
+		};
+	});
 	/** The unreadable folders, asked for when the notices open and again if the tree changes. */
 	let unreadable = $state<UnreadableFolders>();
 	let relaunchOpen = $state(false);
@@ -484,6 +526,16 @@
 			{ id: 'show', label: t.os.showInFileManager[os], icon: Folder },
 			{ id: 'copy', label: t.explore.menu.copyPath, icon: Copy }
 		);
+		// A folder that is not the root can be scanned again (add-folder-rescan); it deletes nothing.
+		if (
+			menu &&
+			menu.mark.id !== undefined &&
+			!menu.mark.isFile &&
+			menu.mark.id !== summary?.root &&
+			!explorer?.busy
+		) {
+			items.push({ id: 'rescan', label: t.explore.menu.rescanFolder, icon: RefreshCw });
+		}
 		return items;
 	});
 	/** Height of the «Para borrar» bar, so that a toast goes above it. */
@@ -513,15 +565,32 @@
 				.appInfo()
 				.then((info) => (home = info.homeDir ?? null))
 				.catch(() => undefined);
+			// The space of the drives, polled by the backend without reading any folder: the drift
+			// shows while the window stays in front too (add-folder-rescan).
+			backend
+				.onDrivesChanged(() => void next.checkDrift())
+				.then((stop) => {
+					if (unmounted) stop();
+					else stopDrives = stop;
+				})
+				.catch(() => undefined);
 			await next.load();
+			void next.checkDrift();
 		})();
-		// Back from System Settings: the permission may have been granted meanwhile.
+		let unmounted = false;
+		let stopDrives: (() => void) | undefined;
+		// Back from System Settings: the permission may have been granted meanwhile. Back from the
+		// terminal: the drive may have changed.
 		const recheck = () => {
-			if (document.visibilityState === 'visible') checkPermissions();
+			if (document.visibilityState !== 'visible') return;
+			checkPermissions();
+			void explorer?.checkDrift();
 		};
 		window.addEventListener('focus', recheck);
 		document.addEventListener('visibilitychange', recheck);
 		return () => {
+			unmounted = true;
+			stopDrives?.();
 			window.removeEventListener('focus', recheck);
 			document.removeEventListener('visibilitychange', recheck);
 		};
@@ -618,6 +687,34 @@
 
 	/** The total of every suggestion, for «Sugerencias · 98,3 GB» in the header. */
 	const suggestTotal = $derived(explorer?.suggestions.totalBytes);
+
+	/**
+	 * «Volver a analizar esta carpeta» (add-folder-rescan): scans only that folder, shows its
+	 * dialog after a short wait, and tells how it ended. Nothing is deleted.
+	 */
+	async function rescanFolder(target: { id: NodeId; name: string; path: string }) {
+		if (!explorer || explorer.busy) return;
+		const timer = setTimeout(() => (rescanShown = true), tokens.motion.reveal.delay);
+		let outcome: Awaited<ReturnType<Explorer['rescan']>>;
+		try {
+			outcome = await explorer.rescan(target.id, target.name, target.path);
+		} finally {
+			clearTimeout(timer);
+			rescanShown = false;
+		}
+		if (!outcome) return;
+		if ('error' in outcome) {
+			const notice = rescanErrorNotice(outcome.error, target.name, t.explore.folderRescan);
+			if (notice) tell(notice);
+			return;
+		}
+		tell(rescanNotice(outcome.report, target.name, t.explore.folderRescan, language));
+		if (outcome.removed.length > 0) {
+			cartAnnouncement = t.explore.folderRescan.unmarked(outcome.removed.length);
+		}
+		// The space in use may have changed with it.
+		void explorer.checkDrift();
+	}
 
 	async function rescan() {
 		const id = drive?.id ?? summary?.rootPath;
@@ -724,6 +821,12 @@
 		closeMenu();
 		if (id === 'mark') {
 			toggleMark(mark);
+			return;
+		}
+		if (id === 'rescan') {
+			if (target && mark?.id !== undefined) {
+				void rescanFolder({ id: mark.id, name: target.name, path: target.header.path });
+			}
 			return;
 		}
 		if (!target || !backend) return;
@@ -994,6 +1097,19 @@
 				</div>
 			{/if}
 		</header>
+		{#if drift && explorer?.status === 'ready'}
+			<div class="drift" data-testid="explore-drift" role="status">
+				<Banner title={drift.title} icon={CircleAlert}>
+					{drift.text}
+					{#snippet action()}
+						<Button tone="accent" onclick={rescan}>{t.explore.rescan}</Button>
+						<Button variant="ghost" onclick={() => (driftClosed = true)}>
+							{t.explore.drift.close}
+						</Button>
+					{/snippet}
+				</Banner>
+			</div>
+		{/if}
 	{/if}
 
 	{#if explorer?.status === 'error'}
@@ -1185,6 +1301,20 @@
 								<Icon icon={Lock} size="14" />
 								{t.explore.protected.card}
 							</p>
+						{/if}
+						{#if cardRescan}
+							{@const target = cardRescan}
+							<div class="selection-rescan">
+								<Button
+									variant="ghost"
+									size="dense"
+									icon={RefreshCw}
+									data-testid="selection-rescan"
+									onclick={() => rescanFolder(target)}
+								>
+									{t.explore.menu.rescanFolder}
+								</Button>
+							</div>
 						{/if}
 					</section>
 					{#if panel}
@@ -1426,6 +1556,28 @@
 					{/if}
 				</dl>
 			{/if}
+		</Dialog>
+
+		<Dialog
+			open={rescanShown && rescanProgress !== undefined}
+			size="sm"
+			title={rescanProgress?.title ?? ''}
+			initialFocus="[data-cancel]"
+			onclose={() => explorer?.cancelRescan()}
+		>
+			{#if rescanProgress}
+				<div class="rescan" data-testid="explore-rescan">
+					<span class="rescan-path bz-mono" title={rescanProgress.path}>{rescanProgress.path}</span>
+					<ProgressBar indeterminate label={t.explore.folderRescan.progressLabel} />
+					<span class="rescan-line bz-mono" aria-live="polite">{rescanProgress.line}</span>
+					<p class="secondary rescan-text">{t.explore.folderRescan.text}</p>
+				</div>
+			{/if}
+			{#snippet actions()}
+				<Button data-cancel onclick={() => explorer?.cancelRescan()}>
+					{t.explore.folderRescan.cancel}
+				</Button>
+			{/snippet}
 		</Dialog>
 
 		<Dialog
@@ -1960,6 +2112,35 @@
 		gap: var(--bz-space-20);
 		font-size: var(--bz-type-size-13);
 		color: var(--bz-text-body);
+	}
+
+	/* The ghost button sits on the card's edge, like the canvas (03.83). */
+	.selection-rescan {
+		margin-inline-start: calc(-1 * var(--bz-space-10));
+	}
+
+	.rescan {
+		display: flex;
+		flex-direction: column;
+		gap: var(--bz-space-10);
+		min-width: 0;
+	}
+
+	.rescan-path {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		font-size: var(--bz-type-size-12);
+		color: var(--bz-text-secondary);
+	}
+
+	.rescan-line {
+		font-size: var(--bz-type-size-14);
+		color: var(--bz-text-body);
+	}
+
+	.rescan-text {
+		margin: 0;
 	}
 
 	.selection-protected {
