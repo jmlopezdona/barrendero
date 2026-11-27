@@ -212,6 +212,8 @@ export const es = {
 		/** «78,0 % del disco · Sistema». */
 		share: (percent: string, kind: string) => `${percent} del disco · ${kind}`,
 		selection: 'Selección',
+		/** Accessible name of the splitter between the icicle and the panel (add-resizable-panel). */
+		panelWidth: 'Ancho del panel',
 		block: {
 			folder: (name: string, size: string) => `${name}, ${size}`,
 			file: (name: string, size: string) => `Fichero ${name}, ${size}`,

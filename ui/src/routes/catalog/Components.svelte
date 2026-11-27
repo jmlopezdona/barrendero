@@ -39,6 +39,7 @@
 		RadioGroup,
 		SizeRow,
 		Skeleton,
+		Splitter,
 		StatTile,
 		Toast,
 		Tooltip,
@@ -269,6 +270,13 @@
 			more: 'Y 18 más.'
 		}
 	];
+	// Splitter (add-resizable-panel): the zone on the right is the one it resizes; Home or a
+	// double click goes back to the «automatic» 240 px.
+	const SPLIT_AUTO = 240;
+	let splitWidth = $state(SPLIT_AUTO);
+	let splitCommits = $state(0);
+	let splitResets = $state(0);
+
 	const unreadableOne = [
 		{
 			id: 'rest',
@@ -767,6 +775,36 @@
 				/>
 			</div>
 		</article>
+		<article class="card wide" data-testid="splitters">
+			<h3>Splitter</h3>
+			<span class="note">
+				Splitter · invisible en reposo; línea accent con el puntero encima, arrastrando o con el
+				foco. ←/→ 16 px, Mayús 64 px, Fin al máximo, Inicio o doble clic al automático (3.3c)
+			</span>
+			<div class="split-demo">
+				<div class="split-zone">Icicle</div>
+				<div class="split-gap">
+					<Splitter
+						value={splitWidth}
+						min={160}
+						max={360}
+						label="Ancho del panel"
+						onchange={(v) => (splitWidth = v)}
+						oncommit={() => splitCommits++}
+						onreset={() => {
+							splitWidth = SPLIT_AUTO;
+							splitResets++;
+						}}
+					/>
+				</div>
+				<div class="split-zone" style:width={`${splitWidth}px`} data-testid="split-panel">
+					<span data-testid="split-value">{splitWidth} px</span>
+					<span class="note" data-testid="split-events">
+						{splitCommits} guardados · {splitResets} vueltas al automático
+					</span>
+				</div>
+			</div>
+		</article>
 		<article class="card wide" data-testid="cart-bars">
 			<h3>CartBar</h3>
 			<span class="note">
@@ -1067,6 +1105,33 @@
 </section>
 
 <style>
+	.split-demo {
+		display: flex;
+		height: calc(var(--bz-space-40) * 3);
+	}
+
+	.split-zone {
+		display: flex;
+		flex: 1 1 0;
+		flex-direction: column;
+		justify-content: center;
+		gap: var(--bz-space-4);
+		min-width: 0;
+		padding: var(--bz-space-12);
+		border-radius: var(--bz-radius-10);
+		background: var(--bz-bg-raised);
+		font-size: var(--bz-type-size-13);
+	}
+
+	.split-zone[style] {
+		flex: none;
+	}
+
+	.split-gap {
+		flex: none;
+		width: var(--bz-space-20);
+	}
+
 	.delete-grid {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(var(--bz-dialog-sm), 1fr));

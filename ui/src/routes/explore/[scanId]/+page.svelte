@@ -88,6 +88,7 @@
 		Notice,
 		ProgressBar,
 		RadioGroup,
+		Splitter,
 		Toast,
 		UnreadableList,
 		UsageBar,
@@ -112,6 +113,13 @@
 		undoRejectionNotice
 	} from '#lib/explore/deletion.ts';
 	import { listKey } from '#lib/explore/list-keys.ts';
+	import {
+		forgetShare,
+		layout as panelLayoutOf,
+		savedShare,
+		saveShare,
+		shareOf
+	} from '#lib/explore/panel-width.ts';
 	import {
 		blockTarget,
 		panel as panelOf,
@@ -323,6 +331,29 @@
 	let screen: HTMLElement | undefined = $state();
 	let screenWidth = $state(0);
 	let screenHeight = $state(0);
+	/**
+	 * The panel's width (add-resizable-panel): the share of the body the user chose with the
+	 * splitter (remembered between launches), or `null` for the automatic width.
+	 */
+	let bodyWidth = $state(0);
+	let panelShare = $state<number | null>(savedShare());
+	const panelLayout = $derived(panelLayoutOf(bodyWidth, panelShare));
+
+	function resizePanel(width: number) {
+		panelShare = shareOf(width, bodyWidth);
+	}
+
+	function commitPanel(width: number) {
+		const share = shareOf(width, bodyWidth);
+		if (share === null) return;
+		panelShare = share;
+		saveShare(share);
+	}
+
+	function resetPanel() {
+		panelShare = null;
+		forgetShare();
+	}
 	/** The open context menu: where, on what, and who gets the focus back. */
 	let menu = $state<
 		| {
@@ -898,7 +929,12 @@
 			</section>
 		{/if}
 
-		<div class="body">
+		<div
+			class="body"
+			bind:clientWidth={bodyWidth}
+			style:--panel-width={`${panelLayout.panel}px`}
+			data-testid="explore-body"
+		>
 			<section class="map" aria-label={t.explore.map}>
 				<Breadcrumbs
 					label={t.common.breadcrumbs}
@@ -961,7 +997,22 @@
 				</div>
 			</section>
 
-			<aside class="side" aria-label={t.explore.selection}>
+			<aside class="side" aria-label={t.explore.selection} data-testid="explore-side">
+				{#if panelLayout.mode === 'row'}
+					<!-- In the gap between the icicle and the panel (add-resizable-panel). -->
+					<div class="splitter-slot">
+						<Splitter
+							value={panelLayout.panel}
+							min={panelLayout.min}
+							max={panelLayout.max}
+							edge="end"
+							label={t.explore.panelWidth}
+							onchange={resizePanel}
+							oncommit={commitPanel}
+							onreset={resetPanel}
+						/>
+					</div>
+				{/if}
 				<section class="panel selection" data-testid="selection-card">
 					<div class="selection-head">
 						<span class="swatch big" aria-hidden="true" style:background={cssToken(card.color)}
@@ -1649,7 +1700,7 @@
 
 	.map {
 		display: flex;
-		flex: 999 1 calc(var(--bz-space-40) * 16);
+		flex: 999 1 var(--bz-explorer-map-min);
 		flex-direction: column;
 		gap: var(--bz-space-12);
 		min-width: 0;
@@ -1667,13 +1718,28 @@
 		font-size: var(--bz-type-size-13);
 	}
 
+	/*
+	 * The panel's width comes from `panel-width.ts` (add-resizable-panel); the icicle takes the rest.
+	 * When both do not fit, the panel wraps below the icicle and grows to the full width.
+	 */
 	.side {
+		position: relative;
 		display: flex;
-		flex: 1 1 calc(var(--bz-space-40) * 9);
+		flex: 1 1 var(--panel-width, var(--bz-explorer-panel-min));
 		flex-direction: column;
 		gap: var(--bz-space-14);
 		min-width: 0;
 		max-height: 100%;
+	}
+
+	/* The splitter fills the gap on the left of the panel. */
+	.splitter-slot {
+		position: absolute;
+		z-index: 1;
+		top: 0;
+		right: 100%;
+		bottom: 0;
+		width: var(--bz-space-20);
 	}
 
 	.selection {

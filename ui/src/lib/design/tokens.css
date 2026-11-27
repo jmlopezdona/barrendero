@@ -171,6 +171,13 @@
 	--bz-menu-width: 290px;
 	--bz-row-bar: 4px;
 	--bz-row-swatch: 9px;
+	--bz-explorer-panel-min: 360px;
+	--bz-explorer-panel-max: 720px;
+	--bz-explorer-map-min: 640px;
+	--bz-splitter-line: 2px;
+	--bz-splitter-step: 16px;
+	--bz-splitter-step-large: 64px;
+	--bz-ratio-panel: 0.25;
 	--bz-opacity-other: 0.55;
 	--bz-opacity-dim: 0.7;
 }

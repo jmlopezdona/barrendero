@@ -197,6 +197,7 @@ export const en: Messages = {
 		hint: 'Click: open · right-click: actions · Space: mark',
 		share: (percent, kind) => `${percent} of disk · ${kind}`,
 		selection: 'Selection',
+		panelWidth: 'Panel width',
 		block: {
 			folder: (name, size) => `${name}, ${size}`,
 			file: (name, size) => `File ${name}, ${size}`,

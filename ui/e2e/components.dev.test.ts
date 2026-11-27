@@ -357,6 +357,94 @@ test.describe('UnreadableList (add-explorer-scan-notices)', () => {
 	});
 });
 
+test.describe('Splitter (add-resizable-panel)', () => {
+	const splitter = (page: Page) => page.getByRole('separator', { name: 'Ancho del panel' });
+	const value = (page: Page) => page.getByTestId('split-value');
+	const events = (page: Page) => page.getByTestId('split-events');
+
+	test('is a vertical separator with its value and range', async ({ page }) => {
+		const s = splitter(page);
+		await expect(s).toHaveAttribute('aria-orientation', 'vertical');
+		await expect(s).toHaveAttribute('aria-valuenow', '240');
+		await expect(s).toHaveAttribute('aria-valuemin', '160');
+		await expect(s).toHaveAttribute('aria-valuemax', '360');
+		await expect(s).toHaveAttribute('tabindex', '0');
+		await expect(s).toHaveCSS('cursor', 'col-resize');
+	});
+
+	test('dragging 50 px to the left widens the zone on its right, within its range', async ({
+		page
+	}) => {
+		await splitter(page).scrollIntoViewIfNeeded();
+		const box = (await splitter(page).boundingBox())!;
+		const x = box.x + box.width / 2;
+		const y = box.y + box.height / 2;
+		await page.mouse.move(x, y);
+		await page.mouse.down();
+		await page.mouse.move(x - 50, y, { steps: 5 });
+		await expect(value(page)).toHaveText('290 px');
+		// The pointer leaves the splitter: it keeps following it, up to the maximum.
+		await page.mouse.move(x - 400, y, { steps: 5 });
+		await expect(value(page)).toHaveText('360 px');
+		await page.mouse.up();
+		await expect(events(page)).toHaveText('1 guardados · 0 vueltas al automático');
+		await expect(splitter(page)).toHaveAttribute('aria-valuenow', '360');
+		// And down to the minimum.
+		const after = (await splitter(page).boundingBox())!;
+		await page.mouse.move(after.x + after.width / 2, y);
+		await page.mouse.down();
+		await page.mouse.move(after.x + 600, y, { steps: 5 });
+		await page.mouse.up();
+		await expect(value(page)).toHaveText('160 px');
+	});
+
+	test('keyboard: arrows, Shift, End and Home', async ({ page }) => {
+		await splitter(page).focus();
+		await page.keyboard.press('ArrowLeft');
+		await expect(value(page)).toHaveText('256 px');
+		await page.keyboard.press('Shift+ArrowRight');
+		await expect(value(page)).toHaveText('192 px');
+		await page.keyboard.press('Shift+ArrowRight');
+		await expect(value(page)).toHaveText('160 px');
+		await page.keyboard.press('End');
+		await expect(value(page)).toHaveText('360 px');
+		await expect(events(page)).toHaveText('4 guardados · 0 vueltas al automático');
+		await page.keyboard.press('Home');
+		await expect(value(page)).toHaveText('240 px');
+		await expect(events(page)).toHaveText('4 guardados · 1 vueltas al automático');
+	});
+
+	test('a double click asks for the automatic width', async ({ page }) => {
+		await splitter(page).focus();
+		await page.keyboard.press('End');
+		await splitter(page).dblclick();
+		await expect(value(page)).toHaveText('240 px');
+		await expect(events(page)).toContainText('1 vueltas al automático');
+	});
+
+	test('visual reference: at rest, on hover, dragging and with the focus', async ({ page }) => {
+		const demo = page.getByTestId('splitters');
+		const line = splitter(page).locator('.line');
+		await expect(line).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+		await expect(demo).toHaveScreenshot('splitter-rest.png', { animations: 'disabled' });
+		await splitter(page).hover();
+		await expect(line).toHaveCSS('background-color', 'rgb(245, 181, 68)');
+		await expect(demo).toHaveScreenshot('splitter-hover.png', { animations: 'disabled' });
+		await page.mouse.down();
+		await page.mouse.move(0, 0);
+		await expect(line).toHaveCSS('background-color', 'rgb(245, 181, 68)');
+		await page.mouse.up();
+		await splitter(page).focus();
+		await page.keyboard.press('Home');
+		await expect(value(page)).toHaveText('240 px');
+		await page.keyboard.press('Shift+Tab');
+		await page.keyboard.press('Tab');
+		await expect(splitter(page)).toBeFocused();
+		await expect(splitter(page)).toHaveCSS('outline-color', 'rgb(255, 255, 255)');
+		await expect(demo).toHaveScreenshot('splitter-focus.png', { animations: 'disabled' });
+	});
+});
+
 test.describe('DeletePathList and DeleteResult (add-deletion-dialog)', () => {
 	test('the path list gives full paths to screen readers and scrolls with many', async ({
 		page

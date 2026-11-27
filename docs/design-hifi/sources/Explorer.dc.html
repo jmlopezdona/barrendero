@@ -21,6 +21,8 @@ a{color:#F5B544}a:hover{color:#FFD27A}
 .bz-mi{transition:background .12s}
 .bz-mi:hover:not(:disabled){background:#2E333C}
 .bz-mi:focus-visible{outline:2px solid #F5B544;outline-offset:-2px}
+.bz-split:hover>span,.bz-split:focus-visible>span{background:#F5B544 !important}
+.bz-split:focus-visible{outline:2px solid #FFFFFF !important;outline-offset:-2px}
 @media (prefers-reduced-motion: reduce){.bz-seg,.bz-bar{transition:none}}
 </style>
 </helmet>
@@ -192,7 +194,10 @@ a{color:#F5B544}a:hover{color:#FFD27A}
       </div>
     </section>
 
-    <aside aria-label="Contenido de la carpeta" style="flex: 1 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 14px;">
+    <aside aria-label="Contenido de la carpeta" style="position: relative; flex: 1 1 {{split.basis}}; min-width: 0; display: flex; flex-direction: column; gap: 14px;">
+      <div role="separator" class="bz-split" tabindex="0" aria-orientation="vertical" aria-label="Ancho del panel" aria-valuenow="{{split.now}}" aria-valuemin="360" aria-valuemax="{{split.max}}" style="position: absolute; z-index: 2; top: 0; bottom: 0; left: -20px; width: 20px; box-sizing: border-box; display: flex; justify-content: center; cursor: col-resize; outline: {{split.outline}}; outline-offset: -2px;">
+        <span aria-hidden="true" style="width: 2px; border-radius: 1px; background: {{split.line}};"></span>
+      </div>
       <div style="display: flex; flex-direction: column; gap: 8px; padding: 18px; border-radius: 14px; background: #1A1D23; border: 1px solid #2A2E36;">
         <div style="display: flex; align-items: center; gap: 10px;">
           <span style="width: 12px; height: 12px; border-radius: 3px; background: {{sel.color}}; flex: 0 0 auto;"></span>
@@ -627,7 +632,7 @@ a{color:#F5B544}a:hover{color:#FFD27A}
   </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"platform":{"editor":"enum","options":["macOS","Windows"],"default":"macOS","section":"Vista"},"scenario":{"editor":"enum","options":["inicial","marcadas","menu","confirmar","papelera","vaciar","definitivo","ficheros","nombres","profundo","un-hijo","miles","tooltip","cargando","parcial","sin-analisis","menu-fila","miles-fila","copiada","ya-no-esta","vacia","protegida","personal","menu-protegida","dentro","muchas","muchas-abierta","confirmar-definitivo","borrando","borrado-parcial","sin-papelera","oferta","rechazada","foco-borrado","deshacer","deshaciendo","restaurado","deshacer-fallos","vaciando","vaciada","vaciar-fallos","vaciar-sin-acceso","avisos","avisos-lista","avisos-concedido","avisos-relanzar"],"default":"inicial","section":"Vista"},"alcance":{"editor":"enum","options":["completo","1.4b","1.5","2.1","2.2","2.3b","2.4","2.5","3.3b"],"default":"completo","section":"Vista"},"depth":{"editor":"range","min":2,"max":5,"step":1,"default":4,"section":"Icicle"},"ai":{"editor":"boolean","default":false,"section":"Vista"},"$preview":{"width":1440,"height":1060}}'>
+<script type="text/x-dc" data-dc-script data-props='{"platform":{"editor":"enum","options":["macOS","Windows"],"default":"macOS","section":"Vista"},"scenario":{"editor":"enum","options":["inicial","marcadas","menu","confirmar","papelera","vaciar","definitivo","ficheros","nombres","profundo","un-hijo","miles","tooltip","cargando","parcial","sin-analisis","menu-fila","miles-fila","copiada","ya-no-esta","vacia","protegida","personal","menu-protegida","dentro","muchas","muchas-abierta","confirmar-definitivo","borrando","borrado-parcial","sin-papelera","oferta","rechazada","foco-borrado","deshacer","deshaciendo","restaurado","deshacer-fallos","vaciando","vaciada","vaciar-fallos","vaciar-sin-acceso","avisos","avisos-lista","avisos-concedido","avisos-relanzar"],"default":"inicial","section":"Vista"},"alcance":{"editor":"enum","options":["completo","1.4b","1.5","2.1","2.2","2.3b","2.4","2.5","3.3b","3.3c"],"default":"completo","section":"Vista"},"divisor":{"editor":"enum","options":["reposo","encima","arrastrando","foco"],"default":"reposo","section":"Vista"},"depth":{"editor":"range","min":2,"max":5,"step":1,"default":4,"section":"Icicle"},"ai":{"editor":"boolean","default":false,"section":"Vista"},"$preview":{"width":1440,"height":1060}}'>
 class Component extends DCLogic {
   constructor(props) {
     super(props);
@@ -640,7 +645,7 @@ class Component extends DCLogic {
       osTrash: session && !this.edge ? (win ? 4.1 : 6.8) : 0, menu: null, deleting: null, result: null, rejected: null, undoing: false, emptyBusy: false, noAccess: false };
     this.state = this.scenario(base, props.scenario ?? 'inicial', win);
     // Before the deletion cart (2.2) nothing can be marked.
-    if (!['completo', '2.2', '2.3b', '2.4', '2.5', '3.3b'].includes(props.alcance ?? 'completo')) this.state.marked = {};
+    if (!['completo', '2.2', '2.3b', '2.4', '2.5', '3.3b', '3.3c'].includes(props.alcance ?? 'completo')) this.state.marked = {};
   }
   scenario(st, sc, win) {
     const focus = win ? 'local' : 'lib';
@@ -987,6 +992,20 @@ class Component extends DCLogic {
         : '/Volumes y los firmlinks de APFS no se recorren dos veces.'
     };
   }
+  // The panel's width (add-resizable-panel, 3.3c): 25 % of the Explorer, between 360 and 720 px,
+  // unless the user dragged the splitter. The splitter fills the gap between the icicle and the
+  // panel and is invisible at rest: an accent line on hover, while dragging and with the focus.
+  splitVals() {
+    const d = this.props.divisor ?? 'reposo';
+    const dragged = d === 'arrastrando';
+    return {
+      basis: dragged ? '560px' : 'clamp(360px, 25%, 720px)',
+      now: dragged ? 560 : 360,
+      max: 716,
+      line: d === 'reposo' ? 'transparent' : '#F5B544',
+      outline: d === 'foco' ? '2px solid #FFFFFF' : 'none'
+    };
+  }
   renderVals() {
     const st = this.state;
     const win = (this.props.platform ?? 'macOS') === 'Windows';
@@ -1003,7 +1022,8 @@ class Component extends DCLogic {
     // 2.4 (add-undo-delete) is 2.3b plus «Deshacer» in the toast.
     // 2.5 (add-empty-trash) is 2.4 plus «Vaciar Papelera…» in the toast and the drive bar.
     // 3.3b (add-explorer-scan-notices) is 2.5 plus the scan's notices in the header.
-    const t25 = alcance === '2.5' || alcance === '3.3b';
+    // 3.3c (add-resizable-panel) is 3.3b plus the panel's automatic width and its splitter.
+    const t25 = alcance === '2.5' || alcance === '3.3b' || alcance === '3.3c';
     const t24 = alcance === '2.4' || t25;
     const t23 = alcance === '2.3b' || t24;
     const lock = full || alcance === '2.1' || alcance === '2.2' || t23;
@@ -1218,6 +1238,7 @@ class Component extends DCLogic {
     return {
       P,
       full, cartOn, ready, loading, noScan, liteReady: ready && !full,
+      split: this.splitVals(),
       partial: ready && sc === 'parcial',
       tip,
       hint: cartOn ? 'Clic: entrar · clic derecho: acciones · Espacio: marcar' : panel ? 'Clic: entrar · clic derecho: acciones · Retroceso: subir' : 'Clic: entrar · flechas: moverse · Retroceso: subir',

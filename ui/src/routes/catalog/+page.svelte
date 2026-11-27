@@ -53,8 +53,8 @@
 	/**
 	 * Component sizes (add-base-components, D2): icons, controls, dialogs and bars; the icicle and
 	 * its tooltip and breadcrumbs (add-icicle-explorer, D2); the menu and the rows of the panel's list
-	 * (add-folder-panel); the «Para borrar» bar (add-deletion-cart). `opacity` is a plain number, not
-	 * px.
+	 * (add-folder-panel); the «Para borrar» bar (add-deletion-cart); the panel's width and its
+	 * splitter (add-resizable-panel). `ratio` and `opacity` are plain numbers, not px.
 	 */
 	const SIZE_GROUPS = [
 		'icon',
@@ -68,7 +68,9 @@
 		'crumb',
 		'menu',
 		'row',
-		'cart'
+		'cart',
+		'explorer',
+		'splitter'
 	] as const;
 	const sizes = [
 		...SIZE_GROUPS.flatMap((g) =>
@@ -78,6 +80,11 @@
 				description: descriptions[`${g}.${k}`]
 			}))
 		),
+		...Object.entries(tokens.ratio).map(([k, v]) => ({
+			path: `ratio.${k}`,
+			value: String(v),
+			description: descriptions[`ratio.${k}`]
+		})),
 		...Object.entries(tokens.opacity).map(([k, v]) => ({
 			path: `opacity.${k}`,
 			value: String(v),

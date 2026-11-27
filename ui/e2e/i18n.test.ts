@@ -531,3 +531,14 @@ test.describe('Scan notices in the Explorer in English (add-explorer-scan-notice
 		await expectEnglish(page);
 	});
 });
+
+test('the splitter of the Explorer panel in English (add-resizable-panel)', async ({ page }) => {
+	await page.setViewportSize({ width: 1440, height: 1060 });
+	await page.goto(`${MAC}?scan=instant&lang=en`);
+	await expect(page).toHaveURL(/\/explore\/1$/);
+	const splitter = page.getByRole('separator', { name: 'Panel width' });
+	await expect(splitter).toHaveAttribute('aria-valuenow', '360');
+	await splitter.focus();
+	await page.keyboard.press('ArrowLeft');
+	await expect(splitter).toHaveAttribute('aria-valuenow', '376');
+});

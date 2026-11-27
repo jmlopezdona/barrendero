@@ -39,3 +39,5 @@ export { default as DeletePathList } from './DeletePathList.svelte';
 export { default as DeleteResult } from './DeleteResult.svelte';
 // Unreadable folders by reason, on Analizando and in the Explorer (add-explorer-scan-notices).
 export { default as UnreadableList } from './UnreadableList.svelte';
+// Resizable divider between two zones (add-resizable-panel).
+export { default as Splitter } from './Splitter.svelte';

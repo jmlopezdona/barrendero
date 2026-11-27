@@ -58,3 +58,53 @@ test('2 million folders: frames under 16 ms, views under 100 ms', async ({ page 
 	expect(frame).toBeLessThan(16);
 	expect(view).toBeLessThan(100);
 });
+
+// Dragging the splitter of the panel (add-resizable-panel, D5): each pointer move redraws the
+// icicle at its new width, without asking the backend for a view; every frame stays under 16 ms.
+test('2 million folders: dragging the panel splitter keeps frames under 16 ms', async ({
+	page
+}) => {
+	test.setTimeout(120_000);
+	await page.setViewportSize({ width: 1440, height: 1060 });
+	await page.addInitScript(() => {
+		(window as unknown as { __barrenderoIcicleStats: Stats }).__barrenderoIcicleStats = {
+			frames: [],
+			navigations: []
+		};
+	});
+	await page.goto('/scan/%2F?scan=instant&tree=huge');
+	await expect(page).toHaveURL(/\/explore\/1$/, { timeout: 30_000 });
+	await expect(page.getByRole('group', { name: 'Mapa de carpetas' })).toBeVisible({
+		timeout: 30_000
+	});
+	const splitter = page.getByRole('separator', { name: 'Ancho del panel' });
+	await page.evaluate(() => {
+		const s = (window as unknown as { __barrenderoIcicleStats: Stats }).__barrenderoIcicleStats;
+		s.frames.length = 0;
+		s.navigations.length = 0;
+	});
+
+	const box = (await splitter.boundingBox())!;
+	const x = box.x + box.width / 2;
+	const y = box.y + box.height / 2;
+	await page.mouse.move(x, y);
+	await page.mouse.down();
+	for (let i = 0; i < 5; i++) {
+		await page.mouse.move(x - 300, y, { steps: 60 });
+		await page.mouse.move(x, y, { steps: 60 });
+	}
+	await page.mouse.up();
+
+	const stats = await page.evaluate(
+		() => (window as unknown as { __barrenderoIcicleStats: Stats }).__barrenderoIcicleStats
+	);
+	const frame = median(stats.frames);
+	const worst = Math.max(...stats.frames);
+	console.log(
+		`huge, dragging: ${stats.frames.length} frames, median ${frame.toFixed(2)} ms, max ${worst.toFixed(2)} ms; ` +
+			`${stats.navigations.length} views`
+	);
+	expect(stats.frames.length).toBeGreaterThan(200);
+	expect(stats.navigations.length).toBe(0);
+	expect(frame).toBeLessThan(16);
+});

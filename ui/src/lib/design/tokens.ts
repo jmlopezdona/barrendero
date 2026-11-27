@@ -321,6 +321,19 @@ export const tokens = {
 		"bar": 4,
 		"swatch": 9
 	},
+	"explorer": {
+		"panel-min": 360,
+		"panel-max": 720,
+		"map-min": 640
+	},
+	"splitter": {
+		"line": 2,
+		"step": 16,
+		"step-large": 64
+	},
+	"ratio": {
+		"panel": 0.25
+	},
 	"opacity": {
 		"other": 0.55,
 		"dim": 0.7
@@ -459,6 +472,13 @@ export const descriptions: Readonly<Record<string, string>> = {
 	"menu.width": "Ancho del menú contextual",
 	"row.bar": "Barra de proporción de una fila de carpeta",
 	"row.swatch": "Muestra de color de una fila de carpeta",
+	"explorer.panel-min": "Ancho mínimo del panel derecho (tarjeta y «Dentro de …»)",
+	"explorer.panel-max": "Tope del ancho automático del panel (el divisor puede pasar de él)",
+	"explorer.map-min": "Ancho mínimo del icicle junto al panel; si no caben los dos, el panel baja",
+	"splitter.line": "Grosor de la línea del divisor con el puntero encima, arrastrando o con el foco",
+	"splitter.step": "Paso de ←/→ en el divisor",
+	"splitter.step-large": "Paso de Mayús+←/→ en el divisor",
+	"ratio.panel": "Parte del ancho del Explorador que ocupa el panel con el ancho automático",
 	"opacity.other": "Bloque «Otros ficheros» del icicle (atenuado)",
 	"opacity.dim": "Lista de rutas del diálogo mientras se borra (add-deletion-dialog)"
 };
