@@ -86,15 +86,35 @@
 								"children": [
 									{
 										"name": "monorepo-api",
-										"bytes": 24300000000,
-										"files": 122724,
-										"dirs": 25569
+										"children": [
+											{
+												"name": "node_modules",
+												"bytes": 8700000000,
+												"files": 70000,
+												"dirs": 25568
+											},
+											{
+												"loose": true,
+												"bytes": 15600000000,
+												"files": 52724
+											}
+										]
 									},
 									{
 										"name": "mobile-app",
-										"bytes": 19800000000,
-										"files": 99997,
-										"dirs": 20834
+										"children": [
+											{
+												"name": "node_modules",
+												"bytes": 5400000000,
+												"files": 58000,
+												"dirs": 20833
+											},
+											{
+												"loose": true,
+												"bytes": 14400000000,
+												"files": 41997
+											}
+										]
 									},
 									{
 										"name": "datasets",

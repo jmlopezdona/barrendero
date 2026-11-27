@@ -1,13 +1,14 @@
 <!--
   Loading placeholder (add-drive-listing): the shape of what it stands for, with a soft shine that
   stops with reduced motion. Hidden from screen readers; the region that contains it says it is
-  loading (`aria-busy`). `card` follows the drive card of mesa 01.1; `row` is a list row.
+  loading (`aria-busy`). `card` follows the drive card of mesa 01.1; `row` is a list row;
+  `suggestion` is a suggestion card of mesa 04.1 (add-suggestions-screen).
 -->
 <script lang="ts">
 	import type { HTMLAttributes } from 'svelte/elements';
 
 	type Props = HTMLAttributes<HTMLDivElement> & {
-		variant?: 'card' | 'row';
+		variant?: 'card' | 'row' | 'suggestion';
 	};
 
 	let { variant = 'card', ...rest }: Props = $props();
@@ -34,6 +35,14 @@
 			</div>
 		</div>
 		<div class="block button"></div>
+	{:else if variant === 'suggestion'}
+		<div class="block check"></div>
+		<div class="lines">
+			<div class="block line title"></div>
+			<div class="block line short"></div>
+			<div class="block line long"></div>
+		</div>
+		<div class="block line size"></div>
 	{:else}
 		<div class="block dot"></div>
 		<div class="block line row-name"></div>
@@ -60,6 +69,15 @@
 		gap: var(--bz-space-12);
 		min-height: var(--bz-target-min);
 		padding: 0 var(--bz-space-12);
+	}
+
+	.skeleton[data-variant='suggestion'] {
+		align-items: flex-start;
+		gap: var(--bz-space-14);
+		padding: var(--bz-space-16) var(--bz-space-18);
+		border-radius: var(--bz-radius-12);
+		background: var(--bz-bg-surface);
+		border: var(--bz-stroke-1) solid var(--bz-border);
 	}
 
 	.block {
@@ -126,6 +144,20 @@
 
 	.quarter {
 		width: 20%;
+	}
+
+	.long {
+		width: 70%;
+	}
+
+	.check {
+		width: var(--bz-control-check);
+		height: var(--bz-control-check);
+	}
+
+	.size {
+		width: var(--bz-space-56);
+		height: var(--bz-space-16);
 	}
 
 	.figure {

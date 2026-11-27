@@ -90,13 +90,15 @@ describe('suggestionsFor', () => {
 				],
 				olderThanDays: 60
 			},
-			...SUGGESTION_FIXTURES.macos
+			...SUGGESTION_FIXTURES.macos.filter((s) => s.rule !== 'node-modules')
 		];
 		const list = suggestionsFor(tree, fixture);
 		expect(list.items.map((s) => s.rule)).toEqual([
 			'xcode-derived-data',
 			'node-modules',
-			'user-caches'
+			'user-caches',
+			'simulator-caches',
+			'xcode-archives'
 		]);
 		const modules = list.items[1];
 		expect(modules).toMatchObject({
@@ -118,9 +120,10 @@ describe('suggestionsFor', () => {
 
 	it('uses the separator of Windows', () => {
 		const list = suggestionsFor(treeFor('windows', 'C:\\'), SUGGESTION_FIXTURES.windows);
-		expect(list.items.map((s) => [s.rule, s.commonPath])).toEqual([
-			['user-temp', 'C:\\Users\\jomalopez\\AppData\\Local\\Temp'],
-			['nuget-cache', 'C:\\Users\\jomalopez\\.nuget']
+		expect(list.items.map((s) => [s.rule, s.commonPath, s.folders])).toEqual([
+			['node-modules', 'C:\\Users\\jomalopez\\source', 2],
+			['user-temp', 'C:\\Users\\jomalopez\\AppData\\Local\\Temp', 1],
+			['nuget-cache', 'C:\\Users\\jomalopez\\.nuget', 1]
 		]);
 	});
 
@@ -137,8 +140,19 @@ describe('getSuggestions of the simulated backend', () => {
 		expect(list.generation).toBe(0);
 		expect(list.items.map((s) => [s.rule, s.bytes])).toEqual([
 			['xcode-derived-data', 41.2e9],
-			['user-caches', 29.4e9]
+			['user-caches', 29.4e9],
+			['node-modules', 18.4e9],
+			['simulator-caches', 6.1e9],
+			['xcode-archives', 3.2e9]
 		]);
+		// The boards of docs/design-hifi/04-sugerencias-macos.png: 98,3 GB, three node_modules.
+		expect(list.items.reduce((sum, s) => sum + s.bytes, 0)).toBeCloseTo(98.3e9, -6);
+		expect(list.items.find((s) => s.rule === 'node-modules')).toMatchObject({
+			folders: 3,
+			commonPath: '/Users/jomalopez/Development',
+			olderThanDays: 60
+		});
+		expect(list.items.find((s) => s.rule === 'xcode-archives')?.safety).toBe('review');
 	});
 
 	it('a deleted suggestion goes away, with the new generation', async () => {
@@ -147,13 +161,25 @@ describe('getSuggestions of the simulated backend', () => {
 		await backend.deleteNodes(id, derived.nodes, 'trash', () => {});
 		const list = await backend.getSuggestions(id);
 		expect(list.generation).toBe(1);
-		expect(list.items.map((s) => s.rule)).toEqual(['user-caches']);
+		expect(list.items.map((s) => s.rule)).toEqual([
+			'user-caches',
+			'node-modules',
+			'simulator-caches',
+			'xcode-archives'
+		]);
 	});
 
 	it('on Windows', async () => {
 		const { backend, id } = await finishedScan('C:\\', 'windows');
 		const list = await backend.getSuggestions(id);
-		expect(list.items.map((s) => s.rule)).toEqual(['user-temp', 'nuget-cache']);
+		expect(list.items.map((s) => s.rule)).toEqual(['node-modules', 'user-temp', 'nuget-cache']);
+		expect(list.items.reduce((sum, s) => sum + s.bytes, 0)).toBeCloseTo(30.3e9, -6);
+	});
+
+	it('&suggestFail=once fails only the first time (add-suggestions-screen)', async () => {
+		const { backend, id } = await finishedScan('/', 'macos', { suggestFail: 'once' });
+		await expect(backend.getSuggestions(id)).rejects.toMatchObject({ code: 'failed' });
+		expect((await backend.getSuggestions(id)).items.length).toBeGreaterThan(0);
 	});
 
 	it('none with ?suggest=none', async () => {

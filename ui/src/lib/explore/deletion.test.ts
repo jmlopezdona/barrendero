@@ -15,6 +15,8 @@ import {
 	afterReport,
 	afterUndo,
 	canUndo,
+	confirmBytes,
+	summarizedRows,
 	undoFailureNotice,
 	undoRejectionNotice,
 	undoRejectionOf,
@@ -137,6 +139,70 @@ describe('after a report', () => {
 			remainingCart(cartOf(1), report('trash', [item(1, 'a', { status: 'deleted', bytes: GB })]))
 				.marks
 		).toEqual([]);
+	});
+});
+
+describe('deleting suggestions (add-suggestions-screen)', () => {
+	it('the confirmation adds up its rows when it has them', () => {
+		const items = [confirm(1, '', 0), confirm(2, '', 0)];
+		const rows = [
+			{ title: 'node_modules', path: '~/Development', text: '~/Development', bytes: 18 * GB },
+			{ title: 'Cachés de usuario', path: '~/Library/Caches', text: '~/Library/Caches', bytes: GB }
+		];
+		expect(confirmBytes(items, rows)).toBe(19 * GB);
+		expect(confirmBytes([confirm(1, 'a', 2 * GB)])).toBe(2 * GB);
+	});
+
+	it('a mark inside something deleted whole leaves the cart; one beside it stays', () => {
+		const inside = toggle(EMPTY_CART, {
+			id: 9,
+			name: 'proyecto',
+			bytes: GB,
+			kind: 'dev',
+			isFile: false,
+			protected: false,
+			chain: [0, 5, 7]
+		});
+		const cart = toggle(inside, {
+			id: 10,
+			name: 'otra',
+			bytes: GB,
+			kind: 'dev',
+			isFile: false,
+			protected: false,
+			chain: [0, 5, 8]
+		});
+		const r = report('trash', [item(7, 'node_modules', { status: 'deleted', bytes: GB })]);
+		expect(remainingCart(cart, r).marks.map((m) => m.id)).toEqual([10]);
+		// Something that failed takes nothing with it.
+		const failed = report('trash', [
+			item(7, 'node_modules', { status: 'failed', reason: { code: 'inUse' } })
+		]);
+		expect(remainingCart(cart, failed).marks.map((m) => m.id)).toEqual([9, 10]);
+	});
+
+	it('the result shows the problems one by one and the rest in one row', () => {
+		const r = report(
+			'trash',
+			[
+				item(1, 'a', { status: 'deleted', bytes: 2 * GB }),
+				item(2, 'b', { status: 'failed', reason: { code: 'inUse' } }),
+				item(3, 'c', { status: 'deleted', bytes: 3 * GB }),
+				item(4, 'd', { status: 'gone', bytes: GB })
+			],
+			6 * GB
+		);
+		const items = [confirm(1, '', 0), confirm(2, 'b', GB), confirm(3, '', 0), confirm(4, '', 0)];
+		const all = resultRows(r, items, es.explore.deletion, 'Papelera', 'es');
+		const rows = summarizedRows(r, all, es.suggest.resultRest, 'es');
+		expect(rows.map((row) => [row.status, row.name, row.size])).toEqual([
+			['failed', 'b', `1,0${NBSP}GB`],
+			['deleted', '3 elementos más', `6,0${NBSP}GB`]
+		]);
+		// One deleted row is kept as it is.
+		const one = report('trash', [item(1, 'a', { status: 'deleted', bytes: GB })], GB);
+		const single = resultRows(one, [confirm(1, 'a', GB)], es.explore.deletion, 'Papelera', 'es');
+		expect(summarizedRows(one, single, es.suggest.resultRest, 'es')).toEqual(single);
 	});
 });
 

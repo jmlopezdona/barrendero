@@ -145,6 +145,127 @@ export const en: Messages = {
 		relaunchCancelled: 'Administrator permission wasn’t given',
 		relaunchFailed: 'Couldn’t open Barrendero as administrator'
 	},
+	suggest: {
+		open: 'Suggestions',
+		openWithTotal: (size) => `Suggestions · ${size}`,
+		back: 'Back to the explorer',
+		title: 'Cleanup suggestions',
+		intro: (os) =>
+			`Places that tend to pile up junk on ${os}. What is marked “Safe” comes back by itself; “Review” may hold something you want to keep.`,
+		osName: { macos: 'macOS', windows: 'Windows' },
+		safety: { safe: 'Safe', review: 'Review' },
+		groups: {
+			dev: 'Development',
+			caches: 'Caches',
+			system: 'System and apps',
+			downloads: 'Downloads'
+		},
+		loading: 'Looking for suggestions',
+		emptyTitle: 'No suggestions in this scan',
+		emptyText:
+			'The rules found no caches, temporary files or build folders worth deleting. You can keep looking in the explorer.',
+		errorTitle: 'The suggestions could not be worked out',
+		summary: {
+			label: 'Summary of the selection',
+			heading: 'Selected',
+			count: (selected, all) => `${selected} of ${all} suggestions`,
+			freeAfter: (free) => `up to ${free} free after deleting them`,
+			freeAfterTrash: (free, trash) =>
+				`up to ${free} free after deleting them and emptying the ${trash}`,
+			nothing: 'tick the ones you want to delete',
+			searching: 'Looking for suggestions…',
+			onlySafe: 'Only the safe ones',
+			none: 'None',
+			review: 'Review and delete…',
+			note: 'The suggestions use the latest scan. When you delete, the explorer updates the sizes without scanning again.',
+			announce: (total, selected, all) => `Selected: ${total}, ${selected} of ${all} suggestions`
+		},
+		trash: {
+			text: (trash) => `It is already in the ${trash}, but it takes up space until you empty it.`,
+			noAccess: (trash, fileManager) =>
+				`Barrendero cannot read the ${trash} without “Full Disk Access”. You can empty it from ${fileManager}.`
+		},
+		confirmTitle: (n, count, size) =>
+			n === 1 ? `Delete 1 suggestion · ${size}` : `Delete ${count} suggestions · ${size}`,
+		folders: (n, count) => (n === 1 ? '1 folder' : `${count} folders`),
+		items: (n, count) => (n === 1 ? '1 item' : `${count} items`),
+		resultRest: (n, count) => (n === 1 ? '1 more item' : `${count} more items`),
+		rules: {
+			'xcode-derived-data': {
+				title: () => 'Xcode DerivedData',
+				text: () => 'Xcode builds it again on the next build.'
+			},
+			'xcode-device-support': {
+				title: () => 'Xcode device support',
+				text: () =>
+					'Symbols of iOS versions to debug on a device. Xcode downloads them again when you connect one with that version.'
+			},
+			'xcode-archives': {
+				title: () => 'Xcode archives',
+				text: () =>
+					'Builds archived for the App Store. Keep them if you still debug those versions.'
+			},
+			'simulator-caches': {
+				title: () => 'iOS Simulator caches',
+				text: () => 'The Simulator creates them again when it needs them.'
+			},
+			'npm-cache': {
+				title: () => 'npm cache',
+				text: () => 'npm downloads the packages again when it needs them.'
+			},
+			'npm-cache-windows': {
+				title: () => 'npm cache',
+				text: () => 'npm downloads the packages again when it needs them.'
+			},
+			'nuget-cache': {
+				title: () => 'NuGet cache',
+				text: () => 'It is downloaded again when you build.'
+			},
+			'gradle-cache': {
+				title: () => 'Gradle cache',
+				text: () => 'Gradle downloads the dependencies again on the next build.'
+			},
+			'cargo-registry': {
+				title: () => 'Cargo registry',
+				text: () => 'Cargo downloads the packages again on the next build.'
+			},
+			'node-modules': {
+				title: (n, count) => (n === 1 ? 'node_modules' : `node_modules (${count} folders)`),
+				text: (n, days) =>
+					days === null
+						? 'Reinstalled with npm install.'
+						: n === 1
+							? `Reinstalled with npm install. Not changed in the last ${days} days.`
+							: `Reinstalled with npm install. None changed in the last ${days} days.`
+			},
+			'rust-target': {
+				title: (n, count) => (n === 1 ? 'Rust target' : `Rust target (${count} folders)`),
+				text: (n, days) =>
+					days === null
+						? 'Cargo builds them again when you build.'
+						: n === 1
+							? `Cargo builds it again when you build. Not changed in the last ${days} days.`
+							: `Cargo builds them again when you build. None changed in the last ${days} days.`
+			},
+			'homebrew-cache': {
+				title: () => 'Homebrew cache',
+				text: () =>
+					'Downloads of what is already installed. Homebrew fetches them again if it needs them.'
+			},
+			'user-caches': {
+				title: () => 'User caches',
+				text: () => 'Apps create them again when they need them.'
+			},
+			'user-logs': {
+				title: () => 'User logs',
+				text: () => 'App logs; they only help to diagnose past problems.'
+			},
+			'user-temp': {
+				title: () => 'Temporary files',
+				text: () => 'Leftovers of installers and apps that have already closed.'
+			}
+		}
+	},
 	explore: {
 		kinds: {
 			sys: 'System',

@@ -3,6 +3,14 @@
 // formatted (sizes, counts) or a number when the text has a plural. Glossary and tone:
 // docs/04-diseno-ui.md §2.9.
 
+/** Title and explanation of one rule (add-suggestions-screen, D5). */
+export type RuleTexts = {
+	/** `n` folders found, `count` the same number formatted. */
+	title: (n: number, count: string) => string;
+	/** `days`: the age the rule asks for, formatted; `null` if it asks for none. */
+	text: (n: number, days: string | null) => string;
+};
+
 export const es = {
 	common: {
 		appName: 'Barrendero',
@@ -152,6 +160,141 @@ export const es = {
 		cancel: 'Cancelar',
 		relaunchCancelled: 'No se ha concedido el permiso de administrador',
 		relaunchFailed: 'No se pudo abrir Barrendero como administrador'
+	},
+	/** The Sugerencias screen (add-suggestions-screen). */
+	suggest: {
+		/** The access in the Explorer header. */
+		open: 'Sugerencias',
+		openWithTotal: (size: string) => `Sugerencias · ${size}`,
+		back: 'Volver al explorador',
+		title: 'Sugerencias de limpieza',
+		intro: (os: string) =>
+			`Sitios que suelen acumular basura en ${os}. Lo marcado como «Seguro» se regenera solo; «Revisar» puede contener algo que quieras conservar.`,
+		osName: { macos: 'macOS', windows: 'Windows' },
+		safety: { safe: 'Seguro', review: 'Revisar' },
+		groups: {
+			dev: 'Desarrollo',
+			caches: 'Cachés',
+			system: 'Sistema y apps',
+			downloads: 'Descargas'
+		},
+		loading: 'Buscando sugerencias',
+		emptyTitle: 'No hay sugerencias en este análisis',
+		emptyText:
+			'Las reglas no han encontrado cachés, temporales ni carpetas de compilación que merezca la pena borrar. Puedes seguir buscando en el explorador.',
+		errorTitle: 'No se han podido calcular las sugerencias',
+		summary: {
+			label: 'Resumen de lo seleccionado',
+			heading: 'Seleccionado',
+			count: (selected: string, all: string) => `${selected} de ${all} sugerencias`,
+			freeAfter: (free: string) => `hasta ${free} libres al borrarlas`,
+			freeAfterTrash: (free: string, trash: string) =>
+				`hasta ${free} libres al borrarlas y vaciar la ${trash}`,
+			nothing: 'marca las que quieras borrar',
+			searching: 'Buscando sugerencias…',
+			onlySafe: 'Solo las seguras',
+			none: 'Ninguna',
+			review: 'Revisar y borrar…',
+			note: 'Las sugerencias usan el último análisis. Al borrar, el explorador actualiza los tamaños sin volver a analizar.',
+			/** Announced when the selection changes. */
+			announce: (total: string, selected: string, all: string) =>
+				`Seleccionado: ${total}, ${selected} de ${all} sugerencias`
+		},
+		trash: {
+			text: (trash: string) =>
+				`Ya está en la ${trash}, pero sigue ocupando espacio hasta que la vacíes.`,
+			noAccess: (trash: string, fileManager: string) =>
+				`Barrendero no puede leer la ${trash} sin «Acceso total al disco». Puedes vaciarla desde ${fileManager}.`
+		},
+		/** The confirmation with one row per suggestion. */
+		confirmTitle: (n: number, count: string, size: string) =>
+			n === 1 ? `Borrar 1 sugerencia · ${size}` : `Borrar ${count} sugerencias · ${size}`,
+		folders: (n: number, count: string) => (n === 1 ? '1 carpeta' : `${count} carpetas`),
+		items: (n: number, count: string) => (n === 1 ? '1 elemento' : `${count} elementos`),
+		/** The result of a deletion from Sugerencias: what was deleted whole, in one line. */
+		resultRest: (n: number, count: string) =>
+			n === 1 ? '1 elemento más' : `${count} elementos más`,
+		/**
+		 * Title and explanation of each rule of rules/suggestions.toml, by its id. `n` and `count`
+		 * are the folders found; `days`, the age the rule asks for (already formatted).
+		 */
+		rules: {
+			'xcode-derived-data': {
+				title: () => 'Xcode DerivedData',
+				text: () => 'Xcode la vuelve a generar en la siguiente compilación.'
+			},
+			'xcode-device-support': {
+				title: () => 'Soporte de dispositivos de Xcode',
+				text: () =>
+					'Símbolos de versiones de iOS para depurar en un dispositivo. Xcode los vuelve a descargar al conectar uno con esa versión.'
+			},
+			'xcode-archives': {
+				title: () => 'Archivos de Xcode',
+				text: () =>
+					'Versiones archivadas para publicar en el App Store. Consérvalas si aún depuras esas versiones.'
+			},
+			'simulator-caches': {
+				title: () => 'Cachés del simulador de iOS',
+				text: () => 'El simulador las vuelve a crear cuando las necesita.'
+			},
+			'npm-cache': {
+				title: () => 'Caché de npm',
+				text: () => 'npm vuelve a descargar los paquetes cuando los necesita.'
+			},
+			'npm-cache-windows': {
+				title: () => 'Caché de npm',
+				text: () => 'npm vuelve a descargar los paquetes cuando los necesita.'
+			},
+			'nuget-cache': {
+				title: () => 'Caché de NuGet',
+				text: () => 'Se descarga de nuevo al compilar.'
+			},
+			'gradle-cache': {
+				title: () => 'Caché de Gradle',
+				text: () => 'Gradle vuelve a descargar las dependencias en la siguiente compilación.'
+			},
+			'cargo-registry': {
+				title: () => 'Registro de Cargo',
+				text: () => 'Cargo vuelve a descargar los paquetes en la siguiente compilación.'
+			},
+			'node-modules': {
+				title: (n: number, count: string) =>
+					n === 1 ? 'node_modules' : `node_modules (${count} carpetas)`,
+				text: (n: number, days: string | null) =>
+					days === null
+						? 'Se reinstalan con npm install.'
+						: n === 1
+							? `Se reinstala con npm install. No se ha modificado en los últimos ${days} días.`
+							: `Se reinstalan con npm install. Ninguna se ha modificado en los últimos ${days} días.`
+			},
+			'rust-target': {
+				title: (n: number, count: string) =>
+					n === 1 ? 'target de Rust' : `target de Rust (${count} carpetas)`,
+				text: (n: number, days: string | null) =>
+					days === null
+						? 'Cargo las vuelve a generar al compilar.'
+						: n === 1
+							? `Cargo la vuelve a generar al compilar. No se ha modificado en los últimos ${days} días.`
+							: `Cargo las vuelve a generar al compilar. Ninguna se ha modificado en los últimos ${days} días.`
+			},
+			'homebrew-cache': {
+				title: () => 'Caché de Homebrew',
+				text: () =>
+					'Descargas de lo que ya está instalado. Homebrew las vuelve a bajar si las necesita.'
+			},
+			'user-caches': {
+				title: () => 'Cachés de usuario',
+				text: () => 'Las apps las vuelven a crear cuando las necesitan.'
+			},
+			'user-logs': {
+				title: () => 'Registros de usuario',
+				text: () => 'Registros de las apps; solo sirven para diagnosticar problemas pasados.'
+			},
+			'user-temp': {
+				title: () => 'Ficheros temporales',
+				text: () => 'Temporales de instaladores y de apps que ya se cerraron.'
+			}
+		} satisfies Record<string, RuleTexts>
 	},
 	explore: {
 		kinds: {

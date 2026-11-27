@@ -69,6 +69,7 @@
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 	import Lock from '@lucide/svelte/icons/lock';
 	import Shield from '@lucide/svelte/icons/shield';
+	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import SquareCheck from '@lucide/svelte/icons/square-check';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import X from '@lucide/svelte/icons/x';
@@ -106,9 +107,11 @@
 	import {
 		afterUndo,
 		canUndo,
+		confirmBytes,
 		rejectionText,
 		resultRows,
 		resultSummary,
+		summarizedRows,
 		undoFailureNotice,
 		undoRejectionNotice
 	} from '#lib/explore/deletion.ts';
@@ -159,6 +162,8 @@
 		UnreadableList as UnreadableFolders
 	} from '#lib/ipc/types.ts';
 	import { displayPath } from '#lib/scan/paths.ts';
+	import { confirmRows, selectedOf } from '#lib/suggest/suggest.ts';
+	import Suggestions from './Suggestions.svelte';
 	import { skippedNotice } from '#lib/scan/texts.ts';
 	import {
 		unreadableListGroups,
@@ -170,6 +175,8 @@
 	const t = $derived(i18n.t);
 	const language = $derived(i18n.language);
 	const scanId = Number(page.params.scanId);
+	/** The Sugerencias screen, a view of this route (add-suggestions-screen, D1). */
+	const showSuggestions = $derived(page.url.searchParams.get('view') === 'suggestions');
 
 	let explorer = $state<Explorer>();
 	/** Time the page was opened, for «Analizado hace…» (it does not tick while open). */
@@ -298,9 +305,14 @@
 	const dialogTitle = $derived.by(() => {
 		switch (deletion.step) {
 			case 'confirm': {
+				const size = formatBytes(confirmBytes(deletion.items, deletion.rows), language);
+				// From Sugerencias: «Borrar 2 sugerencias · 59,6 GB» (add-suggestions-screen).
+				if (deletion.rows) {
+					const n = deletion.rows.length;
+					return t.suggest.confirmTitle(n, formatCount(n, language), size);
+				}
 				const n = deletion.items.length;
-				const size = deletion.items.reduce((sum, i) => sum + i.bytes, 0);
-				return d.title(n, formatCount(n, language), formatBytes(size, language));
+				return d.title(n, formatCount(n, language), size);
 			}
 			case 'deleting':
 				return deletion.mode === 'trash' ? d.deletingTrash(trashName) : d.deletingPermanent;
@@ -316,13 +328,30 @@
 	const PATH_CHARS = 58;
 	const dialogPaths = $derived(
 		deletion.step === 'confirm' || deletion.step === 'deleting'
-			? deletion.items.map((i) => ({
-					path: i.path,
-					text: truncateMiddle(i.path, PATH_CHARS),
-					size: formatBytes(i.bytes, language)
-				}))
+			? deletion.rows
+				? // One row per suggestion, with its title and how many folders (add-suggestions-screen).
+					deletion.rows.map((r) => ({
+						title: r.title,
+						path: r.path,
+						text: r.text,
+						detail: r.detail,
+						size: formatBytes(r.bytes, language)
+					}))
+				: deletion.items.map((i) => ({
+						path: i.path,
+						text: truncateMiddle(i.path, PATH_CHARS),
+						size: formatBytes(i.bytes, language)
+					}))
 			: []
 	);
+	/** The rows of the result; from Sugerencias, what was deleted whole goes in one row. */
+	const deleteResultRows = $derived.by(() => {
+		if (deletion.step !== 'result') return [];
+		const all = resultRows(deletion.report, deletion.items, d, trashName, language);
+		return deletion.rows
+			? summarizedRows(deletion.report, all, t.suggest.resultRest, language)
+			: all;
+	});
 	/** What the screen reader hears when something is marked or unmarked. */
 	let cartAnnouncement = $state('');
 
@@ -488,6 +517,35 @@
 		await explorer?.close();
 		goto(resolve('/'));
 	}
+
+	let suggestionsScreen: { focusTitle: () => void } | undefined = $state();
+
+	/** «Sugerencias» in the header: the screen, with the focus on its title. */
+	async function openSuggestions() {
+		menu = undefined;
+		await goto(resolve('/explore/[scanId]?view=suggestions', { scanId: String(scanId) }));
+		await tick();
+		suggestionsScreen?.focusTitle();
+	}
+
+	/** «Volver al explorador»: the Explorer as it was, with the focus on «Sugerencias». */
+	async function closeSuggestions() {
+		await goto(resolve('/explore/[scanId]', { scanId: String(scanId) }));
+		await tick();
+		screen?.querySelector<HTMLElement>('[data-testid="explore-suggestions"]')?.focus();
+	}
+
+	/**
+	 * «Revisar y borrar…» in Sugerencias, ⌘⌫ or Supr there: the same confirmation, one row per
+	 * selected suggestion (D3). Never deletes.
+	 */
+	async function reviewSuggested() {
+		if (!explorer || menu) return;
+		await explorer.openSuggested((selected) => confirmRows(selected, t.suggest, language, home));
+	}
+
+	/** The total of every suggestion, for «Sugerencias · 98,3 GB» in the header. */
+	const suggestTotal = $derived(explorer?.suggestions.totalBytes);
 
 	async function rescan() {
 		const id = drive?.id ?? summary?.rootPath;
@@ -723,6 +781,8 @@
 
 	/** Where the focus goes after the dialog if what opened it is gone: the selection. */
 	function focusFallback(): HTMLElement | null | undefined {
+		if (showSuggestions)
+			return screen?.querySelector<HTMLElement>('[data-testid="suggestions"] h1');
 		return (
 			screen?.querySelector<HTMLElement>('[role="option"][tabindex="0"]') ??
 			screen?.querySelector<HTMLElement>('.block[tabindex="0"]')
@@ -731,7 +791,12 @@
 
 	/** ⌘⌫ on macOS and Supr on Windows open the confirmation, like «Revisar y borrar…» (D7). */
 	function onshortcut(event: KeyboardEvent) {
-		if (!explorer || explorer.status !== 'ready' || explorer.cart.marks.length === 0) return;
+		if (!explorer || explorer.status !== 'ready') return;
+		// In Sugerencias the shortcut reviews the selected suggestions (add-suggestions-screen).
+		const pending = showSuggestions
+			? selectedOf(explorer.suggestions.list?.items ?? [], explorer.suggestions.selection).length
+			: explorer.cart.marks.length;
+		if (pending === 0) return;
 		if (explorer.busy || menu) return;
 		const target = event.target as HTMLElement | null;
 		if (target?.closest('input, textarea, [contenteditable="true"]')) return;
@@ -741,7 +806,7 @@
 			: event.key === 'Delete' && !event.metaKey && !event.ctrlKey && !event.altKey;
 		if (!hit) return;
 		event.preventDefault();
-		void review();
+		void (showSuggestions ? reviewSuggested() : review());
 	}
 
 	function rowElement(index: number): HTMLElement | null | undefined {
@@ -795,44 +860,59 @@
 
 <main
 	class="screen"
+	class:scrolls={showSuggestions}
 	bind:this={screen}
 	bind:clientWidth={screenWidth}
 	bind:clientHeight={screenHeight}
 >
-	<header class="header">
-		<div class="identity">
-			<button type="button" class="logo" aria-label={t.common.backToDrives} onclick={back}>
-				<Icon icon={MagicBroom} size="22" />
-			</button>
-			{#if explorer?.status === 'ready' && summary}
-				<h1 class="drive" title={rootName}>{rootName}</h1>
-				<span class="meta" data-testid="explore-meta">{meta}</span>
-				{#if !summary.complete}
-					<Badge variant="review">{t.explore.partial}</Badge>
+	{#if !showSuggestions}
+		<header class="header">
+			<div class="identity">
+				<button type="button" class="logo" aria-label={t.common.backToDrives} onclick={back}>
+					<Icon icon={MagicBroom} size="22" />
+				</button>
+				{#if explorer?.status === 'ready' && summary}
+					<h1 class="drive" title={rootName}>{rootName}</h1>
+					<span class="meta" data-testid="explore-meta">{meta}</span>
+					{#if !summary.complete}
+						<Badge variant="review">{t.explore.partial}</Badge>
+					{/if}
+					{#if unreadableCount > 0}
+						<Button
+							variant="ghost"
+							size="dense"
+							icon={CircleAlert}
+							iconTone="accent"
+							aria-label={t.explore.notices.accessLabel(accessText)}
+							aria-haspopup="dialog"
+							data-testid="explore-notices-access"
+							onclick={() => (noticesOpen = true)}
+						>
+							{accessText}
+						</Button>
+					{/if}
+				{:else if explorer?.status !== 'error'}
+					<span class="skeleton-line title" aria-hidden="true"></span>
+					<span class="skeleton-line meta-line" aria-hidden="true"></span>
 				{/if}
-				{#if unreadableCount > 0}
+			</div>
+			{#if explorer?.status === 'ready'}
+				<div class="header-actions">
 					<Button
-						variant="ghost"
-						size="dense"
-						icon={CircleAlert}
+						icon={Sparkles}
 						iconTone="accent"
-						aria-label={t.explore.notices.accessLabel(accessText)}
-						aria-haspopup="dialog"
-						data-testid="explore-notices-access"
-						onclick={() => (noticesOpen = true)}
+						data-testid="explore-suggestions"
+						onclick={openSuggestions}
 					>
-						{accessText}
+						{suggestTotal === undefined
+							? t.suggest.open
+							: t.suggest.openWithTotal(formatBytes(suggestTotal, language))}
 					</Button>
-				{/if}
-			{:else if explorer?.status !== 'error'}
-				<span class="skeleton-line title" aria-hidden="true"></span>
-				<span class="skeleton-line meta-line" aria-hidden="true"></span>
+					<Button onclick={rescan}>{t.explore.rescan}</Button>
+				</div>
 			{/if}
-		</div>
-		{#if explorer?.status === 'ready'}
-			<Button onclick={rescan}>{t.explore.rescan}</Button>
-		{/if}
-	</header>
+		</header>
+	{/if}
 
 	{#if explorer?.status === 'error'}
 		<section class="empty" data-testid="explore-error">
@@ -849,295 +929,310 @@
 			<div><Button onclick={back}>{t.common.backToDrives}</Button></div>
 		</section>
 	{:else if explorer?.status === 'ready' && view && summary && card}
-		{#if space}
-			<section class="panel space" aria-label={t.explore.space} data-testid="explore-space">
-				<div class="free">
-					<span class="free-size bz-mono">{formatBytes(space.availableBytes, language)}</span>
-					<span class="secondary">{t.explore.freeOf(formatBytes(space.totalBytes, language))}</span>
-					{#if markedBytes > 0}
-						<span class="free-after" data-testid="free-after">
-							{trashed > 0
-								? d.freeAfterTrash(
-										formatBytes(space.availableBytes + markedBytes + trashed, language),
-										trashName
-									)
-								: t.explore.cart.freeAfter(
-										formatBytes(space.availableBytes + markedBytes, language)
-									)}
+		{#if showSuggestions}
+			<Suggestions
+				bind:this={suggestionsScreen}
+				{explorer}
+				{os}
+				{home}
+				{trashed}
+				onback={closeSuggestions}
+				onreview={reviewSuggested}
+				onempty={openEmpty}
+			/>
+		{:else}
+			{#if space}
+				<section class="panel space" aria-label={t.explore.space} data-testid="explore-space">
+					<div class="free">
+						<span class="free-size bz-mono">{formatBytes(space.availableBytes, language)}</span>
+						<span class="secondary">
+							{t.explore.freeOf(formatBytes(space.totalBytes, language))}
 						</span>
-					{/if}
-				</div>
-				<UsageBar
-					mode="stacked"
-					total={space.totalBytes}
-					used={usedShown}
-					trash={trashed}
-					marked={markedBytes}
-					label={trashed > 0
-						? d.usageSummary(
-								formatBytes(usedShown, language),
-								trashName,
-								formatBytes(trashed, language),
-								formatBytes(markedBytes, language),
-								formatBytes(space.availableBytes, language),
-								formatBytes(space.totalBytes, language)
-							)
-						: markedBytes > 0
-							? t.explore.cart.usageSummary(
+						{#if markedBytes > 0}
+							<span class="free-after" data-testid="free-after">
+								{trashed > 0
+									? d.freeAfterTrash(
+											formatBytes(space.availableBytes + markedBytes + trashed, language),
+											trashName
+										)
+									: t.explore.cart.freeAfter(
+											formatBytes(space.availableBytes + markedBytes, language)
+										)}
+							</span>
+						{/if}
+					</div>
+					<UsageBar
+						mode="stacked"
+						total={space.totalBytes}
+						used={usedShown}
+						trash={trashed}
+						marked={markedBytes}
+						label={trashed > 0
+							? d.usageSummary(
 									formatBytes(usedShown, language),
+									trashName,
+									formatBytes(trashed, language),
 									formatBytes(markedBytes, language),
 									formatBytes(space.availableBytes, language),
 									formatBytes(space.totalBytes, language)
 								)
-							: t.explore.usageSummary(
-									formatBytes(space.usedBytes, language),
-									formatBytes(space.availableBytes, language),
-									formatBytes(space.totalBytes, language)
-								)}
-				/>
-				<div class="space-foot">
-					<div class="space-legend">
-						<span class="key">
-							<span class="swatch used" aria-hidden="true"></span>{t.explore.used}
-							<span>{formatBytes(usedShown, language)}</span>
-						</span>
-						<span class="key" data-testid="legend-trash">
-							<span class="swatch trash-swatch" aria-hidden="true"></span>{d.inTrash(trashName)}
-							<span>{formatBytes(trashed, language)}</span>
-						</span>
-						<span class="key">
-							<span class="swatch marked-swatch" aria-hidden="true"></span>{t.explore.cart.marked}
-							<span>{formatBytes(markedBytes, language)}</span>
-						</span>
-						<span class="key">
-							<span class="swatch free-swatch" aria-hidden="true"></span>{t.explore.free}
-							<span>{formatBytes(space.availableBytes, language)}</span>
-						</span>
-					</div>
-					{#if emptyOffered}
-						<Button
-							size="dense"
-							icon={Trash2}
-							data-testid="empty-trash"
-							loading={explorer?.openingEmpty}
-							onclick={openEmpty}
-						>
-							{d.emptyOpen(trashName)}
-						</Button>
-					{/if}
-				</div>
-			</section>
-		{/if}
-
-		<div
-			class="body"
-			bind:clientWidth={bodyWidth}
-			style:--panel-width={`${panelLayout.panel}px`}
-			data-testid="explore-body"
-		>
-			<section class="map" aria-label={t.explore.map}>
-				<Breadcrumbs
-					label={t.common.breadcrumbs}
-					items={crumbs(view, rootName).map((c) => ({ id: String(c.id), label: c.label }))}
-					onselect={(id) => explorer?.focus(Number(id))}
-				/>
-				<Icicle
-					{view}
-					selected={explorer.selected}
-					depth={DEPTH}
-					canGoUp={!isRoot}
-					label={t.explore.map}
-					texts={{
-						root: rootName,
-						other: t.explore.otherFiles,
-						size: (bytes) => formatBytes(bytes, language)
-					}}
-					blockLabel={(i) =>
-						blockLabel(t, language, view.nodes[i], rootName, isRoot, marked.has(i))}
-					{marked}
-					onmark={(i) => {
-						explorer?.select(i);
-						toggleMark(blockMarkTarget(view, i));
-					}}
-					tooltip={(i) => ({
-						name: blockName(t, view.nodes[i], rootName, isRoot),
-						size: formatBytes(view.nodes[i].bytes, language),
-						path: nodePath(view, i, summary.rootPath)
-					})}
-					announcement={t.explore.showing(focusName)}
-					onselect={(i) => explorer?.select(i)}
-					onenter={enter}
-					onup={() => {
-						menu = undefined;
-						explorer?.up();
-					}}
-					oncontextmenu={(i, x, y, origin) => {
-						explorer?.select(i);
-						openMenu(
-							blockTarget(t, language, view, i, {
-								name: rootName,
-								path: summary.rootPath,
-								isRoot
-							}),
-							blockMarkTarget(view, i),
-							x,
-							y,
-							origin
-						);
-					}}
-					onframe={(ms) => recordFrame(ms)}
-				/>
-				<div class="foot">
-					<Legend
-						label={t.explore.legend}
-						items={legendItems(t)}
-						fileLabel={t.explore.fileLegend}
+							: markedBytes > 0
+								? t.explore.cart.usageSummary(
+										formatBytes(usedShown, language),
+										formatBytes(markedBytes, language),
+										formatBytes(space.availableBytes, language),
+										formatBytes(space.totalBytes, language)
+									)
+								: t.explore.usageSummary(
+										formatBytes(space.usedBytes, language),
+										formatBytes(space.availableBytes, language),
+										formatBytes(space.totalBytes, language)
+									)}
 					/>
-					<span class="secondary hint">{t.explore.hint}</span>
-				</div>
-			</section>
-
-			<aside class="side" aria-label={t.explore.selection} data-testid="explore-side">
-				{#if panelLayout.mode === 'row'}
-					<!-- In the gap between the icicle and the panel (add-resizable-panel). -->
-					<div class="splitter-slot">
-						<Splitter
-							value={panelLayout.panel}
-							min={panelLayout.min}
-							max={panelLayout.max}
-							edge="end"
-							label={t.explore.panelWidth}
-							onchange={resizePanel}
-							oncommit={commitPanel}
-							onreset={resetPanel}
-						/>
-					</div>
-				{/if}
-				<section class="panel selection" data-testid="selection-card">
-					<div class="selection-head">
-						<span class="swatch big" aria-hidden="true" style:background={cssToken(card.color)}
-						></span>
-						<h2 class="selection-name" title={card.name}>{card.name}</h2>
-						{#if card.isFile}
-							<Badge>{t.explore.file}</Badge>
-						{/if}
-					</div>
-					<span class="selection-path bz-mono" title={card.path}>{card.path}</span>
-					<div class="selection-figures">
-						<strong class="selection-size bz-mono">{card.size}</strong>
-						<span class="selection-detail">{card.detail}</span>
-					</div>
-					{#if card.protected}
-						<p class="selection-protected" data-testid="selection-protected">
-							<Icon icon={Lock} size="14" />
-							{t.explore.protected.card}
-						</p>
-					{/if}
-				</section>
-				{#if panel}
-					<section class="panel children" data-testid="children-panel">
-						{#if parentName !== undefined}
-							<!-- «↑ Users» on its own line, so that the title never moves (update-panel-navigation, D3). -->
-							<div class="children-up">
-								<Button
-									variant="ghost"
-									size="dense"
-									icon={ArrowUp}
-									aria-label={t.explore.panel.up(parentName)}
-									title={parentName}
-									onclick={() => {
-										menu = undefined;
-										explorer?.up();
-									}}
-								>
-									{parentName}
-								</Button>
-							</div>
-						{/if}
-						<div class="children-head" class:below-up={parentName !== undefined}>
-							<h3 class="children-title" title={panel.title}>{panel.title}</h3>
-							{#if panel.count}<span class="children-count">{panel.count}</span>{/if}
+					<div class="space-foot">
+						<div class="space-legend">
+							<span class="key">
+								<span class="swatch used" aria-hidden="true"></span>{t.explore.used}
+								<span>{formatBytes(usedShown, language)}</span>
+							</span>
+							<span class="key" data-testid="legend-trash">
+								<span class="swatch trash-swatch" aria-hidden="true"></span>{d.inTrash(trashName)}
+								<span>{formatBytes(trashed, language)}</span>
+							</span>
+							<span class="key">
+								<span class="swatch marked-swatch" aria-hidden="true"></span>{t.explore.cart.marked}
+								<span>{formatBytes(markedBytes, language)}</span>
+							</span>
+							<span class="key">
+								<span class="swatch free-swatch" aria-hidden="true"></span>{t.explore.free}
+								<span>{formatBytes(space.availableBytes, language)}</span>
+							</span>
 						</div>
-						{#if panel.rows.length === 0}
-							<p class="secondary children-empty">{t.explore.panel.empty}</p>
-						{:else}
-							<ul class="rows" role="listbox" aria-label={panel.listLabel}>
-								{#each panel.rows as row, index (row.key)}
-									<FolderRow
-										data-row={index}
-										color={row.color}
-										name={row.name}
-										size={row.size}
-										fraction={row.fraction}
-										label={row.label}
-										icon={row.icon}
-										openable={row.enter !== undefined}
-										dim={row.dim}
-										selected={index === selectedRow}
-										tabindex={index === Math.max(selectedRow, 0) ? 0 : -1}
-										lockLabel={row.locked ? t.explore.protected.label : undefined}
-										marked={row.marked}
-										mark={row.target
-											? {
-													checked: row.marked,
-													disabled: row.reason !== undefined,
-													label: t.explore.cart.checkbox(row.name),
-													ontoggle: () => toggleMark(row.target)
-												}
-											: undefined}
-										onselect={() => explorer?.selectNode(row.selection)}
-										onopen={() => row.enter !== undefined && enter(row.enter)}
-										oncontextmenu={(event) => {
-											event.preventDefault();
-											explorer?.selectNode(row.selection);
-											openMenu(
-												rowTarget(view, row, summary.rootPath, focusName),
-												row.target ?? looseTarget(row),
-												event.clientX,
-												event.clientY,
-												event.currentTarget as HTMLElement
-											);
-										}}
-										onkeydown={(event) => onrowkey(event, index, row)}
-									/>
-								{/each}
-							</ul>
+						{#if emptyOffered}
+							<Button
+								size="dense"
+								icon={Trash2}
+								data-testid="empty-trash"
+								loading={explorer?.openingEmpty}
+								onclick={openEmpty}
+							>
+								{d.emptyOpen(trashName)}
+							</Button>
 						{/if}
-						{#if panel.rest}
-							<p class="children-rest" data-testid="children-rest">
-								<span>{panel.rest.label}</span>
-								<span class="bz-mono">{panel.rest.size}</span>
+					</div>
+				</section>
+			{/if}
+
+			<div
+				class="body"
+				bind:clientWidth={bodyWidth}
+				style:--panel-width={`${panelLayout.panel}px`}
+				data-testid="explore-body"
+			>
+				<section class="map" aria-label={t.explore.map}>
+					<Breadcrumbs
+						label={t.common.breadcrumbs}
+						items={crumbs(view, rootName).map((c) => ({ id: String(c.id), label: c.label }))}
+						onselect={(id) => explorer?.focus(Number(id))}
+					/>
+					<Icicle
+						{view}
+						selected={explorer.selected}
+						depth={DEPTH}
+						canGoUp={!isRoot}
+						label={t.explore.map}
+						texts={{
+							root: rootName,
+							other: t.explore.otherFiles,
+							size: (bytes) => formatBytes(bytes, language)
+						}}
+						blockLabel={(i) =>
+							blockLabel(t, language, view.nodes[i], rootName, isRoot, marked.has(i))}
+						{marked}
+						onmark={(i) => {
+							explorer?.select(i);
+							toggleMark(blockMarkTarget(view, i));
+						}}
+						tooltip={(i) => ({
+							name: blockName(t, view.nodes[i], rootName, isRoot),
+							size: formatBytes(view.nodes[i].bytes, language),
+							path: nodePath(view, i, summary.rootPath)
+						})}
+						announcement={t.explore.showing(focusName)}
+						onselect={(i) => explorer?.select(i)}
+						onenter={enter}
+						onup={() => {
+							menu = undefined;
+							explorer?.up();
+						}}
+						oncontextmenu={(i, x, y, origin) => {
+							explorer?.select(i);
+							openMenu(
+								blockTarget(t, language, view, i, {
+									name: rootName,
+									path: summary.rootPath,
+									isRoot
+								}),
+								blockMarkTarget(view, i),
+								x,
+								y,
+								origin
+							);
+						}}
+						onframe={(ms) => recordFrame(ms)}
+					/>
+					<div class="foot">
+						<Legend
+							label={t.explore.legend}
+							items={legendItems(t)}
+							fileLabel={t.explore.fileLegend}
+						/>
+						<span class="secondary hint">{t.explore.hint}</span>
+					</div>
+				</section>
+
+				<aside class="side" aria-label={t.explore.selection} data-testid="explore-side">
+					{#if panelLayout.mode === 'row'}
+						<!-- In the gap between the icicle and the panel (add-resizable-panel). -->
+						<div class="splitter-slot">
+							<Splitter
+								value={panelLayout.panel}
+								min={panelLayout.min}
+								max={panelLayout.max}
+								edge="end"
+								label={t.explore.panelWidth}
+								onchange={resizePanel}
+								oncommit={commitPanel}
+								onreset={resetPanel}
+							/>
+						</div>
+					{/if}
+					<section class="panel selection" data-testid="selection-card">
+						<div class="selection-head">
+							<span class="swatch big" aria-hidden="true" style:background={cssToken(card.color)}
+							></span>
+							<h2 class="selection-name" title={card.name}>{card.name}</h2>
+							{#if card.isFile}
+								<Badge>{t.explore.file}</Badge>
+							{/if}
+						</div>
+						<span class="selection-path bz-mono" title={card.path}>{card.path}</span>
+						<div class="selection-figures">
+							<strong class="selection-size bz-mono">{card.size}</strong>
+							<span class="selection-detail">{card.detail}</span>
+						</div>
+						{#if card.protected}
+							<p class="selection-protected" data-testid="selection-protected">
+								<Icon icon={Lock} size="14" />
+								{t.explore.protected.card}
 							</p>
 						{/if}
 					</section>
-				{/if}
-			</aside>
-		</div>
+					{#if panel}
+						<section class="panel children" data-testid="children-panel">
+							{#if parentName !== undefined}
+								<!-- «↑ Users» on its own line, so that the title never moves (update-panel-navigation, D3). -->
+								<div class="children-up">
+									<Button
+										variant="ghost"
+										size="dense"
+										icon={ArrowUp}
+										aria-label={t.explore.panel.up(parentName)}
+										title={parentName}
+										onclick={() => {
+											menu = undefined;
+											explorer?.up();
+										}}
+									>
+										{parentName}
+									</Button>
+								</div>
+							{/if}
+							<div class="children-head" class:below-up={parentName !== undefined}>
+								<h3 class="children-title" title={panel.title}>{panel.title}</h3>
+								{#if panel.count}<span class="children-count">{panel.count}</span>{/if}
+							</div>
+							{#if panel.rows.length === 0}
+								<p class="secondary children-empty">{t.explore.panel.empty}</p>
+							{:else}
+								<ul class="rows" role="listbox" aria-label={panel.listLabel}>
+									{#each panel.rows as row, index (row.key)}
+										<FolderRow
+											data-row={index}
+											color={row.color}
+											name={row.name}
+											size={row.size}
+											fraction={row.fraction}
+											label={row.label}
+											icon={row.icon}
+											openable={row.enter !== undefined}
+											dim={row.dim}
+											selected={index === selectedRow}
+											tabindex={index === Math.max(selectedRow, 0) ? 0 : -1}
+											lockLabel={row.locked ? t.explore.protected.label : undefined}
+											marked={row.marked}
+											mark={row.target
+												? {
+														checked: row.marked,
+														disabled: row.reason !== undefined,
+														label: t.explore.cart.checkbox(row.name),
+														ontoggle: () => toggleMark(row.target)
+													}
+												: undefined}
+											onselect={() => explorer?.selectNode(row.selection)}
+											onopen={() => row.enter !== undefined && enter(row.enter)}
+											oncontextmenu={(event) => {
+												event.preventDefault();
+												explorer?.selectNode(row.selection);
+												openMenu(
+													rowTarget(view, row, summary.rootPath, focusName),
+													row.target ?? looseTarget(row),
+													event.clientX,
+													event.clientY,
+													event.currentTarget as HTMLElement
+												);
+											}}
+											onkeydown={(event) => onrowkey(event, index, row)}
+										/>
+									{/each}
+								</ul>
+							{/if}
+							{#if panel.rest}
+								<p class="children-rest" data-testid="children-rest">
+									<span>{panel.rest.label}</span>
+									<span class="bz-mono">{panel.rest.size}</span>
+								</p>
+							{/if}
+						</section>
+					{/if}
+				</aside>
+			</div>
 
-		<!-- Always there, so that the list never changes size when the first item is marked. -->
-		<div class="cart" bind:clientHeight={cartHeight} data-testid="cart-bar">
-			<CartBar
-				title={t.explore.cart.title}
-				total={formatBytes(markedBytes, language)}
-				items={explorer.cart.marks.map((m) => ({
-					id: m.id,
-					label: m.name,
-					detail: formatBytes(m.bytes, language),
-					removeLabel: t.explore.cart.remove(m.name)
-				}))}
-				listLabel={t.explore.cart.list}
-				more={(hidden) => ({
-					label: t.explore.cart.more(formatCount(hidden, language)),
-					ariaLabel: t.explore.cart.moreLabel(hidden, formatCount(hidden, language))
-				})}
-				lessLabel={t.explore.cart.less}
-				empty={t.explore.cart.empty}
-				actionLabel={t.explore.cart.review}
-				actionDisabled={explorer.cart.marks.length === 0 || deletion.step !== 'closed'}
-				onaction={review}
-				onremove={(id) => unmark(Number(id))}
-			/>
-		</div>
+			<!-- Always there, so that the list never changes size when the first item is marked. -->
+			<div class="cart" bind:clientHeight={cartHeight} data-testid="cart-bar">
+				<CartBar
+					title={t.explore.cart.title}
+					total={formatBytes(markedBytes, language)}
+					items={explorer.cart.marks.map((m) => ({
+						id: m.id,
+						label: m.name,
+						detail: formatBytes(m.bytes, language),
+						removeLabel: t.explore.cart.remove(m.name)
+					}))}
+					listLabel={t.explore.cart.list}
+					more={(hidden) => ({
+						label: t.explore.cart.more(formatCount(hidden, language)),
+						ariaLabel: t.explore.cart.moreLabel(hidden, formatCount(hidden, language))
+					})}
+					lessLabel={t.explore.cart.less}
+					empty={t.explore.cart.empty}
+					actionLabel={t.explore.cart.review}
+					actionDisabled={explorer.cart.marks.length === 0 || deletion.step !== 'closed'}
+					onaction={review}
+					onremove={(id) => unmark(Number(id))}
+				/>
+			</div>
+		{/if}
 
 		<Dialog
 			open={deletion.step !== 'closed'}
@@ -1181,10 +1276,7 @@
 							formatCount(Math.min(deletion.progress.done + 1, deletion.progress.total), language),
 							formatCount(deletion.progress.total, language),
 							formatBytes(deletion.progress.bytes, language),
-							formatBytes(
-								deletion.items.reduce((sum, i) => sum + i.bytes, 0),
-								language
-							)
+							formatBytes(confirmBytes(deletion.items, deletion.rows), language)
 						)}
 					</span>
 					<ProgressBar
@@ -1198,7 +1290,7 @@
 					data-testid="delete-result"
 					summary={resultSummary(deletion.report, d, trashName, language)}
 					label={d.resultTitle}
-					rows={resultRows(deletion.report, deletion.items, d, trashName, language)}
+					rows={deleteResultRows}
 				/>
 			{:else if deletion.step === 'rejected'}
 				<p class="rejected" role="alert" data-testid="delete-rejected">
@@ -1389,7 +1481,7 @@
 		data-testid="explore-notice"
 		bind:this={noticeBox}
 		aria-live="polite"
-		style:bottom={cartHeight
+		style:bottom={cartHeight && !showSuggestions
 			? `calc(${cartHeight}px + var(--bz-space-40) + var(--bz-space-12))`
 			: undefined}
 	>
@@ -1436,6 +1528,18 @@
 		box-sizing: border-box;
 		height: 100dvh;
 		padding: var(--bz-space-24) var(--bz-space-32) var(--bz-space-40);
+	}
+
+	/* Sugerencias is a page that scrolls (add-suggestions-screen). */
+	.screen.scrolls {
+		height: auto;
+		min-height: 100dvh;
+	}
+
+	.header-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--bz-space-10);
 	}
 
 	.header {

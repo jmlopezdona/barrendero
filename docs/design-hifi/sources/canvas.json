@@ -990,6 +990,76 @@
       "w": 2560,
       "x": 1520,
       "y": 42860
+    },
+    "SugerenciasCargando.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 1000,
+      "title": "4.1 · Cargando",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "sugerencias"
+    },
+    "SugerenciasVacia.dc.html": {
+      "x": 1360,
+      "y": 0,
+      "w": 1280,
+      "h": 1000,
+      "title": "4.2 · Sin sugerencias",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "sugerencias"
+    },
+    "SugerenciasNinguna.dc.html": {
+      "x": 2720,
+      "y": 0,
+      "w": 1280,
+      "h": 1000,
+      "title": "4.3 · Todas desmarcadas",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "sugerencias"
+    },
+    "SugerenciasSinAcceso.dc.html": {
+      "x": 0,
+      "y": 1120,
+      "w": 1280,
+      "h": 1000,
+      "title": "4.4 · Papelera sin acceso (macOS)",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "sugerencias"
+    },
+    "SugerenciasConfirmar.dc.html": {
+      "x": 1360,
+      "y": 1120,
+      "w": 1280,
+      "h": 1000,
+      "title": "4.5 · Confirmar el borrado",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "sugerencias"
+    },
+    "SugerenciasWindows.dc.html": {
+      "x": 2720,
+      "y": 1120,
+      "w": 1280,
+      "h": 1000,
+      "title": "4 · Windows 11",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "sugerencias"
+    },
+    "ExplorerSugerencias.dc.html": {
+      "x": 0,
+      "y": 2240,
+      "w": 1440,
+      "h": 1060,
+      "title": "4.6 · Explorador con el acceso a Sugerencias",
+      "expand": "fill",
+      "is_interactive": true,
+      "page": "sugerencias"
     }
   },
   "createdOnFiles": {
@@ -1038,6 +1108,14 @@
       "maxW": 4000,
       "page": "unidades",
       "text": "Unidades — estados",
+      "x": 0,
+      "y": -300
+    },
+    "sugerencias": {
+      "kind": "title1",
+      "maxW": 4000,
+      "page": "sugerencias",
+      "text": "Sugerencias — estados (4.1–4.6 y Windows: pantalla de 4.1b)",
       "x": 0,
       "y": -300
     }
@@ -1141,7 +1219,14 @@
     "ExplorerDivisorEncima.dc.html",
     "ExplorerDivisorArrastrando.dc.html",
     "ExplorerDivisorFoco.dc.html",
-    "ExplorerPanelAnchoWindows.dc.html"
+    "ExplorerPanelAnchoWindows.dc.html",
+    "SugerenciasCargando.dc.html",
+    "SugerenciasVacia.dc.html",
+    "SugerenciasNinguna.dc.html",
+    "SugerenciasSinAcceso.dc.html",
+    "SugerenciasConfirmar.dc.html",
+    "SugerenciasWindows.dc.html",
+    "ExplorerSugerencias.dc.html"
   ],
   "pages": [
     {
@@ -1163,6 +1248,10 @@
     {
       "id": "ds",
       "name": "Sistema de diseño"
+    },
+    {
+      "id": "sugerencias",
+      "name": "Sugerencias"
     }
   ],
   "title": "Barrendero — UI/UX"

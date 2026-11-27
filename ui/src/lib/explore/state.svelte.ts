@@ -18,6 +18,9 @@
 //
 // From add-empty-trash (D6) it also knows the Trash of the drive and empties it, after its own
 // confirmation. Deleting, undoing and emptying never overlap.
+//
+// From add-suggestions-screen (D2, D3) it also keeps the suggestions of the scan, asked for again
+// whenever the tree changes, and opens the same confirmation with the selected suggestions.
 
 import {
 	EMPTY_CART,
@@ -43,6 +46,8 @@ import {
 	type DeletionState
 } from './deletion.ts';
 import { emptyRejectionOf } from './trash.ts';
+import { Suggestions } from '#lib/suggest/state.svelte.ts';
+import { inScreenOrder, selectedOf, type ConfirmRow } from '#lib/suggest/suggest.ts';
 import type {
 	Backend,
 	DeleteMode,
@@ -53,6 +58,7 @@ import type {
 	Drive,
 	FolderChildren,
 	NodeId,
+	Suggestion,
 	TrashInfo,
 	TreeError,
 	TreeSummary,
@@ -137,6 +143,8 @@ export class Explorer {
 	empty = $state<EmptyState>(EMPTY_CLOSED);
 	/** While «Vaciar Papelera…» reads the Trash before opening its confirmation. */
 	openingEmpty = $state(false);
+	/** The cleanup suggestions of the scan (add-suggestions-screen). */
+	readonly suggestions: Suggestions;
 	/** Whether a deletion, an undo or an emptying is open or running: nothing else starts. */
 	readonly busy = $derived(
 		this.deletion.step !== 'closed' || this.undoing || this.empty.step !== 'closed'
@@ -154,7 +162,9 @@ export class Explorer {
 	constructor(
 		private backend: Backend,
 		readonly scanId: number
-	) {}
+	) {
+		this.suggestions = new Suggestions(backend, scanId, () => this.lost());
+	}
 
 	get isRoot(): boolean {
 		return !!this.view && this.view.ancestors.length <= 1;
@@ -169,6 +179,8 @@ export class Explorer {
 			this.summary = summary;
 			this.drive = drives.find((d) => d.mountPoint === summary.rootPath);
 			this.trashRead = this.loadTrash();
+			// In the background: the Explorer does not wait for the suggestions.
+			void this.suggestions.load();
 			await this.focus(summary.root);
 			if (this.status !== 'error') this.status = 'ready';
 		} catch (error) {
@@ -273,6 +285,24 @@ export class Explorer {
 		return gone;
 	}
 
+	/**
+	 * «Revisar y borrar…» in Sugerencias (add-suggestions-screen, D3): the same confirmation, with
+	 * the nodes of the selected suggestions and one row per suggestion (`build`). Suggestions
+	 * computed from an older tree are asked for again first. Nothing is asked per node.
+	 */
+	async openSuggested(build: (selected: Suggestion[]) => ConfirmRow[]): Promise<void> {
+		if (this.busy || !this.summary) return;
+		await this.suggestions.ensureFresh(this.summary.generation);
+		const list = this.suggestions.list;
+		if (!list || this.busy) return;
+		const selected = inScreenOrder(selectedOf(list.items, this.suggestions.selection));
+		if (selected.length === 0) return;
+		const items = selected.flatMap((s) =>
+			s.nodes.map((id): ConfirmItem => ({ id, name: '', path: '', bytes: 0 }))
+		);
+		this.deletion = { step: 'confirm', items, mode: 'trash', rows: build(selected) };
+	}
+
 	/** Picks the Trash or the permanent deletion in the confirmation. */
 	setMode(mode: DeleteMode): void {
 		if (this.deletion.step === 'confirm') this.deletion = { ...this.deletion, mode };
@@ -286,11 +316,12 @@ export class Explorer {
 	async confirm(): Promise<DeleteReport | undefined> {
 		const step = this.deletion;
 		if (step.step !== 'confirm') return undefined;
-		const { items, mode } = step;
+		const { items, mode, rows } = step;
 		this.deletion = {
 			step: 'deleting',
 			items,
 			mode,
+			rows,
 			progress: { done: 0, total: items.length, bytes: 0 }
 		};
 		let report: DeleteReport;
@@ -304,7 +335,11 @@ export class Explorer {
 				}
 			);
 		} catch (error) {
-			this.deletion = { step: 'rejected', error: rejectionOf(error), items };
+			const rejection = rejectionOf(error);
+			// The node the backend points at, by its name (the nodes of a suggestion have none yet).
+			const described =
+				rows && 'node' in rejection ? await this.describe(items, [rejection.node]) : items;
+			this.deletion = { step: 'rejected', error: rejection, items: described, rows };
 			return undefined;
 		}
 		this.cart = remainingCart(this.cart, report);
@@ -315,12 +350,56 @@ export class Explorer {
 			return undefined;
 		}
 		await this.refresh(this.view && jumpTarget(this.view, report));
+		// A suggestion may have held or been inside a marked folder: the marks get their new size.
+		if (rows) await this.refreshMarks();
 		if (afterReport(report) === 'done') {
 			this.deletion = CLOSED;
 			return report;
 		}
-		this.deletion = { step: 'result', report, items, offer: noTrashOffer(report, items) };
+		const failed = report.items
+			.filter(({ outcome }) => outcome.status === 'failed')
+			.map((item) => item.node);
+		const described = rows ? await this.describe(items, failed) : items;
+		this.deletion = {
+			step: 'result',
+			report,
+			items: described,
+			offer: noTrashOffer(report, described),
+			rows
+		};
 		return undefined;
+	}
+
+	/**
+	 * The name, path and size of the nodes `ids` that are still in the tree, for the result, the
+	 * offer without a Trash and the rejection of a deletion of suggestions: only those, never all.
+	 */
+	private async describe(items: ConfirmItem[], ids: readonly NodeId[]): Promise<ConfirmItem[]> {
+		const wanted = ids.filter((id, i) => ids.indexOf(id) === i);
+		const found = await Promise.all(
+			wanted.map((id) => this.backend.getNode(this.scanId, id).catch(() => undefined))
+		);
+		const byId: Record<NodeId, ConfirmItem> = {};
+		for (const node of found) {
+			if (node)
+				byId[node.id] = { id: node.id, name: node.name, path: node.path, bytes: node.bytes };
+		}
+		return items.map((i) => byId[i.id] ?? i);
+	}
+
+	/** The marks with their size now; one no longer in the tree leaves the cart. */
+	private async refreshMarks(): Promise<void> {
+		const marks = this.cart.marks;
+		if (marks.length === 0) return;
+		const nodes = await Promise.all(
+			marks.map((m) => this.backend.getNode(this.scanId, m.id).catch(() => undefined))
+		);
+		this.cart = {
+			marks: marks.flatMap((m, i) => {
+				const node = nodes[i];
+				return node ? [{ ...m, bytes: node.bytes }] : [];
+			})
+		};
 	}
 
 	/** «Eliminar definitivamente…» in the result: back to the confirmation with what had no Trash. */
@@ -459,6 +538,8 @@ export class Explorer {
 			return;
 		}
 		this.trashRead = this.loadTrash();
+		const list = this.suggestions.list;
+		if (!list || list.generation < this.summary.generation) void this.suggestions.load();
 		if (!view || target === undefined) return;
 		await this.focus(target);
 		if (this.view) this.selection = keptSelection(before, view.focus, this.view, this.children);

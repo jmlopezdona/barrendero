@@ -41,3 +41,6 @@ export { default as DeleteResult } from './DeleteResult.svelte';
 export { default as UnreadableList } from './UnreadableList.svelte';
 // Resizable divider between two zones (add-resizable-panel).
 export { default as Splitter } from './Splitter.svelte';
+// Cleanup suggestions screen (add-suggestions-screen).
+export { default as SuggestionCard } from './SuggestionCard.svelte';
+export { default as SelectionSummary } from './SelectionSummary.svelte';

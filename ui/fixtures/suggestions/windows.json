@@ -1,5 +1,5 @@
 {
-	"description": "Sugerencias simuladas del árbol windows (add-suggestion-rules, D6): reglas de rules/suggestions.toml sobre carpetas que ya existen en el árbol, sin cambiarlo. Bytes, carpetas y carpeta común salen del árbol simulado.",
+	"description": "Sugerencias simuladas del árbol windows (add-suggestion-rules, D6; ampliadas en add-suggestions-screen, D9, con las de docs/design-hifi/04-sugerencias-windows.png): reglas de rules/suggestions.toml sobre carpetas del árbol, sin cambiar sus totales. Bytes, carpetas y carpeta común salen del árbol simulado.",
 	"suggestions": [
 		{
 			"rule": "user-temp",
@@ -14,6 +14,16 @@
 			"safety": "safe",
 			"paths": ["C:\\Users\\jomalopez\\.nuget"],
 			"olderThanDays": null
+		},
+		{
+			"rule": "node-modules",
+			"group": "dev",
+			"safety": "safe",
+			"paths": [
+				"C:\\Users\\jomalopez\\source\\monorepo-api\\node_modules",
+				"C:\\Users\\jomalopez\\source\\mobile-app\\node_modules"
+			],
+			"olderThanDays": 60
 		}
 	]
 }

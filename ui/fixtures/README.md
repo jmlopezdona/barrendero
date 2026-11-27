@@ -88,10 +88,12 @@ Análisis guardados para las tarjetas de Unidades (`add-scan-cache`), con los da
 
 Sugerencias de limpieza para `getSuggestions` (`add-suggestion-rules`, D6), una lista por sistema: `macos.json` para cualquier árbol de macOS y `windows.json` para uno de `C:\…`. Cada entrada nombra una regla de `rules/suggestions.toml` (`rule`, `group`, `safety`, `olderThanDays`) y las rutas de los nodos que se borrarían (`paths`). El mock no repite las reglas del núcleo: los bytes, el número de carpetas y la carpeta común salen del árbol simulado, así que un borrado se nota solo, y una ruta que el árbol no tiene se ignora (`edge-cases` y `huge` no dan ninguna). `mock-suggest.test.ts` comprueba que cada ruta existe y no está protegida, y que cada regla está en el fichero de reglas.
 
-Los árboles no se cambiaron para este change: las rutas son carpetas que ya existen (`DerivedData` y `Caches` en macOS; `Temp` y `.nuget` en Windows). Para las reglas que proponen el contenido de una carpeta, el fixture nombra la carpeta, porque su contenido no está detallado en el árbol.
+Desde `add-suggestions-screen` (D9) son las de `docs/design-hifi/04-sugerencias-*.png`: en macOS, `xcode-derived-data`, `node-modules` (tres carpetas, 60 días), `simulator-caches`, `xcode-archives` («Revisar») y `user-caches`, 98,3 GB; en Windows, `node-modules` (dos carpetas), `user-temp` y `nuget-cache`, 30,3 GB. Para ello los árboles ganaron `node_modules` dentro de `monorepo-api`, `mobile-app` y `web-portfolio` (Windows: de `monorepo-api` y `mobile-app`), `CoreSimulator/Caches` y `Developer/Archives`, partiendo hojas que ya existían **sin cambiar los bytes, ficheros ni carpetas de ningún antepasado**. Para las reglas que proponen el contenido de una carpeta, el fixture nombra la carpeta, porque su contenido no está detallado en el árbol.
 
-| URL             | Contenido                                                    |
-| --------------- | ------------------------------------------------------------ |
-| (sin parámetro) | Las sugerencias del sistema del árbol                        |
-| `?suggest=none` | Ninguna sugerencia                                           |
-| `&suggestFail`  | `getSuggestions` se rechaza con `{ code: "failed", detail }` |
+| URL                  | Contenido                                                    |
+| -------------------- | ------------------------------------------------------------ |
+| (sin parámetro)      | Las sugerencias del sistema del árbol                        |
+| `?suggest=none`      | Ninguna sugerencia                                           |
+| `&suggestFail=once`  | `getSuggestions` falla la primera vez («Reintentar»)         |
+| `&suggestDelay=<ms>` | `getSuggestions` tarda eso (Sugerencias cargando)            |
+| `&suggestFail`       | `getSuggestions` se rechaza con `{ code: "failed", detail }` |

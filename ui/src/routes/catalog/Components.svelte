@@ -39,8 +39,10 @@
 		RadioGroup,
 		SizeRow,
 		Skeleton,
+		SelectionSummary,
 		Splitter,
 		StatTile,
+		SuggestionCard,
 		Toast,
 		Tooltip,
 		UsageBar
@@ -88,6 +90,22 @@
 		path: `/Users/jomalopez/Development/work/proyecto-${String(i + 1).padStart(2, '0')}/node_modules`,
 		size: `${((17 - i) * 1.3).toFixed(1).replace('.', ',')} GB`
 	}));
+	// DeletePathList with one row per suggestion (add-suggestions-screen).
+	const groupedPaths = [
+		{ title: 'Xcode DerivedData', path: '~/Library/Developer/DerivedData', size: '41,2 GB' },
+		{ title: 'node_modules', path: '~/Development', detail: '23 carpetas', size: '18,4 GB' },
+		{
+			title: 'Cachés de usuario',
+			path: '~/Library/Caches',
+			detail: '312 elementos',
+			size: '29,4 GB'
+		}
+	];
+	// SuggestionCard and SelectionSummary (add-suggestions-screen).
+	let derivedOn = $state(true);
+	let archives = $state(false);
+	const longSuggestion =
+		'C:\\Users\\jomalopez\\AppData\\Local\\Packages\\Microsoft.WindowsTerminal_8wekyb3d8bbwe\\LocalCache\\Temp';
 	const resultRows = [
 		{
 			id: 1,
@@ -729,7 +747,8 @@
 			<h3>DeletePathList · DeleteResult</h3>
 			<span class="note">
 				DeletePathList · dos rutas; rutas largas recortadas por el centro (completas en el título y
-				para el lector); diecisiete, con scroll (2.3b)
+				para el lector); diecisiete, con scroll (2.3b); una fila por sugerencia con título y detalle
+				(4.1b)
 			</span>
 			<div class="delete-grid">
 				<DeletePathList
@@ -739,6 +758,11 @@
 				/>
 				<DeletePathList data-testid="paths-long" label="Rutas largas" items={longPaths} />
 				<DeletePathList data-testid="paths-many" label="Diecisiete rutas" items={manyPaths} />
+				<DeletePathList
+					data-testid="paths-grouped"
+					label="Una fila por sugerencia"
+					items={groupedPaths}
+				/>
 			</div>
 			<span class="note">DeleteResult · tres estados; muchos errores y un mensaje del sistema</span>
 			<div class="delete-grid">
@@ -948,6 +972,102 @@
 				<Skeleton variant="row" />
 			</div>
 		</article>
+		<article class="card wide" data-testid="suggestion-parts">
+			<h3>SuggestionCard · SelectionSummary</h3>
+			<span class="note">
+				SuggestionCard · segura seleccionada, para revisar sin seleccionar, carpeta larga recortada
+				por el centro, sin explicación y su esqueleto de carga (4.1b)
+			</span>
+			<div class="suggestion-grid">
+				<div class="suggestion-list">
+					<SuggestionCard
+						data-testid="suggestion-safe"
+						title="Xcode DerivedData"
+						safety="safe"
+						badge="Seguro"
+						path="~/Library/Developer/DerivedData"
+						explanation="Xcode la vuelve a generar en la siguiente compilación."
+						size="41,2 GB"
+						checked={derivedOn}
+						onchange={(checked) => {
+							derivedOn = checked;
+							record(`Xcode DerivedData: ${checked ? 'seleccionada' : 'sin seleccionar'}`);
+						}}
+					/>
+					<SuggestionCard
+						data-testid="suggestion-review"
+						title="Archivos de Xcode"
+						safety="review"
+						badge="Revisar"
+						path="~/Library/Developer/Archives"
+						explanation="Versiones archivadas para publicar en el App Store. Consérvalas si aún depuras esas versiones."
+						size="3,2 GB"
+						checked={archives}
+						onchange={(checked) => {
+							archives = checked;
+							record(`Archivos de Xcode: ${checked ? 'seleccionada' : 'sin seleccionar'}`);
+						}}
+					/>
+					<SuggestionCard
+						data-testid="suggestion-long"
+						title="Ficheros temporales"
+						safety="safe"
+						badge="Seguro"
+						path={longSuggestion}
+						pathText={truncateMiddle(longSuggestion, 48)}
+						size="9,8 GB"
+						checked={false}
+						onchange={() => record('Ficheros temporales')}
+					/>
+					<Skeleton variant="suggestion" data-testid="skeleton-suggestion" />
+				</div>
+				<div class="suggestion-list">
+					<SelectionSummary
+						data-testid="summary-some"
+						label="Resumen con selección"
+						heading="Seleccionado"
+						total="116 GB"
+						detail="5 de 8 sugerencias · hasta 328 GB libres al borrarlas"
+						secondary={[
+							{ label: 'Solo las seguras', onclick: () => record('Solo las seguras') },
+							{ label: 'Ninguna', onclick: () => record('Ninguna') }
+						]}
+						primary={{ label: 'Revisar y borrar…', onclick: () => record('Revisar y borrar…') }}
+						note="Las sugerencias usan el último análisis. Al borrar, el explorador actualiza los tamaños sin volver a analizar."
+					/>
+					<SelectionSummary
+						data-testid="summary-none"
+						label="Resumen sin selección"
+						heading="Seleccionado"
+						total="0 B"
+						detail="0 de 8 sugerencias · marca las que quieras borrar"
+						empty
+						secondary={[
+							{ label: 'Solo las seguras', onclick: () => record('Solo las seguras') },
+							{ label: 'Ninguna', onclick: () => record('Ninguna') }
+						]}
+						primary={{
+							label: 'Revisar y borrar…',
+							disabled: true,
+							onclick: () => record('Revisar y borrar… (deshabilitado)')
+						}}
+					/>
+					<SelectionSummary
+						data-testid="summary-busy"
+						label="Resumen ocupado"
+						heading="Seleccionado"
+						total="0 B"
+						detail="Buscando sugerencias…"
+						busy
+						secondary={[
+							{ label: 'Solo las seguras', onclick: () => record('Solo las seguras') },
+							{ label: 'Ninguna', onclick: () => record('Ninguna') }
+						]}
+						primary={{ label: 'Revisar y borrar…', onclick: () => record('Revisar y borrar…') }}
+					/>
+				</div>
+			</div>
+		</article>
 	</div>
 
 	<Dialog
@@ -1130,6 +1250,19 @@
 	.split-gap {
 		flex: none;
 		width: var(--bz-space-20);
+	}
+
+	.suggestion-grid {
+		display: grid;
+		grid-template-columns: 2fr 1fr;
+		gap: var(--bz-space-24);
+		align-items: start;
+	}
+
+	.suggestion-list {
+		display: flex;
+		flex-direction: column;
+		gap: var(--bz-space-10);
 	}
 
 	.delete-grid {

@@ -40,7 +40,12 @@ const SPANISH_SENTINELS = [
 	'marcada',
 	'Ver último',
 	'Analizado',
-	'parcial'
+	'parcial',
+	'Sugerencias',
+	'Seleccionado',
+	'Solo las seguras',
+	'Seguro',
+	'Desarrollo'
 ];
 
 async function expectEnglish(page: Page) {
@@ -541,4 +546,38 @@ test('the splitter of the Explorer panel in English (add-resizable-panel)', asyn
 	await splitter.focus();
 	await page.keyboard.press('ArrowLeft');
 	await expect(splitter).toHaveAttribute('aria-valuenow', '376');
+});
+
+test('Suggestions in English (add-suggestions-screen)', async ({ page }) => {
+	await page.setViewportSize({ width: 1280, height: 1000 });
+	await page.goto(`${MAC}?scan=instant&trashBefore&lang=en`);
+	await expect(page).toHaveURL(/\/explore\/1$/);
+	const access = page.getByTestId('explore-suggestions');
+	await expect(access).toHaveText('Suggestions · 98.3 GB');
+	await expectEnglish(page);
+	await access.click();
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cleanup suggestions');
+	await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+		'Development',
+		'Caches',
+		'Trash'
+	]);
+	await expect(page.getByRole('checkbox', { name: 'node_modules (3 folders)' })).toBeChecked();
+	await expect(page.getByRole('checkbox', { name: 'Xcode archives' })).toHaveAccessibleDescription(
+		'Review, ~/Library/Developer/Archives, 3.2 GB'
+	);
+	await expect(page.getByTestId('suggestions-summary').getByRole('status')).toContainText(
+		'4 of 5 suggestions · up to 314 GB free after deleting them and emptying the Trash'
+	);
+	await expectEnglish(page);
+	await expectNoOverflow(page);
+	await page.mouse.move(0, 0);
+	await expect(page).toHaveScreenshot('en-suggestions.png', {
+		animations: 'disabled',
+		fullPage: true
+	});
+	await page.getByRole('button', { name: 'Review and delete…' }).click();
+	await expect(page.getByRole('dialog')).toHaveAccessibleName('Delete 4 suggestions · 95.1 GB');
+	await expect(page.getByRole('dialog')).toContainText('~/Development · 3 folders');
+	await expectEnglish(page);
 });

@@ -154,8 +154,13 @@ export interface MockScanSettings {
 	 * the ones of `ui/fixtures/suggestions/` for the system of the tree.
 	 */
 	suggest?: string | null;
-	/** `getSuggestions` rejects with `failed` (`&suggestFail`). */
-	suggestFail?: boolean;
+	/**
+	 * `getSuggestions` rejects with `failed` (`&suggestFail`); with `&suggestFail=once`, only the
+	 * first time, to try «Reintentar» (add-suggestions-screen).
+	 */
+	suggestFail?: boolean | 'once';
+	/** How long `getSuggestions` takes, in ms (`&suggestDelay=`, add-suggestions-screen). */
+	suggestDelayMs?: number | null;
 	clock?: Clock;
 	/** Now, in ms since 1970 (tests fix it). */
 	now?: () => number;
@@ -231,7 +236,8 @@ function scanSettingsFromUrl(): MockScanSettings {
 		perm: params.get('perm'),
 		permFail: params.get('permFail'),
 		suggest: params.get('suggest'),
-		suggestFail: params.has('suggestFail'),
+		suggestFail: params.get('suggestFail') === 'once' ? 'once' : params.has('suggestFail'),
+		suggestDelayMs: number('suggestDelay'),
 		instant: params.has('instant')
 	};
 }
@@ -349,6 +355,8 @@ export function createMockBackend(
 	);
 	/** Bytes deleted for good (or emptied from the Trash) per drive: the free space grows by them. */
 	const freed = new Map<string, number>();
+	/** Whether `getSuggestions` fails (`once`: only the next time). */
+	let suggestFail = scanSettings.suggestFail ?? false;
 	const clock = scanSettings.clock ?? realClock;
 	const now = scanSettings.now ?? Date.now;
 	/** The saved scan of each drive (add-scan-cache): when it ended and whether it is complete. */
@@ -544,8 +552,11 @@ export function createMockBackend(
 			};
 		},
 		async getSuggestions(scanId) {
+			const delay = scanSettings.suggestDelayMs;
+			if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
 			const current = openTree(scanId);
-			if (scanSettings.suggestFail) {
+			if (suggestFail) {
+				if (suggestFail === 'once') suggestFail = false;
 				throw { code: 'failed', detail: 'simulated failure' } satisfies SuggestError;
 			}
 			if (scanSettings.suggest === 'none') {

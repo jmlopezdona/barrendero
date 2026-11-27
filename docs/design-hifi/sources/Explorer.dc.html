@@ -60,7 +60,7 @@ a{color:#F5B544}a:hover{color:#FFD27A}
     </div>
     <sc-if value="{{ready}}" hint-placeholder-val="{{ true }}">
     <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-      <sc-if value="{{full}}" hint-placeholder-val="{{ true }}">
+      <sc-if value="{{sugg}}" hint-placeholder-val="{{ true }}">
       <a href="Sugerencias.dc.html" style="min-height: 44px; padding: 0 16px; display: flex; align-items: center; gap: 8px; border-radius: 10px; border: 1px solid #3A3F49; color: #E8EAED; font-size: 14px; font-weight: 500; text-decoration: none;">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F5B544" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"></path></svg>
         <span>Sugerencias · {{P.sugg}}</span>
@@ -632,7 +632,7 @@ a{color:#F5B544}a:hover{color:#FFD27A}
   </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"platform":{"editor":"enum","options":["macOS","Windows"],"default":"macOS","section":"Vista"},"scenario":{"editor":"enum","options":["inicial","marcadas","menu","confirmar","papelera","vaciar","definitivo","ficheros","nombres","profundo","un-hijo","miles","tooltip","cargando","parcial","sin-analisis","menu-fila","miles-fila","copiada","ya-no-esta","vacia","protegida","personal","menu-protegida","dentro","muchas","muchas-abierta","confirmar-definitivo","borrando","borrado-parcial","sin-papelera","oferta","rechazada","foco-borrado","deshacer","deshaciendo","restaurado","deshacer-fallos","vaciando","vaciada","vaciar-fallos","vaciar-sin-acceso","avisos","avisos-lista","avisos-concedido","avisos-relanzar"],"default":"inicial","section":"Vista"},"alcance":{"editor":"enum","options":["completo","1.4b","1.5","2.1","2.2","2.3b","2.4","2.5","3.3b","3.3c"],"default":"completo","section":"Vista"},"divisor":{"editor":"enum","options":["reposo","encima","arrastrando","foco"],"default":"reposo","section":"Vista"},"depth":{"editor":"range","min":2,"max":5,"step":1,"default":4,"section":"Icicle"},"ai":{"editor":"boolean","default":false,"section":"Vista"},"$preview":{"width":1440,"height":1060}}'>
+<script type="text/x-dc" data-dc-script data-props='{"platform":{"editor":"enum","options":["macOS","Windows"],"default":"macOS","section":"Vista"},"scenario":{"editor":"enum","options":["inicial","marcadas","menu","confirmar","papelera","vaciar","definitivo","ficheros","nombres","profundo","un-hijo","miles","tooltip","cargando","parcial","sin-analisis","menu-fila","miles-fila","copiada","ya-no-esta","vacia","protegida","personal","menu-protegida","dentro","muchas","muchas-abierta","confirmar-definitivo","borrando","borrado-parcial","sin-papelera","oferta","rechazada","foco-borrado","deshacer","deshaciendo","restaurado","deshacer-fallos","vaciando","vaciada","vaciar-fallos","vaciar-sin-acceso","avisos","avisos-lista","avisos-concedido","avisos-relanzar"],"default":"inicial","section":"Vista"},"alcance":{"editor":"enum","options":["completo","1.4b","1.5","2.1","2.2","2.3b","2.4","2.5","3.3b","3.3c","4.1b"],"default":"completo","section":"Vista"},"divisor":{"editor":"enum","options":["reposo","encima","arrastrando","foco"],"default":"reposo","section":"Vista"},"depth":{"editor":"range","min":2,"max":5,"step":1,"default":4,"section":"Icicle"},"ai":{"editor":"boolean","default":false,"section":"Vista"},"$preview":{"width":1440,"height":1060}}'>
 class Component extends DCLogic {
   constructor(props) {
     super(props);
@@ -645,7 +645,7 @@ class Component extends DCLogic {
       osTrash: session && !this.edge ? (win ? 4.1 : 6.8) : 0, menu: null, deleting: null, result: null, rejected: null, undoing: false, emptyBusy: false, noAccess: false };
     this.state = this.scenario(base, props.scenario ?? 'inicial', win);
     // Before the deletion cart (2.2) nothing can be marked.
-    if (!['completo', '2.2', '2.3b', '2.4', '2.5', '3.3b', '3.3c'].includes(props.alcance ?? 'completo')) this.state.marked = {};
+    if (!['completo', '2.2', '2.3b', '2.4', '2.5', '3.3b', '3.3c', '4.1b'].includes(props.alcance ?? 'completo')) this.state.marked = {};
   }
   scenario(st, sc, win) {
     const focus = win ? 'local' : 'lib';
@@ -1023,7 +1023,11 @@ class Component extends DCLogic {
     // 2.5 (add-empty-trash) is 2.4 plus «Vaciar Papelera…» in the toast and the drive bar.
     // 3.3b (add-explorer-scan-notices) is 2.5 plus the scan's notices in the header.
     // 3.3c (add-resizable-panel) is 3.3b plus the panel's automatic width and its splitter.
-    const t25 = alcance === '2.5' || alcance === '3.3b' || alcance === '3.3c';
+    // 4.1b (add-suggestions-screen) is 3.3c plus «Sugerencias · <total>» in the header, with the
+    // total of the suggestions of the simulated backend.
+    const t25 = alcance === '2.5' || alcance === '3.3b' || alcance === '3.3c' || alcance === '4.1b';
+    const sugg = full || alcance === '4.1b';
+    if (alcance === '4.1b') P.sugg = win ? '30,3 GB' : '98,3 GB';
     const t24 = alcance === '2.4' || t25;
     const t23 = alcance === '2.3b' || t24;
     const lock = full || alcance === '2.1' || alcance === '2.2' || t23;
@@ -1237,7 +1241,7 @@ class Component extends DCLogic {
 
     return {
       P,
-      full, cartOn, ready, loading, noScan, liteReady: ready && !full,
+      full, sugg, cartOn, ready, loading, noScan, liteReady: ready && !full,
       split: this.splitVals(),
       partial: ready && sc === 'parcial',
       tip,

@@ -30,14 +30,30 @@
 											},
 											{
 												"name": "CoreSimulator",
-												"bytes": 33400000000,
-												"files": 91529,
-												"dirs": 15746
+												"children": [
+													{
+														"name": "Caches",
+														"bytes": 6100000000,
+														"files": 18000,
+														"dirs": 15624
+													},
+													{
+														"loose": true,
+														"bytes": 27300000000,
+														"files": 73529
+													}
+												]
+											},
+											{
+												"name": "Archives",
+												"bytes": 3200000000,
+												"files": 900,
+												"dirs": 120
 											},
 											{
 												"loose": true,
-												"bytes": 4100000000,
-												"files": 11235
+												"bytes": 900000000,
+												"files": 10335
 											}
 										]
 									},
@@ -97,15 +113,35 @@
 										"children": [
 											{
 												"name": "monorepo-api",
-												"bytes": 31500000000,
-												"files": 86322,
-												"dirs": 14850
+												"children": [
+													{
+														"name": "node_modules",
+														"bytes": 9800000000,
+														"files": 52000,
+														"dirs": 14849
+													},
+													{
+														"loose": true,
+														"bytes": 21700000000,
+														"files": 34322
+													}
+												]
 											},
 											{
 												"name": "mobile-app",
-												"bytes": 27200000000,
-												"files": 74538,
-												"dirs": 12823
+												"children": [
+													{
+														"name": "node_modules",
+														"bytes": 6300000000,
+														"files": 41000,
+														"dirs": 12822
+													},
+													{
+														"loose": true,
+														"bytes": 20900000000,
+														"files": 33538
+													}
+												]
 											},
 											{
 												"name": "datasets",
@@ -126,9 +162,19 @@
 											},
 											{
 												"name": "web-portfolio",
-												"bytes": 12600000000,
-												"files": 34528,
-												"dirs": 5940
+												"children": [
+													{
+														"name": "node_modules",
+														"bytes": 2300000000,
+														"files": 15000,
+														"dirs": 5939
+													},
+													{
+														"loose": true,
+														"bytes": 10300000000,
+														"files": 19528
+													}
+												]
 											},
 											{
 												"name": "archivo-2022",

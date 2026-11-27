@@ -42,7 +42,10 @@ describe('padlocks in the panel (add-protected-paths)', () => {
 });
 
 describe('marks in the panel (add-deletion-cart)', () => {
-	const lib = idIn(mac, 'Caches') >= 0 ? mac.nodes[idIn(mac, 'Caches')].parent! : -1;
+	// ~/Library (since add-suggestions-screen there is also a CoreSimulator/Caches in the tree).
+	const lib = mac.nodes.findIndex(
+		(n) => n.name === 'Library' && n.parent !== null && mac.nodes[n.parent].name === 'jomalopez'
+	);
 	const libView = view(mac, lib);
 	const chain = chainOfChild(libView);
 	const libPanel = (cart: Cart, t = es, language: 'es' | 'en' = 'es') =>

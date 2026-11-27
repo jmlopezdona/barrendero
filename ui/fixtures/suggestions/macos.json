@@ -1,5 +1,5 @@
 {
-	"description": "Sugerencias simuladas del árbol macos (add-suggestion-rules, D6): reglas de rules/suggestions.toml sobre carpetas que ya existen en el árbol, sin cambiarlo. Bytes, carpetas y carpeta común salen del árbol simulado.",
+	"description": "Sugerencias simuladas del árbol macos (add-suggestion-rules, D6; ampliadas en add-suggestions-screen, D9, con las de docs/design-hifi/04-sugerencias-macos.png): reglas de rules/suggestions.toml sobre carpetas del árbol, sin cambiar sus totales. Bytes, carpetas y carpeta común salen del árbol simulado.",
 	"suggestions": [
 		{
 			"rule": "xcode-derived-data",
@@ -7,6 +7,31 @@
 			"safety": "safe",
 			"paths": ["/Users/jomalopez/Library/Developer/DerivedData"],
 			"olderThanDays": null
+		},
+		{
+			"rule": "simulator-caches",
+			"group": "dev",
+			"safety": "safe",
+			"paths": ["/Users/jomalopez/Library/Developer/CoreSimulator/Caches"],
+			"olderThanDays": null
+		},
+		{
+			"rule": "xcode-archives",
+			"group": "dev",
+			"safety": "review",
+			"paths": ["/Users/jomalopez/Library/Developer/Archives"],
+			"olderThanDays": null
+		},
+		{
+			"rule": "node-modules",
+			"group": "dev",
+			"safety": "safe",
+			"paths": [
+				"/Users/jomalopez/Development/work/monorepo-api/node_modules",
+				"/Users/jomalopez/Development/work/mobile-app/node_modules",
+				"/Users/jomalopez/Development/personal/web-portfolio/node_modules"
+			],
+			"olderThanDays": 60
 		},
 		{
 			"rule": "user-caches",

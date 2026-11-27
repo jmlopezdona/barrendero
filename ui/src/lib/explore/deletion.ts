@@ -21,19 +21,45 @@ import type {
 	View
 } from '#lib/ipc/types.ts';
 import type { Selection } from './state.svelte.ts';
+import type { ConfirmRow } from '#lib/suggest/suggest.ts';
 
-/** A marked item as the confirmation lists it, with the path the backend gave. */
+/**
+ * A marked item as the confirmation lists it, with the path the backend gave. The nodes of a
+ * suggestion (add-suggestions-screen, D3) are not asked for one by one: they go without name,
+ * path or bytes, and the confirmation shows `rows`, one per suggestion.
+ */
 export type ConfirmItem = { id: NodeId; name: string; path: string; bytes: number };
 
 /** Why nothing was deleted: the backend's code, or `failed` for anything unexpected. */
 export type Rejection = DeleteError;
 
+/**
+ * The steps of the dialog. `rows`, when there are, is what the confirmation lists instead of the
+ * items: one row per suggestion (add-suggestions-screen, D3).
+ */
 export type DeletionState =
 	| { step: 'closed' }
-	| { step: 'confirm'; items: ConfirmItem[]; mode: DeleteMode }
-	| { step: 'deleting'; items: ConfirmItem[]; mode: DeleteMode; progress: DeleteProgress }
-	| { step: 'result'; report: DeleteReport; items: ConfirmItem[]; offer: ConfirmItem[] }
-	| { step: 'rejected'; error: Rejection; items: ConfirmItem[] };
+	| { step: 'confirm'; items: ConfirmItem[]; mode: DeleteMode; rows?: ConfirmRow[] }
+	| {
+			step: 'deleting';
+			items: ConfirmItem[];
+			mode: DeleteMode;
+			progress: DeleteProgress;
+			rows?: ConfirmRow[];
+	  }
+	| {
+			step: 'result';
+			report: DeleteReport;
+			items: ConfirmItem[];
+			offer: ConfirmItem[];
+			rows?: ConfirmRow[];
+	  }
+	| { step: 'rejected'; error: Rejection; items: ConfirmItem[]; rows?: ConfirmRow[] };
+
+/** The bytes the confirmation adds up: those of the rows if there are, else those of the items. */
+export function confirmBytes(items: readonly ConfirmItem[], rows?: readonly ConfirmRow[]): number {
+	return (rows ?? items).reduce((sum, i) => sum + i.bytes, 0);
+}
 
 export const CLOSED: DeletionState = { step: 'closed' };
 
@@ -74,12 +100,19 @@ export function noTrashOffer(report: DeleteReport, items: readonly ConfirmItem[]
 	return items.filter((item) => failed.has(item.id));
 }
 
-/** Only what was not deleted at all stays marked, to try again (D4). */
+/**
+ * Only what was not deleted at all stays marked, to try again (D4). A mark inside something
+ * deleted whole is gone too: that happens when a suggestion holds a marked folder
+ * (add-suggestions-screen, D4).
+ */
 export function remainingCart(cart: Cart, report: DeleteReport): Cart {
 	const done = new Set(
 		report.items.filter(({ outcome }) => outcome.status !== 'failed').map((item) => item.node)
 	);
-	return { marks: cart.marks.filter((m) => !done.has(m.id)) };
+	const removed = removedIds(report);
+	return {
+		marks: cart.marks.filter((m) => !done.has(m.id) && !m.chain.some((id) => removed.has(id)))
+	};
 }
 
 /** The nodes taken out of the tree (deleted whole or gone). */
@@ -209,6 +242,36 @@ export function resultRows(
 				};
 		}
 	});
+}
+
+/**
+ * The result of a deletion of suggestions (add-suggestions-screen, D3): the items with problems
+ * one by one and, in one row, the rest that was deleted whole, so that hundreds of nodes of a
+ * suggestion do not make hundreds of equal rows.
+ */
+export function summarizedRows(
+	report: DeleteReport,
+	rows: readonly ResultRow[],
+	restName: (n: number, count: string) => string,
+	language: Language
+): ResultRow[] {
+	const deleted = rows.filter((r) => r.status === 'deleted');
+	if (deleted.length < 2) return [...rows];
+	const bytes = report.items.reduce(
+		(sum, { outcome }) =>
+			outcome.status === 'deleted' || outcome.status === 'gone' ? sum + outcome.bytes : sum,
+		0
+	);
+	const rest: ResultRow = {
+		id: -1,
+		status: 'deleted',
+		statusLabel: deleted[0].statusLabel,
+		name: restName(deleted.length, formatCount(deleted.length, language)),
+		size: formatBytes(bytes, language),
+		detail: deleted[0].detail,
+		errors: []
+	};
+	return [...rows.filter((r) => r.status !== 'deleted'), rest];
 }
 
 /** The summary above the rows: what was freed or moved, and how many items had problems. */

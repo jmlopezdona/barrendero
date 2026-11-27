@@ -326,6 +326,13 @@ export const tokens = {
 		"panel-max": 720,
 		"map-min": 640
 	},
+	"suggest": {
+		"list-min": 600,
+		"summary-min": 300,
+		"empty-max": 720,
+		"total-w": 160,
+		"total-h": 48
+	},
 	"splitter": {
 		"line": 2,
 		"step": 16,
@@ -475,6 +482,11 @@ export const descriptions: Readonly<Record<string, string>> = {
 	"explorer.panel-min": "Ancho mínimo del panel derecho (tarjeta y «Dentro de …»)",
 	"explorer.panel-max": "Tope del ancho automático del panel (el divisor puede pasar de él)",
 	"explorer.map-min": "Ancho mínimo del icicle junto al panel; si no caben los dos, el panel baja",
+	"suggest.list-min": "Ancho base de la columna de las sugerencias",
+	"suggest.summary-min": "Ancho base del resumen de lo seleccionado",
+	"suggest.empty-max": "Ancho máximo de la columna sin sugerencias",
+	"suggest.total-w": "Forma del total mientras se buscan sugerencias",
+	"suggest.total-h": "Alto de la forma del total y de «Revisar y borrar…» en el resumen",
 	"splitter.line": "Grosor de la línea del divisor con el puntero encima, arrastrando o con el foco",
 	"splitter.step": "Paso de ←/→ en el divisor",
 	"splitter.step-large": "Paso de Mayús+←/→ en el divisor",

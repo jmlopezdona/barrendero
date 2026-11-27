@@ -487,6 +487,95 @@ test.describe('DeletePathList and DeleteResult (add-deletion-dialog)', () => {
 	});
 });
 
+test.describe('DeletePathList rows with a title (add-suggestions-screen)', () => {
+	test('a row per suggestion shows its title and detail, and screen readers hear them', async ({
+		page
+	}) => {
+		const list = page.getByRole('list', { name: 'Una fila por sugerencia' });
+		const rows = list.getByRole('listitem');
+		await expect(rows).toHaveCount(3);
+		await expect(rows.nth(1)).toContainText('node_modules');
+		await expect(rows.nth(1)).toContainText('~/Development · 23 carpetas');
+		await expect(rows.nth(1)).toContainText('node_modules, ~/Development, 23 carpetas, 18,4 GB');
+		await expect(rows.nth(1)).toHaveAttribute('title', '~/Development');
+		// A row without a title keeps the 2.3b text for screen readers.
+		const plain = page.getByTestId('paths-two').getByRole('listitem').first();
+		await expect(plain).toContainText('/Users/jomalopez/Library/Developer, 78,7 GB');
+	});
+});
+
+test.describe('SuggestionCard and SelectionSummary (add-suggestions-screen)', () => {
+	test('the checkbox is named by the title and described by badge, folder and size', async ({
+		page
+	}) => {
+		const box = page.getByRole('checkbox', { name: 'Xcode DerivedData', exact: true });
+		await expect(box).toBeChecked();
+		await expect(box).toHaveAccessibleDescription(
+			'Seguro, ~/Library/Developer/DerivedData, 41,2 GB'
+		);
+		const review = page.getByRole('checkbox', { name: 'Archivos de Xcode' });
+		await expect(review).not.toBeChecked();
+		await expect(page.getByTestId('suggestion-review')).toContainText('Revisar');
+	});
+
+	test('a click anywhere on the card or Space toggles it, reporting once', async ({ page }) => {
+		const card = page.getByTestId('suggestion-review');
+		await card.getByText('Versiones archivadas', { exact: false }).click();
+		await expect(lastAction(page)).toHaveText('Archivos de Xcode: seleccionada');
+		await expect(page.getByRole('checkbox', { name: 'Archivos de Xcode' })).toBeChecked();
+		await page.getByRole('checkbox', { name: 'Archivos de Xcode' }).focus();
+		await page.keyboard.press('Space');
+		await expect(lastAction(page)).toHaveText('Archivos de Xcode: sin seleccionar');
+		await expect(page.getByRole('checkbox', { name: 'Archivos de Xcode' })).not.toBeChecked();
+	});
+
+	test('a long folder is cut in the middle and complete in its title', async ({ page }) => {
+		const path = page.getByTestId('suggestion-long').locator('.path');
+		await expect(path).toHaveAttribute(
+			'title',
+			'C:\\Users\\jomalopez\\AppData\\Local\\Packages\\Microsoft.WindowsTerminal_8wekyb3d8bbwe\\LocalCache\\Temp'
+		);
+		await expect(path).toContainText('…');
+		await expect(path).toContainText('Temp');
+	});
+
+	test('the summary announces the total and runs its actions', async ({ page }) => {
+		const some = page.getByRole('complementary', { name: 'Resumen con selección' });
+		await expect(some.getByRole('status')).toContainText('116 GB');
+		await expect(some.getByRole('status')).toContainText('5 de 8 sugerencias');
+		await some.getByRole('button', { name: 'Solo las seguras' }).click();
+		await expect(lastAction(page)).toHaveText('Solo las seguras');
+		await some.getByRole('button', { name: 'Revisar y borrar…' }).click();
+		await expect(lastAction(page)).toHaveText('Revisar y borrar…');
+	});
+
+	test('without a selection the main action is disabled and does nothing', async ({ page }) => {
+		const none = page.getByRole('complementary', { name: 'Resumen sin selección' });
+		const main = none.getByRole('button', { name: 'Revisar y borrar…' });
+		await expect(main).toBeDisabled();
+		await main.click({ force: true });
+		await expect(lastAction(page)).toHaveText('—');
+		await expect(none.getByRole('status')).toContainText('0 B');
+	});
+
+	test('busy: every action disabled and the region marked busy', async ({ page }) => {
+		const busy = page.getByRole('complementary', { name: 'Resumen ocupado' });
+		await expect(busy).toHaveAttribute('aria-busy', 'true');
+		for (const name of ['Solo las seguras', 'Ninguna', 'Revisar y borrar…']) {
+			await expect(busy.getByRole('button', { name })).toBeDisabled();
+		}
+		await expect(busy.getByRole('status')).not.toContainText('0 B');
+	});
+
+	test('visual reference', async ({ page }) => {
+		await page.setViewportSize({ width: 1280, height: 800 });
+		await page.evaluate(() => document.fonts.ready);
+		await expect(page.getByTestId('suggestion-parts')).toHaveScreenshot('suggestion-parts.png', {
+			animations: 'disabled'
+		});
+	});
+});
+
 test.describe('PathBox, SizeRow, Notice and paused ProgressBar (add-scan-progress)', () => {
 	test('the path box gives the full path to screen readers and as a tooltip', async ({ page }) => {
 		const full =

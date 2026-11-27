@@ -3,6 +3,8 @@
   each full path in the monospace font on `bg.code` with its size on the right. `text` comes
   already shortened (cut in the middle, keeping the name); the full `path` is what screen readers
   read and what the tooltip shows. With many paths the list scrolls inside `dialog.list-max`.
+  From add-suggestions-screen a row may also have a `title` above the path (one row per suggestion:
+  «node_modules») and a `detail` after it («23 carpetas»); screen readers hear them too.
 -->
 <script lang="ts">
 	type Item = {
@@ -12,6 +14,10 @@
 		text?: string;
 		/** Already formatted, e.g. «78,7 GB». */
 		size: string;
+		/** A name above the path, e.g. «node_modules» (add-suggestions-screen). */
+		title?: string;
+		/** After the path, e.g. «23 carpetas» (add-suggestions-screen). */
+		detail?: string;
 	};
 
 	type Props = {
@@ -27,10 +33,23 @@
 </script>
 
 <ul class="list" class:dim aria-label={label} {...rest}>
-	{#each items as item (item.path)}
-		<li title={item.path}>
-			<span class="path bz-mono" aria-hidden="true">{item.text ?? item.path}</span>
-			<span class="visually-hidden">{item.path}, {item.size}</span>
+	{#each items as item (`${item.title ?? ''}|${item.path}`)}
+		<li title={item.path} class:titled={item.title !== undefined}>
+			{#if item.title !== undefined}
+				<span class="text" aria-hidden="true">
+					<span class="title">{item.title}</span>
+					<span class="path bz-mono">
+						{item.text ?? item.path}{#if item.detail}<span class="detail">
+								{` · ${item.detail}`}
+							</span>{/if}
+					</span>
+				</span>
+			{:else}
+				<span class="path bz-mono" aria-hidden="true">{item.text ?? item.path}</span>
+			{/if}
+			<span class="visually-hidden">
+				{[item.title, item.path, item.detail, item.size].filter(Boolean).join(', ')}
+			</span>
 			<span class="size bz-mono" aria-hidden="true">{item.size}</span>
 		</li>
 	{/each}
@@ -62,12 +81,33 @@
 		font-size: var(--bz-type-size-13);
 	}
 
+	li.titled {
+		align-items: flex-start;
+	}
+
+	.text {
+		display: flex;
+		flex-direction: column;
+		gap: var(--bz-space-3);
+		min-width: 0;
+	}
+
+	.title {
+		font-size: var(--bz-type-size-14);
+		font-weight: var(--bz-type-weight-semibold);
+		color: var(--bz-text-primary);
+	}
+
 	.path {
 		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 		color: var(--bz-text-body);
+	}
+
+	.detail {
+		color: var(--bz-text-secondary);
 	}
 
 	.size {
