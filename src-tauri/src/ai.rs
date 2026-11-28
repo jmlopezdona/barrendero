@@ -92,7 +92,7 @@ impl AiState {
     }
 
     /// Uses `program` as Claude Code instead of looking for it (tests).
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     fn set_program(&self, program: Option<String>) {
         self.lock().program = program.map_or(Located::Missing, Located::Found);
     }
