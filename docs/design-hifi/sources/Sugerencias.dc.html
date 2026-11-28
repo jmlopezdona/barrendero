@@ -12,20 +12,20 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
 <style>
 body{margin:0;background:#111317;color-scheme:dark}
-a{color:#F5B544}a:hover{color:#FFD27A}
-.bz-item:hover{border-color:#4A4F59}
+a{color:var(--c-accent)}a:hover{color:var(--c-accent-hover)}
+.bz-item:hover{border-color:var(--c-border-hover)}
 </style>
 </helmet>
-<div data-bz-root style="position: relative; width: 100%; min-height: 1000px; box-sizing: border-box; background: #111317; color: #E8EAED; font-family: Inter, system-ui, sans-serif; padding: 32px 48px 48px; display: flex; flex-direction: column; gap: 24px;">
+<div data-bz-root style="color-scheme: {{pal.colorScheme}}; --c-bg-canvas: {{pal.bgCanvas}}; --c-bg-sunken: {{pal.bgSunken}}; --c-bg-surface: {{pal.bgSurface}}; --c-bg-raised: {{pal.bgRaised}}; --c-bg-row-hover: {{pal.bgRowHover}}; --c-bg-menu-hover: {{pal.bgMenuHover}}; --c-bg-code: {{pal.bgCode}}; --c-bg-inverse: {{pal.bgInverse}}; --c-border: {{pal.border}}; --c-border-strong: {{pal.borderStrong}}; --c-border-hover: {{pal.borderHover}}; --c-border-inverse: {{pal.borderInverse}}; --c-text-primary: {{pal.textPrimary}}; --c-text-secondary: {{pal.textSecondary}}; --c-text-body: {{pal.textBody}}; --c-text-disabled: {{pal.textDisabled}}; --c-text-on-kind: {{pal.textOnKind}}; --c-text-inverse: {{pal.textInverse}}; --c-text-inverse-muted: {{pal.textInverseMuted}}; --c-accent: {{pal.accent}}; --c-accent-hover: {{pal.accentHover}}; --c-accent-surface: {{pal.accentSurface}}; --c-accent-border: {{pal.accentBorder}}; --c-accent-border-strong: {{pal.accentBorderStrong}}; --c-accent-chip: {{pal.accentChip}}; --c-accent-icon-surface: {{pal.accentIconSurface}}; --c-accent-text: {{pal.accentText}}; --c-accent-text-muted: {{pal.accentTextMuted}}; --c-accent-text-subtle: {{pal.accentTextSubtle}}; --c-accent-disabled-surface: {{pal.accentDisabledSurface}}; --c-accent-disabled-text: {{pal.accentDisabledText}}; --c-danger: {{pal.danger}}; --c-danger-surface: {{pal.dangerSurface}}; --c-danger-border: {{pal.dangerBorder}}; --c-danger-text: {{pal.dangerText}}; --c-danger-text-muted: {{pal.dangerTextMuted}}; --c-danger-icon-surface: {{pal.dangerIconSurface}}; --c-success: {{pal.success}}; --c-success-text: {{pal.successText}}; --c-badge-safe-surface: {{pal.badgeSafeSurface}}; --c-badge-safe-text: {{pal.badgeSafeText}}; --c-badge-review-surface: {{pal.badgeReviewSurface}}; --c-badge-review-text: {{pal.badgeReviewText}}; --c-badge-neutral-surface: {{pal.badgeNeutralSurface}}; --c-badge-neutral-text: {{pal.badgeNeutralText}}; --c-focus-ring: {{pal.focusRing}}; --c-overlay-scrim: {{pal.overlayScrim}}; --c-overlay-block-edge: {{pal.overlayBlockEdge}}; --c-overlay-depth: {{pal.overlayDepth}}; --c-overlay-shine: {{pal.overlayShine}}; --c-overlay-shine-clear: {{pal.overlayShineClear}}; --c-shadow-dialog: {{pal.shadowDialog}}; --c-shadow-menu: {{pal.shadowMenu}}; --c-shadow-float: {{pal.shadowFloat}}; --c-kind-sys: {{pal.kindSys}}; --c-kind-docs: {{pal.kindDocs}}; --c-kind-cache: {{pal.kindCache}}; --c-kind-dev: {{pal.kindDev}}; --c-kind-media: {{pal.kindMedia}}; --c-kind-apps: {{pal.kindApps}}; --c-usage-used: {{pal.usageUsed}}; --c-usage-trash: {{pal.usageTrash}}; --c-usage-trash-stripe: {{pal.usageTrashStripe}}; --c-usage-marked: {{pal.usageMarked}}; --c-usage-marked-stripe: {{pal.usageMarkedStripe}}; --c-usage-free: {{pal.usageFree}}; --c-usage-warning: {{pal.usageWarning}}; --c-usage-warning-fill: {{pal.usageWarningFill}}; position: relative; width: 100%; min-height: 1000px; box-sizing: border-box; background: var(--c-bg-canvas); color: var(--c-text-primary); font-family: Inter, system-ui, sans-serif; padding: 32px 48px 48px; display: flex; flex-direction: column; gap: 24px;">
 
   <header style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px;">
     <div style="display: flex; flex-direction: column; gap: 8px;">
-      <a href="Explorer.dc.html" style="display: flex; align-items: center; gap: 6px; font-size: 14px; color: #9AA0A6; text-decoration: none; min-height: 32px;">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9AA0A6" stroke-width="2" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg>
+      <a href="Explorer.dc.html" style="display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--c-text-secondary); text-decoration: none; min-height: 32px;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="{{pal.textSecondary}}" stroke-width="2" aria-hidden="true"><path d="m15 6-6 6 6 6"></path></svg>
         Volver al explorador
       </a>
       <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.02em;">Sugerencias de limpieza</h1>
-      <p style="margin: 0; font-size: 14px; color: #9AA0A6; max-width: 640px; line-height: 1.5;">Sitios que suelen acumular basura en {{platformName}}. Lo marcado como «Seguro» se regenera solo; «Revisar» puede contener algo que quieras conservar.</p>
+      <p style="margin: 0; font-size: 14px; color: var(--c-text-secondary); max-width: 640px; line-height: 1.5;">Sitios que suelen acumular basura en {{platformName}}. Lo marcado como «Seguro» se regenera solo; «Revisar» puede contener algo que quieras conservar.</p>
     </div>
   </header>
 
@@ -33,25 +33,25 @@ a{color:#F5B544}a:hover{color:#FFD27A}
   <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start;">
     <div style="flex: 999 1 600px; min-width: 0; max-width: {{colMax}}; display: flex; flex-direction: column; gap: 24px;">
       <sc-if value="{{empty}}" hint-placeholder-val="{{ false }}">
-      <section aria-labelledby="bz-empty-title" style="display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 28px; border-radius: 16px; background: #1A1D23; border: 1px solid #2A2E36;">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#9AA0A6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>
+      <section aria-labelledby="bz-empty-title" style="display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 28px; border-radius: 16px; background: var(--c-bg-surface); border: 1px solid var(--c-border);">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="{{pal.textSecondary}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>
         <h2 id="bz-empty-title" style="margin: 0; font-size: 18px; font-weight: 600;">No hay sugerencias en este análisis</h2>
-        <p style="margin: 0; font-size: 14px; color: #9AA0A6; line-height: 1.5;">Las reglas no han encontrado cachés, temporales ni carpetas de compilación que merezca la pena borrar. Puedes seguir buscando en el explorador.</p>
-        <a href="Explorer.dc.html" style="min-height: 44px; padding: 0 16px; display: flex; align-items: center; border-radius: 10px; border: 1px solid #3A3F49; color: #E8EAED; font-size: 14px; font-weight: 500; text-decoration: none;">Volver al explorador</a>
+        <p style="margin: 0; font-size: 14px; color: var(--c-text-secondary); line-height: 1.5;">Las reglas no han encontrado cachés, temporales ni carpetas de compilación que merezca la pena borrar. Puedes seguir buscando en el explorador.</p>
+        <a href="Explorer.dc.html" style="min-height: 44px; padding: 0 16px; display: flex; align-items: center; border-radius: 10px; border: 1px solid var(--c-border-strong); color: var(--c-text-primary); font-size: 14px; font-weight: 500; text-decoration: none;">Volver al explorador</a>
       </section>
       </sc-if>
       <sc-if value="{{loading}}" hint-placeholder-val="{{ false }}">
       <div aria-busy="true" aria-label="Buscando sugerencias" style="display: flex; flex-direction: column; gap: 10px;">
-        <div style="width: 140px; height: 12px; border-radius: 4px; background: #23272F;"></div>
+        <div style="width: 140px; height: 12px; border-radius: 4px; background: var(--c-bg-raised);"></div>
         <sc-for list="{{skeletons}}" as="s" hint-placeholder-count="3">
-          <div aria-hidden="true" style="display: flex; gap: 14px; align-items: flex-start; padding: 16px 18px; border-radius: 12px; background: #1A1D23; border: 1px solid #2A2E36;">
-            <div style="width: 18px; height: 18px; border-radius: 4px; background: #23272F; flex: 0 0 auto;"></div>
+          <div aria-hidden="true" style="display: flex; gap: 14px; align-items: flex-start; padding: 16px 18px; border-radius: 12px; background: var(--c-bg-surface); border: 1px solid var(--c-border);">
+            <div style="width: 18px; height: 18px; border-radius: 4px; background: var(--c-bg-raised); flex: 0 0 auto;"></div>
             <div style="display: flex; flex-direction: column; gap: 10px; flex: 1 1 auto;">
-              <div style="width: {{s.w}}; height: 14px; border-radius: 4px; background: #23272F;"></div>
-              <div style="width: 45%; height: 10px; border-radius: 4px; background: #23272F;"></div>
-              <div style="width: 70%; height: 10px; border-radius: 4px; background: #23272F;"></div>
+              <div style="width: {{s.w}}; height: 14px; border-radius: 4px; background: var(--c-bg-raised);"></div>
+              <div style="width: 45%; height: 10px; border-radius: 4px; background: var(--c-bg-raised);"></div>
+              <div style="width: 70%; height: 10px; border-radius: 4px; background: var(--c-bg-raised);"></div>
             </div>
-            <div style="width: 64px; height: 16px; border-radius: 4px; background: #23272F; flex: 0 0 auto;"></div>
+            <div style="width: 64px; height: 16px; border-radius: 4px; background: var(--c-bg-raised); flex: 0 0 auto;"></div>
           </div>
         </sc-for>
       </div>
@@ -60,46 +60,46 @@ a{color:#F5B544}a:hover{color:#FFD27A}
       <sc-for list="{{groups}}" as="g" hint-placeholder-count="2">
         <section style="display: flex; flex-direction: column; gap: 10px;">
           <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px;">
-            <h2 style="margin: 0; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: #9AA0A6;">{{g.name}}</h2>
-            <span style="font-size: 13px; color: #9AA0A6; font-family: 'JetBrains Mono', monospace;">{{g.total}}</span>
+            <h2 style="margin: 0; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--c-text-secondary);">{{g.name}}</h2>
+            <span style="font-size: 13px; color: var(--c-text-secondary); font-family: 'JetBrains Mono', monospace;">{{g.total}}</span>
           </div>
           <sc-for list="{{g.items}}" as="it" hint-placeholder-count="2">
             <sc-if value="{{it.blocked}}" hint-placeholder-val="{{ false }}">
-            <div style="display: flex; gap: 14px; align-items: flex-start; padding: 16px 18px; border-radius: 12px; background: #1A1D23; border: 1px solid #2A2E36;">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9AA0A6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin: 2px 0 0; flex: 0 0 auto;"><circle cx="12" cy="12" r="10"></circle><path d="m4.9 4.9 14.2 14.2"></path></svg>
+            <div style="display: flex; gap: 14px; align-items: flex-start; padding: 16px 18px; border-radius: 12px; background: var(--c-bg-surface); border: 1px solid var(--c-border);">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{pal.textSecondary}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin: 2px 0 0; flex: 0 0 auto;"><circle cx="12" cy="12" r="10"></circle><path d="m4.9 4.9 14.2 14.2"></path></svg>
               <span style="display: flex; flex-direction: column; gap: 6px; flex: 1 1 auto; min-width: 0;">
                 <span style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px;">
-                  <strong style="font-size: 15px; font-weight: 600; color: #9AA0A6;">{{it.name}}</strong>
-                  <span style="font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: #2A2E36; color: #9AA0A6;">{{it.badge}}</span>
+                  <strong style="font-size: 15px; font-weight: 600; color: var(--c-text-secondary);">{{it.name}}</strong>
+                  <span style="font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: var(--c-badge-neutral-surface); color: var(--c-text-secondary);">{{it.badge}}</span>
                 </span>
-                <span style="font-size: 12px; font-family: 'JetBrains Mono', monospace; color: #9AA0A6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{it.path}}</span>
-                <span style="font-size: 13px; color: #C3C8CF; line-height: 1.45;">{{it.why}}</span>
-                <span style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13px; color: #9AA0A6; line-height: 1.45;">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9AA0A6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 auto;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg>
+                <span style="font-size: 12px; font-family: 'JetBrains Mono', monospace; color: var(--c-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{it.path}}</span>
+                <span style="font-size: 13px; color: var(--c-text-body); line-height: 1.45;">{{it.why}}</span>
+                <span style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13px; color: var(--c-text-secondary); line-height: 1.45;">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="{{pal.textSecondary}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 auto;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg>
                   <span>{{it.excluded}}</span>
                   <sc-if value="{{it.action}}" hint-placeholder-val="{{ true }}">
-                  <button type="button" style="padding: 0; border: none; background: none; color: #F5B544; text-decoration: underline; font: 500 13px Inter, sans-serif; cursor: pointer;">Ver los avisos del análisis</button>
+                  <button type="button" style="padding: 0; border: none; background: none; color: var(--c-accent); text-decoration: underline; font: 500 13px Inter, sans-serif; cursor: pointer;">Ver los avisos del análisis</button>
                   </sc-if>
                 </span>
               </span>
             </div>
             </sc-if>
             <sc-if value="{{it.normal}}" hint-placeholder-val="{{ true }}">
-            <label class="bz-item" style="display: flex; gap: 14px; align-items: flex-start; padding: 16px 18px; border-radius: 12px; background: #1A1D23; border: 1px solid {{it.border}}; cursor: pointer;">
-              <input type="checkbox" checked="{{it.checked}}" onChange="{{it.toggle}}" style="width: 18px; height: 18px; accent-color: #F5B544; margin: 2px 0 0; flex: 0 0 auto;">
+            <label class="bz-item" style="display: flex; gap: 14px; align-items: flex-start; padding: 16px 18px; border-radius: 12px; background: var(--c-bg-surface); border: 1px solid {{it.border}}; cursor: pointer;">
+              <input type="checkbox" checked="{{it.checked}}" onChange="{{it.toggle}}" style="width: 18px; height: 18px; accent-color: var(--c-accent); margin: 2px 0 0; flex: 0 0 auto;">
               <span style="display: flex; flex-direction: column; gap: 6px; flex: 1 1 auto; min-width: 0;">
                 <span style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px;">
                   <strong style="font-size: 15px; font-weight: 600;">{{it.name}}</strong>
                   <span style="font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: {{it.badgeBg}}; color: {{it.badgeColor}};">{{it.badge}}</span>
                 </span>
-                <span style="font-size: 12px; font-family: 'JetBrains Mono', monospace; color: #9AA0A6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{it.path}}</span>
-                <span style="font-size: 13px; color: #C3C8CF; line-height: 1.45;">{{it.why}}</span>
+                <span style="font-size: 12px; font-family: 'JetBrains Mono', monospace; color: var(--c-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{it.path}}</span>
+                <span style="font-size: 13px; color: var(--c-text-body); line-height: 1.45;">{{it.why}}</span>
                 <sc-if value="{{it.hasExcluded}}" hint-placeholder-val="{{ false }}">
-                <span style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13px; color: #9AA0A6; line-height: 1.45;">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9AA0A6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 auto;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg>
+                <span style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13px; color: var(--c-text-secondary); line-height: 1.45;">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="{{pal.textSecondary}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 auto;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg>
                   <span>{{it.excluded}}</span>
                   <sc-if value="{{it.action}}" hint-placeholder-val="{{ false }}">
-                  <button type="button" style="padding: 0; border: none; background: none; color: #F5B544; text-decoration: underline; font: 500 13px Inter, sans-serif; cursor: pointer;">Ver los avisos del análisis</button>
+                  <button type="button" style="padding: 0; border: none; background: none; color: var(--c-accent); text-decoration: underline; font: 500 13px Inter, sans-serif; cursor: pointer;">Ver los avisos del análisis</button>
                   </sc-if>
                 </span>
                 </sc-if>
@@ -114,14 +114,14 @@ a{color:#F5B544}a:hover{color:#FFD27A}
       <sc-if value="{{trash.show}}" hint-placeholder-val="{{ true }}">
       <section style="display: flex; flex-direction: column; gap: 10px;">
         <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px;">
-          <h2 style="margin: 0; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: #9AA0A6;">{{P.trash}}</h2>
+          <h2 style="margin: 0; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--c-text-secondary);">{{P.trash}}</h2>
         </div>
-        <div style="display: flex; gap: 14px; align-items: flex-start; padding: 16px 18px; border-radius: 12px; background: #1A1D23; border: 1px solid #2A2E36;">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9AA0A6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin: 2px 0 0; flex: 0 0 auto;"><path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+        <div style="display: flex; gap: 14px; align-items: flex-start; padding: 16px 18px; border-radius: 12px; background: var(--c-bg-surface); border: 1px solid var(--c-border);">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{pal.textSecondary}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin: 2px 0 0; flex: 0 0 auto;"><path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
           <span style="display: flex; flex-direction: column; gap: 6px; flex: 1 1 auto; min-width: 0;">
             <strong style="font-size: 15px; font-weight: 600;">{{trash.title}}</strong>
-            <span style="font-size: 13px; color: #C3C8CF; line-height: 1.45;">{{trash.text}}</span>
-            <button type="button" style="align-self: flex-start; margin-top: 4px; min-height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #3A3F49; background: transparent; color: #E8EAED; font: 500 13px Inter, sans-serif; cursor: pointer;">Vaciar {{P.trash}}…</button>
+            <span style="font-size: 13px; color: var(--c-text-body); line-height: 1.45;">{{trash.text}}</span>
+            <button type="button" style="align-self: flex-start; margin-top: 4px; min-height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--c-border-strong); background: transparent; color: var(--c-text-primary); font: 500 13px Inter, sans-serif; cursor: pointer;">Vaciar {{P.trash}}…</button>
           </span>
           <span style="font-size: 16px; font-weight: 600; font-family: 'JetBrains Mono', monospace; flex: 0 0 auto;">{{trash.size}}</span>
         </div>
@@ -130,64 +130,64 @@ a{color:#F5B544}a:hover{color:#FFD27A}
     </div>
 
     <sc-if value="{{summary}}" hint-placeholder-val="{{ true }}">
-    <aside aria-label="Resumen" aria-busy="{{loading}}" style="flex: 1 1 300px; display: flex; flex-direction: column; gap: 16px; padding: 22px; border-radius: 16px; background: #1E1A12; border: 1px solid #4A3B1C;">
-      <span style="font-size: 13px; color: #C9BFA8;">Seleccionado</span>
+    <aside aria-label="Resumen" aria-busy="{{loading}}" style="flex: 1 1 300px; display: flex; flex-direction: column; gap: 16px; padding: 22px; border-radius: 16px; background: var(--c-accent-surface); border: 1px solid var(--c-accent-border);">
+      <span style="font-size: 13px; color: var(--c-accent-text-muted);">Seleccionado</span>
       <sc-if value="{{loading}}" hint-placeholder-val="{{ false }}">
-      <span aria-hidden="true" style="width: 160px; height: 48px; border-radius: 8px; background: #3A3326;"></span>
+      <span aria-hidden="true" style="width: 160px; height: 48px; border-radius: 8px; background: var(--c-accent-disabled-surface);"></span>
       </sc-if>
       <sc-if value="{{loaded}}" hint-placeholder-val="{{ true }}">
       <span style="font-size: 40px; font-weight: 700; letter-spacing: -0.03em; font-family: 'JetBrains Mono', monospace; color: {{totalColor}};">{{totalLabel}}</span>
       </sc-if>
-      <span style="font-size: 14px; color: #C9BFA8;">{{line}}</span>
+      <span style="font-size: 14px; color: var(--c-accent-text-muted);">{{line}}</span>
       <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-        <button type="button" onClick="{{selectSafe}}" disabled="{{loading}}" style="min-height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #6B5528; background: transparent; color: {{secColor}}; opacity: {{secOpacity}}; font: 500 13px Inter, sans-serif; cursor: pointer;">Solo las seguras</button>
-        <button type="button" onClick="{{selectNone}}" disabled="{{loading}}" style="min-height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid #6B5528; background: transparent; color: {{secColor}}; opacity: {{secOpacity}}; font: 500 13px Inter, sans-serif; cursor: pointer;">Ninguna</button>
+        <button type="button" onClick="{{selectSafe}}" disabled="{{loading}}" style="min-height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--c-accent-border-strong); background: transparent; color: {{secColor}}; opacity: {{secOpacity}}; font: 500 13px Inter, sans-serif; cursor: pointer;">Solo las seguras</button>
+        <button type="button" onClick="{{selectNone}}" disabled="{{loading}}" style="min-height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--c-accent-border-strong); background: transparent; color: {{secColor}}; opacity: {{secOpacity}}; font: 500 13px Inter, sans-serif; cursor: pointer;">Ninguna</button>
       </div>
       <button type="button" onClick="{{openConfirm}}" disabled="{{ctaDisabled}}" style="min-height: 48px; border-radius: 10px; border: none; background: {{cta.bg}}; color: {{cta.color}}; font: 600 15px Inter, sans-serif; cursor: {{cta.cursor}};">Revisar y borrar…</button>
-      <p style="margin: 0; font-size: 12px; color: #A89E86; line-height: 1.5;">Las sugerencias usan el último análisis. Al borrar, el explorador actualiza los tamaños sin volver a analizar.</p>
+      <p style="margin: 0; font-size: 12px; color: var(--c-accent-text-subtle); line-height: 1.5;">Las sugerencias usan el último análisis. Al borrar, el explorador actualiza los tamaños sin volver a analizar.</p>
     </aside>
     </sc-if>
   </div>
 
   <sc-if value="{{confirming}}" hint-placeholder-val="{{ false }}">
-    <div style="position: absolute; inset: 0; background: rgba(5,6,8,.72); display: flex; align-items: flex-start; justify-content: center; padding: 120px 24px 24px; z-index: 30;">
-      <div role="dialog" aria-modal="true" aria-labelledby="bz-confirm-title" style="width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 18px; padding: 26px; border-radius: 16px; background: #1A1D23; border: 1px solid #3A3F49; box-shadow: 0 24px 64px rgba(0,0,0,.5);">
+    <div style="position: absolute; inset: 0; background: var(--c-overlay-scrim); display: flex; align-items: flex-start; justify-content: center; padding: 120px 24px 24px; z-index: 30;">
+      <div role="dialog" aria-modal="true" aria-labelledby="bz-confirm-title" style="width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 18px; padding: 26px; border-radius: 16px; background: var(--c-bg-surface); border: 1px solid var(--c-border-strong); box-shadow: var(--c-shadow-dialog);">
         <div style="display: flex; flex-direction: column; gap: 6px;">
           <h2 id="bz-confirm-title" style="margin: 0; font-size: 20px; font-weight: 700;">{{confirmTitle}}</h2>
-          <p style="margin: 0; font-size: 14px; color: #9AA0A6;">Revisa la lista antes de confirmar.</p>
+          <p style="margin: 0; font-size: 14px; color: var(--c-text-secondary);">Revisa la lista antes de confirmar.</p>
         </div>
-        <ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; max-height: 220px; overflow: auto; border-radius: 10px; background: #14161A;">
+        <ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; max-height: 220px; overflow: auto; border-radius: 10px; background: var(--c-bg-code);">
           <sc-for list="{{rows}}" as="r" hint-placeholder-count="2">
             <li style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 10px 14px; font-size: 13px;">
               <span style="display: flex; flex-direction: column; gap: 3px; min-width: 0;">
-                <span style="font-size: 14px; font-weight: 600; color: #E8EAED;">{{r.name}}</span>
-                <span style="font-family: 'JetBrains Mono', monospace; color: #C3C8CF; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;">{{r.path}}</span>
+                <span style="font-size: 14px; font-weight: 600; color: var(--c-text-primary);">{{r.name}}</span>
+                <span style="font-family: 'JetBrains Mono', monospace; color: var(--c-text-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;">{{r.path}}</span>
               </span>
               <span style="font-family: 'JetBrains Mono', monospace; flex: 0 0 auto;">{{r.size}}</span>
             </li>
           </sc-for>
         </ul>
         <fieldset style="margin: 0; padding: 0; border: none; display: flex; flex-direction: column; gap: 8px;">
-          <legend style="font-size: 13px; color: #9AA0A6; margin-bottom: 8px;">Cómo borrar</legend>
+          <legend style="font-size: 13px; color: var(--c-text-secondary); margin-bottom: 8px;">Cómo borrar</legend>
           <label style="display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 10px; border: 1px solid {{trashBorder}}; cursor: pointer;">
-            <input type="radio" name="bz-mode" checked="{{isTrash}}" onChange="{{setTrash}}" style="width: 18px; height: 18px; accent-color: #F5B544; margin: 1px 0 0;">
-            <span style="display: flex; flex-direction: column; gap: 2px;"><strong style="font-size: 14px; font-weight: 600;">Mover a la {{P.trash}}</strong><span style="font-size: 13px; color: #9AA0A6;">Se puede deshacer. Sigue ocupando espacio hasta que vacíes la {{P.trash}}.</span></span>
+            <input type="radio" name="bz-mode" checked="{{isTrash}}" onChange="{{setTrash}}" style="width: 18px; height: 18px; accent-color: var(--c-accent); margin: 1px 0 0;">
+            <span style="display: flex; flex-direction: column; gap: 2px;"><strong style="font-size: 14px; font-weight: 600;">Mover a la {{P.trash}}</strong><span style="font-size: 13px; color: var(--c-text-secondary);">Se puede deshacer. Sigue ocupando espacio hasta que vacíes la {{P.trash}}.</span></span>
           </label>
           <label style="display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 10px; border: 1px solid {{permBorder}}; cursor: pointer;">
-            <input type="radio" name="bz-mode" checked="{{isPerm}}" onChange="{{setPerm}}" style="width: 18px; height: 18px; accent-color: #F07167; margin: 1px 0 0;">
-            <span style="display: flex; flex-direction: column; gap: 2px;"><strong style="font-size: 14px; font-weight: 600;">Eliminar definitivamente</strong><span style="font-size: 13px; color: #9AA0A6;">Libera el espacio al momento. No se puede deshacer.</span></span>
+            <input type="radio" name="bz-mode" checked="{{isPerm}}" onChange="{{setPerm}}" style="width: 18px; height: 18px; accent-color: var(--c-danger); margin: 1px 0 0;">
+            <span style="display: flex; flex-direction: column; gap: 2px;"><strong style="font-size: 14px; font-weight: 600;">Eliminar definitivamente</strong><span style="font-size: 13px; color: var(--c-text-secondary);">Libera el espacio al momento. No se puede deshacer.</span></span>
           </label>
         </fieldset>
         <div style="display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap;">
-          <button type="button" onClick="{{closeConfirm}}" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid #3A3F49; background: transparent; color: #E8EAED; font: 500 14px Inter, sans-serif; cursor: pointer;">Cancelar</button>
-          <button type="button" onClick="{{closeConfirm}}" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: none; background: {{confirmBg}}; color: #111317; font: 600 14px Inter, sans-serif; cursor: pointer;">{{confirmLabel}}</button>
+          <button type="button" onClick="{{closeConfirm}}" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid var(--c-border-strong); background: transparent; color: var(--c-text-primary); font: 500 14px Inter, sans-serif; cursor: pointer;">Cancelar</button>
+          <button type="button" onClick="{{closeConfirm}}" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: none; background: {{confirmBg}}; color: var(--c-text-inverse); font: 600 14px Inter, sans-serif; cursor: pointer;">{{confirmLabel}}</button>
         </div>
       </div>
     </div>
   </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"platform":{"editor":"enum","options":["macOS","Windows"],"default":"macOS"},"scenario":{"editor":"enum","options":["normal","cargando","vacia","ninguna","sin-acceso","confirmar","excluidas"],"default":"normal"},"$preview":{"width":1280,"height":1000}}'>
+<script type="text/x-dc" data-dc-script data-props='{"tema":{"editor":"enum","options":["oscuro","claro"],"default":"oscuro"},"platform":{"editor":"enum","options":["macOS","Windows"],"default":"macOS"},"scenario":{"editor":"enum","options":["normal","cargando","vacia","ninguna","sin-acceso","confirmar","excluidas"],"default":"normal"},"$preview":{"width":1280,"height":1000}}'>
 // Sugerencias de limpieza (add-suggestions-screen, 4.1b). The suggestions are the ones of the
 // simulated backend (ui/fixtures/suggestions/) over the canvas trees: only rules of
 // rules/suggestions.toml (no Docker, simulators, Windows Update or installers, decision 19); the
@@ -197,7 +197,157 @@ a{color:#F5B544}a:hover{color:#FFD27A}
 // or not elevated (Windows): a card says what its rule left out («Sin contar 12 carpetas sin
 // permiso») with «Ver los avisos del análisis», and a rule with nothing to delete is a card
 // without a checkbox or size that never counts in the selection or in «N de M sugerencias».
+// add-light-theme (3.6): every colour comes from the palette of the «tema» prop, by token name.
+const PALETTES = {
+  oscuro: {
+    "colorScheme": "dark",
+    "bgCanvas": "#111317",
+    "bgSunken": "#0C0E11",
+    "bgSurface": "#1A1D23",
+    "bgRaised": "#23272F",
+    "bgRowHover": "#20242B",
+    "bgMenuHover": "#2E333C",
+    "bgCode": "#14161A",
+    "bgInverse": "#E8EAED",
+    "border": "#2A2E36",
+    "borderStrong": "#3A3F49",
+    "borderHover": "#4A4F59",
+    "borderInverse": "#B5BAC1",
+    "textPrimary": "#E8EAED",
+    "textSecondary": "#9AA0A6",
+    "textBody": "#C3C8CF",
+    "textDisabled": "#6B717A",
+    "textOnKind": "#0B0D10",
+    "textInverse": "#111317",
+    "textInverseMuted": "#3A3F49",
+    "accent": "#F5B544",
+    "accentHover": "#FFD27A",
+    "accentSurface": "#1E1A12",
+    "accentBorder": "#4A3B1C",
+    "accentBorderStrong": "#6B5528",
+    "accentChip": "#2E2615",
+    "accentIconSurface": "#3A3326",
+    "accentText": "#F7E3B8",
+    "accentTextMuted": "#C9BFA8",
+    "accentTextSubtle": "#A89E86",
+    "accentDisabledSurface": "#3A3326",
+    "accentDisabledText": "#9C8F74",
+    "danger": "#F07167",
+    "dangerSurface": "#3A1D1B",
+    "dangerBorder": "#6B2F2A",
+    "dangerText": "#FBD5D1",
+    "dangerTextMuted": "#E3A9A2",
+    "dangerIconSurface": "#2E1A18",
+    "success": "#1F7A55",
+    "successText": "#7EE0B5",
+    "badgeSafeSurface": "#16302A",
+    "badgeSafeText": "#7EE0B5",
+    "badgeReviewSurface": "#33261A",
+    "badgeReviewText": "#F6B06A",
+    "badgeNeutralSurface": "#2A2E36",
+    "badgeNeutralText": "#C3C8CF",
+    "focusRing": "#FFFFFF",
+    "overlayScrim": "rgba(5,6,8,.72)",
+    "overlayBlockEdge": "rgba(11,13,16,.32)",
+    "overlayDepth": "rgba(255,255,255,.1)",
+    "overlayShine": "rgba(255,255,255,.28)",
+    "overlayShineClear": "rgba(255,255,255,0)",
+    "kindSys": "#8A919C",
+    "kindDocs": "#E879A6",
+    "kindCache": "#F08A3C",
+    "kindDev": "#5B9BF8",
+    "kindMedia": "#A78BFA",
+    "kindApps": "#34C3B0",
+    "usageUsed": "#5B9BF8",
+    "usageTrash": "#6B717A",
+    "usageTrashStripe": "#4A4F59",
+    "usageMarked": "#F5B544",
+    "usageMarkedStripe": "#8A6420",
+    "usageFree": "#262A31",
+    "usageWarning": "#F6A66A",
+    "usageWarningFill": "#F08A3C",
+    "shadowFloat": "0 12px 32px rgba(0,0,0,.45)",
+    "shadowMenu": "0 16px 40px rgba(0,0,0,.55)",
+    "shadowDialog": "0 24px 64px rgba(0,0,0,.5)"
+  },
+  claro: {
+    "colorScheme": "light",
+    "bgCanvas": "#F4F5F7",
+    "bgSunken": "#E9EBEF",
+    "bgSurface": "#FFFFFF",
+    "bgRaised": "#FFFFFF",
+    "bgRowHover": "#F0F2F5",
+    "bgMenuHover": "#EAEDF1",
+    "bgCode": "#F0F2F5",
+    "bgInverse": "#1F2329",
+    "border": "#DFE2E7",
+    "borderStrong": "#C9CDD4",
+    "borderHover": "#ADB3BB",
+    "borderInverse": "#5A606B",
+    "textPrimary": "#16191E",
+    "textSecondary": "#5A616B",
+    "textBody": "#343A43",
+    "textDisabled": "#9AA0A8",
+    "textOnKind": "#0B0D10",
+    "textInverse": "#FFFFFF",
+    "textInverseMuted": "#C3C8CF",
+    "accent": "#9E5A00",
+    "accentHover": "#7E4700",
+    "accentSurface": "#FDF6E8",
+    "accentBorder": "#EFD9AC",
+    "accentBorderStrong": "#D8B266",
+    "accentChip": "#F7E7C4",
+    "accentIconSurface": "#F8EACB",
+    "accentText": "#553505",
+    "accentTextMuted": "#6B5733",
+    "accentTextSubtle": "#7A6640",
+    "accentDisabledSurface": "#EEE6D6",
+    "accentDisabledText": "#9E927A",
+    "danger": "#C0362C",
+    "dangerSurface": "#FCECEA",
+    "dangerBorder": "#F0C3BE",
+    "dangerText": "#761E17",
+    "dangerTextMuted": "#953A32",
+    "dangerIconSurface": "#FBE2DF",
+    "success": "#1F7A55",
+    "successText": "#17704B",
+    "badgeSafeSurface": "#DCF2E7",
+    "badgeSafeText": "#145C3D",
+    "badgeReviewSurface": "#FBEBD6",
+    "badgeReviewText": "#874A0B",
+    "badgeNeutralSurface": "#E9EBEF",
+    "badgeNeutralText": "#343A43",
+    "focusRing": "#16191E",
+    "overlayScrim": "rgba(22,25,30,.42)",
+    "overlayBlockEdge": "rgba(11,13,16,.32)",
+    "overlayDepth": "rgba(255,255,255,.1)",
+    "overlayShine": "rgba(255,255,255,.28)",
+    "overlayShineClear": "rgba(255,255,255,0)",
+    "kindSys": "#8A919C",
+    "kindDocs": "#E879A6",
+    "kindCache": "#F08A3C",
+    "kindDev": "#5B9BF8",
+    "kindMedia": "#A78BFA",
+    "kindApps": "#34C3B0",
+    "usageUsed": "#5B9BF8",
+    "usageTrash": "#6B717A",
+    "usageTrashStripe": "#4A4F59",
+    "usageMarked": "#F5B544",
+    "usageMarkedStripe": "#8A6420",
+    "usageFree": "#DFE2E7",
+    "usageWarning": "#A44F0C",
+    "usageWarningFill": "#F08A3C",
+    "shadowFloat": "0 12px 32px rgba(22,25,30,.16)",
+    "shadowMenu": "0 16px 40px rgba(22,25,30,.18)",
+    "shadowDialog": "0 24px 64px rgba(22,25,30,.22)"
+  }
+};
+let C = PALETTES.oscuro;
 class Component extends DCLogic {
+  renderVals() {
+    C = PALETTES[this.props.tema ?? 'oscuro'] ?? PALETTES.oscuro;
+    return { ...this.renderScreen(), pal: C };
+  }
   constructor(props) {
     super(props);
     const sc = props.scenario ?? 'normal';
@@ -231,7 +381,7 @@ class Component extends DCLogic {
         { id: 'm6', name: 'Registros de usuario', path: '~/Library/Logs', g: 0, safe: true, blocked: true, why: 'Registros de las apps; solo sirven para diagnosticar problemas pasados.', excluded: 'No se ha podido leer: 1 carpeta sin permiso', action: true } ] }
     ] : []);
   }
-  renderVals() {
+  renderScreen() {
     const win = (this.props.platform ?? 'macOS') === 'Windows';
     const sc = this.props.scenario ?? 'normal';
     const P = win
@@ -258,10 +408,10 @@ class Component extends DCLogic {
           blocked: false, normal: true, hasExcluded: !!it.excluded, excluded: it.excluded ?? '', action: !!it.action,
           name: it.name, path: it.path, why: it.why, size: this.fmt(it.g),
           checked: on,
-          border: on ? '#6B5528' : '#2A2E36',
+          border: on ? 'var(--c-accent-border-strong)' : 'var(--c-border)',
           badge: it.safe ? 'Seguro' : 'Revisar',
-          badgeBg: it.safe ? '#16302A' : '#33261A',
-          badgeColor: it.safe ? '#7EE0B5' : '#F6B06A',
+          badgeBg: it.safe ? 'var(--c-badge-safe-surface)' : 'var(--c-badge-review-surface)',
+          badgeColor: it.safe ? 'var(--c-success-text)' : 'var(--c-badge-review-text)',
           toggle: () => set(it.id, !on)
         };
       });
@@ -288,10 +438,10 @@ class Component extends DCLogic {
       skeletons: [{ w: '38%' }, { w: '52%' }, { w: '30%' }],
       platformName: win ? 'Windows' : 'macOS',
       loaded: !loading,
-      secColor: '#F7E3B8',
+      secColor: 'var(--c-accent-text)',
       secOpacity: loading ? '0.45' : '1',
       totalLabel: this.fmt(total),
-      totalColor: has ? '#F5B544' : '#9C8F74',
+      totalColor: has ? 'var(--c-accent)' : 'var(--c-accent-disabled-text)',
       line,
       trash: {
         show: !loading,
@@ -302,7 +452,7 @@ class Component extends DCLogic {
           : 'Ya está en la ' + P.trash + ', pero sigue ocupando espacio hasta que la vacíes.'
       },
       ctaDisabled: !has,
-      cta: has ? { bg: '#F5B544', color: '#111317', cursor: 'pointer' } : { bg: '#3A3326', color: '#9C8F74', cursor: 'not-allowed' },
+      cta: has ? { bg: 'var(--c-accent)', color: 'var(--c-text-inverse)', cursor: 'pointer' } : { bg: 'var(--c-accent-disabled-surface)', color: 'var(--c-accent-disabled-text)', cursor: 'not-allowed' },
       selectSafe: () => { const o = {}; allItems.forEach((it) => { o[it.id] = !it.safe; }); this.setState({ none: false, off: o }); },
       selectNone: () => this.setState({ none: true, off: {} }),
       openConfirm: () => { if (has) this.setState({ confirm: true, mode: 'trash' }); },
@@ -313,9 +463,9 @@ class Component extends DCLogic {
       isTrash, isPerm: !isTrash,
       setTrash: () => this.setState({ mode: 'trash' }),
       setPerm: () => this.setState({ mode: 'permanent' }),
-      trashBorder: isTrash ? '#F5B544' : '#3A3F49',
-      permBorder: isTrash ? '#3A3F49' : '#F07167',
-      confirmBg: isTrash ? '#F5B544' : '#F07167',
+      trashBorder: isTrash ? 'var(--c-accent)' : 'var(--c-border-strong)',
+      permBorder: isTrash ? 'var(--c-border-strong)' : 'var(--c-danger)',
+      confirmBg: isTrash ? 'var(--c-accent)' : 'var(--c-danger)',
       confirmLabel: isTrash ? 'Mover a la ' + P.trash : 'Eliminar definitivamente'
     };
   }

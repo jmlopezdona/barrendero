@@ -11,6 +11,10 @@ const DEV = 'http://localhost:5174';
 // The app follows the browser's language in the mock (add-i18n-foundation, D9): the tests and
 // their references are in Spanish; e2e/i18n.test.ts checks English with `?lang=en`.
 const LOCALE = 'es-ES';
+// The app follows the system's appearance (add-light-theme, D8) and Playwright plays a light system
+// by default: the references are of the dark theme, so the system is dark unless a test says
+// otherwise (`test.use({ colorScheme: 'light' })` or `?theme=light`, e2e/theme.test.ts).
+const COLOR_SCHEME = 'dark';
 
 export default defineConfig({
 	testDir: 'e2e',
@@ -23,12 +27,22 @@ export default defineConfig({
 		{
 			name: 'preview',
 			testMatch: /^(?!.*\.dev\.test\.ts$).*\.test\.ts$/,
-			use: { ...devices['Desktop Chrome'], baseURL: PREVIEW, locale: LOCALE }
+			use: {
+				...devices['Desktop Chrome'],
+				baseURL: PREVIEW,
+				locale: LOCALE,
+				colorScheme: COLOR_SCHEME
+			}
 		},
 		{
 			name: 'dev',
 			testMatch: /\.dev\.test\.ts$/,
-			use: { ...devices['Desktop Chrome'], baseURL: DEV, locale: LOCALE }
+			use: {
+				...devices['Desktop Chrome'],
+				baseURL: DEV,
+				locale: LOCALE,
+				colorScheme: COLOR_SCHEME
+			}
 		}
 	],
 	webServer: [

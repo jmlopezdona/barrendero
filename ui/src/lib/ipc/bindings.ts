@@ -20,6 +20,13 @@ export const commands = {
 	 *  language. If it cannot be saved, it is applied anyway and the promise is rejected.
 	 */
 	setLanguageChoice: (choice: LanguageChoice, options?: InvokeOptions) => __TAURI_INVOKE<Language>("set_language_choice", { choice }, options),
+	/**  The appearance chosen in Settings: «Igual que el sistema», «Claro» or «Oscuro». */
+	getAppearanceSetting: (options?: InvokeOptions) => __TAURI_INVOKE<AppearanceChoice>("get_appearance_setting", undefined, options),
+	/**
+	 *  Chooses the appearance: applies the native theme and background to the window and saves it.
+	 *  If it cannot be saved, it is applied anyway and the promise is rejected.
+	 */
+	setAppearanceChoice: (choice: AppearanceChoice, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_appearance_choice", { choice }, options),
 	/**
 	 *  Mounted drives with the space the OS reports (RF-DRV-1, 2). Runs off the main thread: a
 	 *  network drive may take up to the probe timeout (2 s) to answer.
@@ -215,6 +222,11 @@ export type AppInfo_Serialize = {
 	/**  The user's home folder, to show paths under it as `~/…` on macOS. `None` if unknown. */
 	homeDir: string | null,
 };
+
+/**  The appearance the user chose in Settings (add-light-theme). */
+export type AppearanceChoice = 
+/**  Follow the light or dark mode of macOS / Windows: the default. */
+"system" | "light" | "dark";
 
 export type ChildEntry = {
 	id: NodeId,

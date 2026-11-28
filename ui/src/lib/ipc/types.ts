@@ -1,6 +1,7 @@
 import type {
 	ActionError,
 	AppInfo_Serialize as AppInfo,
+	AppearanceChoice,
 	ChildEntry,
 	Crumb,
 	DeletedItem,
@@ -76,6 +77,7 @@ import type {
 export type {
 	ActionError,
 	AppInfo,
+	AppearanceChoice,
 	ChildEntry,
 	Crumb,
 	DeletedItem,
@@ -163,6 +165,14 @@ export interface Backend {
 	 * with a `SaveSettingsError` code (`saveFailed` with the OS's `detail`).
 	 */
 	setLanguageChoice(choice: LanguageChoice): Promise<Language>;
+	/** The appearance chosen in Settings: `system`, `light` or `dark` (add-light-theme). */
+	getAppearanceSetting(): Promise<AppearanceChoice>;
+	/**
+	 * Chooses the appearance: the backend applies the native theme and background of the window
+	 * and saves it. If it cannot be saved, it is applied anyway and the promise is rejected with a
+	 * `SaveSettingsError` code (`saveFailed` with the OS's `detail`).
+	 */
+	setAppearanceChoice(choice: AppearanceChoice): Promise<void>;
 	/** Calls `listener` when «Ajustes…» is chosen in the macOS app menu (`settings://open`). */
 	onOpenSettings(listener: () => void): Promise<() => void>;
 	/** Mounted drives, boot drive first. Rejects with the OS message if they cannot be listed. */

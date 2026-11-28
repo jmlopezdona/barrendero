@@ -3,7 +3,7 @@
 // tested with a recording context.
 
 import type { Kind } from '#lib/ipc/types.ts';
-import { tokens } from '#lib/design/tokens.ts';
+import { tokens, type Palette } from '#lib/design/tokens.ts';
 import type { PxBlock } from './layout.ts';
 
 export type DrawTexts = {
@@ -16,7 +16,12 @@ export type DrawTexts = {
 };
 
 export type DrawState = {
-	/** Key of the selected block (white ring). */
+	/**
+	 * The colours of the theme on screen (add-light-theme, D7): the ring of the selection, the
+	 * edges and the text on the blocks. The kinds and the stripes are the same in both themes.
+	 */
+	palette: Palette;
+	/** Key of the selected block (`focus.ring`). */
 	selected?: string;
 	/** Key of the block under the pointer (slightly brighter). */
 	hovered?: string;
@@ -24,7 +29,7 @@ export type DrawState = {
 	canGoUp: boolean;
 	/**
 	 * Keys of the blocks marked for deletion or inside a marked folder (add-deletion-cart, D7):
-	 * striped with `accent`.
+	 * striped with `usage.marked`.
 	 */
 	marked?: ReadonlySet<string>;
 };
@@ -169,7 +174,8 @@ function drawBlock(ctx: Ctx, b: PxBlock, texts: DrawTexts, state: DrawState, m: 
 
 	if (state.selected === b.key || b.node.isFile) {
 		const width = state.selected === b.key ? RING : EDGE;
-		ctx.strokeStyle = state.selected === b.key ? tokens.focus.ring : tokens.overlay['block-edge'];
+		ctx.strokeStyle =
+			state.selected === b.key ? state.palette.focus.ring : state.palette.overlay['block-edge'];
 		ctx.lineWidth = width;
 		ctx.beginPath();
 		ctx.roundRect(
@@ -187,8 +193,9 @@ function drawBlock(ctx: Ctx, b: PxBlock, texts: DrawTexts, state: DrawState, m: 
 }
 
 /**
- * Marked: stripes of `accent` at 135° over the kind's colour, each `icicle.stripe` wide with a gap
- * as wide (as `repeating-linear-gradient(135deg, kind 0 7px, accent 7px 14px)` in the canvas). It
+ * Marked: stripes of `usage.marked` at 135° over the kind's colour, each `icicle.stripe` wide with a
+ * gap as wide (as `repeating-linear-gradient(135deg, kind 0 7px, usage.marked 7px 14px)` in the
+ * canvas; it was `accent` until add-light-theme, the same colour in the dark theme). It
  * does not depend on the colour alone (RNF-7). Shared with the treemap (add-treemap-view, D7).
  */
 export function drawStripes(
@@ -203,7 +210,7 @@ export function drawStripes(
 	ctx.beginPath();
 	ctx.roundRect(px, py, pw, ph, radius);
 	ctx.clip();
-	ctx.strokeStyle = tokens.accent.default;
+	ctx.strokeStyle = tokens.usage.marked;
 	ctx.lineWidth = STRIPE;
 	// Lines going up to the right, `2 × stripe` apart across them: √2 times that along x.
 	const step = STRIPE * 2 * Math.SQRT2;
@@ -223,7 +230,7 @@ function drawLabel(ctx: Ctx, b: PxBlock, texts: DrawTexts, state: DrawState, m: 
 	ctx.beginPath();
 	ctx.rect(b.px, b.py, b.pw, b.ph);
 	ctx.clip();
-	ctx.fillStyle = tokens.text['on-kind'];
+	ctx.fillStyle = state.palette.text['on-kind'];
 	let x = b.px + pad;
 	const y = b.py + (b.padded ? PAD_Y : 0);
 	let nameRoom = room;
@@ -232,7 +239,7 @@ function drawLabel(ctx: Ctx, b: PxBlock, texts: DrawTexts, state: DrawState, m: 
 		ctx.save();
 		ctx.translate(x, y + (NAME_LINE - ICON) / 2);
 		ctx.scale(ICON / 24, ICON / 24);
-		ctx.strokeStyle = tokens.text['on-kind'];
+		ctx.strokeStyle = state.palette.text['on-kind'];
 		ctx.lineWidth = tokens.stroke['2'];
 		for (const p of icon) ctx.stroke(p);
 		ctx.restore();

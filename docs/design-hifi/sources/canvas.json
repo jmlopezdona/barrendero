@@ -1290,6 +1290,106 @@
       "w": 1440,
       "x": 0,
       "y": 52680
+    },
+    "TemaSistema.dc.html": {
+      "expand": "fill",
+      "h": 3000,
+      "is_interactive": true,
+      "page": "tema-claro",
+      "title": "07 · Sistema de diseño en claro",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "TemaUnidades.dc.html": {
+      "expand": "fill",
+      "h": 800,
+      "is_interactive": true,
+      "page": "tema-claro",
+      "title": "07.1 · Unidades (macOS) en claro",
+      "w": 1280,
+      "x": 1520,
+      "y": 0
+    },
+    "TemaUnidadesWindows.dc.html": {
+      "expand": "fill",
+      "h": 800,
+      "is_interactive": true,
+      "page": "tema-claro",
+      "title": "07.2 · Unidades (Windows 11) en claro",
+      "w": 1280,
+      "x": 2880,
+      "y": 0
+    },
+    "TemaAnalizando.dc.html": {
+      "expand": "fill",
+      "h": 820,
+      "is_interactive": true,
+      "page": "tema-claro",
+      "title": "07.3 · Analizando con avisos en claro",
+      "w": 1280,
+      "x": 1520,
+      "y": 920
+    },
+    "TemaExplorador.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "tema-claro",
+      "title": "07.4 · Explorador: icicle con selección y marcadas en claro",
+      "w": 1440,
+      "x": 2880,
+      "y": 920
+    },
+    "TemaTreemapMenu.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "tema-claro",
+      "title": "07.5 · Explorador: treemap con el menú en claro",
+      "w": 1440,
+      "x": 1520,
+      "y": 2100
+    },
+    "TemaConfirmar.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "tema-claro",
+      "title": "07.6 · Confirmar el borrado en claro",
+      "w": 1440,
+      "x": 3040,
+      "y": 2100
+    },
+    "TemaDeshacer.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "tema-claro",
+      "title": "07.7 · Tras la Papelera, con «Deshacer», en claro",
+      "w": 1440,
+      "x": 1520,
+      "y": 3280
+    },
+    "TemaSugerencias.dc.html": {
+      "expand": "fill",
+      "h": 1000,
+      "is_interactive": true,
+      "page": "tema-claro",
+      "title": "07.8 · Sugerencias en claro",
+      "w": 1280,
+      "x": 3040,
+      "y": 3280
+    },
+    "TemaAjustes.dc.html": {
+      "expand": "fill",
+      "h": 800,
+      "is_interactive": true,
+      "page": "tema-claro",
+      "title": "07.9 · Ajustes con «Apariencia» en claro",
+      "w": 1280,
+      "x": 1520,
+      "y": 4460
     }
   },
   "createdOnFiles": {
@@ -1353,7 +1453,15 @@
       "kind": "title1",
       "maxW": 4000,
       "page": "ajustes",
-      "text": "Ajustes — estados (06–06.4: Ajustes con el idioma de 3.5)",
+      "text": "Ajustes — estados (06–06.4: Ajustes con el idioma de 3.5 y la apariencia de 3.6)",
+      "x": 0,
+      "y": -300
+    },
+    "tema-claro": {
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "tema-claro",
+      "text": "Tema claro (07–07.9: pantallas principales de 3.6; el resto de estados sale de los mismos tokens)",
       "x": 0,
       "y": -300
     }
@@ -1487,7 +1595,17 @@
     "ExplorerReanalizada.dc.html",
     "ExplorerReanalizadaYaNo.dc.html",
     "ExplorerDesfase.dc.html",
-    "ExplorerDesfaseWindows.dc.html"
+    "ExplorerDesfaseWindows.dc.html",
+    "TemaSistema.dc.html",
+    "TemaUnidades.dc.html",
+    "TemaUnidadesWindows.dc.html",
+    "TemaAnalizando.dc.html",
+    "TemaExplorador.dc.html",
+    "TemaTreemapMenu.dc.html",
+    "TemaConfirmar.dc.html",
+    "TemaDeshacer.dc.html",
+    "TemaSugerencias.dc.html",
+    "TemaAjustes.dc.html"
   ],
   "pages": [
     {
@@ -1517,6 +1635,10 @@
     {
       "id": "ajustes",
       "name": "Ajustes · estados"
+    },
+    {
+      "id": "tema-claro",
+      "name": "Tema claro"
     }
   ],
   "title": "Barrendero — UI/UX"

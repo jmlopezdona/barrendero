@@ -9,6 +9,7 @@
 	import Tooltip from '#lib/components/Tooltip.svelte';
 	import { resizeDuration, tokens } from '#lib/design/tokens.ts';
 	import type { NodeId, View } from '#lib/ipc/types.ts';
+	import { palette, theme } from '#lib/design/theme.svelte.ts';
 	import { drawIcicle, Measurer, type DrawTexts } from './draw.ts';
 	import { blockAt, hitIndex } from './hit.ts';
 	import { canEnter, keyAction } from './keys.ts';
@@ -150,6 +151,7 @@
 			height,
 			texts,
 			{
+				palette: palette(),
 				selected: selected === undefined ? undefined : keys[active],
 				hovered: hovered && keys[hovered.index],
 				canGoUp,
@@ -197,7 +199,19 @@
 
 	// Anything else that changes the picture: redraw unless the animation is already doing it.
 	$effect(() => {
-		void [width, height, selected, hovered, canGoUp, texts, fontsReady, canvas, markedKeys];
+		// The theme too (add-light-theme, D7): the same view in the colours of the other palette.
+		void [
+			width,
+			height,
+			selected,
+			hovered,
+			canGoUp,
+			texts,
+			fontsReady,
+			canvas,
+			markedKeys,
+			theme.current
+		];
 		untrack(() => {
 			if (!animating) {
 				if (shown) frame = geosOf(shown);

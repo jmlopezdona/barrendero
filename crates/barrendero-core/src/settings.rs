@@ -35,10 +35,41 @@ pub enum LanguageChoice {
     En,
 }
 
+/// The appearance the user chose in Settings (add-light-theme).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "lowercase")]
+pub enum AppearanceChoice {
+    /// Follow the light or dark mode of macOS / Windows: the default.
+    #[default]
+    System,
+    Light,
+    Dark,
+}
+
+/// The theme the window is shown with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "lowercase")]
+pub enum Theme {
+    Light,
+    Dark,
+}
+
 /// Everything the user can change in Settings.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Settings {
     pub language: LanguageChoice,
+    pub appearance: AppearanceChoice,
+}
+
+/// The theme for a choice and the theme the system gives (dark if the system does not say).
+pub fn effective_theme(choice: AppearanceChoice, system: Option<Theme>) -> Theme {
+    match choice {
+        AppearanceChoice::System => system.unwrap_or(Theme::Dark),
+        AppearanceChoice::Light => Theme::Light,
+        AppearanceChoice::Dark => Theme::Dark,
+    }
 }
 
 /// The language the interface uses for a choice and the language the system gives.
@@ -63,6 +94,7 @@ pub fn parse(bytes: &[u8]) -> Settings {
     match serde_json::from_slice::<Value>(bytes) {
         Ok(Value::Object(object)) => Settings {
             language: field(&object, "language"),
+            appearance: field(&object, "appearance"),
         },
         _ => Settings::default(),
     }
@@ -73,6 +105,7 @@ pub fn to_bytes(settings: &Settings) -> Vec<u8> {
     let value = serde_json::json!({
         "version": VERSION,
         "language": settings.language,
+        "appearance": settings.appearance,
     });
     let mut bytes = serde_json::to_vec_pretty(&value).unwrap_or_default();
     bytes.push(b'\n');
@@ -123,25 +156,100 @@ mod tests {
         LanguageChoice::En,
     ];
 
+    const APPEARANCES: [AppearanceChoice; 3] = [
+        AppearanceChoice::System,
+        AppearanceChoice::Light,
+        AppearanceChoice::Dark,
+    ];
+
     #[test]
     fn every_choice_survives_a_round_trip() {
         let dir = tempfile::tempdir().unwrap();
         for language in CHOICES {
-            let settings = Settings { language };
-            save(dir.path(), &settings).unwrap();
-            assert_eq!(load(dir.path()), settings);
+            for appearance in APPEARANCES {
+                let settings = Settings {
+                    language,
+                    appearance,
+                };
+                save(dir.path(), &settings).unwrap();
+                assert_eq!(load(dir.path()), settings);
+            }
         }
+    }
+
+    #[test]
+    fn a_file_without_the_appearance_keeps_the_language() {
+        // A settings.json written by 3.5 (add-language-setting) has no `appearance`.
+        let settings = parse(br#"{"version": 1, "language": "en"}"#);
+        assert_eq!(settings.language, LanguageChoice::En);
+        assert_eq!(settings.appearance, AppearanceChoice::System);
+    }
+
+    #[test]
+    fn an_unknown_appearance_gives_the_system_and_keeps_the_language() {
+        for bytes in [
+            &br#"{"language": "es", "appearance": "sepia"}"#[..],
+            br#"{"language": "es", "appearance": 3}"#,
+            br#"{"language": "es", "appearance": null}"#,
+        ] {
+            let settings = parse(bytes);
+            assert_eq!(settings.language, LanguageChoice::Es, "{bytes:?}");
+            assert_eq!(settings.appearance, AppearanceChoice::System, "{bytes:?}");
+        }
+    }
+
+    #[test]
+    fn saving_one_setting_keeps_the_other() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut settings = Settings {
+            language: LanguageChoice::En,
+            ..Settings::default()
+        };
+        save(dir.path(), &settings).unwrap();
+        settings.appearance = AppearanceChoice::Dark;
+        save(dir.path(), &settings).unwrap();
+        assert_eq!(load(dir.path()), settings);
+        settings.language = LanguageChoice::Es;
+        save(dir.path(), &settings).unwrap();
+        assert_eq!(load(dir.path()).appearance, AppearanceChoice::Dark);
+    }
+
+    #[test]
+    fn the_effective_theme_follows_the_choice() {
+        for system in [Some(Theme::Light), Some(Theme::Dark)] {
+            assert_eq!(
+                effective_theme(AppearanceChoice::System, system),
+                system.unwrap()
+            );
+            assert_eq!(
+                effective_theme(AppearanceChoice::Light, system),
+                Theme::Light
+            );
+            assert_eq!(effective_theme(AppearanceChoice::Dark, system), Theme::Dark);
+        }
+        assert_eq!(effective_theme(AppearanceChoice::System, None), Theme::Dark);
+    }
+
+    #[test]
+    fn the_appearance_serializes_in_lower_case() {
+        assert_eq!(
+            serde_json::to_string(&AppearanceChoice::System).unwrap(),
+            "\"system\""
+        );
+        assert_eq!(serde_json::to_string(&Theme::Light).unwrap(), "\"light\"");
     }
 
     #[test]
     fn the_file_says_the_version_and_the_choice() {
         let text = String::from_utf8(to_bytes(&Settings {
             language: LanguageChoice::En,
+            appearance: AppearanceChoice::Light,
         }))
         .unwrap();
         let value: Value = serde_json::from_str(&text).unwrap();
         assert_eq!(value["version"], 1);
         assert_eq!(value["language"], "en");
+        assert_eq!(value["appearance"], "light");
     }
 
     #[test]
@@ -170,7 +278,7 @@ mod tests {
 
     #[test]
     fn unknown_fields_are_ignored_without_losing_the_known_ones() {
-        let settings = parse(br#"{"version": 7, "theme": "light", "language": "es"}"#);
+        let settings = parse(br#"{"version": 7, "zoom": 2, "language": "es"}"#);
         assert_eq!(settings.language, LanguageChoice::Es);
     }
 
@@ -182,6 +290,7 @@ mod tests {
             &dir,
             &Settings {
                 language: LanguageChoice::Es,
+                ..Settings::default()
             },
         )
         .unwrap();
@@ -200,6 +309,7 @@ mod tests {
             dir.path(),
             &Settings {
                 language: LanguageChoice::En,
+                ..Settings::default()
             },
         )
         .unwrap();
@@ -214,6 +324,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let previous = Settings {
             language: LanguageChoice::Es,
+            ..Settings::default()
         };
         save(dir.path(), &previous).unwrap();
         fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o555)).unwrap();
@@ -221,6 +332,7 @@ mod tests {
             dir.path(),
             &Settings {
                 language: LanguageChoice::En,
+                ..Settings::default()
             },
         );
         fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o755)).unwrap();

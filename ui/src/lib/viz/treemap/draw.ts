@@ -96,7 +96,7 @@ function drawRect(
 	ctx.fill();
 	// One lift per level below the focus, up to `MAX_LIFTS`: deeper, the colours would wash out,
 	// and the edges and headers already tell those levels apart.
-	ctx.fillStyle = tokens.overlay.depth;
+	ctx.fillStyle = state.palette.overlay.depth;
 	for (let level = 0; level < Math.min(r.node.level, MAX_LIFTS); level++) ctx.fill();
 	if (state.marked?.has(r.key)) drawStripes(ctx, r.x, r.y, r.w, r.h, radius);
 	if ('filter' in ctx) ctx.filter = 'none';
@@ -104,7 +104,7 @@ function drawRect(
 	if (r.nested) {
 		const inside = insideOf(r, metrics);
 		if (inside.w > 0 && inside.h > 0) {
-			ctx.fillStyle = tokens.overlay.scrim;
+			ctx.fillStyle = state.palette.overlay.scrim;
 			ctx.beginPath();
 			ctx.rect(inside.x, inside.y, inside.w, inside.h);
 			ctx.fill();
@@ -114,7 +114,7 @@ function drawRect(
 	// The inner edge: the white ring when selected, thicker on files, thin on folders.
 	const selected = state.selected === r.key;
 	const edge = selected ? RING : r.node.isFile ? EDGE : FOLDER_EDGE;
-	ctx.strokeStyle = selected ? tokens.focus.ring : tokens.overlay['block-edge'];
+	ctx.strokeStyle = selected ? state.palette.focus.ring : state.palette.overlay['block-edge'];
 	ctx.lineWidth = edge;
 	ctx.beginPath();
 	ctx.roundRect(
@@ -131,7 +131,7 @@ function drawRect(
 		ctx.beginPath();
 		ctx.rect(r.x, r.y, r.w, r.h);
 		ctx.clip();
-		ctx.fillStyle = tokens.text['on-kind'];
+		ctx.fillStyle = state.palette.text['on-kind'];
 		if (label === 'header') drawHeader(ctx, r, texts, state, metrics, m);
 		else drawLeaf(ctx, r, label === 'two', texts, state, m);
 	}
@@ -181,7 +181,7 @@ function drawLeaf(
 		ctx.save();
 		ctx.translate(x, y + (NAME_LINE - ICON) / 2);
 		ctx.scale(ICON / 24, ICON / 24);
-		ctx.strokeStyle = tokens.text['on-kind'];
+		ctx.strokeStyle = state.palette.text['on-kind'];
 		ctx.lineWidth = tokens.stroke['2'];
 		for (const p of icon) ctx.stroke(p);
 		ctx.restore();

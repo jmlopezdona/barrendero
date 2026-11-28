@@ -25,7 +25,9 @@ export const es = {
 	os: {
 		trash: { macos: 'Papelera', windows: 'Papelera de reciclaje' },
 		showInFileManager: { macos: 'Mostrar en Finder', windows: 'Mostrar en el Explorador' },
-		fileManager: { macos: 'Finder', windows: 'el Explorador' }
+		fileManager: { macos: 'Finder', windows: 'el Explorador' },
+		/** The system's own name (add-light-theme: «… el modo claro u oscuro de macOS»). */
+		name: { macos: 'macOS', windows: 'Windows' }
 	},
 	drives: {
 		subtitle: 'Elige una unidad para ver qué carpetas ocupan el espacio',
@@ -689,7 +691,12 @@ export const es = {
 		saveFailedNext: (now: string, next: string) =>
 			`Barrendero seguirá en ${now} hasta que lo cierres y volverá a abrirse en ${next}.`,
 		/** Same language now and next time, but the choice itself is not remembered. */
-		saveFailedSame: 'Se aplica ahora, pero no se recordará al volver a abrir Barrendero.'
+		saveFailedSame: 'Se aplica ahora, pero no se recordará al volver a abrir Barrendero.',
+		/** add-light-theme: the appearance, under «Idioma». */
+		appearance: 'Apariencia',
+		/** `os` is `os.name`: macOS or Windows. */
+		appearanceHint: (os: string) => `«Igual que el sistema» sigue el modo claro u oscuro de ${os}.`,
+		appearanceName: { system: 'Igual que el sistema', light: 'Claro', dark: 'Oscuro' }
 	}
 };
 

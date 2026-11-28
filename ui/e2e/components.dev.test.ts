@@ -1256,3 +1256,28 @@ test.describe('CartBar (add-deletion-cart)', () => {
 		});
 	});
 });
+
+test.describe('Theme selector of the catalog (add-light-theme)', () => {
+	const canvasValue = (page: Page) => page.locator('[data-token="bg.canvas"]').getByTestId('value');
+
+	test('switches the tokens and the components between the two themes', async ({ page }) => {
+		// The system is dark in the tests (playwright.config.ts).
+		await expect(page.getByRole('radio', { name: 'Oscuro' })).toBeChecked();
+		await expect(canvasValue(page)).toHaveText('#111317');
+		await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(17, 19, 23)');
+
+		await page.getByRole('radio', { name: 'Claro' }).check();
+		await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+		await expect(canvasValue(page)).toHaveText('#F4F5F7');
+		await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(244, 245, 247)');
+		// A base component (PathBox, on bg.code) takes the light tokens without knowing the theme.
+		await expect(page.getByTestId('path-short')).toHaveCSS(
+			'background-color',
+			'rgb(240, 242, 245)'
+		);
+
+		await page.getByRole('radio', { name: 'Oscuro' }).check();
+		await expect(canvasValue(page)).toHaveText('#111317');
+		await expect(page.getByTestId('path-short')).toHaveCSS('background-color', 'rgb(20, 22, 26)');
+	});
+});

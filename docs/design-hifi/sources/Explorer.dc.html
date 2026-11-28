@@ -12,70 +12,70 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
 <style>
 body{margin:0;background:#111317;color-scheme:dark}
-a{color:#F5B544}a:hover{color:#FFD27A}
+a{color:var(--c-accent)}a:hover{color:var(--c-accent-hover)}
 .bz-seg{transition:left .45s cubic-bezier(.2,.8,.2,1),width .45s cubic-bezier(.2,.8,.2,1),filter .15s}
 .bz-seg:hover{filter:brightness(1.12)}
-.bz-seg:focus-visible{outline:2px solid #FFFFFF;outline-offset:-2px}
+.bz-seg:focus-visible{outline:2px solid var(--c-focus-ring);outline-offset:-2px}
 .bz-bar{transition:width .45s cubic-bezier(.2,.8,.2,1)}
-.bz-row:hover{background:#20242B}
+.bz-row:hover{background:var(--c-bg-row-hover)}
 .bz-mi{transition:background .12s}
-.bz-mi:hover:not(:disabled){background:#2E333C}
-.bz-mi:focus-visible{outline:2px solid #F5B544;outline-offset:-2px}
-.bz-split:hover>span,.bz-split:focus-visible>span{background:#F5B544 !important}
-.bz-split:focus-visible{outline:2px solid #FFFFFF !important;outline-offset:-2px}
+.bz-mi:hover:not(:disabled){background:var(--c-bg-menu-hover)}
+.bz-mi:focus-visible{outline:2px solid var(--c-accent);outline-offset:-2px}
+.bz-split:hover>span,.bz-split:focus-visible>span{background:var(--c-accent) !important}
+.bz-split:focus-visible{outline:2px solid var(--c-focus-ring) !important;outline-offset:-2px}
 .bz-tm{transition:left .45s cubic-bezier(.2,.8,.2,1),top .45s cubic-bezier(.2,.8,.2,1),width .45s cubic-bezier(.2,.8,.2,1),height .45s cubic-bezier(.2,.8,.2,1),filter .15s}
 .bz-tm:hover{filter:brightness(1.12)}
-.bz-tm:focus-visible{outline:2px solid #FFFFFF;outline-offset:-2px}
-.bz-vt:hover{background:#20242B}
-.bz-vt:focus-visible{outline:2px solid #FFFFFF !important;outline-offset:-2px}
-.bz-gear:hover{background:#20242B !important;border-color:#4A4F59 !important;color:#E8EAED !important}
-.bz-gear:focus-visible{outline:2px solid #FFFFFF;outline-offset:2px}
+.bz-tm:focus-visible{outline:2px solid var(--c-focus-ring);outline-offset:-2px}
+.bz-vt:hover{background:var(--c-bg-row-hover)}
+.bz-vt:focus-visible{outline:2px solid var(--c-focus-ring) !important;outline-offset:-2px}
+.bz-gear:hover{background:var(--c-bg-row-hover) !important;border-color:var(--c-border-hover) !important;color:var(--c-text-primary) !important}
+.bz-gear:focus-visible{outline:2px solid var(--c-focus-ring);outline-offset:2px}
 @media (prefers-reduced-motion: reduce){.bz-seg,.bz-bar,.bz-tm{transition:none}}
 </style>
 </helmet>
-<div data-bz-root="1" style="position: relative; width: 100%; min-height: 1060px; box-sizing: border-box; background: #111317; color: #E8EAED; font-family: Inter, system-ui, sans-serif; padding: 24px 32px 40px; display: flex; flex-direction: column; gap: 20px;">
+<div data-bz-root="1" style="color-scheme: {{pal.colorScheme}}; --c-bg-canvas: {{pal.bgCanvas}}; --c-bg-sunken: {{pal.bgSunken}}; --c-bg-surface: {{pal.bgSurface}}; --c-bg-raised: {{pal.bgRaised}}; --c-bg-row-hover: {{pal.bgRowHover}}; --c-bg-menu-hover: {{pal.bgMenuHover}}; --c-bg-code: {{pal.bgCode}}; --c-bg-inverse: {{pal.bgInverse}}; --c-border: {{pal.border}}; --c-border-strong: {{pal.borderStrong}}; --c-border-hover: {{pal.borderHover}}; --c-border-inverse: {{pal.borderInverse}}; --c-text-primary: {{pal.textPrimary}}; --c-text-secondary: {{pal.textSecondary}}; --c-text-body: {{pal.textBody}}; --c-text-disabled: {{pal.textDisabled}}; --c-text-on-kind: {{pal.textOnKind}}; --c-text-inverse: {{pal.textInverse}}; --c-text-inverse-muted: {{pal.textInverseMuted}}; --c-accent: {{pal.accent}}; --c-accent-hover: {{pal.accentHover}}; --c-accent-surface: {{pal.accentSurface}}; --c-accent-border: {{pal.accentBorder}}; --c-accent-border-strong: {{pal.accentBorderStrong}}; --c-accent-chip: {{pal.accentChip}}; --c-accent-icon-surface: {{pal.accentIconSurface}}; --c-accent-text: {{pal.accentText}}; --c-accent-text-muted: {{pal.accentTextMuted}}; --c-accent-text-subtle: {{pal.accentTextSubtle}}; --c-accent-disabled-surface: {{pal.accentDisabledSurface}}; --c-accent-disabled-text: {{pal.accentDisabledText}}; --c-danger: {{pal.danger}}; --c-danger-surface: {{pal.dangerSurface}}; --c-danger-border: {{pal.dangerBorder}}; --c-danger-text: {{pal.dangerText}}; --c-danger-text-muted: {{pal.dangerTextMuted}}; --c-danger-icon-surface: {{pal.dangerIconSurface}}; --c-success: {{pal.success}}; --c-success-text: {{pal.successText}}; --c-badge-safe-surface: {{pal.badgeSafeSurface}}; --c-badge-safe-text: {{pal.badgeSafeText}}; --c-badge-review-surface: {{pal.badgeReviewSurface}}; --c-badge-review-text: {{pal.badgeReviewText}}; --c-badge-neutral-surface: {{pal.badgeNeutralSurface}}; --c-badge-neutral-text: {{pal.badgeNeutralText}}; --c-focus-ring: {{pal.focusRing}}; --c-overlay-scrim: {{pal.overlayScrim}}; --c-overlay-block-edge: {{pal.overlayBlockEdge}}; --c-overlay-depth: {{pal.overlayDepth}}; --c-overlay-shine: {{pal.overlayShine}}; --c-overlay-shine-clear: {{pal.overlayShineClear}}; --c-shadow-dialog: {{pal.shadowDialog}}; --c-shadow-menu: {{pal.shadowMenu}}; --c-shadow-float: {{pal.shadowFloat}}; --c-kind-sys: {{pal.kindSys}}; --c-kind-docs: {{pal.kindDocs}}; --c-kind-cache: {{pal.kindCache}}; --c-kind-dev: {{pal.kindDev}}; --c-kind-media: {{pal.kindMedia}}; --c-kind-apps: {{pal.kindApps}}; --c-usage-used: {{pal.usageUsed}}; --c-usage-trash: {{pal.usageTrash}}; --c-usage-trash-stripe: {{pal.usageTrashStripe}}; --c-usage-marked: {{pal.usageMarked}}; --c-usage-marked-stripe: {{pal.usageMarkedStripe}}; --c-usage-free: {{pal.usageFree}}; --c-usage-warning: {{pal.usageWarning}}; --c-usage-warning-fill: {{pal.usageWarningFill}}; position: relative; width: 100%; min-height: 1060px; box-sizing: border-box; background: var(--c-bg-canvas); color: var(--c-text-primary); font-family: Inter, system-ui, sans-serif; padding: 24px 32px 40px; display: flex; flex-direction: column; gap: 20px;">
 
   <header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px;">
     <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
-      <a href="Main.dc.html" aria-label="Volver a unidades" style="width: 44px; height: 44px; border-radius: 10px; background: #F5B544; display: flex; align-items: center; justify-content: center;">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#111317" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.5 2.5 13.5 10.5"></path><path d="M11.5 9 15 12.5"></path><path d="M11.5 9C9 9 5 12 2.5 15.5c2 1 4.5 3.5 6 6C12 19 15 15 15 12.5"></path><path d="m8.5 13.5-1.8 2.4"></path><path d="m11 15-1.6 3.2"></path><path d="M4.5 1.5 5.4 3.6 7.5 4.5 5.4 5.4 4.5 7.5 3.6 5.4 1.5 4.5 3.6 3.6z"></path><path d="M19 15.5v3"></path><path d="M17.5 17h3"></path></svg>
+      <a href="Main.dc.html" aria-label="Volver a unidades" style="width: 44px; height: 44px; border-radius: 10px; background: var(--c-accent); display: flex; align-items: center; justify-content: center;">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{{pal.textInverse}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.5 2.5 13.5 10.5"></path><path d="M11.5 9 15 12.5"></path><path d="M11.5 9C9 9 5 12 2.5 15.5c2 1 4.5 3.5 6 6C12 19 15 15 15 12.5"></path><path d="m8.5 13.5-1.8 2.4"></path><path d="m11 15-1.6 3.2"></path><path d="M4.5 1.5 5.4 3.6 7.5 4.5 5.4 5.4 4.5 7.5 3.6 5.4 1.5 4.5 3.6 3.6z"></path><path d="M19 15.5v3"></path><path d="M17.5 17h3"></path></svg>
       </a>
       <sc-if value="{{full}}" hint-placeholder-val="{{ true }}">
-      <button type="button" style="min-height: 44px; padding: 0 14px; display: flex; align-items: center; gap: 8px; border-radius: 10px; border: 1px solid #3A3F49; background: #1A1D23; color: #E8EAED; font: 600 15px Inter, sans-serif; cursor: pointer;">
+      <button type="button" style="min-height: 44px; padding: 0 14px; display: flex; align-items: center; gap: 8px; border-radius: 10px; border: 1px solid var(--c-border-strong); background: var(--c-bg-surface); color: var(--c-text-primary); font: 600 15px Inter, sans-serif; cursor: pointer;">
         <span>{{P.drive}}</span>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9AA0A6" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="{{pal.textSecondary}}" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
       </button>
       </sc-if>
       <sc-if value="{{liteReady}}" hint-placeholder-val="{{ false }}">
-      <h1 style="margin: 0; padding: 0 4px; font-size: 17px; font-weight: 600; color: #E8EAED; max-width: 520px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{P.drive}}</h1>
+      <h1 style="margin: 0; padding: 0 4px; font-size: 17px; font-weight: 600; color: var(--c-text-primary); max-width: 520px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{P.drive}}</h1>
       </sc-if>
       <sc-if value="{{ready}}" hint-placeholder-val="{{ true }}">
-      <span style="font-size: 13px; color: #9AA0A6;">Analizado hace 2 min · {{P.files}} ficheros</span>
+      <span style="font-size: 13px; color: var(--c-text-secondary);">Analizado hace 2 min · {{P.files}} ficheros</span>
       </sc-if>
       <sc-if value="{{partial}}" hint-placeholder-val="{{ false }}">
-      <span style="font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: #33261A; color: #F6B06A;">Análisis parcial</span>
+      <span style="font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: var(--c-badge-review-surface); color: var(--c-badge-review-text);">Análisis parcial</span>
       </sc-if>
       <sc-if value="{{notices.access}}" hint-placeholder-val="{{ false }}">
-      <button type="button" onClick="{{openNotices}}" aria-label="{{notices.accessLabel}}" aria-haspopup="dialog" style="min-height: 36px; padding: 0 14px; display: flex; align-items: center; gap: 8px; border-radius: 8px; border: none; background: transparent; color: #E8EAED; font: 600 14px Inter, sans-serif; cursor: pointer;">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#F5B544" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v4"></path><path d="M12 16h.01"></path></svg>
+      <button type="button" onClick="{{openNotices}}" aria-label="{{notices.accessLabel}}" aria-haspopup="dialog" style="min-height: 36px; padding: 0 14px; display: flex; align-items: center; gap: 8px; border-radius: 8px; border: none; background: transparent; color: var(--c-text-primary); font: 600 14px Inter, sans-serif; cursor: pointer;">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="{{pal.accent}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v4"></path><path d="M12 16h.01"></path></svg>
         <span>{{notices.accessText}}</span>
       </button>
       </sc-if>
       <sc-if value="{{loading}}" hint-placeholder-val="{{ false }}">
-      <span aria-hidden="true" style="display: flex; align-items: center; gap: 12px;"><span style="width: 160px; height: 20px; border-radius: 6px; background: #23272F;"></span><span style="width: 200px; height: 14px; border-radius: 4px; background: #23272F;"></span></span>
+      <span aria-hidden="true" style="display: flex; align-items: center; gap: 12px;"><span style="width: 160px; height: 20px; border-radius: 6px; background: var(--c-bg-raised);"></span><span style="width: 200px; height: 14px; border-radius: 4px; background: var(--c-bg-raised);"></span></span>
       </sc-if>
     </div>
     <sc-if value="{{ready}}" hint-placeholder-val="{{ true }}">
     <div style="display: flex; gap: 10px; flex-wrap: wrap;">
       <sc-if value="{{sugg}}" hint-placeholder-val="{{ true }}">
-      <a href="Sugerencias.dc.html" style="min-height: 44px; padding: 0 16px; display: flex; align-items: center; gap: 8px; border-radius: 10px; border: 1px solid #3A3F49; color: #E8EAED; font-size: 14px; font-weight: 500; text-decoration: none;">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F5B544" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"></path></svg>
+      <a href="Sugerencias.dc.html" style="min-height: 44px; padding: 0 16px; display: flex; align-items: center; gap: 8px; border-radius: 10px; border: 1px solid var(--c-border-strong); color: var(--c-text-primary); font-size: 14px; font-weight: 500; text-decoration: none;">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{pal.accent}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"></path></svg>
         <span>Sugerencias · {{P.sugg}}</span>
       </a>
       </sc-if>
-      <button type="button" style="min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid #3A3F49; background: transparent; color: #E8EAED; font: 500 14px Inter, sans-serif; cursor: pointer;">Reanalizar</button>
+      <button type="button" style="min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--c-border-strong); background: transparent; color: var(--c-text-primary); font: 500 14px Inter, sans-serif; cursor: pointer;">Reanalizar</button>
       <sc-if value="{{gear}}" hint-placeholder-val="{{ false }}">
-      <button type="button" class="bz-gear" aria-label="Ajustes" title="Ajustes" aria-haspopup="dialog" style="width: 44px; height: 44px; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 10px; border: 1px solid #3A3F49; background: transparent; color: #C3C8CF; cursor: pointer;">
+      <button type="button" class="bz-gear" aria-label="Ajustes" title="Ajustes" aria-haspopup="dialog" style="width: 44px; height: 44px; padding: 0; display: flex; align-items: center; justify-content: center; border-radius: 10px; border: 1px solid var(--c-border-strong); background: transparent; color: var(--c-text-body); cursor: pointer;">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"></path><circle cx="12" cy="12" r="3"></circle></svg>
       </button>
       </sc-if>
@@ -84,40 +84,40 @@ a{color:#F5B544}a:hover{color:#FFD27A}
   </header>
 
   <sc-if value="{{drift.show}}" hint-placeholder-val="{{ false }}">
-    <section role="status" aria-label="{{drift.title}}" style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; padding: 18px 20px; border-radius: 12px; background: #1E1A12; border: 1px solid #4A3B1C;">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F5B544" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v4"></path><path d="M12 16h.01"></path></svg>
+    <section role="status" aria-label="{{drift.title}}" style="display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; padding: 18px 20px; border-radius: 12px; background: var(--c-accent-surface); border: 1px solid var(--c-accent-border);">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{{pal.accent}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v4"></path><path d="M12 16h.01"></path></svg>
       <div style="flex: 999 1 420px; display: flex; flex-direction: column; gap: 4px; min-width: 0;">
-        <strong style="font-size: 15px; font-weight: 600; color: #F7E3B8;">{{drift.title}}</strong>
-        <span style="font-size: 14px; color: #C9BFA8; line-height: 1.45;">{{drift.text}}</span>
+        <strong style="font-size: 15px; font-weight: 600; color: var(--c-accent-text);">{{drift.title}}</strong>
+        <span style="font-size: 14px; color: var(--c-accent-text-muted); line-height: 1.45;">{{drift.text}}</span>
       </div>
       <div style="flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: 10px;">
-        <button type="button" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid #6B5528; background: transparent; color: #F7E3B8; font: 600 14px Inter, sans-serif; cursor: pointer;">Reanalizar</button>
-        <button type="button" onClick="{{drift.close}}" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid transparent; background: transparent; color: #E8EAED; font: 500 14px Inter, sans-serif; cursor: pointer;">Cerrar</button>
+        <button type="button" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid var(--c-accent-border-strong); background: transparent; color: var(--c-accent-text); font: 600 14px Inter, sans-serif; cursor: pointer;">Reanalizar</button>
+        <button type="button" onClick="{{drift.close}}" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid transparent; background: transparent; color: var(--c-text-primary); font: 500 14px Inter, sans-serif; cursor: pointer;">Cerrar</button>
       </div>
     </section>
   </sc-if>
 
   <sc-if value="{{loading}}" hint-placeholder-val="{{ false }}">
   <div aria-busy="true" aria-label="Cargando el análisis" style="display: flex; flex-direction: column; gap: 20px;">
-    <div aria-hidden="true" style="display: flex; flex-direction: column; gap: 14px; padding: 18px 20px; border-radius: 14px; background: #1A1D23; border: 1px solid #2A2E36;">
-      <span style="width: 260px; height: 28px; border-radius: 6px; background: #23272F;"></span>
-      <span style="height: 14px; border-radius: 8px; background: #23272F;"></span>
-      <span style="width: 340px; height: 14px; border-radius: 4px; background: #23272F;"></span>
+    <div aria-hidden="true" style="display: flex; flex-direction: column; gap: 14px; padding: 18px 20px; border-radius: 14px; background: var(--c-bg-surface); border: 1px solid var(--c-border);">
+      <span style="width: 260px; height: 28px; border-radius: 6px; background: var(--c-bg-raised);"></span>
+      <span style="height: 14px; border-radius: 8px; background: var(--c-bg-raised);"></span>
+      <span style="width: 340px; height: 14px; border-radius: 4px; background: var(--c-bg-raised);"></span>
     </div>
     <div aria-hidden="true" style="display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start;">
       <div style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 12px;">
-        <span style="width: 140px; height: 36px; border-radius: 8px; background: #23272F;"></span>
-        <div style="display: flex; flex-direction: column; gap: 3px; padding: 3px; border-radius: 12px; background: #0C0E11;">
-          <span style="height: 48px; border-radius: 6px; background: #23272F;"></span>
-          <span style="height: 76px; border-radius: 6px; background: #1A1D23;"></span>
-          <span style="height: 66px; border-radius: 6px; background: #1A1D23; width: 72%;"></span>
-          <span style="height: 58px; border-radius: 6px; background: #1A1D23; width: 48%;"></span>
+        <span style="width: 140px; height: 36px; border-radius: 8px; background: var(--c-bg-raised);"></span>
+        <div style="display: flex; flex-direction: column; gap: 3px; padding: 3px; border-radius: 12px; background: var(--c-bg-sunken);">
+          <span style="height: 48px; border-radius: 6px; background: var(--c-bg-raised);"></span>
+          <span style="height: 76px; border-radius: 6px; background: var(--c-bg-surface);"></span>
+          <span style="height: 66px; border-radius: 6px; background: var(--c-bg-surface); width: 72%;"></span>
+          <span style="height: 58px; border-radius: 6px; background: var(--c-bg-surface); width: 48%;"></span>
         </div>
       </div>
-      <div style="flex: 1 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 14px; background: #1A1D23; border: 1px solid #2A2E36;">
-        <span style="width: 180px; height: 22px; border-radius: 6px; background: #23272F;"></span>
-        <span style="width: 120px; height: 14px; border-radius: 4px; background: #23272F;"></span>
-        <span style="width: 220px; height: 24px; border-radius: 6px; background: #23272F;"></span>
+      <div style="flex: 1 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 14px; background: var(--c-bg-surface); border: 1px solid var(--c-border);">
+        <span style="width: 180px; height: 22px; border-radius: 6px; background: var(--c-bg-raised);"></span>
+        <span style="width: 120px; height: 14px; border-radius: 4px; background: var(--c-bg-raised);"></span>
+        <span style="width: 220px; height: 24px; border-radius: 6px; background: var(--c-bg-raised);"></span>
       </div>
     </div>
   </div>
@@ -126,42 +126,42 @@ a{color:#F5B544}a:hover{color:#FFD27A}
   <sc-if value="{{noScan}}" hint-placeholder-val="{{ false }}">
   <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 16px; padding: 40px 16px; max-width: 560px;">
     <h1 style="margin: 0; font-size: 28px; font-weight: 700; letter-spacing: -0.02em;">No hay ningún análisis abierto</h1>
-    <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #9AA0A6;">Vuelve a Unidades y analiza una unidad.</p>
-    <a href="Main.dc.html" style="min-height: 44px; padding: 0 16px; display: flex; align-items: center; border-radius: 10px; border: 1px solid #3A3F49; color: #E8EAED; font-size: 14px; font-weight: 500; text-decoration: none;">Volver a Unidades</a>
+    <p style="margin: 0; font-size: 14px; line-height: 1.5; color: var(--c-text-secondary);">Vuelve a Unidades y analiza una unidad.</p>
+    <a href="Main.dc.html" style="min-height: 44px; padding: 0 16px; display: flex; align-items: center; border-radius: 10px; border: 1px solid var(--c-border-strong); color: var(--c-text-primary); font-size: 14px; font-weight: 500; text-decoration: none;">Volver a Unidades</a>
   </div>
   </sc-if>
 
   <sc-if value="{{ready}}" hint-placeholder-val="{{ true }}">
 
-  <section aria-label="Espacio de la unidad" style="display: flex; flex-direction: column; gap: 10px; padding: 18px 20px; border-radius: 14px; background: #1A1D23; border: 1px solid #2A2E36;">
+  <section aria-label="Espacio de la unidad" style="display: flex; flex-direction: column; gap: 10px; padding: 18px 20px; border-radius: 14px; background: var(--c-bg-surface); border: 1px solid var(--c-border);">
     <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px 24px;">
       <div style="display: flex; align-items: baseline; gap: 10px;">
         <span style="font-size: 28px; font-weight: 700; letter-spacing: -0.02em; font-family: 'JetBrains Mono', monospace;">{{freeLabel}}</span>
-        <span style="font-size: 14px; color: #9AA0A6;">libres de {{totalLabel}}</span>
+        <span style="font-size: 14px; color: var(--c-text-secondary);">libres de {{totalLabel}}</span>
       </div>
       <sc-if value="{{hasMarked}}" hint-placeholder-val="{{ false }}">
-        <span style="font-size: 14px; color: #F5B544; font-weight: 500;">→ hasta {{freeAfterLabel}} libres al borrar lo marcado{{freeAfterTrash}}</span>
+        <span style="font-size: 14px; color: var(--c-accent); font-weight: 500;">→ hasta {{freeAfterLabel}} libres al borrar lo marcado{{freeAfterTrash}}</span>
       </sc-if>
     </div>
-    <div role="img" aria-label="{{barAria}}" style="height: 14px; border-radius: 8px; background: #262A31; overflow: hidden; display: flex;">
-      <div class="bz-bar" style="height: 100%; width: {{usedPct}}%; background: #5B9BF8;"></div>
-      <div class="bz-bar" style="height: 100%; width: {{trashPct}}%; background: repeating-linear-gradient(135deg, #6B717A 0 3px, #4A4F59 3px 6px);"></div>
-      <div class="bz-bar" style="height: 100%; width: {{markedPct}}%; background: repeating-linear-gradient(135deg, #F5B544 0 6px, #8A6420 6px 12px);"></div>
+    <div role="img" aria-label="{{barAria}}" style="height: 14px; border-radius: 8px; background: var(--c-usage-free); overflow: hidden; display: flex;">
+      <div class="bz-bar" style="height: 100%; width: {{usedPct}}%; background: var(--c-usage-used);"></div>
+      <div class="bz-bar" style="height: 100%; width: {{trashPct}}%; background: repeating-linear-gradient(135deg, var(--c-usage-trash) 0 3px, var(--c-usage-trash-stripe) 3px 6px);"></div>
+      <div class="bz-bar" style="height: 100%; width: {{markedPct}}%; background: repeating-linear-gradient(135deg, var(--c-usage-marked) 0 6px, var(--c-usage-marked-stripe) 6px 12px);"></div>
     </div>
     <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px;">
-      <div style="display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 13px; color: #C3C8CF;">
-        <span style="display: flex; align-items: center; gap: 6px;"><span style="width: 10px; height: 10px; border-radius: 3px; background: #5B9BF8;"></span>En uso {{usedLabel}}</span>
+      <div style="display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: 13px; color: var(--c-text-body);">
+        <span style="display: flex; align-items: center; gap: 6px;"><span style="width: 10px; height: 10px; border-radius: 3px; background: var(--c-usage-used);"></span>En uso {{usedLabel}}</span>
         <sc-if value="{{trashOn}}" hint-placeholder-val="{{ true }}">
-        <span style="display: flex; align-items: center; gap: 6px;"><span style="width: 10px; height: 10px; border-radius: 3px; background: repeating-linear-gradient(135deg, #6B717A 0 2px, #4A4F59 2px 4px);"></span>En {{P.trash}} {{trashLabel}}</span>
+        <span style="display: flex; align-items: center; gap: 6px;"><span style="width: 10px; height: 10px; border-radius: 3px; background: repeating-linear-gradient(135deg, var(--c-usage-trash) 0 2px, var(--c-usage-trash-stripe) 2px 4px);"></span>En {{P.trash}} {{trashLabel}}</span>
         </sc-if>
         <sc-if value="{{cartOn}}" hint-placeholder-val="{{ true }}">
-        <span style="display: flex; align-items: center; gap: 6px;"><span style="width: 10px; height: 10px; border-radius: 3px; background: #F5B544;"></span>Marcado {{markedLabel}}</span>
+        <span style="display: flex; align-items: center; gap: 6px;"><span style="width: 10px; height: 10px; border-radius: 3px; background: var(--c-usage-marked);"></span>Marcado {{markedLabel}}</span>
         </sc-if>
-        <span style="display: flex; align-items: center; gap: 6px;"><span style="width: 10px; height: 10px; border-radius: 3px; background: #262A31; border: 1px solid #4A4F59; box-sizing: border-box;"></span>Libre {{freeLabel}}</span>
+        <span style="display: flex; align-items: center; gap: 6px;"><span style="width: 10px; height: 10px; border-radius: 3px; background: var(--c-usage-free); border: 1px solid var(--c-border-hover); box-sizing: border-box;"></span>Libre {{freeLabel}}</span>
       </div>
       <sc-if value="{{hasTrash}}" hint-placeholder-val="{{ true }}">
-        <button type="button" onClick="{{openEmpty}}" style="min-height: 32px; padding: 0 12px; display: flex; align-items: center; gap: 6px; border-radius: 8px; border: 1px solid #3A3F49; background: transparent; color: #E8EAED; font: 500 13px Inter, sans-serif; cursor: pointer;">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#C3C8CF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"></path><path d="M8 6V4h8v2"></path><path d="M6 6l1 14h10l1-14"></path></svg>
+        <button type="button" onClick="{{openEmpty}}" style="min-height: 32px; padding: 0 12px; display: flex; align-items: center; gap: 6px; border-radius: 8px; border: 1px solid var(--c-border-strong); background: transparent; color: var(--c-text-primary); font: 500 13px Inter, sans-serif; cursor: pointer;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="{{pal.textBody}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"></path><path d="M8 6V4h8v2"></path><path d="M6 6l1 14h10l1-14"></path></svg>
           <span>Vaciar {{P.trash}}…</span>
         </button>
       </sc-if>
@@ -175,13 +175,13 @@ a{color:#F5B544}a:hover{color:#FFD27A}
       <nav aria-label="Ruta" style="flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 44px;">
         <sc-for list="{{crumbs}}" as="c" hint-placeholder-count="3">
           <sc-if value="{{c.notFirst}}" hint-placeholder-val="{{ true }}">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#6B717A" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="{{pal.textDisabled}}" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"></path></svg>
           </sc-if>
           <button type="button" onClick="{{c.go}}" aria-current="{{c.current}}" style="min-height: 36px; padding: 0 10px; border-radius: 8px; border: none; background: {{c.bg}}; color: {{c.color}}; font: {{c.weight}} 14px Inter, sans-serif; cursor: pointer;">{{c.name}}</button>
         </sc-for>
       </nav>
       <sc-if value="{{toggleOn}}" hint-placeholder-val="{{ false }}">
-        <div role="radiogroup" aria-label="Vista del mapa" style="flex: 0 0 auto; display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: #0C0E11; border: 1px solid #2A2E36;">
+        <div role="radiogroup" aria-label="Vista del mapa" style="flex: 0 0 auto; display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--c-bg-sunken); border: 1px solid var(--c-border);">
           <button type="button" role="radio" class="bz-vt" aria-checked="{{vt.icicle.checked}}" tabindex="{{vt.icicle.tab}}" onClick="{{vt.icicle.pick}}" style="display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: none; border-radius: 8px; background: {{vt.icicle.bg}}; color: {{vt.icicle.color}}; font: {{vt.icicle.weight}} 13px Inter, sans-serif; cursor: pointer; outline: {{vt.icicle.outline}}; outline-offset: -2px;">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M21 9H3"></path><path d="M21 15H3"></path></svg>
             {{vt.icicle.label}}
@@ -195,10 +195,10 @@ a{color:#F5B544}a:hover{color:#FFD27A}
       </div>
 
       <sc-if value="{{tmOn}}" hint-placeholder-val="{{ false }}">
-      <div style="position: relative; padding: 3px; border-radius: 12px; background: #0C0E11;">
+      <div style="position: relative; padding: 3px; border-radius: 12px; background: var(--c-bg-sunken);">
         <div style="position: relative; height: {{tm.h}}px;">
           <sc-for list="{{tm.blocks}}" as="b" hint-placeholder-count="8">
-            <button type="button" class="bz-tm" onClick="{{b.click}}" onContextMenu="{{b.menu}}" onKeyDown="{{b.key}}" title="{{b.aria}}" aria-label="{{b.aria}}" style="position: absolute; left: {{b.left}}%; top: {{b.top}}px; width: {{b.width}}%; height: {{b.height}}px; box-sizing: border-box; border: none; border-radius: 4px; background: {{b.bg}}; box-shadow: {{b.ring}}; opacity: {{b.opacity}}; filter: {{b.filter}}; color: #0B0D10; padding: {{b.pad}}; text-align: left; overflow: hidden; cursor: pointer; display: flex; flex-direction: column; justify-content: flex-start; gap: 2px; font-family: Inter, sans-serif;">
+            <button type="button" class="bz-tm" onClick="{{b.click}}" onContextMenu="{{b.menu}}" onKeyDown="{{b.key}}" title="{{b.aria}}" aria-label="{{b.aria}}" style="position: absolute; left: {{b.left}}%; top: {{b.top}}px; width: {{b.width}}%; height: {{b.height}}px; box-sizing: border-box; border: none; border-radius: 4px; background: {{b.bg}}; box-shadow: {{b.ring}}; opacity: {{b.opacity}}; filter: {{b.filter}}; color: var(--c-text-on-kind); padding: {{b.pad}}; text-align: left; overflow: hidden; cursor: pointer; display: flex; flex-direction: column; justify-content: flex-start; gap: 2px; font-family: Inter, sans-serif;">
               <sc-if value="{{b.isHeader}}" hint-placeholder-val="{{ false }}">
                 <span style="display: flex; align-items: center; gap: 6px; height: 14px; max-width: 100%; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden;">
                   <span style="overflow: hidden; text-overflow: ellipsis;">{{b.headerText}}</span>
@@ -208,7 +208,7 @@ a{color:#F5B544}a:hover{color:#FFD27A}
               <sc-if value="{{b.isLeaf}}" hint-placeholder-val="{{ true }}">
                 <span style="display: flex; align-items: center; gap: 5px; max-width: 100%; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden;">
                   <sc-if value="{{b.isFile}}" hint-placeholder-val="{{ false }}">
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#0B0D10" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 auto;"><path d="M14 3H6v18h12V7z"></path><path d="M14 3v4h4"></path></svg>
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="{{pal.textOnKind}}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 auto;"><path d="M14 3H6v18h12V7z"></path><path d="M14 3v4h4"></path></svg>
                   </sc-if>
                   <span style="overflow: hidden; text-overflow: ellipsis;">{{b.name}}</span>
                 </span>
@@ -220,30 +220,30 @@ a{color:#F5B544}a:hover{color:#FFD27A}
           </sc-for>
         </div>
         <sc-if value="{{tm.tip.show}}" hint-placeholder-val="{{ false }}">
-          <div role="tooltip" style="position: absolute; z-index: 5; top: {{tm.tip.top}}px; left: {{tm.tip.left}}; right: {{tm.tip.right}}; max-width: 360px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 10px; background: #23272F; border: 1px solid #3A3F49; box-shadow: 0 16px 40px rgba(0,0,0,.55); pointer-events: none;">
-            <span style="display: flex; justify-content: space-between; gap: 16px; font-size: 14px; font-weight: 600; color: #E8EAED;"><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{tm.tip.name}}</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 500; flex: 0 0 auto;">{{tm.tip.size}}</span></span>
-            <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9AA0A6; white-space: nowrap;">{{tm.tip.path}}</span>
+          <div role="tooltip" style="position: absolute; z-index: 5; top: {{tm.tip.top}}px; left: {{tm.tip.left}}; right: {{tm.tip.right}}; max-width: 360px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 10px; background: var(--c-bg-raised); border: 1px solid var(--c-border-strong); box-shadow: var(--c-shadow-menu); pointer-events: none;">
+            <span style="display: flex; justify-content: space-between; gap: 16px; font-size: 14px; font-weight: 600; color: var(--c-text-primary);"><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{tm.tip.name}}</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 500; flex: 0 0 auto;">{{tm.tip.size}}</span></span>
+            <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--c-text-secondary); white-space: nowrap;">{{tm.tip.path}}</span>
           </div>
         </sc-if>
       </div>
       </sc-if>
 
       <sc-if value="{{icicleOn}}" hint-placeholder-val="{{ true }}">
-      <div style="position: relative; display: flex; flex-direction: column; gap: 3px; padding: 3px; border-radius: 12px; background: #0C0E11;">
+      <div style="position: relative; display: flex; flex-direction: column; gap: 3px; padding: 3px; border-radius: 12px; background: var(--c-bg-sunken);">
         <sc-if value="{{tip.show}}" hint-placeholder-val="{{ false }}">
-          <div role="tooltip" style="position: absolute; z-index: 5; top: {{tip.top}}px; right: {{tip.right}}%; max-width: 360px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 10px; background: #23272F; border: 1px solid #3A3F49; box-shadow: 0 16px 40px rgba(0,0,0,.55); pointer-events: none;">
-            <span style="display: flex; justify-content: space-between; gap: 16px; font-size: 14px; font-weight: 600; color: #E8EAED;"><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{tip.name}}</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 500; flex: 0 0 auto;">{{tip.size}}</span></span>
-            <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: #9AA0A6; white-space: nowrap;">{{tip.path}}</span>
+          <div role="tooltip" style="position: absolute; z-index: 5; top: {{tip.top}}px; right: {{tip.right}}%; max-width: 360px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 10px; background: var(--c-bg-raised); border: 1px solid var(--c-border-strong); box-shadow: var(--c-shadow-menu); pointer-events: none;">
+            <span style="display: flex; justify-content: space-between; gap: 16px; font-size: 14px; font-weight: 600; color: var(--c-text-primary);"><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{tip.name}}</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 500; flex: 0 0 auto;">{{tip.size}}</span></span>
+            <span style="font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--c-text-secondary); white-space: nowrap;">{{tip.path}}</span>
           </div>
         </sc-if>
         <sc-for list="{{rows}}" as="row" hint-placeholder-count="4">
           <div style="position: relative; height: {{row.h}}px; overflow: hidden;">
             <sc-for list="{{row.segs}}" as="s" hint-placeholder-count="5">
-              <button type="button" class="bz-seg" onClick="{{s.click}}" onContextMenu="{{s.menu}}" onKeyDown="{{s.key}}" title="{{s.aria}}" aria-label="{{s.aria}}" style="position: absolute; top: 0; bottom: 0; left: {{s.left}}%; width: {{s.width}}%; box-sizing: border-box; border: none; border-right: 3px solid #0C0E11; border-radius: 6px; background: {{s.bg}}; box-shadow: {{s.ring}}; opacity: {{s.opacity}}; filter: {{s.filter}}; color: #0B0D10; padding: {{s.pad}}; text-align: left; overflow: hidden; cursor: pointer; display: flex; flex-direction: column; justify-content: flex-start; gap: 2px; font-family: Inter, sans-serif;">
+              <button type="button" class="bz-seg" onClick="{{s.click}}" onContextMenu="{{s.menu}}" onKeyDown="{{s.key}}" title="{{s.aria}}" aria-label="{{s.aria}}" style="position: absolute; top: 0; bottom: 0; left: {{s.left}}%; width: {{s.width}}%; box-sizing: border-box; border: none; border-right: 3px solid var(--c-bg-sunken); border-radius: 6px; background: {{s.bg}}; box-shadow: {{s.ring}}; opacity: {{s.opacity}}; filter: {{s.filter}}; color: var(--c-text-on-kind); padding: {{s.pad}}; text-align: left; overflow: hidden; cursor: pointer; display: flex; flex-direction: column; justify-content: flex-start; gap: 2px; font-family: Inter, sans-serif;">
                 <sc-if value="{{s.showLabel}}" hint-placeholder-val="{{ true }}">
                   <span style="display: flex; align-items: center; gap: 5px; max-width: 100%; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden;">
                     <sc-if value="{{s.isFile}}" hint-placeholder-val="{{ false }}">
-                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#0B0D10" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 auto;"><path d="M14 3H6v18h12V7z"></path><path d="M14 3v4h4"></path></svg>
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="{{pal.textOnKind}}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 auto;"><path d="M14 3H6v18h12V7z"></path><path d="M14 3v4h4"></path></svg>
                     </sc-if>
                     <span style="overflow: hidden; text-overflow: ellipsis;">{{s.name}}</span>
                   </span>
@@ -256,13 +256,13 @@ a{color:#F5B544}a:hover{color:#FFD27A}
       </div>
       </sc-if>
 
-      <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 24px; font-size: 13px; color: #9AA0A6;">
+      <div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 24px; font-size: 13px; color: var(--c-text-secondary);">
         <div style="display: flex; flex-wrap: wrap; gap: 6px 16px;">
           <sc-for list="{{legend}}" as="l" hint-placeholder-count="6">
-            <span style="display: flex; align-items: center; gap: 6px; color: #C3C8CF;"><span style="width: 10px; height: 10px; border-radius: 3px; background: {{l.color}};"></span>{{l.name}}</span>
+            <span style="display: flex; align-items: center; gap: 6px; color: var(--c-text-body);"><span style="width: 10px; height: 10px; border-radius: 3px; background: {{l.color}};"></span>{{l.name}}</span>
           </sc-for>
-          <span style="display: flex; align-items: center; gap: 6px; color: #C3C8CF;">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#C3C8CF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7z"></path><path d="M14 3v4h4"></path></svg>
+          <span style="display: flex; align-items: center; gap: 6px; color: var(--c-text-body);">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="{{pal.textBody}}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6v18h12V7z"></path><path d="M14 3v4h4"></path></svg>
             Fichero ≥ 1 GB
           </span>
         </div>
@@ -274,27 +274,27 @@ a{color:#F5B544}a:hover{color:#FFD27A}
       <div role="separator" class="bz-split" tabindex="0" aria-orientation="vertical" aria-label="Ancho del panel" aria-valuenow="{{split.now}}" aria-valuemin="360" aria-valuemax="{{split.max}}" style="position: absolute; z-index: 2; top: 0; bottom: 0; left: -20px; width: 20px; box-sizing: border-box; display: flex; justify-content: center; cursor: col-resize; outline: {{split.outline}}; outline-offset: -2px;">
         <span aria-hidden="true" style="width: 2px; border-radius: 1px; background: {{split.line}};"></span>
       </div>
-      <div style="display: flex; flex-direction: column; gap: 8px; padding: 18px; border-radius: 14px; background: #1A1D23; border: 1px solid #2A2E36;">
+      <div style="display: flex; flex-direction: column; gap: 8px; padding: 18px; border-radius: 14px; background: var(--c-bg-surface); border: 1px solid var(--c-border);">
         <div style="display: flex; align-items: center; gap: 10px;">
           <span style="width: 12px; height: 12px; border-radius: 3px; background: {{sel.color}}; flex: 0 0 auto;"></span>
           <h2 style="margin: 0; font-size: 18px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{sel.name}}</h2>
           <sc-if value="{{sel.isFile}}" hint-placeholder-val="{{ false }}">
-            <span style="font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: #2A2E36; color: #C3C8CF; flex: 0 0 auto;">Fichero</span>
+            <span style="font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: var(--c-badge-neutral-surface); color: var(--c-badge-neutral-text); flex: 0 0 auto;">Fichero</span>
           </sc-if>
         </div>
-        <span style="font-size: 12px; font-family: 'JetBrains Mono', monospace; color: #9AA0A6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{sel.path}}</span>
-        <div style="display: flex; gap: 20px; flex-wrap: wrap; font-size: 13px; color: #C3C8CF;">
-          <span><strong style="font-size: 20px; color: #E8EAED; font-family: 'JetBrains Mono', monospace;">{{sel.size}}</strong></span>
+        <span style="font-size: 12px; font-family: 'JetBrains Mono', monospace; color: var(--c-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{sel.path}}</span>
+        <div style="display: flex; gap: 20px; flex-wrap: wrap; font-size: 13px; color: var(--c-text-body);">
+          <span><strong style="font-size: 20px; color: var(--c-text-primary); font-family: 'JetBrains Mono', monospace;">{{sel.size}}</strong></span>
           <span style="align-self: center;">{{sel.pct}} del disco · {{sel.kind}}</span>
         </div>
         <sc-if value="{{sel.locked}}" hint-placeholder-val="{{ false }}">
-          <span style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: #9AA0A6;">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9AA0A6" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>
+          <span style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--c-text-secondary);">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="{{pal.textSecondary}}" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>
             Protegida: no se puede borrar desde Barrendero
           </span>
         </sc-if>
         <sc-if value="{{rescan.card}}" hint-placeholder-val="{{ false }}">
-          <button type="button" onClick="{{rescan.start}}" style="align-self: flex-start; margin: 2px 0 0 -10px; min-height: 36px; padding: 0 10px; display: flex; align-items: center; gap: 8px; border-radius: 8px; border: none; background: transparent; color: #E8EAED; font: 500 14px Inter, sans-serif; cursor: pointer;">
+          <button type="button" onClick="{{rescan.start}}" style="align-self: flex-start; margin: 2px 0 0 -10px; min-height: 36px; padding: 0 10px; display: flex; align-items: center; gap: 8px; border-radius: 8px; border: none; background: transparent; color: var(--c-text-primary); font: 500 14px Inter, sans-serif; cursor: pointer;">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></svg>
             <span>Volver a analizar esta carpeta</span>
           </button>
@@ -302,30 +302,30 @@ a{color:#F5B544}a:hover{color:#FFD27A}
       </div>
 
       <sc-if value="{{panel}}" hint-placeholder-val="{{ true }}">
-      <div style="display: flex; flex-direction: column; border-radius: 14px; background: #1A1D23; border: 1px solid #2A2E36; overflow: hidden;">
+      <div style="display: flex; flex-direction: column; border-radius: 14px; background: var(--c-bg-surface); border: 1px solid var(--c-border); overflow: hidden;">
         <sc-if value="{{up.show}}" hint-placeholder-val="{{ false }}">
           <div style="display: flex; padding: 10px 18px 0; min-width: 0;">
-            <button type="button" onClick="{{up.go}}" aria-label="{{up.label}}" title="{{up.name}}" style="min-height: 36px; max-width: calc(100% + 14px); margin-left: -14px; padding: 0 14px; border-radius: 8px; border: none; background: transparent; color: #E8EAED; font: 500 14px Inter, sans-serif; cursor: pointer; display: flex; align-items: center; gap: 6px; min-width: 0;">
+            <button type="button" onClick="{{up.go}}" aria-label="{{up.label}}" title="{{up.name}}" style="min-height: 36px; max-width: calc(100% + 14px); margin-left: -14px; padding: 0 14px; border-radius: 8px; border: none; background: transparent; color: var(--c-text-primary); font: 500 14px Inter, sans-serif; cursor: pointer; display: flex; align-items: center; gap: 6px; min-width: 0;">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 auto;"><path d="M12 19V5"></path><path d="m5 12 7-7 7 7"></path></svg>
               <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;">{{up.name}}</span>
             </button>
           </div>
         </sc-if>
         <div style="display: flex; justify-content: space-between; align-items: baseline; padding: {{up.pad}}; gap: 8px;">
-          <h3 style="flex: 0 1 auto; margin: 0; min-width: 0; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: #9AA0A6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Dentro de {{focusName}}</h3>
+          <h3 style="flex: 0 1 auto; margin: 0; min-width: 0; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--c-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">Dentro de {{focusName}}</h3>
           <sc-if value="{{hasKids}}" hint-placeholder-val="{{ true }}">
-          <span style="font-size: 13px; color: #9AA0A6; flex: 0 0 auto;">{{childCountNum}} {{childCountWord}}</span>
+          <span style="font-size: 13px; color: var(--c-text-secondary); flex: 0 0 auto;">{{childCountNum}} {{childCountWord}}</span>
           </sc-if>
         </div>
         <sc-if value="{{noKids}}" hint-placeholder-val="{{ false }}">
-          <p style="margin: 0; padding: 4px 18px 18px; font-size: 14px; color: #9AA0A6;">No hay nada dentro</p>
+          <p style="margin: 0; padding: 4px 18px 18px; font-size: 14px; color: var(--c-text-secondary);">No hay nada dentro</p>
         </sc-if>
         <ul role="listbox" aria-label="Contenido de {{focusName}}" style="margin: 0; padding: 0 6px 8px; list-style: none; display: flex; flex-direction: column; max-height: {{listMax}}; overflow-y: auto;">
           <sc-for list="{{items}}" as="it" hint-placeholder-count="6">
             <li class="bz-row" role="option" aria-selected="{{it.selected}}" onClick="{{it.select}}" onContextMenu="{{it.menu}}" style="display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 10px; border-radius: 8px; min-height: 44px; flex: 0 0 auto; background: {{it.bg}}; box-shadow: {{it.ring}}; cursor: pointer;">
               <span style="display: flex; align-items: center; gap: 10px; flex: 1 1 auto; min-width: 0; cursor: pointer;">
                 <sc-if value="{{it.hasBox}}" hint-placeholder-val="{{ true }}">
-                <input type="checkbox" checked="{{it.checked}}" disabled="{{it.disabled}}" onChange="{{it.toggle}}" onClick="{{it.stop}}" aria-label="{{it.cbAria}}" style="width: 18px; height: 18px; accent-color: #F5B544; flex: 0 0 auto;">
+                <input type="checkbox" checked="{{it.checked}}" disabled="{{it.disabled}}" onChange="{{it.toggle}}" onClick="{{it.stop}}" aria-label="{{it.cbAria}}" style="width: 18px; height: 18px; accent-color: var(--c-accent); flex: 0 0 auto;">
                 </sc-if>
                 <sc-if value="{{it.noBox}}" hint-placeholder-val="{{ false }}">
                 <span aria-hidden="true" style="width: 18px; height: 18px; margin: 3px 3px 3px 4px; flex: 0 0 auto;"></span>
@@ -336,19 +336,19 @@ a{color:#F5B544}a:hover{color:#FFD27A}
                       <span style="width: 9px; height: 9px; border-radius: 2px; background: {{it.color}}; flex: 0 0 auto;"></span>
                       <span title="{{it.name}}" style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: {{it.weight}}; text-decoration: {{it.strike}};">{{it.name}}</span>
                       <sc-if value="{{it.locked}}" hint-placeholder-val="{{ false }}">
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#9AA0A6" stroke-width="2.4" aria-label="Protegida" role="img" style="flex: 0 0 auto;"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="{{pal.textSecondary}}" stroke-width="2.4" aria-label="Protegida" role="img" style="flex: 0 0 auto;"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>
                       </sc-if>
                     </span>
                     <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; flex: 0 0 auto;">{{it.size}}</span>
                   </span>
-                  <span style="height: 4px; border-radius: 2px; background: #2A2E36; display: block;">
+                  <span style="height: 4px; border-radius: 2px; background: var(--c-border); display: block;">
                     <span class="bz-bar" style="display: block; height: 100%; width: {{it.pct}}%; border-radius: 2px; background: {{it.color}};"></span>
                   </span>
                 </span>
               </span>
               <sc-if value="{{it.isFolder}}" hint-placeholder-val="{{ true }}">
                 <span style="width: 36px; height: 36px; flex: 0 0 auto; display: flex; align-items: center; justify-content: center;">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9AA0A6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path></svg>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{pal.textSecondary}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"></path></svg>
                 </span>
               </sc-if>
               <sc-if value="{{it.noIcon}}" hint-placeholder-val="{{ false }}">
@@ -356,14 +356,14 @@ a{color:#F5B544}a:hover{color:#FFD27A}
               </sc-if>
               <sc-if value="{{it.isFile}}" hint-placeholder-val="{{ false }}">
                 <span title="Fichero" style="width: 36px; height: 36px; flex: 0 0 auto; display: flex; align-items: center; justify-content: center;">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9AA0A6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Fichero"><path d="M14 3H6v18h12V7z"></path><path d="M14 3v4h4"></path></svg>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{pal.textSecondary}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Fichero"><path d="M14 3H6v18h12V7z"></path><path d="M14 3v4h4"></path></svg>
                 </span>
               </sc-if>
             </li>
           </sc-for>
         </ul>
         <sc-if value="{{rest.show}}" hint-placeholder-val="{{ false }}">
-          <p style="margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 18px 14px; border-top: 1px solid #2A2E36; font-size: 14px; color: #9AA0A6;">
+          <p style="margin: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 18px 14px; border-top: 1px solid var(--c-border); font-size: 14px; color: var(--c-text-secondary);">
             <span>{{rest.label}}</span>
             <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px;">{{rest.size}}</span>
           </p>
@@ -375,27 +375,27 @@ a{color:#F5B544}a:hover{color:#FFD27A}
   </div>
 
   <sc-if value="{{cartOn}}" hint-placeholder-val="{{ true }}">
-  <section aria-label="Para borrar" style="position: absolute; left: 32px; right: 32px; bottom: 24px; z-index: 9; display: flex; align-items: {{bar.align}}; gap: 16px; padding: 12px 12px 12px 20px; border-radius: 14px; background: #1E1A12; border: 1px solid #4A3B1C;">
+  <section aria-label="Para borrar" style="position: absolute; left: 32px; right: 32px; bottom: 24px; z-index: 9; display: flex; align-items: {{bar.align}}; gap: 16px; padding: 12px 12px 12px 20px; border-radius: 14px; background: var(--c-accent-surface); border: 1px solid var(--c-accent-border);">
     <div style="display: flex; align-items: baseline; gap: 10px; flex: 0 0 auto; min-height: 44px; align-self: {{bar.align}};">
-      <h2 style="margin: 0; align-self: center; font-size: 15px; font-weight: 600; color: #F7E3B8;">Para borrar</h2>
-      <span style="align-self: center; font-size: 20px; font-weight: 700; font-family: 'JetBrains Mono', monospace; color: #F5B544;">{{markedLabel}}</span>
+      <h2 style="margin: 0; align-self: center; font-size: 15px; font-weight: 600; color: var(--c-accent-text);">Para borrar</h2>
+      <span style="align-self: center; font-size: 20px; font-weight: 700; font-family: 'JetBrains Mono', monospace; color: var(--c-accent);">{{markedLabel}}</span>
     </div>
     <sc-if value="{{noMarked}}" hint-placeholder-val="{{ false }}">
-      <p style="flex: 1 1 auto; min-width: 0; margin: 0; font-size: 13px; line-height: 1.5; color: #C9BFA8;">Marca carpetas o ficheros grandes (casilla, clic derecho o Espacio) para ver cuánto espacio recuperarías antes de borrar nada.</p>
+      <p style="flex: 1 1 auto; min-width: 0; margin: 0; font-size: 13px; line-height: 1.5; color: var(--c-accent-text-muted);">Marca carpetas o ficheros grandes (casilla, clic derecho o Espacio) para ver cuánto espacio recuperarías antes de borrar nada.</p>
     </sc-if>
     <sc-if value="{{hasMarked}}" hint-placeholder-val="{{ true }}">
     <ul aria-label="Marcadas para borrar" style="flex: 1 1 auto; min-width: 0; margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: {{bar.wrap}}; align-items: center; align-content: flex-start; gap: 6px; overflow: {{bar.overflow}}; max-height: {{bar.max}};">
       <sc-for list="{{bar.chips}}" as="m" hint-placeholder-count="2">
-        <li style="display: flex; align-items: center; gap: 4px; padding: 0 4px 0 10px; border-radius: 999px; background: #2E2615; font-size: 13px; color: #F7E3B8; min-height: 32px; max-width: 280px; flex: 0 0 auto;">
+        <li style="display: flex; align-items: center; gap: 4px; padding: 0 4px 0 10px; border-radius: 999px; background: var(--c-accent-chip); font-size: 13px; color: var(--c-accent-text); min-height: 32px; max-width: 280px; flex: 0 0 auto;">
           <span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="{{m.name}}">{{m.name}} · {{m.size}}</span>
           <button type="button" onClick="{{m.remove}}" aria-label="{{m.removeAria}}" style="width: 28px; height: 28px; flex: 0 0 auto; border: none; border-radius: 999px; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center;">
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#C9BFA8" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="{{pal.accentTextMuted}}" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>
           </button>
         </li>
       </sc-for>
       <sc-if value="{{bar.more}}" hint-placeholder-val="{{ false }}">
         <li style="display: flex; flex: 0 0 auto;">
-          <button type="button" onClick="{{bar.toggle}}" aria-expanded="{{bar.expanded}}" aria-label="{{bar.moreAria}}" style="min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid #4A3B1C; background: transparent; color: #F7E3B8; font: 600 13px Inter, sans-serif; cursor: pointer;">{{bar.moreLabel}}</button>
+          <button type="button" onClick="{{bar.toggle}}" aria-expanded="{{bar.expanded}}" aria-label="{{bar.moreAria}}" style="min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--c-accent-border); background: transparent; color: var(--c-accent-text); font: 600 13px Inter, sans-serif; cursor: pointer;">{{bar.moreLabel}}</button>
         </li>
       </sc-if>
     </ul>
@@ -406,111 +406,111 @@ a{color:#F5B544}a:hover{color:#FFD27A}
   </sc-if>
 
   <sc-if value="{{toast.show}}" hint-placeholder-val="{{ false }}">
-    <div role="status" style="position: absolute; left: 32px; bottom: {{toastBottom}}px; display: flex; align-items: center; gap: 14px; padding: 12px 12px 12px 18px; border-radius: 12px; background: #E8EAED; color: #111317; box-shadow: 0 12px 32px rgba(0,0,0,.45); font-size: 14px; max-width: calc(100% - 64px); flex-wrap: wrap; z-index: 10;">
+    <div role="status" style="position: absolute; left: 32px; bottom: {{toastBottom}}px; display: flex; align-items: center; gap: 14px; padding: 12px 12px 12px 18px; border-radius: 12px; background: var(--c-bg-inverse); color: var(--c-text-inverse); box-shadow: var(--c-shadow-float); font-size: 14px; max-width: calc(100% - 64px); flex-wrap: wrap; z-index: 10;">
       <sc-if value="{{toast.ok}}" hint-placeholder-val="{{ true }}">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1F7A55" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{pal.success}}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg>
       </sc-if>
       <sc-if value="{{toast.info}}" hint-placeholder-val="{{ false }}">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#3A3F49" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5"></path><path d="M12 8h.01"></path></svg>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{pal.borderStrong}}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5"></path><path d="M12 8h.01"></path></svg>
       </sc-if>
-      <span style="display: flex; flex-direction: column; gap: 2px;"><strong>{{toast.title}}</strong><span style="font-size: 13px; color: #3A3F49;">{{toast.sub}}</span></span>
+      <span style="display: flex; flex-direction: column; gap: 2px;"><strong>{{toast.title}}</strong><span style="font-size: 13px; color: var(--c-text-inverse-muted);">{{toast.sub}}</span></span>
       <sc-if value="{{toast.canUndo}}" hint-placeholder-val="{{ true }}">
-        <button type="button" onClick="{{undo}}" aria-busy="{{toast.undoBusy}}" style="position: relative; min-height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #B5BAC1; background: transparent; color: #111317; font: 600 14px Inter, sans-serif; cursor: {{toast.undoCursor}};"><span style="visibility: {{toast.undoLabel}};">{{toast.undoText}}</span><sc-if value="{{toast.undoing}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#111317" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" style="position: absolute; left: calc(50% - 9px); top: calc(50% - 9px);"><path d="M21 12a9 9 0 1 1-6.219-8.56"></path></svg></sc-if></button>
+        <button type="button" onClick="{{undo}}" aria-busy="{{toast.undoBusy}}" style="position: relative; min-height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--c-border-inverse); background: transparent; color: var(--c-text-inverse); font: 600 14px Inter, sans-serif; cursor: {{toast.undoCursor}};"><span style="visibility: {{toast.undoLabel}};">{{toast.undoText}}</span><sc-if value="{{toast.undoing}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{pal.textInverse}}" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" style="position: absolute; left: calc(50% - 9px); top: calc(50% - 9px);"><path d="M21 12a9 9 0 1 1-6.219-8.56"></path></svg></sc-if></button>
       </sc-if>
       <sc-if value="{{toast.canEmpty}}" hint-placeholder-val="{{ true }}">
-        <button type="button" onClick="{{openEmpty}}" style="min-height: 36px; padding: 0 14px; border-radius: 8px; border: none; background: #111317; color: #E8EAED; font: 600 14px Inter, sans-serif; cursor: pointer;">Vaciar {{P.trash}}…</button>
+        <button type="button" onClick="{{openEmpty}}" style="min-height: 36px; padding: 0 14px; border-radius: 8px; border: none; background: var(--c-text-inverse); color: var(--c-text-primary); font: 600 14px Inter, sans-serif; cursor: pointer;">Vaciar {{P.trash}}…</button>
       </sc-if>
       <button type="button" onClick="{{closeToast}}" aria-label="Cerrar aviso" style="width: 36px; height: 36px; border: none; border-radius: 8px; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center;">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#3A3F49" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="{{pal.borderStrong}}" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>
       </button>
     </div>
   </sc-if>
 
   <sc-if value="{{toastError.show}}" hint-placeholder-val="{{ false }}">
-    <div role="alert" style="position: absolute; left: 32px; bottom: {{toastBottom}}px; display: flex; align-items: center; gap: 14px; padding: 12px 12px 12px 18px; border-radius: 12px; background: #3A1D1B; border: 1px solid #6B2F2A; color: #FBD5D1; box-shadow: 0 12px 32px rgba(0,0,0,.45); font-size: 14px; max-width: calc(100% - 64px); flex-wrap: wrap; z-index: 10;">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F07167" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v6"></path><path d="M12 16h.01"></path></svg>
-      <span style="display: flex; flex-direction: column; gap: 2px;"><strong>{{toastError.title}}</strong><span style="font-size: 13px; color: #E3A9A2;">{{toastError.sub}}</span></span>
+    <div role="alert" style="position: absolute; left: 32px; bottom: {{toastBottom}}px; display: flex; align-items: center; gap: 14px; padding: 12px 12px 12px 18px; border-radius: 12px; background: var(--c-danger-surface); border: 1px solid var(--c-danger-border); color: var(--c-danger-text); box-shadow: var(--c-shadow-float); font-size: 14px; max-width: calc(100% - 64px); flex-wrap: wrap; z-index: 10;">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{pal.danger}}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v6"></path><path d="M12 16h.01"></path></svg>
+      <span style="display: flex; flex-direction: column; gap: 2px;"><strong>{{toastError.title}}</strong><span style="font-size: 13px; color: var(--c-danger-text-muted);">{{toastError.sub}}</span></span>
       <button type="button" onClick="{{closeToast}}" aria-label="Cerrar aviso" style="width: 36px; height: 36px; border: none; border-radius: 8px; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center;">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#E3A9A2" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="{{pal.dangerTextMuted}}" stroke-width="2.4" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>
       </button>
     </div>
   </sc-if>
 
   <sc-if value="{{menu.show}}" hint-placeholder-val="{{ false }}">
     <button type="button" tabindex="-1" aria-label="Cerrar menú" onClick="{{closeMenu}}" onContextMenu="{{closeMenuCtx}}" style="position: absolute; inset: 0; background: transparent; border: none; cursor: default; z-index: 20;"></button>
-    <div role="menu" aria-label="{{menu.aria}}" style="position: absolute; left: {{menu.x}}px; top: {{menu.y}}px; z-index: 21; width: 290px; box-sizing: border-box; padding: 6px; border-radius: 12px; background: #23272F; border: 1px solid #3A3F49; box-shadow: 0 16px 40px rgba(0,0,0,.55); display: flex; flex-direction: column; gap: 2px;">
+    <div role="menu" aria-label="{{menu.aria}}" style="position: absolute; left: {{menu.x}}px; top: {{menu.y}}px; z-index: 21; width: 290px; box-sizing: border-box; padding: 6px; border-radius: 12px; background: var(--c-bg-raised); border: 1px solid var(--c-border-strong); box-shadow: var(--c-shadow-menu); display: flex; flex-direction: column; gap: 2px;">
       <div style="display: flex; flex-direction: column; gap: 2px; padding: 8px 10px 10px;">
         <span style="display: flex; justify-content: space-between; gap: 8px; font-size: 14px; font-weight: 600;"><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{menu.name}}</span><span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; flex: 0 0 auto;">{{menu.size}}</span></span>
-        <span style="font-size: 12px; font-family: 'JetBrains Mono', monospace; color: #9AA0A6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{menu.path}}</span>
+        <span style="font-size: 12px; font-family: 'JetBrains Mono', monospace; color: var(--c-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{menu.path}}</span>
       </div>
-      <div role="separator" style="height: 1px; background: #3A3F49; margin: 0 4px 4px;"></div>
+      <div role="separator" style="height: 1px; background: var(--c-border-strong); margin: 0 4px 4px;"></div>
       <sc-if value="{{cartOn}}" hint-placeholder-val="{{ true }}">
       <button type="button" role="menuitem" class="bz-mi" onClick="{{menu.mark}}" disabled="{{menu.markDisabled}}" style="min-height: 40px; padding: 0 10px; display: flex; align-items: center; gap: 10px; border: none; border-radius: 8px; background: transparent; color: {{menu.markColor}}; font: 500 14px Inter, sans-serif; text-align: left; cursor: pointer;">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"></rect><path d="m8 12 3 3 5-6"></path></svg>
         <span style="flex: 1 1 auto;">{{menu.markLabel}}</span>
-        <kbd style="font: 500 12px 'JetBrains Mono', monospace; color: #9AA0A6;">Espacio</kbd>
+        <kbd style="font: 500 12px 'JetBrains Mono', monospace; color: var(--c-text-secondary);">Espacio</kbd>
       </button>
       <sc-if value="{{menu.hasReason}}" hint-placeholder-val="{{ false }}">
-        <span style="padding: 0 10px 6px 36px; font-size: 12px; color: #9AA0A6;">{{menu.reason}}</span>
+        <span style="padding: 0 10px 6px 36px; font-size: 12px; color: var(--c-text-secondary);">{{menu.reason}}</span>
       </sc-if>
       </sc-if>
-      <button type="button" role="menuitem" class="bz-mi" onClick="{{closeMenu}}" style="min-height: 40px; padding: 0 10px; display: flex; align-items: center; gap: 10px; border: none; border-radius: 8px; background: {{menu.firstBg}}; color: #E8EAED; font: 500 14px Inter, sans-serif; text-align: left; cursor: pointer; outline: {{menu.firstRing}}; outline-offset: -2px;">
+      <button type="button" role="menuitem" class="bz-mi" onClick="{{closeMenu}}" style="min-height: 40px; padding: 0 10px; display: flex; align-items: center; gap: 10px; border: none; border-radius: 8px; background: {{menu.firstBg}}; color: var(--c-text-primary); font: 500 14px Inter, sans-serif; text-align: left; cursor: pointer; outline: {{menu.firstRing}}; outline-offset: -2px;">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>
         <span style="flex: 1 1 auto;">Mostrar en {{P.fm}}</span>
       </button>
-      <button type="button" role="menuitem" class="bz-mi" onClick="{{menu.copy}}" style="min-height: 40px; padding: 0 10px; display: flex; align-items: center; gap: 10px; border: none; border-radius: 8px; background: transparent; color: #E8EAED; font: 500 14px Inter, sans-serif; text-align: left; cursor: pointer;">
+      <button type="button" role="menuitem" class="bz-mi" onClick="{{menu.copy}}" style="min-height: 40px; padding: 0 10px; display: flex; align-items: center; gap: 10px; border: none; border-radius: 8px; background: transparent; color: var(--c-text-primary); font: 500 14px Inter, sans-serif; text-align: left; cursor: pointer;">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"></rect><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"></path></svg>
         <span style="flex: 1 1 auto;">Copiar ruta</span>
         <sc-if value="{{full}}" hint-placeholder-val="{{ true }}">
-        <kbd style="font: 500 12px 'JetBrains Mono', monospace; color: #9AA0A6;">{{P.copyKey}}</kbd>
+        <kbd style="font: 500 12px 'JetBrains Mono', monospace; color: var(--c-text-secondary);">{{P.copyKey}}</kbd>
         </sc-if>
       </button>
       <sc-if value="{{menu.rescan}}" hint-placeholder-val="{{ false }}">
-        <button type="button" role="menuitem" class="bz-mi" onClick="{{rescan.fromMenu}}" style="min-height: 40px; padding: 0 10px; display: flex; align-items: center; gap: 10px; border: none; border-radius: 8px; background: transparent; color: #E8EAED; font: 500 14px Inter, sans-serif; text-align: left; cursor: pointer;">
+        <button type="button" role="menuitem" class="bz-mi" onClick="{{rescan.fromMenu}}" style="min-height: 40px; padding: 0 10px; display: flex; align-items: center; gap: 10px; border: none; border-radius: 8px; background: transparent; color: var(--c-text-primary); font: 500 14px Inter, sans-serif; text-align: left; cursor: pointer;">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></svg>
           <span style="flex: 1 1 auto;">Volver a analizar esta carpeta</span>
         </button>
       </sc-if>
       <sc-if value="{{aiMenu}}" hint-placeholder-val="{{ true }}">
-        <div role="separator" style="height: 1px; background: #3A3F49; margin: 4px;"></div>
-        <button type="button" role="menuitem" class="bz-mi" onClick="{{closeMenu}}" style="min-height: 40px; padding: 0 10px; display: flex; align-items: center; gap: 10px; border: none; border-radius: 8px; background: transparent; color: #E8EAED; font: 500 14px Inter, sans-serif; text-align: left; cursor: pointer;">
+        <div role="separator" style="height: 1px; background: var(--c-border-strong); margin: 4px;"></div>
+        <button type="button" role="menuitem" class="bz-mi" onClick="{{closeMenu}}" style="min-height: 40px; padding: 0 10px; display: flex; align-items: center; gap: 10px; border: none; border-radius: 8px; background: transparent; color: var(--c-text-primary); font: 500 14px Inter, sans-serif; text-align: left; cursor: pointer;">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6"></path><path d="M12 17h.01"></path></svg>
           <span style="flex: 1 1 auto;">¿Qué es esto?</span>
-          <span style="font-size: 11px; font-weight: 600; padding: 2px 6px; border-radius: 999px; background: #2A2E36; color: #C3C8CF;">IA</span>
+          <span style="font-size: 11px; font-weight: 600; padding: 2px 6px; border-radius: 999px; background: var(--c-badge-neutral-surface); color: var(--c-badge-neutral-text);">IA</span>
         </button>
       </sc-if>
     </div>
   </sc-if>
 
   <sc-if value="{{confirming}}" hint-placeholder-val="{{ false }}">
-    <div style="position: absolute; inset: 0; background: rgba(5,6,8,.72); display: flex; align-items: flex-start; justify-content: center; padding: 120px 24px 24px; z-index: 30;">
-      <div role="dialog" aria-modal="true" aria-labelledby="bz-confirm-title" style="width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 18px; padding: 26px; border-radius: 16px; background: #1A1D23; border: 1px solid #3A3F49; box-shadow: 0 24px 64px rgba(0,0,0,.5);">
+    <div style="position: absolute; inset: 0; background: var(--c-overlay-scrim); display: flex; align-items: flex-start; justify-content: center; padding: 120px 24px 24px; z-index: 30;">
+      <div role="dialog" aria-modal="true" aria-labelledby="bz-confirm-title" style="width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 18px; padding: 26px; border-radius: 16px; background: var(--c-bg-surface); border: 1px solid var(--c-border-strong); box-shadow: var(--c-shadow-dialog);">
         <div style="display: flex; flex-direction: column; gap: 6px;">
           <h2 id="bz-confirm-title" style="margin: 0; font-size: 20px; font-weight: 700;">{{confirmTitle}}</h2>
-          <p style="margin: 0; font-size: 14px; color: #9AA0A6;">Revisa la lista antes de confirmar.</p>
+          <p style="margin: 0; font-size: 14px; color: var(--c-text-secondary);">Revisa la lista antes de confirmar.</p>
         </div>
-        <ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; max-height: 220px; overflow: auto; border-radius: 10px; background: #14161A;">
+        <ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; max-height: 220px; overflow: auto; border-radius: 10px; background: var(--c-bg-code);">
           <sc-for list="{{cart}}" as="m" hint-placeholder-count="2">
             <li style="display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; font-size: 13px;">
-              <span style="font-family: 'JetBrains Mono', monospace; color: #C3C8CF; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;">{{m.path}}</span>
+              <span style="font-family: 'JetBrains Mono', monospace; color: var(--c-text-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;">{{m.path}}</span>
               <span style="font-family: 'JetBrains Mono', monospace; flex: 0 0 auto;">{{m.size}}</span>
             </li>
           </sc-for>
         </ul>
         <fieldset style="margin: 0; padding: 0; border: none; display: flex; flex-direction: column; gap: 8px;">
-          <legend style="font-size: 13px; color: #9AA0A6; margin-bottom: 8px;">Cómo borrar</legend>
+          <legend style="font-size: 13px; color: var(--c-text-secondary); margin-bottom: 8px;">Cómo borrar</legend>
           <label style="display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 10px; border: 1px solid {{trashBorder}}; cursor: pointer;">
-            <input type="radio" name="bz-mode" checked="{{isTrash}}" onChange="{{setTrash}}" style="width: 18px; height: 18px; accent-color: #F5B544; margin: 1px 0 0;">
-            <span style="display: flex; flex-direction: column; gap: 2px;"><strong style="font-size: 14px; font-weight: 600;">Mover a la {{P.trash}}</strong><span style="font-size: 13px; color: #9AA0A6;">{{trashHelp}}</span></span>
+            <input type="radio" name="bz-mode" checked="{{isTrash}}" onChange="{{setTrash}}" style="width: 18px; height: 18px; accent-color: var(--c-accent); margin: 1px 0 0;">
+            <span style="display: flex; flex-direction: column; gap: 2px;"><strong style="font-size: 14px; font-weight: 600;">Mover a la {{P.trash}}</strong><span style="font-size: 13px; color: var(--c-text-secondary);">{{trashHelp}}</span></span>
           </label>
           <label style="display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 10px; border: 1px solid {{permBorder}}; cursor: pointer;">
-            <input type="radio" name="bz-mode" checked="{{isPerm}}" onChange="{{setPerm}}" style="width: 18px; height: 18px; accent-color: #F07167; margin: 1px 0 0;">
-            <span style="display: flex; flex-direction: column; gap: 2px;"><strong style="font-size: 14px; font-weight: 600;">Eliminar definitivamente</strong><span style="font-size: 13px; color: #9AA0A6;">Libera el espacio al momento. No se puede deshacer.</span></span>
+            <input type="radio" name="bz-mode" checked="{{isPerm}}" onChange="{{setPerm}}" style="width: 18px; height: 18px; accent-color: var(--c-danger); margin: 1px 0 0;">
+            <span style="display: flex; flex-direction: column; gap: 2px;"><strong style="font-size: 14px; font-weight: 600;">Eliminar definitivamente</strong><span style="font-size: 13px; color: var(--c-text-secondary);">Libera el espacio al momento. No se puede deshacer.</span></span>
           </label>
         </fieldset>
         <div style="display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap;">
-          <button type="button" onClick="{{closeConfirm}}" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid #3A3F49; background: transparent; color: #E8EAED; font: 500 14px Inter, sans-serif; cursor: pointer;">Cancelar</button>
-          <button type="button" onClick="{{doDelete}}" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: none; background: {{confirmBg}}; color: #111317; font: 600 14px Inter, sans-serif; cursor: pointer;">{{confirmLabel}}</button>
+          <button type="button" onClick="{{closeConfirm}}" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid var(--c-border-strong); background: transparent; color: var(--c-text-primary); font: 500 14px Inter, sans-serif; cursor: pointer;">Cancelar</button>
+          <button type="button" onClick="{{doDelete}}" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: none; background: {{confirmBg}}; color: var(--c-text-inverse); font: 600 14px Inter, sans-serif; cursor: pointer;">{{confirmLabel}}</button>
         </div>
       </div>
     </div>
@@ -518,22 +518,22 @@ a{color:#F5B544}a:hover{color:#FFD27A}
 
 
   <sc-if value="{{del.show}}" hint-placeholder-val="{{ false }}">
-    <div style="position: absolute; inset: 0; background: rgba(5,6,8,.72); display: flex; align-items: flex-start; justify-content: center; padding: 120px 24px 24px; z-index: 30;">
-      <div role="dialog" aria-modal="true" aria-labelledby="bz-del-title" aria-busy="true" style="width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 18px; padding: 26px; border-radius: 16px; background: #1A1D23; border: 1px solid #3A3F49; box-shadow: 0 24px 64px rgba(0,0,0,.5);">
+    <div style="position: absolute; inset: 0; background: var(--c-overlay-scrim); display: flex; align-items: flex-start; justify-content: center; padding: 120px 24px 24px; z-index: 30;">
+      <div role="dialog" aria-modal="true" aria-labelledby="bz-del-title" aria-busy="true" style="width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 18px; padding: 26px; border-radius: 16px; background: var(--c-bg-surface); border: 1px solid var(--c-border-strong); box-shadow: var(--c-shadow-dialog);">
         <div style="display: flex; flex-direction: column; gap: 6px;">
           <h2 id="bz-del-title" style="margin: 0; font-size: 20px; font-weight: 700;">{{del.title}}</h2>
-          <p style="margin: 0; font-size: 14px; color: #9AA0A6;">Puedes seguir mirando el disco; el diálogo se cierra al terminar.</p>
+          <p style="margin: 0; font-size: 14px; color: var(--c-text-secondary);">Puedes seguir mirando el disco; el diálogo se cierra al terminar.</p>
         </div>
         <div role="status" style="display: flex; flex-direction: column; gap: 10px;">
-          <span style="font-size: 14px; font-family: 'JetBrains Mono', monospace; color: #C3C8CF;">{{del.line}}</span>
-          <div role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{del.pct}}" aria-label="Avance del borrado" style="height: 8px; border-radius: 4px; background: #262A31; overflow: hidden;">
-            <div class="bz-bar" style="height: 100%; width: {{del.pct}}%; background: #F5B544; border-radius: 4px;"></div>
+          <span style="font-size: 14px; font-family: 'JetBrains Mono', monospace; color: var(--c-text-body);">{{del.line}}</span>
+          <div role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{del.pct}}" aria-label="Avance del borrado" style="height: 8px; border-radius: 4px; background: var(--c-usage-free); overflow: hidden;">
+            <div class="bz-bar" style="height: 100%; width: {{del.pct}}%; background: var(--c-accent); border-radius: 4px;"></div>
           </div>
         </div>
-        <ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; max-height: 220px; overflow: auto; border-radius: 10px; background: #14161A; opacity: 0.7;">
+        <ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; max-height: 220px; overflow: auto; border-radius: 10px; background: var(--c-bg-code); opacity: 0.7;">
           <sc-for list="{{cart}}" as="m" hint-placeholder-count="2">
             <li style="display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; font-size: 13px;">
-              <span style="font-family: 'JetBrains Mono', monospace; color: #C3C8CF; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;">{{m.path}}</span>
+              <span style="font-family: 'JetBrains Mono', monospace; color: var(--c-text-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;">{{m.path}}</span>
               <span style="font-family: 'JetBrains Mono', monospace; flex: 0 0 auto;">{{m.size}}</span>
             </li>
           </sc-for>
@@ -543,131 +543,131 @@ a{color:#F5B544}a:hover{color:#FFD27A}
   </sc-if>
 
   <sc-if value="{{rescan.show}}" hint-placeholder-val="{{ false }}">
-    <div style="position: absolute; inset: 0; background: rgba(5,6,8,.72); display: flex; align-items: flex-start; justify-content: center; padding: 120px 24px 24px; z-index: 30;">
-      <div role="dialog" aria-modal="true" aria-labelledby="bz-rescan-title" aria-busy="true" style="width: 100%; max-width: 520px; display: flex; flex-direction: column; gap: 18px; padding: 26px; border-radius: 16px; background: #1A1D23; border: 1px solid #3A3F49; box-shadow: 0 24px 64px rgba(0,0,0,.5);">
+    <div style="position: absolute; inset: 0; background: var(--c-overlay-scrim); display: flex; align-items: flex-start; justify-content: center; padding: 120px 24px 24px; z-index: 30;">
+      <div role="dialog" aria-modal="true" aria-labelledby="bz-rescan-title" aria-busy="true" style="width: 100%; max-width: 520px; display: flex; flex-direction: column; gap: 18px; padding: 26px; border-radius: 16px; background: var(--c-bg-surface); border: 1px solid var(--c-border-strong); box-shadow: var(--c-shadow-dialog);">
         <div style="display: flex; flex-direction: column; gap: 6px; min-width: 0;">
           <h2 id="bz-rescan-title" style="margin: 0; font-size: 20px; font-weight: 700;">{{rescan.title}}</h2>
-          <span style="font-size: 12px; font-family: 'JetBrains Mono', monospace; color: #9AA0A6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{rescan.path}}</span>
+          <span style="font-size: 12px; font-family: 'JetBrains Mono', monospace; color: var(--c-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{rescan.path}}</span>
         </div>
         <div style="display: flex; flex-direction: column; gap: 10px;">
-          <div role="progressbar" aria-label="Avance del análisis" style="position: relative; height: 8px; border-radius: 4px; background: #262A31; overflow: hidden;">
-            <div style="position: absolute; left: 22%; width: 34%; height: 100%; background: #F5B544; border-radius: 4px;"></div>
+          <div role="progressbar" aria-label="Avance del análisis" style="position: relative; height: 8px; border-radius: 4px; background: var(--c-usage-free); overflow: hidden;">
+            <div style="position: absolute; left: 22%; width: 34%; height: 100%; background: var(--c-accent); border-radius: 4px;"></div>
           </div>
-          <span role="status" style="font-size: 14px; font-family: 'JetBrains Mono', monospace; color: #C3C8CF;">{{rescan.line}}</span>
+          <span role="status" style="font-size: 14px; font-family: 'JetBrains Mono', monospace; color: var(--c-text-body);">{{rescan.line}}</span>
         </div>
-        <p style="margin: 0; font-size: 14px; color: #9AA0A6;">Solo se vuelve a leer esta carpeta; el resto del análisis no cambia.</p>
+        <p style="margin: 0; font-size: 14px; color: var(--c-text-secondary);">Solo se vuelve a leer esta carpeta; el resto del análisis no cambia.</p>
         <div style="display: flex; justify-content: flex-end;">
-          <button type="button" onClick="{{rescan.cancel}}" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid #3A3F49; background: #2E333C; color: #E8EAED; font: 500 14px Inter, sans-serif; cursor: pointer; outline: 2px solid #F5B544; outline-offset: 2px;">Cancelar</button>
+          <button type="button" onClick="{{rescan.cancel}}" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid var(--c-border-strong); background: var(--c-bg-menu-hover); color: var(--c-text-primary); font: 500 14px Inter, sans-serif; cursor: pointer; outline: 2px solid var(--c-accent); outline-offset: 2px;">Cancelar</button>
         </div>
       </div>
     </div>
   </sc-if>
 
   <sc-if value="{{res.show}}" hint-placeholder-val="{{ false }}">
-    <div style="position: absolute; inset: 0; background: rgba(5,6,8,.72); display: flex; align-items: flex-start; justify-content: center; padding: 120px 24px 24px; z-index: 30;">
-      <div role="dialog" aria-modal="true" aria-labelledby="bz-res-title" style="width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 18px; padding: 26px; border-radius: 16px; background: #1A1D23; border: 1px solid #3A3F49; box-shadow: 0 24px 64px rgba(0,0,0,.5);">
+    <div style="position: absolute; inset: 0; background: var(--c-overlay-scrim); display: flex; align-items: flex-start; justify-content: center; padding: 120px 24px 24px; z-index: 30;">
+      <div role="dialog" aria-modal="true" aria-labelledby="bz-res-title" style="width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 18px; padding: 26px; border-radius: 16px; background: var(--c-bg-surface); border: 1px solid var(--c-border-strong); box-shadow: var(--c-shadow-dialog);">
         <div style="display: flex; gap: 14px; align-items: flex-start;">
-          <div style="width: 44px; height: 44px; border-radius: 12px; background: #2E1A18; display: flex; align-items: center; justify-content: center; flex: 0 0 auto;">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F07167" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v6"></path><path d="M12 16h.01"></path></svg>
+          <div style="width: 44px; height: 44px; border-radius: 12px; background: var(--c-danger-icon-surface); display: flex; align-items: center; justify-content: center; flex: 0 0 auto;">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{{pal.danger}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v6"></path><path d="M12 16h.01"></path></svg>
           </div>
           <div role="alert" style="display: flex; flex-direction: column; gap: 6px; min-width: 0;">
             <h2 id="bz-res-title" style="margin: 0; font-size: 20px; font-weight: 700;">Borrado con fallos</h2>
-            <p style="margin: 0; font-size: 14px; color: #9AA0A6; line-height: 1.45;">{{res.summary}}</p>
+            <p style="margin: 0; font-size: 14px; color: var(--c-text-secondary); line-height: 1.45;">{{res.summary}}</p>
           </div>
         </div>
-        <ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; max-height: 300px; overflow: auto; border-radius: 10px; background: #14161A;">
+        <ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; max-height: 300px; overflow: auto; border-radius: 10px; background: var(--c-bg-code);">
           <sc-for list="{{res.rows}}" as="r" hint-placeholder-count="3">
-            <li style="display: flex; gap: 12px; padding: 12px 14px; border-top: 1px solid #23272F;">
+            <li style="display: flex; gap: 12px; padding: 12px 14px; border-top: 1px solid var(--c-bg-raised);">
               <span style="flex: 0 0 auto; padding-top: 1px;">
-                <sc-if value="{{r.ok}}" hint-placeholder-val="{{ true }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7EE0B5" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Borrado"><circle cx="12" cy="12" r="9"></circle><path d="m8 12 3 3 5-6"></path></svg></sc-if>
-                <sc-if value="{{r.part}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F5B544" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Borrado en parte"><circle cx="12" cy="12" r="9"></circle><path d="M12 3a9 9 0 0 1 0 18z" fill="#F5B544"></path></svg></sc-if>
-                <sc-if value="{{r.fail}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F07167" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="No borrado"><circle cx="12" cy="12" r="9"></circle><path d="m9 9 6 6M15 9l-6 6"></path></svg></sc-if>
+                <sc-if value="{{r.ok}}" hint-placeholder-val="{{ true }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{pal.successText}}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Borrado"><circle cx="12" cy="12" r="9"></circle><path d="m8 12 3 3 5-6"></path></svg></sc-if>
+                <sc-if value="{{r.part}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{pal.accent}}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Borrado en parte"><circle cx="12" cy="12" r="9"></circle><path d="M12 3a9 9 0 0 1 0 18z" fill="{{pal.accent}}"></path></svg></sc-if>
+                <sc-if value="{{r.fail}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{pal.danger}}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="No borrado"><circle cx="12" cy="12" r="9"></circle><path d="m9 9 6 6M15 9l-6 6"></path></svg></sc-if>
               </span>
               <span style="display: flex; flex-direction: column; gap: 4px; flex: 1 1 auto; min-width: 0;">
                 <span style="display: flex; justify-content: space-between; gap: 12px; font-size: 14px;">
                   <strong title="{{r.name}}" style="font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;">{{r.name}}</strong>
                   <span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; flex: 0 0 auto;">{{r.size}}</span>
                 </span>
-                <span style="font-size: 13px; color: #9AA0A6; line-height: 1.4;">{{r.detail}}</span>
+                <span style="font-size: 13px; color: var(--c-text-secondary); line-height: 1.4;">{{r.detail}}</span>
                 <sc-if value="{{r.hasErrors}}" hint-placeholder-val="{{ false }}">
                   <ul style="margin: 2px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px;">
                     <sc-for list="{{r.errors}}" as="e" hint-placeholder-count="1">
-                      <li style="display: flex; flex-wrap: wrap; gap: 2px 8px; font-size: 12px;"><span style="font-family: 'JetBrains Mono', monospace; color: #C3C8CF; overflow-wrap: anywhere;">{{e.path}}</span><span style="color: #E3A9A2;">{{e.reason}}</span></li>
+                      <li style="display: flex; flex-wrap: wrap; gap: 2px 8px; font-size: 12px;"><span style="font-family: 'JetBrains Mono', monospace; color: var(--c-text-body); overflow-wrap: anywhere;">{{e.path}}</span><span style="color: var(--c-danger-text-muted);">{{e.reason}}</span></li>
                     </sc-for>
                   </ul>
                 </sc-if>
-                <sc-if value="{{r.hasMore}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: #9AA0A6;">{{r.more}}</span></sc-if>
+                <sc-if value="{{r.hasMore}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: var(--c-text-secondary);">{{r.more}}</span></sc-if>
               </span>
             </li>
           </sc-for>
         </ul>
         <div style="display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap;">
           <sc-if value="{{res.offer}}" hint-placeholder-val="{{ false }}">
-            <button type="button" onClick="{{offerPerm}}" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid #6B2F2A; background: transparent; color: #F07167; font: 600 14px Inter, sans-serif; cursor: pointer;">Eliminar definitivamente…</button>
+            <button type="button" onClick="{{offerPerm}}" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid var(--c-danger-border); background: transparent; color: var(--c-danger); font: 600 14px Inter, sans-serif; cursor: pointer;">Eliminar definitivamente…</button>
           </sc-if>
-          <button type="button" onClick="{{closeResult}}" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid #3A3F49; background: transparent; color: #E8EAED; font: 500 14px Inter, sans-serif; cursor: pointer;">Cerrar</button>
+          <button type="button" onClick="{{closeResult}}" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid var(--c-border-strong); background: transparent; color: var(--c-text-primary); font: 500 14px Inter, sans-serif; cursor: pointer;">Cerrar</button>
         </div>
       </div>
     </div>
   </sc-if>
 
   <sc-if value="{{rej.show}}" hint-placeholder-val="{{ false }}">
-    <div style="position: absolute; inset: 0; background: rgba(5,6,8,.72); display: flex; align-items: flex-start; justify-content: center; padding: 120px 24px 24px; z-index: 30;">
-      <div role="dialog" aria-modal="true" aria-labelledby="bz-rej-title" style="width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 18px; padding: 26px; border-radius: 16px; background: #1A1D23; border: 1px solid #3A3F49; box-shadow: 0 24px 64px rgba(0,0,0,.5);">
+    <div style="position: absolute; inset: 0; background: var(--c-overlay-scrim); display: flex; align-items: flex-start; justify-content: center; padding: 120px 24px 24px; z-index: 30;">
+      <div role="dialog" aria-modal="true" aria-labelledby="bz-rej-title" style="width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 18px; padding: 26px; border-radius: 16px; background: var(--c-bg-surface); border: 1px solid var(--c-border-strong); box-shadow: var(--c-shadow-dialog);">
         <div style="display: flex; gap: 14px; align-items: flex-start;">
-          <div style="width: 44px; height: 44px; border-radius: 12px; background: #2E1A18; display: flex; align-items: center; justify-content: center; flex: 0 0 auto;">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F07167" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>
+          <div style="width: 44px; height: 44px; border-radius: 12px; background: var(--c-danger-icon-surface); display: flex; align-items: center; justify-content: center; flex: 0 0 auto;">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{{pal.danger}}" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>
           </div>
           <div role="alert" style="display: flex; flex-direction: column; gap: 6px;">
             <h2 id="bz-rej-title" style="margin: 0; font-size: 20px; font-weight: 700;">No se ha borrado nada</h2>
-            <p style="margin: 0; font-size: 14px; color: #9AA0A6; line-height: 1.45;">{{rej.text}}</p>
+            <p style="margin: 0; font-size: 14px; color: var(--c-text-secondary); line-height: 1.45;">{{rej.text}}</p>
           </div>
         </div>
         <div style="display: flex; justify-content: flex-end; gap: 10px;">
-          <button type="button" onClick="{{closeRejected}}" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid #3A3F49; background: transparent; color: #E8EAED; font: 500 14px Inter, sans-serif; cursor: pointer;">Cerrar</button>
+          <button type="button" onClick="{{closeRejected}}" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid var(--c-border-strong); background: transparent; color: var(--c-text-primary); font: 500 14px Inter, sans-serif; cursor: pointer;">Cerrar</button>
         </div>
       </div>
     </div>
   </sc-if>
 
   <sc-if value="{{emptying}}" hint-placeholder-val="{{ false }}">
-    <div style="position: absolute; inset: 0; background: rgba(5,6,8,.72); display: flex; align-items: flex-start; justify-content: center; padding: 120px 24px 24px; z-index: 30;">
-      <div role="dialog" aria-modal="true" aria-labelledby="bz-empty-title" style="width: 100%; max-width: 520px; display: flex; flex-direction: column; gap: 18px; padding: 26px; border-radius: 16px; background: #1A1D23; border: 1px solid #3A3F49; box-shadow: 0 24px 64px rgba(0,0,0,.5);">
+    <div style="position: absolute; inset: 0; background: var(--c-overlay-scrim); display: flex; align-items: flex-start; justify-content: center; padding: 120px 24px 24px; z-index: 30;">
+      <div role="dialog" aria-modal="true" aria-labelledby="bz-empty-title" style="width: 100%; max-width: 520px; display: flex; flex-direction: column; gap: 18px; padding: 26px; border-radius: 16px; background: var(--c-bg-surface); border: 1px solid var(--c-border-strong); box-shadow: var(--c-shadow-dialog);">
         <div style="display: flex; gap: 14px; align-items: flex-start;">
           <div style="width: 44px; height: 44px; border-radius: 12px; background: {{empty.iconBg}}; display: flex; align-items: center; justify-content: center; flex: 0 0 auto;">
             <sc-if value="{{empty.access}}" hint-placeholder-val="{{ true }}">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F07167" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"></path><path d="M8 6V4h8v2"></path><path d="M6 6l1 14h10l1-14"></path></svg>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{{pal.danger}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"></path><path d="M8 6V4h8v2"></path><path d="M6 6l1 14h10l1-14"></path></svg>
             </sc-if>
             <sc-if value="{{empty.noAccess}}" hint-placeholder-val="{{ false }}">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F5B544" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{{pal.accent}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>
             </sc-if>
           </div>
           <div style="display: flex; flex-direction: column; gap: 6px;">
             <h2 id="bz-empty-title" style="margin: 0; font-size: 20px; font-weight: 700;">{{empty.title}}</h2>
-            <p style="margin: 0; font-size: 14px; color: #9AA0A6; line-height: 1.45;">{{empty.text}}</p>
+            <p style="margin: 0; font-size: 14px; color: var(--c-text-secondary); line-height: 1.45;">{{empty.text}}</p>
           </div>
         </div>
         <sc-if value="{{empty.idle}}" hint-placeholder-val="{{ true }}">
-        <dl style="margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; padding: 14px 16px; border-radius: 10px; background: #14161A; font-size: 14px;">
-          <dt style="color: #C3C8CF;">Movido ahora con Barrendero</dt><dd style="margin: 0; font-family: 'JetBrains Mono', monospace;">{{oursLabel}}</dd>
+        <dl style="margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 16px; padding: 14px 16px; border-radius: 10px; background: var(--c-bg-code); font-size: 14px;">
+          <dt style="color: var(--c-text-body);">Movido ahora con Barrendero</dt><dd style="margin: 0; font-family: 'JetBrains Mono', monospace;">{{oursLabel}}</dd>
           <sc-if value="{{empty.access}}" hint-placeholder-val="{{ true }}">
-          <dt style="color: #C3C8CF;">Ya estaba en la {{P.trash}}</dt><dd style="margin: 0; font-family: 'JetBrains Mono', monospace;">{{othersLabel}}</dd>
-          <dt style="font-weight: 600; padding-top: 8px; border-top: 1px solid #2A2E36;">Se liberarán</dt><dd style="margin: 0; font-family: 'JetBrains Mono', monospace; font-weight: 600; color: #F5B544; padding-top: 8px; border-top: 1px solid #2A2E36;">{{trashLabel}}</dd>
+          <dt style="color: var(--c-text-body);">Ya estaba en la {{P.trash}}</dt><dd style="margin: 0; font-family: 'JetBrains Mono', monospace;">{{othersLabel}}</dd>
+          <dt style="font-weight: 600; padding-top: 8px; border-top: 1px solid var(--c-border);">Se liberarán</dt><dd style="margin: 0; font-family: 'JetBrains Mono', monospace; font-weight: 600; color: var(--c-accent); padding-top: 8px; border-top: 1px solid var(--c-border);">{{trashLabel}}</dd>
           </sc-if>
         </dl>
         <div style="display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap;">
-          <button type="button" onClick="{{closeEmpty}}" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid #3A3F49; background: transparent; color: #E8EAED; font: 500 14px Inter, sans-serif; cursor: pointer;">Cancelar</button>
+          <button type="button" onClick="{{closeEmpty}}" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid var(--c-border-strong); background: transparent; color: var(--c-text-primary); font: 500 14px Inter, sans-serif; cursor: pointer;">Cancelar</button>
           <sc-if value="{{empty.access}}" hint-placeholder-val="{{ true }}">
-          <button type="button" onClick="{{doEmpty}}" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: none; background: #F07167; color: #111317; font: 600 14px Inter, sans-serif; cursor: pointer;">Vaciar {{P.trash}}</button>
+          <button type="button" onClick="{{doEmpty}}" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: none; background: var(--c-danger); color: var(--c-text-inverse); font: 600 14px Inter, sans-serif; cursor: pointer;">Vaciar {{P.trash}}</button>
           </sc-if>
           <sc-if value="{{empty.noAccess}}" hint-placeholder-val="{{ false }}">
-          <button type="button" onClick="{{openTrash}}" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: none; background: #F5B544; color: #111317; font: 600 14px Inter, sans-serif; cursor: pointer;">Abrir la {{P.trash}}</button>
+          <button type="button" onClick="{{openTrash}}" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: none; background: var(--c-accent); color: var(--c-text-inverse); font: 600 14px Inter, sans-serif; cursor: pointer;">Abrir la {{P.trash}}</button>
           </sc-if>
         </div>
         </sc-if>
         <sc-if value="{{empty.busy}}" hint-placeholder-val="{{ false }}">
-        <div role="status" style="display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 10px; background: #14161A; font-size: 14px; color: #C3C8CF;">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F5B544" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"></path></svg>
+        <div role="status" style="display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 10px; background: var(--c-bg-code); font-size: 14px; color: var(--c-text-body);">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{pal.accent}}" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"></path></svg>
           <span>Vaciando la {{P.trash}}… · {{trashLabel}}</span>
         </div>
         </sc-if>
@@ -676,78 +676,228 @@ a{color:#F5B544}a:hover{color:#FFD27A}
   </sc-if>
 
   <sc-if value="{{notices.open}}" hint-placeholder-val="{{ false }}">
-    <div style="position: absolute; inset: 0; background: rgba(5,6,8,.72); display: flex; align-items: flex-start; justify-content: center; padding: 96px 24px 24px; z-index: 30;">
-      <div role="dialog" aria-modal="true" aria-labelledby="bz-notices-title" aria-describedby="bz-notices-text" style="width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 18px; padding: 26px; border-radius: 16px; background: #1A1D23; border: 1px solid #3A3F49; box-shadow: 0 24px 64px rgba(0,0,0,.5);">
+    <div style="position: absolute; inset: 0; background: var(--c-overlay-scrim); display: flex; align-items: flex-start; justify-content: center; padding: 96px 24px 24px; z-index: 30;">
+      <div role="dialog" aria-modal="true" aria-labelledby="bz-notices-title" aria-describedby="bz-notices-text" style="width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 18px; padding: 26px; border-radius: 16px; background: var(--c-bg-surface); border: 1px solid var(--c-border-strong); box-shadow: var(--c-shadow-dialog);">
         <div style="display: flex; flex-direction: column; gap: 6px;">
           <h2 id="bz-notices-title" style="margin: 0; font-size: 20px; font-weight: 700;">Avisos del análisis</h2>
-          <p id="bz-notices-text" style="margin: 0; font-size: 14px; color: #9AA0A6; line-height: 1.45;">{{notices.intro}}</p>
+          <p id="bz-notices-text" style="margin: 0; font-size: 14px; color: var(--c-text-secondary); line-height: 1.45;">{{notices.intro}}</p>
         </div>
         <sc-for list="{{notices.items}}" as="n" hint-placeholder-count="1">
           <div style="display: flex; gap: 12px;">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F5B544" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 auto;"><path d="M12 3 2 21h20z"></path><path d="M12 10v5"></path><path d="M12 18h.01"></path></svg>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="{{pal.accent}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 auto;"><path d="M12 3 2 21h20z"></path><path d="M12 10v5"></path><path d="M12 18h.01"></path></svg>
             <div style="display: flex; flex-direction: column; gap: 4px; align-items: flex-start;">
               <strong style="font-size: 14px; font-weight: 600;">{{n.title}}</strong>
-              <span style="font-size: 13px; color: #9AA0A6; line-height: 1.45;">{{n.text}}</span>
+              <span style="font-size: 13px; color: var(--c-text-secondary); line-height: 1.45;">{{n.text}}</span>
               <sc-if value="{{n.hasAction}}" hint-placeholder-val="{{ false }}">
-                <button type="button" onClick="{{n.run}}" style="margin-top: 4px; min-height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid #6B5528; background: transparent; color: #F7E3B8; font: 600 14px Inter, sans-serif; cursor: pointer;">{{n.action}}</button>
+                <button type="button" onClick="{{n.run}}" style="margin-top: 4px; min-height: 36px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--c-accent-border-strong); background: transparent; color: var(--c-accent-text); font: 600 14px Inter, sans-serif; cursor: pointer;">{{n.action}}</button>
               </sc-if>
             </div>
           </div>
         </sc-for>
-        <div tabindex="0" aria-label="Carpetas sin permiso de lectura" style="display: flex; flex-direction: column; gap: 8px; max-height: 300px; overflow-y: auto; padding: 12px 16px; border-radius: 10px; background: #14161A;">
+        <div tabindex="0" aria-label="Carpetas sin permiso de lectura" style="display: flex; flex-direction: column; gap: 8px; max-height: 300px; overflow-y: auto; padding: 12px 16px; border-radius: 10px; background: var(--c-bg-code);">
           <sc-for list="{{notices.groups}}" as="g" hint-placeholder-count="1">
             <section aria-label="{{g.title}}" style="display: flex; flex-direction: column; gap: 8px;">
               <sc-if value="{{g.showTitle}}" hint-placeholder-val="{{ false }}">
-                <h3 style="margin: 4px 0 0; font-size: 13px; font-weight: 600; color: #E8EAED;">{{g.title}}</h3>
+                <h3 style="margin: 4px 0 0; font-size: 13px; font-weight: 600; color: var(--c-text-primary);">{{g.title}}</h3>
               </sc-if>
-              <ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #C3C8CF;">
+              <ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--c-text-body);">
                 <sc-for list="{{g.paths}}" as="u" hint-placeholder-count="4">
                   <li style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{u}}</li>
                 </sc-for>
               </ul>
               <sc-if value="{{g.hasMore}}" hint-placeholder-val="{{ false }}">
-                <p style="margin: 0; font-size: 13px; color: #9AA0A6;">{{g.more}}</p>
+                <p style="margin: 0; font-size: 13px; color: var(--c-text-secondary);">{{g.more}}</p>
               </sc-if>
             </section>
           </sc-for>
         </div>
         <div style="display: flex; gap: 12px;">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#9AA0A6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 auto;"><circle cx="12" cy="12" r="9"></circle><path d="M12 8h.01"></path><path d="M11 12h1v5h1"></path></svg>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="{{pal.textSecondary}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 auto;"><circle cx="12" cy="12" r="9"></circle><path d="M12 8h.01"></path><path d="M11 12h1v5h1"></path></svg>
           <div style="display: flex; flex-direction: column; gap: 4px;">
             <strong style="font-size: 14px; font-weight: 600;">{{notices.skipTitle}}</strong>
-            <span style="font-size: 13px; color: #9AA0A6; line-height: 1.45;">{{notices.skipText}}</span>
+            <span style="font-size: 13px; color: var(--c-text-secondary); line-height: 1.45;">{{notices.skipText}}</span>
           </div>
         </div>
         <div style="display: flex; justify-content: flex-end; gap: 10px;">
-          <button type="button" onClick="{{closeNotices}}" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid #3A3F49; background: transparent; color: #E8EAED; font: 500 14px Inter, sans-serif; cursor: pointer;">Cerrar</button>
+          <button type="button" onClick="{{closeNotices}}" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid var(--c-border-strong); background: transparent; color: var(--c-text-primary); font: 500 14px Inter, sans-serif; cursor: pointer;">Cerrar</button>
         </div>
       </div>
     </div>
   </sc-if>
 
   <sc-if value="{{notices.relaunch}}" hint-placeholder-val="{{ false }}">
-    <div style="position: absolute; inset: 0; background: rgba(5,6,8,.72); display: flex; align-items: flex-start; justify-content: center; padding: 120px 24px 24px; z-index: 31;">
-      <div role="dialog" aria-modal="true" aria-labelledby="bz-relaunch-title" aria-describedby="bz-relaunch-text" style="width: 100%; max-width: 520px; display: flex; flex-direction: column; gap: 18px; padding: 26px; border-radius: 16px; background: #1A1D23; border: 1px solid #3A3F49; box-shadow: 0 24px 64px rgba(0,0,0,.5);">
+    <div style="position: absolute; inset: 0; background: var(--c-overlay-scrim); display: flex; align-items: flex-start; justify-content: center; padding: 120px 24px 24px; z-index: 31;">
+      <div role="dialog" aria-modal="true" aria-labelledby="bz-relaunch-title" aria-describedby="bz-relaunch-text" style="width: 100%; max-width: 520px; display: flex; flex-direction: column; gap: 18px; padding: 26px; border-radius: 16px; background: var(--c-bg-surface); border: 1px solid var(--c-border-strong); box-shadow: var(--c-shadow-dialog);">
         <div style="display: flex; gap: 14px;">
-          <div style="width: 44px; height: 44px; border-radius: 12px; background: #3A3326; display: flex; align-items: center; justify-content: center; flex: 0 0 auto;">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F5B544" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z"></path></svg>
+          <div style="width: 44px; height: 44px; border-radius: 12px; background: var(--c-accent-icon-surface); display: flex; align-items: center; justify-content: center; flex: 0 0 auto;">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{{pal.accent}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z"></path></svg>
           </div>
           <div style="display: flex; flex-direction: column; gap: 6px;">
             <h2 id="bz-relaunch-title" style="margin: 0; font-size: 20px; font-weight: 700;">¿Abrir Barrendero como administrador?</h2>
-            <p id="bz-relaunch-text" style="margin: 0; font-size: 14px; color: #9AA0A6; line-height: 1.45;">Barrendero se cerrará y se volverá a abrir como administrador. Podrás volver a abrir este análisis desde Unidades y reanalizar la unidad para leer las carpetas restringidas. Las unidades de red conectadas pueden no aparecer.</p>
+            <p id="bz-relaunch-text" style="margin: 0; font-size: 14px; color: var(--c-text-secondary); line-height: 1.45;">Barrendero se cerrará y se volverá a abrir como administrador. Podrás volver a abrir este análisis desde Unidades y reanalizar la unidad para leer las carpetas restringidas. Las unidades de red conectadas pueden no aparecer.</p>
           </div>
         </div>
         <div style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px;">
-          <button type="button" onClick="{{closeRelaunch}}" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid #3A3F49; background: transparent; color: #E8EAED; font: 500 14px Inter, sans-serif; cursor: pointer;">Cancelar</button>
-          <button type="button" onClick="{{closeRelaunch}}" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: none; background: #F5B544; color: #111317; font: 600 14px Inter, sans-serif; cursor: pointer;">Abrir como administrador</button>
+          <button type="button" onClick="{{closeRelaunch}}" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid var(--c-border-strong); background: transparent; color: var(--c-text-primary); font: 500 14px Inter, sans-serif; cursor: pointer;">Cancelar</button>
+          <button type="button" onClick="{{closeRelaunch}}" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: none; background: var(--c-accent); color: var(--c-text-inverse); font: 600 14px Inter, sans-serif; cursor: pointer;">Abrir como administrador</button>
         </div>
       </div>
     </div>
   </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"platform":{"editor":"enum","options":["macOS","Windows"],"default":"macOS","section":"Vista"},"scenario":{"editor":"enum","options":["inicial","marcadas","menu","confirmar","papelera","vaciar","definitivo","ficheros","nombres","profundo","un-hijo","miles","tooltip","cargando","parcial","sin-analisis","menu-fila","miles-fila","copiada","ya-no-esta","vacia","protegida","personal","menu-protegida","dentro","muchas","muchas-abierta","confirmar-definitivo","borrando","borrado-parcial","sin-papelera","oferta","rechazada","foco-borrado","deshacer","deshaciendo","restaurado","deshacer-fallos","vaciando","vaciada","vaciar-fallos","vaciar-sin-acceso","avisos","avisos-lista","avisos-concedido","avisos-relanzar","usuarios","ficheros-tip","reanalizar-tarjeta","reanalizando","reanalizada","reanalizada-ya-no","desfase"],"default":"inicial","section":"Vista"},"alcance":{"editor":"enum","options":["completo","1.4b","1.5","2.1","2.2","2.3b","2.4","2.5","3.3b","3.3c","4.1b","4.2","3.5","3.4"],"default":"completo","section":"Vista"},"vista":{"editor":"enum","options":["icicle","treemap"],"default":"icicle","section":"Vista"},"selector":{"editor":"enum","options":["reposo","foco"],"default":"reposo","section":"Vista"},"divisor":{"editor":"enum","options":["reposo","encima","arrastrando","foco"],"default":"reposo","section":"Vista"},"depth":{"editor":"range","min":2,"max":5,"step":1,"default":4,"section":"Icicle"},"ai":{"editor":"boolean","default":false,"section":"Vista"},"$preview":{"width":1440,"height":1060}}'>
+<script type="text/x-dc" data-dc-script data-props='{"tema":{"editor":"enum","options":["oscuro","claro"],"default":"oscuro"},"platform":{"editor":"enum","options":["macOS","Windows"],"default":"macOS","section":"Vista"},"scenario":{"editor":"enum","options":["inicial","marcadas","menu","confirmar","papelera","vaciar","definitivo","ficheros","nombres","profundo","un-hijo","miles","tooltip","cargando","parcial","sin-analisis","menu-fila","miles-fila","copiada","ya-no-esta","vacia","protegida","personal","menu-protegida","dentro","muchas","muchas-abierta","confirmar-definitivo","borrando","borrado-parcial","sin-papelera","oferta","rechazada","foco-borrado","deshacer","deshaciendo","restaurado","deshacer-fallos","vaciando","vaciada","vaciar-fallos","vaciar-sin-acceso","avisos","avisos-lista","avisos-concedido","avisos-relanzar","usuarios","ficheros-tip","reanalizar-tarjeta","reanalizando","reanalizada","reanalizada-ya-no","desfase"],"default":"inicial","section":"Vista"},"alcance":{"editor":"enum","options":["completo","1.4b","1.5","2.1","2.2","2.3b","2.4","2.5","3.3b","3.3c","4.1b","4.2","3.5","3.4"],"default":"completo","section":"Vista"},"vista":{"editor":"enum","options":["icicle","treemap"],"default":"icicle","section":"Vista"},"selector":{"editor":"enum","options":["reposo","foco"],"default":"reposo","section":"Vista"},"divisor":{"editor":"enum","options":["reposo","encima","arrastrando","foco"],"default":"reposo","section":"Vista"},"depth":{"editor":"range","min":2,"max":5,"step":1,"default":4,"section":"Icicle"},"ai":{"editor":"boolean","default":false,"section":"Vista"},"$preview":{"width":1440,"height":1060}}'>
+// add-light-theme (3.6): every colour comes from the palette of the «tema» prop, by token name.
+const PALETTES = {
+  oscuro: {
+    "colorScheme": "dark",
+    "bgCanvas": "#111317",
+    "bgSunken": "#0C0E11",
+    "bgSurface": "#1A1D23",
+    "bgRaised": "#23272F",
+    "bgRowHover": "#20242B",
+    "bgMenuHover": "#2E333C",
+    "bgCode": "#14161A",
+    "bgInverse": "#E8EAED",
+    "border": "#2A2E36",
+    "borderStrong": "#3A3F49",
+    "borderHover": "#4A4F59",
+    "borderInverse": "#B5BAC1",
+    "textPrimary": "#E8EAED",
+    "textSecondary": "#9AA0A6",
+    "textBody": "#C3C8CF",
+    "textDisabled": "#6B717A",
+    "textOnKind": "#0B0D10",
+    "textInverse": "#111317",
+    "textInverseMuted": "#3A3F49",
+    "accent": "#F5B544",
+    "accentHover": "#FFD27A",
+    "accentSurface": "#1E1A12",
+    "accentBorder": "#4A3B1C",
+    "accentBorderStrong": "#6B5528",
+    "accentChip": "#2E2615",
+    "accentIconSurface": "#3A3326",
+    "accentText": "#F7E3B8",
+    "accentTextMuted": "#C9BFA8",
+    "accentTextSubtle": "#A89E86",
+    "accentDisabledSurface": "#3A3326",
+    "accentDisabledText": "#9C8F74",
+    "danger": "#F07167",
+    "dangerSurface": "#3A1D1B",
+    "dangerBorder": "#6B2F2A",
+    "dangerText": "#FBD5D1",
+    "dangerTextMuted": "#E3A9A2",
+    "dangerIconSurface": "#2E1A18",
+    "success": "#1F7A55",
+    "successText": "#7EE0B5",
+    "badgeSafeSurface": "#16302A",
+    "badgeSafeText": "#7EE0B5",
+    "badgeReviewSurface": "#33261A",
+    "badgeReviewText": "#F6B06A",
+    "badgeNeutralSurface": "#2A2E36",
+    "badgeNeutralText": "#C3C8CF",
+    "focusRing": "#FFFFFF",
+    "overlayScrim": "rgba(5,6,8,.72)",
+    "overlayBlockEdge": "rgba(11,13,16,.32)",
+    "overlayDepth": "rgba(255,255,255,.1)",
+    "overlayShine": "rgba(255,255,255,.28)",
+    "overlayShineClear": "rgba(255,255,255,0)",
+    "kindSys": "#8A919C",
+    "kindDocs": "#E879A6",
+    "kindCache": "#F08A3C",
+    "kindDev": "#5B9BF8",
+    "kindMedia": "#A78BFA",
+    "kindApps": "#34C3B0",
+    "usageUsed": "#5B9BF8",
+    "usageTrash": "#6B717A",
+    "usageTrashStripe": "#4A4F59",
+    "usageMarked": "#F5B544",
+    "usageMarkedStripe": "#8A6420",
+    "usageFree": "#262A31",
+    "usageWarning": "#F6A66A",
+    "usageWarningFill": "#F08A3C",
+    "shadowFloat": "0 12px 32px rgba(0,0,0,.45)",
+    "shadowMenu": "0 16px 40px rgba(0,0,0,.55)",
+    "shadowDialog": "0 24px 64px rgba(0,0,0,.5)"
+  },
+  claro: {
+    "colorScheme": "light",
+    "bgCanvas": "#F4F5F7",
+    "bgSunken": "#E9EBEF",
+    "bgSurface": "#FFFFFF",
+    "bgRaised": "#FFFFFF",
+    "bgRowHover": "#F0F2F5",
+    "bgMenuHover": "#EAEDF1",
+    "bgCode": "#F0F2F5",
+    "bgInverse": "#1F2329",
+    "border": "#DFE2E7",
+    "borderStrong": "#C9CDD4",
+    "borderHover": "#ADB3BB",
+    "borderInverse": "#5A606B",
+    "textPrimary": "#16191E",
+    "textSecondary": "#5A616B",
+    "textBody": "#343A43",
+    "textDisabled": "#9AA0A8",
+    "textOnKind": "#0B0D10",
+    "textInverse": "#FFFFFF",
+    "textInverseMuted": "#C3C8CF",
+    "accent": "#9E5A00",
+    "accentHover": "#7E4700",
+    "accentSurface": "#FDF6E8",
+    "accentBorder": "#EFD9AC",
+    "accentBorderStrong": "#D8B266",
+    "accentChip": "#F7E7C4",
+    "accentIconSurface": "#F8EACB",
+    "accentText": "#553505",
+    "accentTextMuted": "#6B5733",
+    "accentTextSubtle": "#7A6640",
+    "accentDisabledSurface": "#EEE6D6",
+    "accentDisabledText": "#9E927A",
+    "danger": "#C0362C",
+    "dangerSurface": "#FCECEA",
+    "dangerBorder": "#F0C3BE",
+    "dangerText": "#761E17",
+    "dangerTextMuted": "#953A32",
+    "dangerIconSurface": "#FBE2DF",
+    "success": "#1F7A55",
+    "successText": "#17704B",
+    "badgeSafeSurface": "#DCF2E7",
+    "badgeSafeText": "#145C3D",
+    "badgeReviewSurface": "#FBEBD6",
+    "badgeReviewText": "#874A0B",
+    "badgeNeutralSurface": "#E9EBEF",
+    "badgeNeutralText": "#343A43",
+    "focusRing": "#16191E",
+    "overlayScrim": "rgba(22,25,30,.42)",
+    "overlayBlockEdge": "rgba(11,13,16,.32)",
+    "overlayDepth": "rgba(255,255,255,.1)",
+    "overlayShine": "rgba(255,255,255,.28)",
+    "overlayShineClear": "rgba(255,255,255,0)",
+    "kindSys": "#8A919C",
+    "kindDocs": "#E879A6",
+    "kindCache": "#F08A3C",
+    "kindDev": "#5B9BF8",
+    "kindMedia": "#A78BFA",
+    "kindApps": "#34C3B0",
+    "usageUsed": "#5B9BF8",
+    "usageTrash": "#6B717A",
+    "usageTrashStripe": "#4A4F59",
+    "usageMarked": "#F5B544",
+    "usageMarkedStripe": "#8A6420",
+    "usageFree": "#DFE2E7",
+    "usageWarning": "#A44F0C",
+    "usageWarningFill": "#F08A3C",
+    "shadowFloat": "0 12px 32px rgba(22,25,30,.16)",
+    "shadowMenu": "0 16px 40px rgba(22,25,30,.18)",
+    "shadowDialog": "0 24px 64px rgba(22,25,30,.22)"
+  }
+};
+let C = PALETTES.oscuro;
 class Component extends DCLogic {
+  renderVals() {
+    C = PALETTES[this.props.tema ?? 'oscuro'] ?? PALETTES.oscuro;
+    return { ...this.renderScreen(), pal: C };
+  }
   constructor(props) {
     super(props);
     const win = (props.platform ?? 'macOS') === 'Windows';
@@ -1150,8 +1300,8 @@ class Component extends DCLogic {
       basis: dragged ? '560px' : 'clamp(360px, 25%, 720px)',
       now: dragged ? 560 : 360,
       max: 716,
-      line: d === 'reposo' ? 'transparent' : '#F5B544',
-      outline: d === 'foco' ? '2px solid #FFFFFF' : 'none'
+      line: d === 'reposo' ? 'transparent' : 'var(--c-accent)',
+      outline: d === 'foco' ? '2px solid var(--c-focus-ring)' : 'none'
     };
   }
   // The treemap (add-treemap-view, 4.2): a view like the icicle's with 5 levels (the focus and 4) as
@@ -1218,15 +1368,15 @@ class Component extends DCLogic {
     const W = 990, H = 580;
     // The treemap asks for the most levels the backend gives (5), whatever the icicle shows.
     const rects = this.treemapLayout(focus, W, H, 5);
-    const scrim = 'linear-gradient(rgba(5,6,8,.72), rgba(5,6,8,.72))';
+    const scrim = 'linear-gradient(var(--c-overlay-scrim), var(--c-overlay-scrim))';
     const blocks = rects.map((r) => {
       const n = r.n;
       const color = KC[n._k];
       const m = isMarked(n.id);
       // Marked: amber stripes over the block. Each level below the focus is lifted once more
-      // (rgba(255,255,255,.1)), so a folder and its children stay apart even of the same kind.
-      const lift = 'linear-gradient(rgba(255,255,255,.1), rgba(255,255,255,.1)), ';
-      const fill = (m ? 'repeating-linear-gradient(135deg, transparent 0 7px, #F5B544 7px 14px), ' : '') + lift.repeat(r.level) + color;
+      // (var(--c-overlay-depth)), so a folder and its children stay apart even of the same kind.
+      const lift = 'linear-gradient(var(--c-overlay-depth), var(--c-overlay-depth)), ';
+      const fill = (m ? 'repeating-linear-gradient(135deg, transparent 0 7px, var(--c-usage-marked) 7px 14px), ' : '') + lift.repeat(r.level) + color;
       const selected = st.sel === n.id;
       const leafLabel = !r.header && r.w >= 64 && r.h >= 28;
       return {
@@ -1236,7 +1386,7 @@ class Component extends DCLogic {
         // A folder with its children inside: a bright header strip and a dark inside.
         bg: r.kids ? scrim + ' left 3px top 20px / calc(100% - 6px) calc(100% - 23px) no-repeat, ' + fill : fill,
         // The inner edge: the white ring when selected, 2 px on files and 1 px on folders.
-        ring: selected ? 'inset 0 0 0 3px #FFFFFF' : 'inset 0 0 0 ' + (n.file ? 2 : 1) + 'px rgba(11,13,16,.32)',
+        ring: selected ? 'inset 0 0 0 3px var(--c-focus-ring)' : 'inset 0 0 0 ' + (n.file ? 2 : 1) + 'px var(--c-overlay-block-edge)',
         opacity: n.loose ? '0.55' : '1',
         filter: st.tip === n.id ? 'brightness(1.12)' : 'none',
         isFile: !!n.file,
@@ -1281,14 +1431,14 @@ class Component extends DCLogic {
       const on = vista === id;
       return {
         id, label, checked: on ? 'true' : 'false', tab: on ? '0' : '-1',
-        bg: on ? '#23272F' : 'transparent', color: on ? '#E8EAED' : '#9AA0A6', weight: on ? '600' : '500',
-        outline: focus && id === 'treemap' ? '2px solid #FFFFFF' : 'none',
+        bg: on ? 'var(--c-bg-raised)' : 'transparent', color: on ? 'var(--c-text-primary)' : 'var(--c-text-secondary)', weight: on ? '600' : '500',
+        outline: focus && id === 'treemap' ? '2px solid var(--c-focus-ring)' : 'none',
         pick: () => this.setState({ vista: id, menu: null, tip: null })
       };
     };
     return { icicle: opt('icicle', 'Icicle'), treemap: opt('treemap', 'Treemap') };
   }
-  renderVals() {
+  renderScreen() {
     const st = this.state;
     const win = (this.props.platform ?? 'macOS') === 'Windows';
     const P = win
@@ -1328,7 +1478,7 @@ class Component extends DCLogic {
     const canDelete = full || t23;
     const trashOn = full || t23;
     const loading = sc === 'cargando', noScan = sc === 'sin-analisis', ready = !loading && !noScan;
-    const KC = { sys: '#8A919C', docs: '#E879A6', cache: '#F08A3C', dev: '#5B9BF8', media: '#A78BFA', apps: '#34C3B0' };
+    const KC = { sys: 'var(--c-kind-sys)', docs: 'var(--c-kind-docs)', cache: 'var(--c-kind-cache)', dev: 'var(--c-kind-dev)', media: 'var(--c-kind-media)', apps: 'var(--c-kind-apps)' };
     const KN = { sys: 'Sistema', docs: 'Documentos', cache: 'Cachés', dev: 'Desarrollo', media: 'Multimedia', apps: 'Aplicaciones' };
     const tree = st.tree;
     const { map, parent } = this.index(tree);
@@ -1360,8 +1510,8 @@ class Component extends DCLogic {
         id: n.id,
         left: left.toFixed(3),
         width: w.toFixed(3),
-        bg: m ? 'repeating-linear-gradient(135deg, ' + color + ' 0 7px, #F5B544 7px 14px)' : color,
-        ring: selected ? 'inset 0 0 0 3px #FFFFFF' : (n.file ? 'inset 0 0 0 2px rgba(11,13,16,.32)' : 'none'),
+        bg: m ? 'repeating-linear-gradient(135deg, ' + color + ' 0 7px, var(--c-usage-marked) 7px 14px)' : color,
+        ring: selected ? 'inset 0 0 0 3px var(--c-focus-ring)' : (n.file ? 'inset 0 0 0 2px var(--c-overlay-block-edge)' : 'none'),
         opacity: n.loose ? '0.55' : '1',
         isFile: !!n.file,
         name: d === 0 && n.id !== 'root' ? '↑ ' + n.n : n.n,
@@ -1425,7 +1575,7 @@ class Component extends DCLogic {
       const last = i === crumbIds.length - 1;
       return {
         name: map[id].n, notFirst: i > 0, current: last ? 'page' : 'false',
-        bg: last ? '#23272F' : 'transparent', color: last ? '#E8EAED' : '#9AA0A6', weight: last ? '600' : '500',
+        bg: last ? 'var(--c-bg-raised)' : 'transparent', color: last ? 'var(--c-text-primary)' : 'var(--c-text-secondary)', weight: last ? '600' : '500',
         go: () => this.setState({ focus: id, sel: id, menu: null })
       };
     });
@@ -1448,9 +1598,9 @@ class Component extends DCLogic {
         locked: lock && ch._p,
         isFile: !!ch.file,
         selected: st.sel === ch.id ? 'true' : 'false',
-        bg: !full && st.sel === ch.id ? '#23272F' : 'transparent',
+        bg: !full && st.sel === ch.id ? 'var(--c-bg-raised)' : 'transparent',
         weight: !full && st.sel === ch.id ? '600' : '400',
-        ring: st.rowFocus === ch.id ? 'inset 0 0 0 2px #FFFFFF' : 'none',
+        ring: st.rowFocus === ch.id ? 'inset 0 0 0 2px var(--c-focus-ring)' : 'none',
         // update-panel-navigation: a click on a folder with something inside enters it, as on its block.
         select: () => {
           if (ch.c && ch.c.length) this.setState({ focus: ch.id, sel: ch.id, menu: null });
@@ -1504,7 +1654,7 @@ class Component extends DCLogic {
     const has = cartIds.length > 0;
     const isTrash = st.mode === 'trash';
 
-    let menu = { show: false, x: 0, y: 0, name: '', size: '', path: '', aria: '', firstBg: 'transparent', firstRing: 'none', markLabel: '', markDisabled: true, markColor: '#6B717A', hasReason: false, reason: '', rescan: false, mark: null, copy: null };
+    let menu = { show: false, x: 0, y: 0, name: '', size: '', path: '', aria: '', firstBg: 'transparent', firstRing: 'none', markLabel: '', markDisabled: true, markColor: 'var(--c-text-disabled)', hasReason: false, reason: '', rescan: false, mark: null, copy: null };
     if (st.menu && map[st.menu.id]) {
       const n = map[st.menu.id];
       const reason = this.blockReason(n, parent, st.marked);
@@ -1512,10 +1662,10 @@ class Component extends DCLogic {
         show: true, x: Math.round(st.menu.x), y: Math.round(st.menu.y),
         name: n.n, size: this.fmt(n._s), path: n.id === 'root' ? (win ? 'C:\\' : '/') : this.pathOf(n.id, map, parent, win),
         aria: 'Acciones de ' + n.n,
-        firstBg: !full && st.menu.kb ? '#2E333C' : 'transparent',
-        firstRing: !full && st.menu.kb ? '2px solid #F5B544' : 'none',
+        firstBg: !full && st.menu.kb ? 'var(--c-bg-menu-hover)' : 'transparent',
+        firstRing: !full && st.menu.kb ? '2px solid var(--c-accent)' : 'none',
         markLabel: st.marked[n.id] ? 'Quitar de «Para borrar»' : 'Marcar para borrar',
-        markDisabled: !!reason, markColor: reason ? '#6B717A' : '#E8EAED',
+        markDisabled: !!reason, markColor: reason ? 'var(--c-text-disabled)' : 'var(--c-text-primary)',
         hasReason: !!reason, reason,
         rescan: t34 && n.id !== 'root' && !n.file && !n.loose,
         mark: () => this.toggle(n.id, map, parent),
@@ -1623,7 +1773,7 @@ class Component extends DCLogic {
       // The bar is always there (add-deletion-cart, canvas version 24): toasts go above it.
       toastBottom: cartOn ? (open ? 24 + 174 + 12 : 24 + 70 + 12) : 24,
       ctaDisabled: !has || !canDelete,
-      cta: has && canDelete ? { bg: '#F5B544', color: '#111317', cursor: 'pointer' } : { bg: '#3A3326', color: '#9C8F74', cursor: 'not-allowed' },
+      cta: has && canDelete ? { bg: 'var(--c-accent)', color: 'var(--c-text-inverse)', cursor: 'pointer' } : { bg: 'var(--c-accent-disabled-surface)', color: 'var(--c-accent-disabled-text)', cursor: 'not-allowed' },
       menu,
       closeMenu: () => this.setState({ menu: null }),
       closeMenuCtx: (e) => { if (e && e.preventDefault) e.preventDefault(); this.setState({ menu: null }); },
@@ -1647,15 +1797,15 @@ class Component extends DCLogic {
       isTrash, isPerm: !isTrash,
       setTrash: () => this.setState({ mode: 'trash' }),
       setPerm: () => this.setState({ mode: 'perm' }),
-      trashBorder: isTrash ? '#F5B544' : '#3A3F49',
-      permBorder: isTrash ? '#3A3F49' : '#F07167',
-      confirmBg: isTrash ? '#F5B544' : '#F07167',
+      trashBorder: isTrash ? 'var(--c-accent)' : 'var(--c-border-strong)',
+      permBorder: isTrash ? 'var(--c-border-strong)' : 'var(--c-danger)',
+      confirmBg: isTrash ? 'var(--c-accent)' : 'var(--c-danger)',
       confirmLabel: isTrash ? 'Mover a la ' + P.trash : 'Eliminar definitivamente',
       doDelete: () => this.setState(this.deletePatch(this.state)),
       emptying: st.emptying,
       empty: st.noAccess
-        ? { access: false, noAccess: true, idle: !st.emptyBusy, busy: !!st.emptyBusy, iconBg: '#3A3326', title: 'Vacía la ' + P.trash + ' desde ' + P.fm, text: 'Sin «Acceso total al disco», Barrendero no puede ver ni vaciar la ' + P.trash + ' de este disco. Ábrela en ' + P.fm + ' y vacíala allí.' }
-        : { access: true, noAccess: false, idle: !st.emptyBusy, busy: !!st.emptyBusy, iconBg: '#2E1A18', title: '¿Vaciar la ' + P.trash + ' de ' + P.drive + '?', text: 'Se eliminará todo lo que contiene, no solo lo que has movido con Barrendero. No se puede deshacer.' },
+        ? { access: false, noAccess: true, idle: !st.emptyBusy, busy: !!st.emptyBusy, iconBg: 'var(--c-accent-icon-surface)', title: 'Vacía la ' + P.trash + ' desde ' + P.fm, text: 'Sin «Acceso total al disco», Barrendero no puede ver ni vaciar la ' + P.trash + ' de este disco. Ábrela en ' + P.fm + ' y vacíala allí.' }
+        : { access: true, noAccess: false, idle: !st.emptyBusy, busy: !!st.emptyBusy, iconBg: 'var(--c-danger-icon-surface)', title: '¿Vaciar la ' + P.trash + ' de ' + P.drive + '?', text: 'Se eliminará todo lo que contiene, no solo lo que has movido con Barrendero. No se puede deshacer.' },
       openEmpty: () => this.setState({ emptying: true, emptyBusy: false, menu: null }),
       closeEmpty: () => this.setState({ emptying: false }),
       notices: this.noticeVals(st, win, ready),

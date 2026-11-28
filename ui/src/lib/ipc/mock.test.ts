@@ -5,10 +5,13 @@ import {
 	MOCK_DRIVES_ERROR,
 	MOCK_SAVE_SETTINGS_DETAIL,
 	LANGUAGE_CHOICE_KEY,
+	APPEARANCE_CHOICE_KEY,
 	createMockBackend,
 	languageFromEnvironment,
+	storedAppearanceChoice,
 	storedLanguageChoice
 } from './mock.ts';
+import { theme } from '#lib/design/theme.svelte.ts';
 import type { Drive, DriveKind, DriveMedia } from './types.ts';
 
 describe('mock backend', () => {
@@ -274,5 +277,57 @@ describe('mock permissions (add-permissions-onboarding)', () => {
 		await expect(
 			createMockBackend('windows', { perm: 'missing', permFail: 'cancelled' }).relaunchElevated()
 		).rejects.toEqual({ code: 'cancelled' });
+	});
+});
+
+describe('mock appearance setting (add-light-theme, D8)', () => {
+	let store: Storage;
+	beforeEach(() => {
+		store = memoryStorage();
+		vi.stubGlobal('localStorage', store);
+		vi.stubGlobal('window', {});
+	});
+	afterEach(() => {
+		theme.simulateSystem(null);
+		theme.setChoice('system');
+		vi.unstubAllGlobals();
+	});
+
+	it('starts with «system» and remembers a choice', async () => {
+		vi.stubGlobal('location', { search: '' });
+		await expect(createMockBackend().getAppearanceSetting()).resolves.toBe('system');
+		await createMockBackend().setAppearanceChoice('light');
+		expect(store.getItem(APPEARANCE_CHOICE_KEY)).toBe('light');
+		await expect(createMockBackend().getAppearanceSetting()).resolves.toBe('light');
+	});
+
+	it('an unknown remembered value is «system»', () => {
+		store.setItem(APPEARANCE_CHOICE_KEY, 'sepia');
+		expect(storedAppearanceChoice(store)).toBe('system');
+		expect(storedAppearanceChoice(null)).toBe('system');
+	});
+
+	it('?theme= plays the system and setSystemTheme changes it', () => {
+		vi.stubGlobal('location', { search: '?theme=light' });
+		createMockBackend();
+		expect(theme.current).toBe('light');
+		window.__barrenderoMock?.setSystemTheme('dark');
+		expect(theme.current).toBe('dark');
+		// A fixed choice wins over the system.
+		theme.setChoice('light');
+		expect(theme.current).toBe('light');
+	});
+
+	it('&settingsSaveFail (and &langSaveFail) applies nothing to the file and rejects', async () => {
+		for (const search of ['?settingsSaveFail', '?langSaveFail']) {
+			vi.stubGlobal('location', { search });
+			const backend = createMockBackend();
+			await expect(backend.setAppearanceChoice('dark')).rejects.toEqual({
+				code: 'saveFailed',
+				detail: MOCK_SAVE_SETTINGS_DETAIL
+			});
+			await expect(backend.getAppearanceSetting()).resolves.toBe('dark');
+			expect(store.getItem(APPEARANCE_CHOICE_KEY)).toBeNull();
+		}
 	});
 });

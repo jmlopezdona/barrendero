@@ -9,6 +9,10 @@ export function createTauriBackend(): Backend {
 		getLanguage: () => commands.getLanguage(),
 		getLanguageSetting: () => commands.getLanguageSetting(),
 		setLanguageChoice: (choice) => commands.setLanguageChoice(choice),
+		getAppearanceSetting: () => commands.getAppearanceSetting(),
+		setAppearanceChoice: async (choice) => {
+			await commands.setAppearanceChoice(choice);
+		},
 		onOpenSettings: (listener) => events.settingsOpen.listen(() => listener()),
 		listDrives: () => commands.listDrives(),
 		onDrivesChanged: (listener) => events.drivesChanged.listen((event) => listener(event.payload)),

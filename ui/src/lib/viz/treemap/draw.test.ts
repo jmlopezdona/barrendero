@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { tokens } from '#lib/design/tokens.ts';
+import { palettes, tokens } from '#lib/design/tokens.ts';
 import { MIN_FRACTION, MockTree, TREE_FIXTURES } from '#lib/ipc/mock-tree.ts';
 import type { View } from '#lib/ipc/types.ts';
 import { Measurer, type Ctx } from '../icicle/draw.ts';
@@ -72,9 +72,12 @@ const texts_ = (calls: ReturnType<typeof recorder>['calls']) =>
 
 describe('drawTreemap', () => {
 	it('fills each drawn rectangle with the colour of its kind', () => {
-		const { rects, calls } = draw(root, { canGoUp: false });
+		const { rects, calls } = draw(root, { palette: palettes.dark, canGoUp: false });
 		const kindFills = calls.filter(
-			(c) => c.op === 'fill' && c.fill !== tokens.overlay.scrim && c.fill !== tokens.overlay.depth
+			(c) =>
+				c.op === 'fill' &&
+				c.fill !== palettes.dark.overlay.scrim &&
+				c.fill !== palettes.dark.overlay.depth
 		);
 		expect(kindFills).toHaveLength(rects.filter((r) => r.drawn).length);
 		expect(kindFills[0].fill).toBe(tokens.kind.sys);
@@ -83,8 +86,8 @@ describe('drawTreemap', () => {
 	});
 
 	it('darkens the inside of every nested folder, the focus included', () => {
-		const { rects, calls } = draw(root, { canGoUp: false });
-		const scrims = calls.filter((c) => c.op === 'fill' && c.fill === tokens.overlay.scrim);
+		const { rects, calls } = draw(root, { palette: palettes.dark, canGoUp: false });
+		const scrims = calls.filter((c) => c.op === 'fill' && c.fill === palettes.dark.overlay.scrim);
 		expect(scrims).toHaveLength(rects.filter((r) => r.drawn && r.nested).length);
 		const inside = insideOf(rects[0], METRICS);
 		const rect = calls[calls.indexOf(scrims[0]) - 1];
@@ -92,14 +95,16 @@ describe('drawTreemap', () => {
 	});
 
 	it('names the root as the drive and another focus with «↑ »', () => {
-		expect(texts_(draw(root, { canGoUp: false }).calls)[0]).toBe('Macintosh HD');
+		expect(texts_(draw(root, { palette: palettes.dark, canGoUp: false }).calls)[0]).toBe(
+			'Macintosh HD'
+		);
 		const usersId = root.nodes.find((n) => n.name === 'Users')!.id!;
 		const users = mac.view(usersId, 4, MIN_FRACTION);
-		expect(texts_(draw(users, { canGoUp: true }).calls)[0]).toBe('↑ Users');
+		expect(texts_(draw(users, { palette: palettes.dark, canGoUp: true }).calls)[0]).toBe('↑ Users');
 	});
 
 	it('writes «name size» in the header of a nested folder', () => {
-		const { calls } = draw(root, { canGoUp: false });
+		const { calls } = draw(root, { palette: palettes.dark, canGoUp: false });
 		const t = texts_(calls);
 		const i = t.indexOf('Users');
 		expect(i).toBeGreaterThan(0);
@@ -107,7 +112,7 @@ describe('drawTreemap', () => {
 	});
 
 	it('writes nothing on rectangles too small for a label', () => {
-		const { rects, calls } = draw(root, { canGoUp: false }, 300, 160);
+		const { rects, calls } = draw(root, { palette: palettes.dark, canGoUp: false }, 300, 160);
 		const t = texts_(calls);
 		const small = rects.filter((r) => r.drawn && r.w < METRICS.labelMin);
 		expect(small.length).toBeGreaterThan(0);
@@ -117,30 +122,34 @@ describe('drawTreemap', () => {
 	it('rings the selected block, dims loose files and edges large files', () => {
 		const view = downloadsView();
 		const file = layoutTreemap(view, W, H, METRICS).find((r) => r.node.isFile)!;
-		const { calls } = draw(view, { canGoUp: true, selected: file.key });
-		const rings = calls.filter((c) => c.op === 'stroke' && c.stroke === tokens.focus.ring);
+		const { calls } = draw(view, { palette: palettes.dark, canGoUp: true, selected: file.key });
+		const rings = calls.filter((c) => c.op === 'stroke' && c.stroke === palettes.dark.focus.ring);
 		expect(rings).toHaveLength(1);
 		expect(calls.some((c) => c.op === 'fill' && c.alpha === tokens.opacity.other)).toBe(true);
 	});
 
 	it('lifts each level below the focus once more and edges every block', () => {
-		const { rects, calls } = draw(root, { canGoUp: false });
-		const lifts = calls.filter((c) => c.op === 'fill' && c.fill === tokens.overlay.depth);
+		const { rects, calls } = draw(root, { palette: palettes.dark, canGoUp: false });
+		const lifts = calls.filter((c) => c.op === 'fill' && c.fill === palettes.dark.overlay.depth);
 		const drawn = rects.filter((r) => r.drawn);
 		expect(lifts).toHaveLength(drawn.reduce((a, r) => a + Math.min(r.node.level, 3), 0));
 		expect(drawn.some((r) => r.node.level >= 2)).toBe(true);
 		const edges = calls.filter(
-			(c) => c.op === 'stroke' && c.stroke === tokens.overlay['block-edge']
+			(c) => c.op === 'stroke' && c.stroke === palettes.dark.overlay['block-edge']
 		);
 		expect(edges).toHaveLength(drawn.length);
 	});
 
 	it('stripes what is marked', () => {
 		const users = layoutTreemap(root, W, H, METRICS).find((r) => r.node.name === 'Users')!;
-		const plain = draw(root, { canGoUp: false }).calls;
-		const marked = draw(root, { canGoUp: false, marked: new Set([users.key]) }).calls;
+		const plain = draw(root, { palette: palettes.dark, canGoUp: false }).calls;
+		const marked = draw(root, {
+			palette: palettes.dark,
+			canGoUp: false,
+			marked: new Set([users.key])
+		}).calls;
 		const accent = (cs: typeof plain) =>
-			cs.filter((c) => c.op === 'stroke' && c.stroke === tokens.accent.default).length;
+			cs.filter((c) => c.op === 'stroke' && c.stroke === tokens.usage.marked).length;
 		expect(accent(plain)).toBe(0);
 		expect(accent(marked)).toBe(1);
 	});
@@ -150,12 +159,30 @@ describe('drawTreemap', () => {
 			i === 0 ? r : { ...r, drawn: false }
 		);
 		const { ctx, calls } = recorder();
-		drawTreemap(ctx, rects, W, H, texts, { canGoUp: false }, METRICS, new Measurer(ctx));
+		drawTreemap(
+			ctx,
+			rects,
+			W,
+			H,
+			texts,
+			{ palette: palettes.dark, canGoUp: false },
+			METRICS,
+			new Measurer(ctx)
+		);
 		// The focus: its fill and the scrim of its inside (the focus is not lifted).
 		expect(calls.filter((c) => c.op === 'fill')).toHaveLength(2);
 		const faded = layoutTreemap(root, W, H, METRICS).map((r) => ({ ...r, alpha: 0 }));
 		const rec = recorder();
-		drawTreemap(rec.ctx, faded, W, H, texts, { canGoUp: false }, METRICS, new Measurer(rec.ctx));
+		drawTreemap(
+			rec.ctx,
+			faded,
+			W,
+			H,
+			texts,
+			{ palette: palettes.dark, canGoUp: false },
+			METRICS,
+			new Measurer(rec.ctx)
+		);
 		expect(rec.calls.filter((c) => c.op === 'fill')).toHaveLength(0);
 	});
 });
@@ -164,6 +191,8 @@ describe('rectName', () => {
 	it('names loose files in the active language', () => {
 		const rects = layoutTreemap(downloadsView(), W, H, METRICS);
 		const other = rects.find((r) => r.node.other)!;
-		expect(rectName(other, texts, { canGoUp: false })).toBe('Otros ficheros');
+		expect(rectName(other, texts, { palette: palettes.dark, canGoUp: false })).toBe(
+			'Otros ficheros'
+		);
 	});
 });

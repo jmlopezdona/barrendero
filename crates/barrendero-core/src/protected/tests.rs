@@ -864,17 +864,24 @@ fn assert_rescan_keeps_protected(
     assert!(tree.replace_contents(target, &graft));
 
     let nodes = ProtectedNodes::resolve(protector, &tree);
+    // The path as the rules' OS writes it: `tree.path()` joins with the separator of the machine
+    // running the test, so on Windows the macOS tree would come out as `/Users\ana\Desktop`.
+    let separator = if root.starts_with('/') { "/" } else { "\\" };
     for child in tree.children(target).collect::<Vec<_>>() {
-        let path = tree.path(child);
-        assert!(
-            nodes.is_protected(&tree, child),
-            "{} is not marked",
-            path.display()
+        let name = tree.name(child);
+        let path = format!(
+            "{root}{}",
+            chain
+                .iter()
+                .copied()
+                .chain([name])
+                .collect::<Vec<_>>()
+                .join(separator)
         );
+        assert!(nodes.is_protected(&tree, child), "{path} is not marked");
         assert!(
-            protector.check(&path).is_some(),
-            "{} is not protected",
-            path.display()
+            protector.check(Path::new(&path)).is_some(),
+            "{path} is not protected"
         );
     }
 }

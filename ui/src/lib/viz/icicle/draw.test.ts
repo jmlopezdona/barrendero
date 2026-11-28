@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { tokens } from '#lib/design/tokens.ts';
+import { palettes, tokens } from '#lib/design/tokens.ts';
 import { MIN_FRACTION, MockTree, TREE_FIXTURES } from '#lib/ipc/mock-tree.ts';
 import { blockName, drawIcicle, Measurer, type Ctx } from './draw.ts';
 import { geosOf, toPx, type Rows } from './layout.ts';
@@ -54,7 +54,15 @@ describe('drawIcicle', () => {
 	it('fills one rounded rectangle per visible block, in the colour of its kind', () => {
 		const { ctx, calls } = recorder();
 		const blocks = toPx(geosOf(view), 1000, ROWS, 64, 40);
-		drawIcicle(ctx, blocks, 1000, 300, texts, { canGoUp: false }, new Measurer(ctx));
+		drawIcicle(
+			ctx,
+			blocks,
+			1000,
+			300,
+			texts,
+			{ palette: palettes.dark, canGoUp: false },
+			new Measurer(ctx)
+		);
 		const fills = calls.filter((c) => c.op === 'fill');
 		expect(fills).toHaveLength(blocks.filter((b) => b.pw > 0).length);
 		expect(fills[0].fill).toBe(tokens.kind.sys);
@@ -65,7 +73,15 @@ describe('drawIcicle', () => {
 	it('names the root as the drive and labels only wide blocks', () => {
 		const { ctx, calls } = recorder();
 		const blocks = toPx(geosOf(view), 1000, ROWS, 64, 40);
-		drawIcicle(ctx, blocks, 1000, 300, texts, { canGoUp: false }, new Measurer(ctx));
+		drawIcicle(
+			ctx,
+			blocks,
+			1000,
+			300,
+			texts,
+			{ palette: palettes.dark, canGoUp: false },
+			new Measurer(ctx)
+		);
 		const names = calls.filter((c) => c.op === 'fillText').map((c) => c.args[0]);
 		expect(names[0]).toBe('Macintosh HD');
 		expect(names).toContain('Users');
@@ -89,7 +105,7 @@ describe('drawIcicle', () => {
 			1000,
 			300,
 			texts,
-			{ canGoUp: true, selected: blocks[1].key },
+			{ palette: palettes.dark, canGoUp: true, selected: blocks[1].key },
 			new Measurer(ctx)
 		);
 		const strokes = calls.filter((c) => c.op === 'stroke' && c.args.length === 0);
@@ -112,9 +128,13 @@ describe('drawIcicle', () => {
 	it('names loose files in the active language', () => {
 		const blocks = toPx(geosOf(view), 1000, ROWS, 64, 40);
 		const other = { ...blocks[1], node: { ...blocks[1].node, other: true, name: '' } };
-		expect(blockName(other, { ...texts, other: 'Other files' }, { canGoUp: false })).toBe(
-			'Other files'
-		);
+		expect(
+			blockName(
+				other,
+				{ ...texts, other: 'Other files' },
+				{ palette: palettes.dark, canGoUp: false }
+			)
+		).toBe('Other files');
 	});
 
 	it('stripes the marked blocks with accent, and only them (add-deletion-cart)', () => {
@@ -127,7 +147,7 @@ describe('drawIcicle', () => {
 			1000,
 			300,
 			texts,
-			{ canGoUp: false, marked: new Set([users.key]) },
+			{ palette: palettes.dark, canGoUp: false, marked: new Set([users.key]) },
 			new Measurer(ctx)
 		);
 		const strokes = calls.filter((c) => c.op === 'stroke');
@@ -140,7 +160,15 @@ describe('drawIcicle', () => {
 			expect(x).toBeGreaterThanOrEqual(users.px - 1);
 		}
 		const { ctx: plainCtx, calls: plain } = recorder();
-		drawIcicle(plainCtx, blocks, 1000, 300, texts, { canGoUp: false }, new Measurer(plainCtx));
+		drawIcicle(
+			plainCtx,
+			blocks,
+			1000,
+			300,
+			texts,
+			{ palette: palettes.dark, canGoUp: false },
+			new Measurer(plainCtx)
+		);
 		expect(plain.some((c) => c.op === 'lineTo')).toBe(false);
 		expect(strokes.length).toBeGreaterThan(plain.filter((c) => c.op === 'stroke').length);
 	});

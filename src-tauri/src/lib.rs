@@ -8,6 +8,7 @@ pub mod saved;
 pub mod scan;
 pub mod settings;
 pub mod suggest;
+pub mod theme;
 
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -648,6 +649,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             settings::get_language,
             settings::get_language_setting,
             settings::set_language_choice,
+            settings::get_appearance_setting,
+            settings::set_appearance_choice,
             list_drives,
             start_scan,
             list_saved_scans,
@@ -715,6 +718,27 @@ pub fn run() {
             let settings =
                 settings::SettingsState::load(app.path().app_config_dir().ok(), system_language());
             menu::install(app.handle(), settings.active());
+            // add-light-theme (D4): the window is created hidden and shown once it has the theme
+            // and background of the chosen appearance, so it never flashes the other theme.
+            if let Some(window) = app.get_webview_window("main") {
+                theme::apply(&window, settings.appearance());
+                let _ = window.show();
+                // With «Igual que el sistema», the background follows the system when it changes
+                // (the webview repaints itself through prefers-color-scheme).
+                let handle = app.handle().clone();
+                let follower = window.clone();
+                window.on_window_event(move |event| {
+                    if let tauri::WindowEvent::ThemeChanged(system) = event {
+                        let state = handle.state::<Mutex<settings::SettingsState>>();
+                        let choice = settings::lock(&state).appearance();
+                        let shown = barrendero_core::settings::effective_theme(
+                            choice,
+                            theme::from_tauri(*system),
+                        );
+                        let _ = follower.set_background_color(Some(theme::background(shown)));
+                    }
+                });
+            }
             app.manage(Mutex::new(settings));
             app.on_menu_event(|app, event| {
                 if event.id() == menu::SETTINGS_ITEM_ID {

@@ -1,10 +1,5 @@
-import edgeCases from '../../../fixtures/drives/edge-cases.json' with { type: 'json' };
-import longNames from '../../../fixtures/drives/long-names.json' with { type: 'json' };
-import macos from '../../../fixtures/drives/macos.json' with { type: 'json' };
-import single from '../../../fixtures/drives/single.json' with { type: 'json' };
-import unresponsive from '../../../fixtures/drives/unresponsive.json' with { type: 'json' };
-import windows from '../../../fixtures/drives/windows.json' with { type: 'json' };
 import savedFixture from '../../../fixtures/saved/saved.json' with { type: 'json' };
+import { DRIVE_FIXTURES } from './mock-drives.ts';
 import {
 	MOCK_SCAN_ERROR,
 	MockScan,
@@ -15,6 +10,7 @@ import {
 } from './mock-scan.ts';
 import { suggestionFixtureFor, suggestionsFor } from './mock-suggest.ts';
 import { countReasons, treeError, treeFor, type MockTree } from './mock-tree.ts';
+import { theme } from '#lib/design/theme.svelte.ts';
 import { effectiveLanguage, pickLanguage } from '#lib/i18n/pick.ts';
 import type {
 	ActionError,
@@ -26,6 +22,7 @@ import type {
 	EmptyTrashError,
 	FailedEntry,
 	Language,
+	AppearanceChoice,
 	LanguageChoice,
 	NodeId,
 	OpenSavedScanError,
@@ -58,15 +55,7 @@ export const MOCK_APP_INFO: AppInfo = {
  * Drive lists in `ui/fixtures/drives/`. JSON imports type `kind` as `string`, so they are cast
  * here and checked against the generated types by `mock.test.ts`.
  */
-export const DRIVE_FIXTURES = {
-	macos,
-	windows,
-	single,
-	unresponsive,
-	'long-names': longNames,
-	'edge-cases': edgeCases,
-	empty: []
-} as Record<string, Drive[]>;
+export { DRIVE_FIXTURES };
 
 export const MOCK_DRIVES_ERROR = 'No se pudo consultar el sistema de ficheros (os error 5)';
 
@@ -85,8 +74,16 @@ export interface MockControls {
 	 * which the browser has no way to show.
 	 */
 	openSettings(): void;
-	/** Whether saving the language choice fails from now on (`&langSaveFail` at start). */
+	/**
+	 * Whether saving a setting (language or appearance) fails from now on (`&settingsSaveFail`, or
+	 * its old name `&langSaveFail`, at start).
+	 */
 	setLangSaveFail(fail: boolean): void;
+	/**
+	 * Plays the system's appearance (add-light-theme, `?theme=` at start), as if it changed in
+	 * macOS or Windows; `null` goes back to the browser's.
+	 */
+	setSystemTheme(theme: 'light' | 'dark' | null): void;
 	/**
 	 * The drift `getScanDrift` answers from now on (`more`, `less`, `unknown` or `current`, as
 	 * `&drift=`); with `notify`, the drive list is sent again, like `drives://changed` when the
@@ -156,10 +153,13 @@ export interface MockScanSettings {
 	 */
 	saved?: string | null;
 	/**
-	 * Saving the language choice fails (add-language-setting, `&langSaveFail`): the choice is
-	 * applied and `setLanguageChoice` rejects with `saveFailed`.
+	 * Saving a setting fails (add-language-setting `&langSaveFail`; add-light-theme
+	 * `&settingsSaveFail`, the same): the choice is applied and `setLanguageChoice` /
+	 * `setAppearanceChoice` reject with `saveFailed`.
 	 */
 	langSaveFail?: boolean;
+	/** The system's appearance (add-light-theme, `?theme=light|dark`); the browser's without it. */
+	theme?: string | null;
 	/**
 	 * The permissions of the process (add-permissions-onboarding, `?perm=`): `granted` (by
 	 * default, as the boards assume: on Windows, elevated), `missing` (macOS without Full Disk
@@ -286,7 +286,8 @@ function scanSettingsFromUrl(): MockScanSettings {
 		rescan: params.get('rescan'),
 		rescanDelayMs: number('rescanDelay'),
 		drift: params.get('drift'),
-		langSaveFail: params.has('langSaveFail')
+		langSaveFail: params.has('langSaveFail') || params.has('settingsSaveFail'),
+		theme: params.get('theme')
 	};
 }
 
@@ -362,7 +363,10 @@ export function languageFromEnvironment(
 /** Where the simulated backend remembers the language choice, as the real one does in its file. */
 export const LANGUAGE_CHOICE_KEY = 'barrendero.settings.language';
 
-/** The detail of the simulated failure to save the settings (`&langSaveFail`). */
+/** Where the simulated backend remembers the appearance choice (add-light-theme). */
+export const APPEARANCE_CHOICE_KEY = 'barrendero.settings.appearance';
+
+/** The detail of the simulated failure to save the settings (`&settingsSaveFail`). */
 export const MOCK_SAVE_SETTINGS_DETAIL = 'No space left on device (os error 28)';
 
 function storage(): Storage | null {
@@ -377,6 +381,17 @@ function storage(): Storage | null {
 export function storedLanguageChoice(store: Storage | null = storage()): LanguageChoice {
 	const value = store?.getItem(LANGUAGE_CHOICE_KEY);
 	return value === 'es' || value === 'en' ? value : 'system';
+}
+
+/** The appearance choice remembered in `localStorage`; unknown or missing, «system». */
+export function storedAppearanceChoice(store: Storage | null = storage()): AppearanceChoice {
+	const value = store?.getItem(APPEARANCE_CHOICE_KEY);
+	return value === 'light' || value === 'dark' ? value : 'system';
+}
+
+/** `?theme=` as a theme, or `null`. */
+function simulatedTheme(value: string | null | undefined): 'light' | 'dark' | null {
+	return value === 'light' || value === 'dark' ? value : null;
 }
 
 function scanFixture(scenario: string | null | undefined, root: string): ScanFixture {
@@ -453,6 +468,9 @@ export function createMockBackend(
 	/** The language choice of this session and whether saving it fails (add-language-setting). */
 	let languageChoice = storedLanguageChoice();
 	let langSaveFail = scanSettings.langSaveFail ?? false;
+	let appearanceChoice = storedAppearanceChoice();
+	// `?theme=` plays the system's appearance (D8): the CSS cannot be told what the system says.
+	theme.simulateSystem(simulatedTheme(scanSettings.theme));
 	const settingsListeners = new Set<() => void>();
 	const controls: MockControls = {
 		setPermissions(next) {
@@ -463,6 +481,9 @@ export function createMockBackend(
 		},
 		setLangSaveFail(fail) {
 			langSaveFail = fail;
+		},
+		setSystemTheme(next) {
+			theme.simulateSystem(next);
 		},
 		setDrift(next, notify = false) {
 			drift = next;
@@ -485,7 +506,8 @@ export function createMockBackend(
 
 	return {
 		async appInfo() {
-			return { ...MOCK_APP_INFO };
+			// `?drives=windows` plays Windows also for what asks the platform (add-light-theme).
+			return { ...MOCK_APP_INFO, ...(scenario === 'windows' ? { os: 'windows' } : {}) };
 		},
 		async getLanguage() {
 			// `?lang=` (or the browser's languages) plays the system's language (D8).
@@ -507,6 +529,17 @@ export function createMockBackend(
 			}
 			storage()?.setItem(LANGUAGE_CHOICE_KEY, choice);
 			return effectiveLanguage(choice, languageFromEnvironment());
+		},
+		async getAppearanceSetting() {
+			return appearanceChoice;
+		},
+		async setAppearanceChoice(choice) {
+			appearanceChoice = choice;
+			if (langSaveFail) {
+				const error: SaveSettingsError = { code: 'saveFailed', detail: MOCK_SAVE_SETTINGS_DETAIL };
+				throw error;
+			}
+			storage()?.setItem(APPEARANCE_CHOICE_KEY, choice);
 		},
 		async onOpenSettings(listener) {
 			settingsListeners.add(listener);

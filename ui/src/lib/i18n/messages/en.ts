@@ -16,7 +16,8 @@ export const en: Messages = {
 	os: {
 		trash: { macos: 'Trash', windows: 'Recycle Bin' },
 		showInFileManager: { macos: 'Show in Finder', windows: 'Show in File Explorer' },
-		fileManager: { macos: 'Finder', windows: 'File Explorer' }
+		fileManager: { macos: 'Finder', windows: 'File Explorer' },
+		name: { macos: 'macOS', windows: 'Windows' }
 	},
 	drives: {
 		subtitle: 'Choose a drive to see which folders take up its space',
@@ -583,6 +584,9 @@ export const en: Messages = {
 		saveFailedTitle: 'Couldn’t save your choice',
 		saveFailedNext: (now, next) =>
 			`Barrendero will stay in ${now} until you close it, and will open in ${next} next time.`,
-		saveFailedSame: 'It applies now, but Barrendero won’t remember it next time it opens.'
+		saveFailedSame: 'It applies now, but Barrendero won’t remember it next time it opens.',
+		appearance: 'Appearance',
+		appearanceHint: (os) => `“Same as system” follows the light or dark mode of ${os}.`,
+		appearanceName: { system: 'Same as system', light: 'Light', dark: 'Dark' }
 	}
 };

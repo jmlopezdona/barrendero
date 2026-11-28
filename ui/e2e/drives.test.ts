@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { DRIVE_FIXTURES } from '../src/lib/ipc/mock.ts';
+import { DRIVE_FIXTURES } from '../src/lib/ipc/mock-drives.ts';
 
 // Drives screen (add-drive-listing, D10) against the production build with the simulated
 // backend. `?drives=<scenario>` picks the fixture; `window.__barrenderoMock.setDrives` plays the

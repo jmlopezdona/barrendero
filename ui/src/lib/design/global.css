@@ -1,10 +1,10 @@
 /*
  * Global styles of the app (design D6). Every value comes from tokens.css.
- * The dark theme is always on until add-light-theme: prefers-color-scheme is ignored on purpose.
+ * The theme (and color-scheme) comes from tokens.css: the system's appearance, or data-theme on
+ * <html> when Settings chose «Light» or «Dark» (add-light-theme).
  */
 
 html {
-	color-scheme: dark;
 	background: var(--bz-bg-canvas);
 	color: var(--bz-text-primary);
 	font-family: var(--bz-type-family-sans);

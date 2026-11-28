@@ -6,6 +6,7 @@
   of its own. It fills the height its container gives it (never less than `treemap.min-height`).
 -->
 <script lang="ts">
+	import { palette, theme } from '#lib/design/theme.svelte.ts';
 	import { tick, untrack } from 'svelte';
 	import Tooltip from '#lib/components/Tooltip.svelte';
 	import { resizeDuration, tokens } from '#lib/design/tokens.ts';
@@ -144,6 +145,7 @@
 			height,
 			texts,
 			{
+				palette: palette(),
 				selected: shownSelection === undefined ? undefined : rects[shownSelection].key,
 				hovered: hovered && rects[hovered.index]?.key,
 				canGoUp,
@@ -194,7 +196,8 @@
 	// Anything else that changes the picture: redraw unless the animation is already doing it. A
 	// new size lays the same view out again, without animating.
 	$effect(() => {
-		void [rects, selected, hovered, canGoUp, texts, fontsReady, canvas, markedKeys];
+		// The theme too (add-light-theme, D7): the same view in the colours of the other palette.
+		void [rects, selected, hovered, canGoUp, texts, fontsReady, canvas, markedKeys, theme.current];
 		untrack(() => {
 			if (animating) return;
 			// A new view is the other effect's: it animates from what is shown now.

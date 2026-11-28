@@ -6,11 +6,13 @@ use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
 
 use barrendero_core::language::Language;
-use barrendero_core::settings::{self, LanguageChoice, Settings, effective_language};
+use barrendero_core::settings::{
+    self, AppearanceChoice, LanguageChoice, Settings, effective_language,
+};
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
-use crate::menu;
+use crate::{menu, theme};
 
 /// Why a setting could not be saved. A code: the UI writes the text. The setting is applied
 /// anyway for this session.
@@ -75,12 +77,32 @@ impl SettingsState {
     /// [`SaveSettingsError::SaveFailed`] if the file cannot be written.
     pub fn set_language(&mut self, choice: LanguageChoice) -> Result<Language, SaveSettingsError> {
         self.settings.language = choice;
+        self.save()?;
+        Ok(self.active())
+    }
+
+    /// The appearance chosen in Settings (add-light-theme).
+    pub fn appearance(&self) -> AppearanceChoice {
+        self.settings.appearance
+    }
+
+    /// Applies `choice` and saves it. The choice stays applied even if saving fails.
+    ///
+    /// # Errors
+    ///
+    /// [`SaveSettingsError::SaveFailed`] if the file cannot be written.
+    pub fn set_appearance(&mut self, choice: AppearanceChoice) -> Result<(), SaveSettingsError> {
+        self.settings.appearance = choice;
+        self.save()
+    }
+
+    /// Writes every setting to `settings.json`.
+    fn save(&self) -> Result<(), SaveSettingsError> {
         let saved = match &self.dir {
             Some(dir) => settings::save(dir, &self.settings).map_err(|error| error.to_string()),
             None => Err("no configuration folder".to_owned()),
         };
-        saved.map_err(|detail| SaveSettingsError::SaveFailed { detail })?;
-        Ok(self.active())
+        saved.map_err(|detail| SaveSettingsError::SaveFailed { detail })
     }
 }
 
@@ -136,6 +158,35 @@ pub(crate) fn set_language_choice(
     result
 }
 
+/// The appearance chosen in Settings: «Igual que el sistema», «Claro» or «Oscuro».
+#[tauri::command]
+#[specta::specta]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri injects State by value"
+)]
+pub(crate) fn get_appearance_setting(state: State<'_, Mutex<SettingsState>>) -> AppearanceChoice {
+    lock(&state).appearance()
+}
+
+/// Chooses the appearance: applies the native theme and background to the window and saves it.
+/// If it cannot be saved, it is applied anyway and the promise is rejected.
+#[tauri::command]
+#[specta::specta]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri injects State and the window by value"
+)]
+pub(crate) fn set_appearance_choice(
+    window: tauri::WebviewWindow,
+    state: State<'_, Mutex<SettingsState>>,
+    choice: AppearanceChoice,
+) -> Result<(), SaveSettingsError> {
+    let result = lock(&state).set_appearance(choice);
+    theme::apply(&window, choice);
+    result
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -171,6 +222,26 @@ mod tests {
         assert!(matches!(result, Err(SaveSettingsError::SaveFailed { .. })));
         assert_eq!(state.active(), Language::En);
         assert_eq!(state.language_setting().choice, LanguageChoice::En);
+    }
+
+    #[test]
+    fn the_appearance_is_remembered_with_the_language() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut state = SettingsState::load(Some(dir.path().to_owned()), Language::En);
+        assert_eq!(state.appearance(), AppearanceChoice::System);
+        assert_eq!(state.set_language(LanguageChoice::Es), Ok(Language::Es));
+        assert_eq!(state.set_appearance(AppearanceChoice::Light), Ok(()));
+        let next = SettingsState::load(Some(dir.path().to_owned()), Language::En);
+        assert_eq!(next.appearance(), AppearanceChoice::Light);
+        assert_eq!(next.active(), Language::Es);
+    }
+
+    #[test]
+    fn a_failed_save_keeps_the_appearance_in_memory() {
+        let mut state = SettingsState::load(None, Language::Es);
+        let result = state.set_appearance(AppearanceChoice::Dark);
+        assert!(matches!(result, Err(SaveSettingsError::SaveFailed { .. })));
+        assert_eq!(state.appearance(), AppearanceChoice::Dark);
     }
 
     #[test]

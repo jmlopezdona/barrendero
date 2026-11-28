@@ -4,7 +4,9 @@
   without touching this page. The components section (add-base-components) is in Components.svelte.
 -->
 <script lang="ts">
-	import { descriptions, resizeDuration, tokens } from '#lib/design/tokens.ts';
+	import { RadioGroup } from '#lib/components/index.ts';
+	import { palette, theme } from '#lib/design/theme.svelte.ts';
+	import { descriptions, resizeDuration, tokens, type Theme } from '#lib/design/tokens.ts';
 	import Components from './Components.svelte';
 
 	type Entry = { name: string; value: string; description?: string };
@@ -45,10 +47,20 @@
 		'focus',
 		'overlay'
 	] as const;
-	const semantic = SEMANTIC_GROUPS.flatMap((g) => flatten(tokens[g], g));
+	// The colours that depend on the theme come from the palette on screen (add-light-theme): the
+	// selector at the top puts `data-theme` on <html>, so the components change too.
+	const semantic = $derived(SEMANTIC_GROUPS.flatMap((g) => flatten(palette()[g], g)));
 	const kinds = flatten(tokens.kind, 'kind');
-	const usage = flatten(tokens.usage, 'usage');
-	const shadows = flatten(tokens.shadow, 'shadow');
+	const usage = $derived(
+		[...flatten(tokens.usage, 'usage'), ...flatten(palette().usage, 'usage')].sort((a, b) =>
+			a.name.localeCompare(b.name)
+		)
+	);
+	const shadows = $derived(flatten(palette().shadow, 'shadow'));
+	const THEMES: { value: Theme; label: string }[] = [
+		{ value: 'dark', label: 'Oscuro' },
+		{ value: 'light', label: 'Claro' }
+	];
 	const space = Object.keys(tokens.space).map((k) => `space.${k}`);
 	/**
 	 * Component sizes (add-base-components, D2): icons, controls, dialogs and bars; the icicle and
@@ -140,6 +152,14 @@
 			<code class="bz-mono">ui/src/lib/design/tokens.json</code> →
 			<code class="bz-mono">pnpm tokens</code>.
 		</p>
+		<RadioGroup
+			legend="Tema"
+			name="catalog-theme"
+			orientation="horizontal"
+			options={THEMES}
+			value={theme.current}
+			onchange={(next) => theme.setChoice(next)}
+		/>
 	</header>
 
 	<section aria-labelledby="color-semantic">
@@ -171,7 +191,7 @@
 			{/each}
 		</div>
 		<p class="bz-type-label secondary">
-			Siempre con texto <code class="bz-mono">{tokens.text['on-kind']}</code> encima (text.on-kind).
+			Siempre con texto <code class="bz-mono">{palette().text['on-kind']}</code> encima (text.on-kind).
 		</p>
 	</section>
 
