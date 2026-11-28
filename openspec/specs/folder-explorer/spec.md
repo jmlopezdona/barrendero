@@ -678,7 +678,7 @@ La fila activa de la lista SHALL tener foco visible y anunciarse al lector de pa
 - **THEN** se anuncia «Caches, 29,4 GB, marcada»
 
 ### Requirement: Menú contextual
-Un clic derecho en un bloque del icicle o en una fila, o `Shift+F10` o la tecla de menú con uno activo, SHALL seleccionarlo y abrir un menú con su nombre, tamaño y ruta, y «Marcar para borrar» (o «Quitar de «Para borrar»», atajo «Espacio»), «Mostrar en Finder» o «en el Explorador», «Copiar ruta» (RF-EXP-9) y, en una carpeta que no es la raíz, «Volver a analizar esta carpeta» (RF-SYN-1). El menú SHALL NOT borrar nada.
+Un clic derecho en un bloque del icicle o en una fila, o `Shift+F10` o la tecla de menú con uno activo, SHALL seleccionarlo y abrir un menú con su nombre, tamaño y ruta, y «Marcar para borrar» (o «Quitar de «Para borrar»», atajo «Espacio»), «Mostrar en Finder» o «en el Explorador», «Copiar ruta» (RF-EXP-9), en una carpeta que no es la raíz, «Volver a analizar esta carpeta» (RF-SYN-1) y, en una carpeta con la IA activada, «¿Qué es esto?» (RF-AI-1). El menú SHALL NOT borrar nada.
 
 #### Scenario: Menú en un bloque en macOS
 - **WHEN** el usuario hace clic derecho en el bloque `DerivedData`
@@ -694,7 +694,7 @@ Un clic derecho en un bloque del icicle o en una fila, o `Shift+F10` o la tecla 
 
 #### Scenario: Otros ficheros
 - **WHEN** el usuario abre el menú de «Otros ficheros» de `Library` y elige «Mostrar en Finder»
-- **THEN** «Marcar para borrar» estaba deshabilitado, el menú no ofrecía «Volver a analizar esta carpeta» y Finder muestra la carpeta `Library`
+- **THEN** «Marcar para borrar» estaba deshabilitado, el menú no ofrecía «Volver a analizar esta carpeta» ni «¿Qué es esto?» y Finder muestra la carpeta `Library`
 
 #### Scenario: Fichero grande y raíz
 - **WHEN** el usuario abre el menú de `entrevista-completa.mov` o del bloque raíz `Macintosh HD`
@@ -703,6 +703,18 @@ Un clic derecho en un bloque del icicle o en una fila, o `Shift+F10` o la tecla 
 #### Scenario: Menú en el treemap
 - **WHEN** el usuario hace clic derecho en el bloque `node_modules` del treemap
 - **THEN** el menú ofrece «Volver a analizar esta carpeta», igual que en el icicle
+
+#### Scenario: «¿Qué es esto?» con la IA activada
+- **WHEN** con la IA activada el usuario abre el menú del bloque `DerivedData` o de la raíz `Macintosh HD`
+- **THEN** el menú ofrece «¿Qué es esto?» al final, separado de las demás entradas
+
+#### Scenario: «¿Qué es esto?» en un fichero o una protegida
+- **WHEN** con la IA activada el usuario abre el menú de `entrevista-completa.mov` o de la carpeta protegida `System`
+- **THEN** el fichero no ofrece «¿Qué es esto?» y la carpeta protegida sí (preguntar no borra)
+
+#### Scenario: Sin la IA
+- **WHEN** con la IA desactivada el usuario abre el menú de cualquier carpeta
+- **THEN** el menú no ofrece «¿Qué es esto?»
 
 ### Requirement: «Marcar para borrar» deshabilitado con su motivo
 Cuando el elemento del menú contextual no se puede marcar (protegido, «Otros ficheros» o dentro de una carpeta marcada), «Marcar para borrar» SHALL aparecer deshabilitado, con el motivo en una línea bajo él.
@@ -1103,3 +1115,18 @@ Tras volver a analizar una carpeta, el Explorador SHALL quitar de «Para borrar�
 #### Scenario: Sugerencias tras reanalizar
 - **WHEN** se vuelve a analizar una carpeta que contenía una sugerencia
 - **THEN** las sugerencias se vuelven a pedir y el total de «Sugerencias» de la cabecera se actualiza
+
+### Requirement: Informe guardado en la tarjeta de selección
+Si la carpeta seleccionada tiene un informe de Claude guardado, la tarjeta de selección SHALL mostrar una línea «Informe de Claude · <hace cuánto>» que abre ese informe, esté la IA activada o no, sin lanzar Claude Code.
+
+#### Scenario: Carpeta con informe
+- **WHEN** se selecciona `~/Library/Developer`, que tiene un informe de hace 2 días
+- **THEN** la tarjeta muestra «Informe de Claude · hace 2 días», y al pulsarla se abre el informe guardado
+
+#### Scenario: Carpeta sin informe
+- **WHEN** se selecciona una carpeta sin informe guardado
+- **THEN** la tarjeta no muestra esa línea
+
+#### Scenario: Teclado
+- **WHEN** el usuario llega con Tab a la línea del informe y pulsa Intro
+- **THEN** se abre el informe y, al cerrarlo, el foco vuelve a esa línea

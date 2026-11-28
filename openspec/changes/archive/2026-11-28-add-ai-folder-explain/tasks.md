@@ -122,7 +122,7 @@
   - VoiceOver en Ajustes › Inteligencia Artificial y en el diálogo.
 
   - *Hecho (2026-11-28)*: validado por el usuario con el `.dmg` de `pnpm release` (`dist/release/0.1.0`, 7759035+dirty) abierto desde Finder.
-- [ ] 8.3 Comprobación manual en Windows 11 (pc-juegos): `pnpm lint`, `pnpm test` y `pnpm test:e2e` con las capturas `-win32` regeneradas. Con la app de depuración:
+- [x] 8.3 Comprobación manual en Windows 11 (pc-juegos): `pnpm lint`, `pnpm test` y `pnpm test:e2e` con las capturas `-win32` regeneradas. Con la app de depuración:
   - Claude Code encontrado (instalador nativo y npm);
   - sin instalar (renombrado temporalmente) → instrucciones de Windows;
   - una consulta real;
@@ -131,4 +131,5 @@
   - escalado al 150 % y Narrador.
 
   - *En parte (2026-11-28)*: `pnpm lint`, `pnpm test` y `pnpm test:e2e` pasan en pc-juegos con las 35 capturas `-win32` regeneradas (12 nuevas de la IA; las demás, las mismas que cambiaron en el Mac por el diálogo de Ajustes más ancho). Arreglados por el camino: `set_program` solo para las pruebas de Unix (clippy en Windows) y la CLI usa `std::path::absolute` en vez de `canonicalize`, que en Windows añadía `\\?\`. Desde el escritorio: Claude Code 2.1.332 nativo encontrado, estado `Ready` (Max), consulta real con Haiku en 10 s en español, sesión caducada → `notLoggedIn` con el mensaje de Claude Code, y cancelar sin procesos vivos (ver 1.2). **Falta**, con la app de depuración: instrucciones sin Claude Code, informe guardado tras reiniciar, escalado al 150 % y Narrador; y la instalación por npm (`claude.cmd`), que pc-juegos no tiene.
+  - *Hecho (2026-11-28)*: validado por el usuario con el instalador de `pnpm release` (`dist\release\0.1.0`, e758e49) en pc-juegos. La instalación por npm (`claude.cmd`) queda sin probar en Windows: pc-juegos solo tiene el instalador nativo.
 - [x] 8.4 `openspec validate add-ai-folder-explain --strict`.
