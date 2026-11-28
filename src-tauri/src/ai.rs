@@ -4,6 +4,9 @@
 //!
 //! Barrendero never reads, stores or sends Claude credentials: it runs the Claude Code the user
 //! installed, which uses the session the user signed in with.
+//!
+//! «Analizar la unidad con Claude» (add-ai-drive-analysis, D5) uses the same Claude Code, one
+//! query at a time with «¿Qué es esto?», and is cancelled when its scan is closed.
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -11,13 +14,14 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use barrendero_core::ai::{
-    self, AiError, AiReportRef, AiStatus, Budget, DigestInput, FOLDER_TIMEOUT_SECS, FolderReport,
-    PROMPT_VERSION, REPORT_VERSION, Recommendation, ReportStore, RunEnd, SavedReport, SystemEnv,
-    TreeContext,
+    self, AiError, AiReportRef, AiStatus, Budget, DRIVE_TIMEOUT_SECS, DigestInput, DriveFacts,
+    DriveReport, FOLDER_TIMEOUT_SECS, FolderReport, PROMPT_VERSION, REPORT_VERSION, Recommendation,
+    ReportStore, RuleSuggestion, RunEnd, SavedDriveReport, SavedReport, SystemEnv, TreeContext,
 };
 use barrendero_core::kind::Os;
 use barrendero_core::language::Language;
 use barrendero_core::settings::AiModel;
+use barrendero_core::suggest::Suggestion;
 use barrendero_core::tree::{Flags, NodeId};
 use serde::{Deserialize, Serialize};
 
@@ -55,6 +59,54 @@ pub struct FolderReportView {
     pub bytes_now: u64,
 }
 
+/// The analysis of the whole drive as the UI shows it (D5 of add-ai-drive-analysis), checked
+/// against the open tree and without what the rules suggest now.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DriveReportView {
+    pub overview: String,
+    pub recommendations: Vec<Recommendation>,
+    /// The model that answered, as Claude Code names it (`claude-opus-5-5`).
+    pub model: String,
+    /// The language it was asked in.
+    pub language: Language,
+    /// When Claude answered, in ms since 1970.
+    #[specta(type = specta_typescript::Number)]
+    pub created_at: u64,
+    /// Space used on the drive when asking, and now (`null` if the drive does not say).
+    #[specta(type = specta_typescript::Number)]
+    pub used_at_ask: u64,
+    #[specta(type = Option<specta_typescript::Number>)]
+    pub used_now: Option<u64>,
+    /// How much the space used changed since, only if it changed a lot (> 5 % or > 10 GB).
+    #[specta(type = Option<specta_typescript::Number>)]
+    pub drift_bytes: Option<i64>,
+    /// Recommendations not shown: not in the scan (or repeated), and already in a suggestion of
+    /// the rules.
+    pub dropped_not_in_scan: u32,
+    pub dropped_rule_overlap: u32,
+}
+
+/// What the analysis of a drive needs from outside the tree: the drive now, as the OS reports it,
+/// and the suggestions of the rules (the same function as `get_suggestions`).
+pub struct DriveNow<'a> {
+    pub free: u64,
+    pub used: Option<u64>,
+    /// Bytes in the Trash of the drive; `None` when unknown.
+    pub trash_bytes: Option<u64>,
+    pub rules: &'a dyn Fn() -> Result<Vec<Suggestion>, AiError>,
+}
+
+impl std::fmt::Debug for DriveNow<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DriveNow")
+            .field("free", &self.free)
+            .field("used", &self.used)
+            .field("trash_bytes", &self.trash_bytes)
+            .finish_non_exhaustive()
+    }
+}
+
 /// Where Claude Code is, as far as the app knows.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 enum Located {
@@ -68,6 +120,8 @@ enum Located {
 #[derive(Debug, Default)]
 struct Inner {
     running: Option<Arc<AtomicBool>>,
+    /// The scan the running analysis of a drive belongs to: closing it cancels the query.
+    running_scan: Option<u32>,
     program: Located,
 }
 
@@ -123,13 +177,25 @@ impl AiState {
         }
     }
 
-    fn begin(&self) -> Result<Running<'_>, AiError> {
+    /// Cancels the analysis of a drive of scan `scan_id`, if it is running: the scan is being
+    /// closed (back to Drives), and nothing of it is saved.
+    pub fn cancel_scan(&self, scan_id: u32) {
+        let inner = self.lock();
+        if inner.running_scan == Some(scan_id)
+            && let Some(cancel) = &inner.running
+        {
+            cancel.store(true, Ordering::SeqCst);
+        }
+    }
+
+    fn begin(&self, scan: Option<u32>) -> Result<Running<'_>, AiError> {
         let mut inner = self.lock();
         if inner.running.is_some() {
             return Err(AiError::Busy);
         }
         let cancel = Arc::new(AtomicBool::new(false));
         inner.running = Some(Arc::clone(&cancel));
+        inner.running_scan = scan;
         Ok(Running {
             state: self,
             cancel,
@@ -145,7 +211,9 @@ struct Running<'a> {
 
 impl Drop for Running<'_> {
     fn drop(&mut self) {
-        self.state.lock().running = None;
+        let mut inner = self.state.lock();
+        inner.running = None;
+        inner.running_scan = None;
     }
 }
 
@@ -247,7 +315,7 @@ fn explain_with(
     if !ask.enabled {
         return Err(AiError::Disabled);
     }
-    let running = state.begin()?;
+    let running = state.begin(None)?;
     let home = home();
     let (digest, rel, volume_key, scanned_at, bytes_at_ask) = {
         let scans = scan::lock(scans);
@@ -375,6 +443,209 @@ pub fn reports(
         .map_or_else(Vec::new, |store| store.list(&open.volume_key, &open.tree)))
 }
 
+/// The view of a saved drive analysis against the open tree and the rules now (D4): what was
+/// deleted since, or what a rule now covers, is gone.
+fn drive_view(
+    open: &scan::Open,
+    saved: &SavedDriveReport,
+    rules: &[Suggestion],
+    used_now: Option<u64>,
+) -> DriveReportView {
+    let home = home();
+    let ctx = TreeContext {
+        tree: &open.tree,
+        protected: &open.protected,
+        os: Os::current(),
+        home: home.as_deref(),
+    };
+    let mut checked = ai::reconcile(&ctx, open.tree.root(), &saved.report.recommendations);
+    let overlaps = ai::drop_rule_overlaps(&open.tree, &mut checked.recommendations, rules);
+    DriveReportView {
+        overview: saved.report.overview.clone(),
+        recommendations: checked.recommendations,
+        model: saved.model.clone(),
+        language: saved.language,
+        created_at: saved.created_at,
+        used_at_ask: saved.used_at_ask,
+        used_now,
+        drift_bytes: used_now.and_then(|now| ai::drive_drift(saved.used_at_ask, now)),
+        dropped_not_in_scan: checked.dropped,
+        dropped_rule_overlap: overlaps,
+    }
+}
+
+/// Analyzes the whole drive of scan `scan_id` with Claude (RF-AI-5): sends the digest of the
+/// drive with the suggestions of the rules, reads the answer, saves it and returns it checked
+/// against the tree and the rules. Nothing is selected, marked or deleted.
+///
+/// # Errors
+///
+/// [`AiError`]: off, busy, Claude Code missing or not signed in, its errors, a bad answer, the
+/// time limit, a cancellation (also by closing the scan) or the scan closed meanwhile. Nothing
+/// is saved then.
+pub fn analyze(
+    scans: &Mutex<ScanState>,
+    state: &AiState,
+    ask: Ask,
+    scan_id: u32,
+    drive: &DriveNow<'_>,
+    progress: &dyn Fn(AiProgress),
+) -> Result<DriveReportView, AiError> {
+    analyze_with(
+        scans,
+        state,
+        ask,
+        scan_id,
+        drive,
+        Duration::from_secs(DRIVE_TIMEOUT_SECS),
+        progress,
+    )
+}
+
+fn analyze_with(
+    scans: &Mutex<ScanState>,
+    state: &AiState,
+    ask: Ask,
+    scan_id: u32,
+    drive: &DriveNow<'_>,
+    timeout: Duration,
+    progress: &dyn Fn(AiProgress),
+) -> Result<DriveReportView, AiError> {
+    if !ask.enabled {
+        return Err(AiError::Disabled);
+    }
+    let running = state.begin(Some(scan_id))?;
+    scan::lock(scans)
+        .open(scan_id)
+        .map_err(|_| AiError::ScanNotOpen)?;
+    // Without the scan's lock: the rules may look at the disk.
+    let rules = (drive.rules)()?;
+    let home = home();
+    let (digest, volume_key, scanned_at, generation) = {
+        let scans = scan::lock(scans);
+        let open = scans.open(scan_id).map_err(|_| AiError::ScanNotOpen)?;
+        let input = DigestInput {
+            tree: &open.tree,
+            classifier: &open.classifier,
+            protected: &open.protected,
+            os: Os::current(),
+            home: home.as_deref(),
+            budget: Budget::DRIVE,
+        };
+        let facts = DriveFacts {
+            drive_free: drive.free,
+            trash_bytes: drive.trash_bytes,
+            rule_suggestions: RuleSuggestion::from_suggestions(
+                &open.tree,
+                Os::current(),
+                home.as_deref(),
+                &rules,
+            ),
+        };
+        let digest = ai::drive_digest(&input, facts).ok_or(AiError::NotAFolder)?;
+        (
+            digest,
+            open.volume_key.clone(),
+            open.scanned_at,
+            open.tree.generation(),
+        )
+    };
+    let program = state.program(false).ok_or(AiError::NotInstalled)?;
+    progress(AiProgress::Started { model: ask.model });
+    let call = ai::analyze_drive_call(&digest, ask.language, ask.model);
+    let tick = |secs| progress(AiProgress::Elapsed { secs });
+    let stdout = match ai::run_claude(&program, &call, timeout, &running.cancel, &tick) {
+        RunEnd::Output(stdout) => stdout,
+        RunEnd::NotStarted(_) => {
+            state.forget_program();
+            return Err(AiError::NotInstalled);
+        }
+        RunEnd::Timeout => return Err(AiError::Timeout),
+        RunEnd::Cancelled => return Err(AiError::Cancelled),
+    };
+    let auth = || ai::auth_status(&program);
+    let answer = ai::classify(ai::parse_output::<DriveReport>(&stdout), auth)?;
+    let saved = SavedDriveReport {
+        version: REPORT_VERSION,
+        kind: "drive".to_owned(),
+        created_at: now_ms(),
+        model: answer.model,
+        language: ask.language,
+        prompt_version: PROMPT_VERSION,
+        scanned_at,
+        used_at_ask: drive.used.unwrap_or(0),
+        generation_at_ask: generation,
+        digest,
+        report: answer.report,
+    };
+    let scans = scan::lock(scans);
+    // Closed meanwhile (back to Drives): nothing is saved.
+    let open = scans.open(scan_id).map_err(|_| AiError::ScanNotOpen)?;
+    if running.cancel.load(Ordering::SeqCst) {
+        return Err(AiError::Cancelled);
+    }
+    if let Some(store) = &state.store {
+        // Not being able to save does not hide the answer: it is shown, just not kept.
+        let _ = store.save_drive(&volume_key, &saved);
+    }
+    Ok(drive_view(open, &saved, &rules, drive.used))
+}
+
+/// The saved analysis of the drive of scan `scan_id`, checked against the open tree and the
+/// rules now, without running Claude Code. `rules` and `used_now` are only read if there is one.
+///
+/// # Errors
+///
+/// [`AiError::ScanNotOpen`], or the error of `rules`.
+pub fn saved_drive_report(
+    scans: &Mutex<ScanState>,
+    state: &AiState,
+    scan_id: u32,
+    rules: &dyn Fn() -> Result<Vec<Suggestion>, AiError>,
+    used_now: &dyn Fn() -> Option<u64>,
+) -> Result<Option<DriveReportView>, AiError> {
+    let saved = {
+        let scans = scan::lock(scans);
+        let open = scans.open(scan_id).map_err(|_| AiError::ScanNotOpen)?;
+        state
+            .store
+            .as_ref()
+            .and_then(|store| store.load_drive(&open.volume_key))
+    };
+    let Some(saved) = saved else {
+        return Ok(None);
+    };
+    let rules = rules()?;
+    let used = used_now();
+    let scans = scan::lock(scans);
+    let open = scans.open(scan_id).map_err(|_| AiError::ScanNotOpen)?;
+    Ok(Some(drive_view(open, &saved, &rules, used)))
+}
+
+/// Exactly what was sent for the drive's saved analysis, as indented JSON («Ver lo que se
+/// envió»), or `None`.
+///
+/// # Errors
+///
+/// [`AiError::ScanNotOpen`].
+pub fn saved_drive_digest(
+    scans: &Mutex<ScanState>,
+    state: &AiState,
+    scan_id: u32,
+) -> Result<Option<String>, AiError> {
+    let scans = scan::lock(scans);
+    let open = scans.open(scan_id).map_err(|_| AiError::ScanNotOpen)?;
+    Ok(state
+        .store
+        .as_ref()
+        .and_then(|store| store.load_drive(&open.volume_key))
+        .and_then(|saved| {
+            let call = ai::analyze_drive_call(&saved.digest, saved.language, AiModel::default());
+            let message: serde_json::Value = serde_json::from_str(&call.stdin).ok()?;
+            serde_json::to_string_pretty(&message).ok()
+        }))
+}
+
 // ---------------------------------------------------------------------------------------------
 // Commands (design D8).
 
@@ -388,6 +659,167 @@ fn ask_of(app: &tauri::AppHandle) -> Ask {
         model: ai.model,
         language: settings.active(),
     }
+}
+
+/// The suggestions of the rules of scan `scan_id` now, as `get_suggestions` computes them.
+fn rules_now(app: &tauri::AppHandle, scan_id: u32) -> Result<Vec<Suggestion>, AiError> {
+    use barrendero_core::drives;
+    use tauri::Manager;
+    let scans = app.state::<Mutex<ScanState>>();
+    let drive_id = scan::lock(&scans)
+        .open(scan_id)
+        .map_err(|_| AiError::ScanNotOpen)?
+        .drive_id
+        .clone();
+    // As `get_suggestions`: no checks on disk on a network drive, nor on one no longer listed.
+    let check_disk = drives::list_drives().is_ok_and(|list| {
+        list.iter()
+            .any(|d| d.id == drive_id && d.kind != drives::DriveKind::Network)
+    });
+    let ctx = barrendero_core::suggest::SuggestCtx {
+        os: Os::current(),
+        home: app.path().home_dir().ok(),
+    };
+    crate::suggest::core_suggestions(
+        &scans,
+        scan_id,
+        &ctx,
+        &Arc::new(barrendero_core::suggest::OsProbe),
+        check_disk,
+        crate::suggest::CHECK_LIMIT,
+    )
+    .map(|(_, items)| items)
+    .map_err(|error| match error {
+        crate::suggest::SuggestError::ScanNotOpen => AiError::ScanNotOpen,
+        crate::suggest::SuggestError::Failed { detail } => AiError::ServiceError { detail },
+    })
+}
+
+/// The drive of scan `scan_id` now: free and used space and the bytes in its Trash.
+fn drive_space_now(
+    app: &tauri::AppHandle,
+    scan_id: u32,
+) -> Result<(u64, Option<u64>, Option<u64>), AiError> {
+    use barrendero_core::delete::{DriveTrashes, SystemTrashes, TrashState};
+    use barrendero_core::drives;
+    use tauri::Manager;
+    let drive_id = scan::lock(&app.state::<Mutex<ScanState>>())
+        .open(scan_id)
+        .map_err(|_| AiError::ScanNotOpen)?
+        .drive_id
+        .clone();
+    let list = drives::list_drives().unwrap_or_default();
+    let Some(drive) = list.iter().find(|d| d.id == drive_id) else {
+        return Ok((0, None, None));
+    };
+    let trash = match SystemTrashes::default().state(drive) {
+        TrashState::Available { total_bytes, .. } => Some(total_bytes),
+        TrashState::NoAccess | TrashState::NoTrash => None,
+    };
+    Ok((
+        drive.space.as_ref().map_or(0, |s| s.available_bytes),
+        drive.space.as_ref().map(|s| s.used_bytes),
+        trash,
+    ))
+}
+
+fn join_error(error: impl std::fmt::Display) -> AiError {
+    AiError::ServiceError {
+        detail: error.to_string(),
+    }
+}
+
+/// «Analizar la unidad con Claude» (RF-AI-5): asks the user's Claude Code about the whole drive
+/// of the open scan, with the suggestions of the rules, sending an [`AiProgress`] each second,
+/// and saves the analysis. Selects, marks and deletes nothing. Closing the scan cancels it.
+#[tauri::command]
+#[specta::specta]
+pub(crate) async fn analyze_drive(
+    app: tauri::AppHandle,
+    scan_id: u32,
+    on_progress: tauri::ipc::Channel<AiProgress>,
+) -> Result<DriveReportView, AiError> {
+    let ask = ask_of(&app);
+    tauri::async_runtime::spawn_blocking(move || {
+        if !ask.enabled {
+            return Err(AiError::Disabled);
+        }
+        let (free, used, trash_bytes) = drive_space_now(&app, scan_id)?;
+        let rules = || rules_now(&app, scan_id);
+        let drive = DriveNow {
+            free,
+            used,
+            trash_bytes,
+            rules: &rules,
+        };
+        analyze_drive_impl(&app, ask, scan_id, &drive, &on_progress)
+    })
+    .await
+    .map_err(join_error)?
+}
+
+fn analyze_drive_impl(
+    app: &tauri::AppHandle,
+    ask: Ask,
+    scan_id: u32,
+    drive: &DriveNow<'_>,
+    on_progress: &tauri::ipc::Channel<AiProgress>,
+) -> Result<DriveReportView, AiError> {
+    use tauri::Manager;
+    analyze(
+        &app.state::<Mutex<ScanState>>(),
+        &app.state::<AiState>(),
+        ask,
+        scan_id,
+        drive,
+        &|progress| {
+            // The UI may have left the screen; the query still ends and its analysis is saved.
+            let _ = on_progress.send(progress);
+        },
+    )
+}
+
+/// The saved analysis of the drive of the open scan, checked against the tree and the rules
+/// now, or `null`. Never runs Claude Code (also with the AI off).
+#[tauri::command]
+#[specta::specta]
+pub(crate) async fn get_drive_report(
+    app: tauri::AppHandle,
+    scan_id: u32,
+) -> Result<Option<DriveReportView>, AiError> {
+    use tauri::Manager;
+    tauri::async_runtime::spawn_blocking(move || {
+        let rules = || rules_now(&app, scan_id);
+        let used = || {
+            drive_space_now(&app, scan_id)
+                .ok()
+                .and_then(|(_, used, _)| used)
+        };
+        saved_drive_report(
+            &app.state::<Mutex<ScanState>>(),
+            &app.state::<AiState>(),
+            scan_id,
+            &rules,
+            &used,
+        )
+    })
+    .await
+    .map_err(join_error)?
+}
+
+/// Exactly what was sent for the drive's saved analysis, as indented JSON, or `null`.
+#[tauri::command]
+#[specta::specta]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri injects State by value"
+)]
+pub(crate) fn get_drive_report_digest(
+    scans: tauri::State<'_, Mutex<ScanState>>,
+    state: tauri::State<'_, AiState>,
+    scan_id: u32,
+) -> Result<Option<String>, AiError> {
+    saved_drive_digest(&scans, &state, scan_id)
 }
 
 /// What Settings shows about Claude Code: found or not, its version and whether it is signed
@@ -783,5 +1215,289 @@ mod tests {
         assert!(!format!("{:?}", status(&f.state, false)).contains("example.com"));
         f.state.set_program(None);
         assert_eq!(status(&f.state, false), AiStatus::NotInstalled);
+    }
+
+    // --- The analysis of a drive (add-ai-drive-analysis, D5) ---
+
+    /// What the rules suggest in the fixture: `web/node_modules`.
+    fn rule_on_node_modules(f: &Fixture) -> Vec<Suggestion> {
+        let modules = node(f, "web/node_modules");
+        vec![Suggestion {
+            rule: "node-modules".to_owned(),
+            group: barrendero_core::suggest::Group::Dev,
+            safety: barrendero_core::suggest::Safety::Safe,
+            nodes: vec![modules],
+            bytes: 400_000,
+            folders: 1,
+            common_path: String::new(),
+            older_than_days: Some(60),
+            excluded: barrendero_core::suggest::Excluded::default(),
+        }]
+    }
+
+    /// A fake answer about the drive: `node_modules` (the rules suggest it), the protected
+    /// folder (delete: must come out as review), `otra` and a path that is not in the scan.
+    fn drive_answer(f: &Fixture) -> String {
+        let root = f.root.display().to_string();
+        let output = serde_json::json!({
+            "type": "result",
+            "is_error": false,
+            "result": "",
+            "modelUsage": { "claude-haiku-5-5": { "outputTokens": 120 } },
+            "structured_output": {
+                "overview": "Casi todo es un proyecto web.",
+                "recommendations": [
+                    { "path": format!("{root}/web/node_modules"), "action": "deleteContents", "safety": "safe", "reason": "Repite la regla.", "estimatedBytes": 1 },
+                    { "path": format!("{root}/web/privada"), "action": "delete", "safety": "safe", "reason": "No.", "estimatedBytes": 1 },
+                    { "path": format!("{root}/otra"), "action": "move", "safety": "review", "reason": "Muévela.", "estimatedBytes": 1 },
+                    { "path": format!("{root}/no-existe"), "action": "delete", "safety": "safe", "reason": "Inventada.", "estimatedBytes": 1 }
+                ]
+            }
+        });
+        let file = f.base.join("drive-answer.json");
+        fs::write(&file, output.to_string()).unwrap();
+        format!("cat '{}'", file.display())
+    }
+
+    fn analyze_fixture(
+        f: &Fixture,
+        used: Option<u64>,
+        rules: &dyn Fn() -> Result<Vec<Suggestion>, AiError>,
+    ) -> Result<DriveReportView, AiError> {
+        let drive = DriveNow {
+            free: 212,
+            used,
+            trash_bytes: None,
+            rules,
+        };
+        analyze(&f.scans, &f.state, ASK, f.id, &drive, &|_| {})
+    }
+
+    #[test]
+    fn a_drive_analysis_is_saved_and_leaves_out_what_the_rules_suggest() {
+        let f = fixture();
+        let body = drive_answer(&f);
+        fake_claude(&f, &body);
+        let rules = || Ok(rule_on_node_modules(&f));
+        let view = analyze_fixture(&f, Some(1_000_000_000_000), &rules).unwrap();
+        assert_eq!(view.overview, "Casi todo es un proyecto web.");
+        assert_eq!(view.model, "claude-haiku-5-5");
+        assert_eq!(
+            (view.dropped_not_in_scan, view.dropped_rule_overlap),
+            (1, 1)
+        );
+        let kept: Vec<NodeId> = view.recommendations.iter().map(|r| r.node).collect();
+        assert_eq!(kept, [node(&f, "web/privada"), node(&f, "otra")]);
+        // RF-PRT-1: the protected folder never comes out as «delete».
+        assert!(view.recommendations[0].protected);
+        assert_eq!(view.recommendations[0].action, ai::Action::Review);
+        assert_eq!(view.used_at_ask, 1_000_000_000_000);
+        assert_eq!(view.drift_bytes, None);
+
+        // What was sent: the drive's task, schema and digest, with the rules and the Trash.
+        let sent: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(f.base.join("sent.json")).unwrap()).unwrap();
+        assert_eq!(sent["task"], "analyzeDrive");
+        assert_eq!(sent["digest"]["driveFree"], 212);
+        assert_eq!(sent["digest"]["trashBytes"], serde_json::Value::Null);
+        assert_eq!(sent["digest"]["ruleSuggestions"][0]["rule"], "node-modules");
+        assert_eq!(sent["digest"]["ruleSuggestions"][0]["count"], 1);
+        let args = fs::read_to_string(f.base.join("args.txt")).unwrap();
+        assert!(args.contains("\"overview\""));
+
+        // Saved: reopened without Claude Code, with the drift, and what was sent.
+        fake_claude(&f, "exit 99");
+        let used_now = || Some(900_000_000_000);
+        let again = saved_drive_report(&f.scans, &f.state, f.id, &rules, &used_now)
+            .unwrap()
+            .unwrap();
+        assert_eq!(again.recommendations, view.recommendations);
+        assert_eq!(again.drift_bytes, Some(-100_000_000_000));
+        assert_eq!(again.used_now, Some(900_000_000_000));
+        let digest = saved_drive_digest(&f.scans, &f.state, f.id)
+            .unwrap()
+            .unwrap();
+        assert!(digest.contains("\"analyzeDrive\""));
+        // A folder report at the root is another thing: the drive's does not show up as one.
+        assert!(
+            saved_report(&f.scans, &f.state, f.id, node(&f, "web"))
+                .unwrap()
+                .is_none()
+        );
+        // Without rules now, `node_modules` shows up again on reopening (checked again).
+        let none = || Ok(Vec::new());
+        let without = saved_drive_report(&f.scans, &f.state, f.id, &none, &used_now)
+            .unwrap()
+            .unwrap();
+        assert_eq!(without.recommendations.len(), 3);
+        assert_eq!(without.dropped_rule_overlap, 0);
+    }
+
+    #[test]
+    fn without_a_saved_analysis_nothing_is_read_or_run() {
+        let f = fixture();
+        fake_claude(&f, "touch ran; exit 1");
+        let rules = || -> Result<Vec<Suggestion>, AiError> { panic!("no rules without a report") };
+        let used = || -> Option<u64> { panic!("no drive without a report") };
+        assert_eq!(
+            saved_drive_report(&f.scans, &f.state, f.id, &rules, &used).unwrap(),
+            None
+        );
+        assert_eq!(saved_drive_digest(&f.scans, &f.state, f.id).unwrap(), None);
+        assert!(!f.base.join("args.txt").exists());
+    }
+
+    #[test]
+    fn the_drive_analysis_and_what_is_this_never_run_together() {
+        let f = fixture();
+        fake_claude(&f, "sleep 30");
+        let web = node(&f, "web");
+        let rules = || Ok(Vec::new());
+        let result = thread::scope(|s| {
+            let query = s.spawn(|| analyze_fixture(&f, Some(1), &rules));
+            thread::sleep(Duration::from_millis(400));
+            assert_eq!(
+                explain(&f.scans, &f.state, ASK, f.id, web, &|_| {}).unwrap_err(),
+                AiError::Busy
+            );
+            f.state.cancel();
+            query.join().unwrap()
+        });
+        assert_eq!(result.unwrap_err(), AiError::Cancelled);
+        assert!(
+            f.state
+                .store
+                .as_ref()
+                .unwrap()
+                .load_drive("uuid:T7")
+                .is_none()
+        );
+        // And the other way round.
+        let result = thread::scope(|s| {
+            let query = s.spawn(|| explain(&f.scans, &f.state, ASK, f.id, web, &|_| {}));
+            thread::sleep(Duration::from_millis(400));
+            assert_eq!(
+                analyze_fixture(&f, Some(1), &rules).unwrap_err(),
+                AiError::Busy
+            );
+            f.state.cancel();
+            query.join().unwrap()
+        });
+        assert_eq!(result.unwrap_err(), AiError::Cancelled);
+    }
+
+    #[test]
+    fn closing_the_scan_cancels_the_drive_analysis_and_saves_nothing() {
+        let f = fixture();
+        fake_claude(&f, "sleep 30");
+        let rules = || Ok(Vec::new());
+        let started = Instant::now();
+        let result = thread::scope(|s| {
+            let query = s.spawn(|| analyze_fixture(&f, Some(1), &rules));
+            thread::sleep(Duration::from_millis(400));
+            // Another scan's closing does not touch it.
+            f.state.cancel_scan(f.id + 1);
+            thread::sleep(Duration::from_millis(200));
+            assert!(!query.is_finished());
+            // As `close_scan`: cancel, then close.
+            f.state.cancel_scan(f.id);
+            scan::lock(&f.scans).close(f.id);
+            query.join().unwrap()
+        });
+        assert!(matches!(
+            result.unwrap_err(),
+            AiError::Cancelled | AiError::ScanNotOpen
+        ));
+        assert!(started.elapsed() < Duration::from_secs(5));
+        assert!(
+            f.state
+                .store
+                .as_ref()
+                .unwrap()
+                .load_drive("uuid:T7")
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn a_scan_closed_while_claude_answers_saves_nothing() {
+        let f = fixture();
+        // Claude answers after the scan was closed (without the cancel of `close_scan`).
+        let body = format!("sleep 1; {}", drive_answer(&f));
+        fake_claude(&f, &body);
+        let rules = || Ok(Vec::new());
+        let result = thread::scope(|s| {
+            let query = s.spawn(|| analyze_fixture(&f, Some(1), &rules));
+            thread::sleep(Duration::from_millis(300));
+            scan::lock(&f.scans).close(f.id);
+            query.join().unwrap()
+        });
+        assert_eq!(result.unwrap_err(), AiError::ScanNotOpen);
+        assert!(
+            f.state
+                .store
+                .as_ref()
+                .unwrap()
+                .load_drive("uuid:T7")
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn the_drive_analysis_has_its_own_time_limit_and_errors() {
+        let f = fixture();
+        fake_claude(&f, "sleep 30");
+        let rules = || Ok(Vec::new());
+        let drive = DriveNow {
+            free: 1,
+            used: Some(1),
+            trash_bytes: None,
+            rules: &rules,
+        };
+        assert_eq!(
+            analyze_with(
+                &f.scans,
+                &f.state,
+                ASK,
+                f.id,
+                &drive,
+                Duration::from_secs(1),
+                &|_| {}
+            )
+            .unwrap_err(),
+            AiError::Timeout
+        );
+        // A folder's answer is not a drive's.
+        let body = answer(&f);
+        fake_claude(&f, &body);
+        assert!(matches!(
+            analyze_fixture(&f, Some(1), &rules),
+            Err(AiError::BadResponse { .. })
+        ));
+        let off = Ask {
+            enabled: false,
+            ..ASK
+        };
+        assert_eq!(
+            analyze(&f.scans, &f.state, off, f.id, &drive, &|_| {}).unwrap_err(),
+            AiError::Disabled
+        );
+        assert_eq!(
+            analyze(&f.scans, &f.state, ASK, f.id + 1, &drive, &|_| {}).unwrap_err(),
+            AiError::ScanNotOpen
+        );
+        // The rules failing stops it before Claude Code runs.
+        fake_claude(&f, "exit 1");
+        let _ = fs::remove_file(f.base.join("args.txt"));
+        let failing = || {
+            Err(AiError::ServiceError {
+                detail: "rules".to_owned(),
+            })
+        };
+        assert!(matches!(
+            analyze_fixture(&f, Some(1), &failing),
+            Err(AiError::ServiceError { .. })
+        ));
+        assert!(!f.base.join("args.txt").exists());
     }
 }

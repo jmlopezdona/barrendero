@@ -1490,6 +1490,66 @@
       "w": 1440,
       "x": 0,
       "y": 2360
+    },
+    "SugerenciasIaSinInforme.dc.html": {
+      "expand": "fill",
+      "h": 1240,
+      "is_interactive": true,
+      "page": "ia",
+      "title": "04.9 · Sugerencias de Claude sin informe",
+      "w": 1280,
+      "x": 0,
+      "y": 3540
+    },
+    "SugerenciasIaAnalizando.dc.html": {
+      "expand": "fill",
+      "h": 1240,
+      "is_interactive": true,
+      "page": "ia",
+      "title": "04.10 · Analizando la unidad con Claude (con una regla seleccionada)",
+      "w": 1280,
+      "x": 1360,
+      "y": 3540
+    },
+    "SugerenciasIaInforme.dc.html": {
+      "expand": "fill",
+      "h": 1740,
+      "is_interactive": true,
+      "page": "ia",
+      "title": "04.11 · Informe de Claude con una seleccionada a mano",
+      "w": 1280,
+      "x": 2720,
+      "y": 3540
+    },
+    "SugerenciasIaDesfasado.dc.html": {
+      "expand": "fill",
+      "h": 1700,
+      "is_interactive": true,
+      "page": "ia",
+      "title": "04.12 · Informe desfasado con descartados",
+      "w": 1280,
+      "x": 0,
+      "y": 5400
+    },
+    "SugerenciasIaConfirmar.dc.html": {
+      "expand": "fill",
+      "h": 1000,
+      "is_interactive": true,
+      "page": "ia",
+      "title": "04.13 · Confirmar con una sugerencia de Claude",
+      "w": 1280,
+      "x": 1360,
+      "y": 5400
+    },
+    "SugerenciasIaSinSesionWindows.dc.html": {
+      "expand": "fill",
+      "h": 1080,
+      "is_interactive": true,
+      "page": "ia",
+      "title": "04.14 · Error: Claude Code sin sesión (Windows 11)",
+      "w": 1280,
+      "x": 2720,
+      "y": 5400
     }
   },
   "createdOnFiles": {
@@ -1715,7 +1775,13 @@
     "IaGuardado.dc.html",
     "IaEnviado.dc.html",
     "IaSinSesion.dc.html",
-    "IaNoInstalado.dc.html"
+    "IaNoInstalado.dc.html",
+    "SugerenciasIaSinInforme.dc.html",
+    "SugerenciasIaAnalizando.dc.html",
+    "SugerenciasIaInforme.dc.html",
+    "SugerenciasIaDesfasado.dc.html",
+    "SugerenciasIaConfirmar.dc.html",
+    "SugerenciasIaSinSesionWindows.dc.html"
   ],
   "pages": [
     {

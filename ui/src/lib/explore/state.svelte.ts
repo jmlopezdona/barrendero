@@ -24,6 +24,10 @@
 //
 // From add-folder-rescan (D5) it also scans one folder again, never at the same time as a
 // deletion, an undo or an emptying, and knows whether the scan still matches its drive (drift).
+//
+// From add-ai-drive-analysis (D6, D7) it also keeps the analysis of the drive with Claude, so that
+// it keeps running out of Sugerencias; the confirmation of Sugerencias also lists the Claude
+// recommendations the user selected, and after a deletion the analysis is checked again.
 
 import {
 	EMPTY_CART,
@@ -51,8 +55,15 @@ import {
 import { emptyRejectionOf } from './trash.ts';
 import { focusAfterRescan, prunedCart, rescanRejectionOf, selectionAfterRescan } from './rescan.ts';
 import type { Mark } from './cart.ts';
+import { DriveAnalysis } from '#lib/ai/drive.svelte.ts';
 import { Suggestions } from '#lib/suggest/state.svelte.ts';
-import { inScreenOrder, selectedOf, type ConfirmRow } from '#lib/suggest/suggest.ts';
+import {
+	inScreenOrder,
+	pruneClaude,
+	selectedClaudeOf,
+	selectedOf,
+	type ConfirmRow
+} from '#lib/suggest/suggest.ts';
 import type {
 	Backend,
 	DeleteMode,
@@ -67,6 +78,7 @@ import type {
 	RescanProgress,
 	RescanReport,
 	ScanDrift,
+	Recommendation,
 	Suggestion,
 	TrashInfo,
 	TreeError,
@@ -180,6 +192,8 @@ export class Explorer {
 	openingEmpty = $state(false);
 	/** The cleanup suggestions of the scan (add-suggestions-screen). */
 	readonly suggestions: Suggestions;
+	/** The analysis of the drive with Claude (add-ai-drive-analysis). */
+	readonly claude: DriveAnalysis;
 	/**
 	 * The folder being scanned again (add-folder-rescan): its name, path and what has been
 	 * counted; `undefined` when there is none.
@@ -214,6 +228,12 @@ export class Explorer {
 		readonly scanId: number
 	) {
 		this.suggestions = new Suggestions(backend, scanId, () => this.lost());
+		this.claude = new DriveAnalysis(backend, scanId, () => this.lost());
+	}
+
+	/** The Claude recommendations of the analysis of the drive, as shown. */
+	get claudeRecommendations(): Recommendation[] {
+		return this.claude.report?.recommendations ?? [];
 	}
 
 	get isRoot(): boolean {
@@ -362,17 +382,33 @@ export class Explorer {
 	 * the nodes of the selected suggestions and one row per suggestion (`build`). Suggestions
 	 * computed from an older tree are asked for again first. Nothing is asked per node.
 	 */
-	async openSuggested(build: (selected: Suggestion[]) => ConfirmRow[]): Promise<void> {
+	async openSuggested(
+		build: (selected: Suggestion[], claude: Recommendation[]) => ConfirmRow[]
+	): Promise<void> {
 		if (this.busy || !this.summary) return;
 		await this.suggestions.ensureFresh(this.summary.generation);
 		const list = this.suggestions.list;
 		if (!list || this.busy) return;
-		const selected = inScreenOrder(selectedOf(list.items, this.suggestions.selection));
-		if (selected.length === 0) return;
+		const selection = this.suggestions.selection;
+		const selected = inScreenOrder(selectedOf(list.items, selection));
+		// Claude's (add-ai-drive-analysis, D7): one inside another selected one goes with it.
+		const claude = nested(selectedClaudeOf(this.claudeRecommendations, selection));
+		if (selected.length === 0 && claude.length === 0) return;
 		const items = selected.flatMap((s) =>
 			s.nodes.map((id): ConfirmItem => ({ id, name: '', path: '', bytes: 0 }))
 		);
-		this.deletion = { step: 'confirm', items, mode: 'trash', rows: build(selected) };
+		for (const rec of claude) {
+			// «Vaciar su contenido»: the folders and large files inside, as a rule on the contents.
+			const ids =
+				rec.action === 'deleteContents'
+					? (await this.backend.getChildren(this.scanId, rec.node, MAX_CONTENTS)).items
+							.filter((child) => !child.protected)
+							.map((child) => child.id)
+					: [rec.node];
+			for (const id of ids) items.push({ id, name: '', path: '', bytes: 0 });
+		}
+		if (this.busy || items.length === 0) return;
+		this.deletion = { step: 'confirm', items, mode: 'trash', rows: build(selected, claude) };
 	}
 
 	/** Picks the Trash or the permanent deletion in the confirmation. */
@@ -612,6 +648,12 @@ export class Explorer {
 		this.trashRead = this.loadTrash();
 		const list = this.suggestions.list;
 		if (!list || list.generation < this.summary.generation) void this.suggestions.load();
+		// What was deleted, or what a rule now covers, leaves Claude's analysis and the selection.
+		void this.claude.reload().then(() => {
+			this.suggestions.setSelection(
+				pruneClaude(this.suggestions.selection, this.claudeRecommendations)
+			);
+		});
 		if (!view || target === undefined) return;
 		await this.focus(target);
 		if (this.view) this.selection = keptSelection(before, view.focus, this.view, this.children);
@@ -687,6 +729,7 @@ export class Explorer {
 
 	/** Frees the tree in the backend (back to Drives, or before scanning again). */
 	async close(): Promise<void> {
+		this.claude.close();
 		await this.backend.closeScan(this.scanId).catch(() => {});
 	}
 
@@ -694,4 +737,14 @@ export class Explorer {
 		this.error = errorCode(error);
 		this.status = 'error';
 	}
+}
+
+/** The most children «Vaciar su contenido» deletes at once, as a rule on the contents (D5). */
+const MAX_CONTENTS = 10_000;
+
+/** Without the recommendations inside another one of the list (its folder goes whole). */
+function nested(recs: readonly Recommendation[]): Recommendation[] {
+	const inside = (path: string, folder: string) =>
+		path !== folder && (path.startsWith(`${folder}/`) || path.startsWith(`${folder}\\`));
+	return recs.filter((rec) => !recs.some((other) => inside(rec.path, other.path)));
 }

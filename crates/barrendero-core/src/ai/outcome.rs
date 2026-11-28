@@ -214,6 +214,23 @@ mod tests {
         parse_output(&fixture(name))
     }
 
+    /// The analysis of a drive (add-ai-drive-analysis), recorded with Haiku.
+    #[test]
+    fn a_real_drive_answer_is_classified_as_a_drive_report() {
+        use crate::ai::report::DriveReport;
+        let text = fixture("drive-success.json");
+        let answer = classify(parse_output::<DriveReport>(&text), || {
+            panic!("a report never asks for the status")
+        })
+        .unwrap();
+        assert_eq!(answer.model, "claude-haiku-5-5");
+        assert_ne!(answer.report.overview.trim(), "");
+        assert_eq!(answer.report.recommendations.len(), 12);
+        // A drive's answer is not a folder's: «bad response», not a wrong report.
+        let as_folder = classify(parse_output::<FolderReport>(&text), signed_in);
+        assert!(matches!(as_folder, Err(AiError::BadResponse { .. })));
+    }
+
     #[test]
     fn a_real_answer_gives_the_report_and_the_model() {
         let answer = classify(run("success.json"), || panic!("not needed")).unwrap();

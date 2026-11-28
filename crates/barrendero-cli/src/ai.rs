@@ -7,6 +7,10 @@
 //!   subscription.
 //! - `ai-explain` asks the user's Claude Code about a folder, as the app does (it uses the
 //!   subscription; only by hand). Nothing is marked, deleted or saved.
+//!
+//! With `--drive` (add-ai-drive-analysis, D9), `ai-digest` and `ai-explain` treat the folder as
+//! the root of a drive: the digest of the whole drive, with the free space and the Trash of the
+//! drive that holds it and the suggestions of the rules, and «Analizar la unidad con Claude».
 
 use std::path::Path;
 use std::process::ExitCode;
@@ -14,14 +18,18 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use barrendero_core::ai::{
-    self, Budget, Digest, DigestInput, FOLDER_TIMEOUT_SECS, FolderReport, RunEnd, SystemEnv,
+    self, Budget, DRIVE_TIMEOUT_SECS, Digest, DigestInput, DriveFacts, DriveReport,
+    FOLDER_TIMEOUT_SECS, FolderReport, RawRecommendation, RuleSuggestion, RunEnd, SystemEnv,
     TreeContext,
 };
+use barrendero_core::delete::{DriveTrashes, SystemTrashes, TrashEnv, TrashState};
+use barrendero_core::drives::{self, Drive, DriveKind};
 use barrendero_core::kind::{Classifier, Os};
 use barrendero_core::language::Language;
 use barrendero_core::protected::{ProtectedNodes, Protector};
 use barrendero_core::scanner::{self, NoProgress, ScanOptions};
 use barrendero_core::settings::AiModel;
+use barrendero_core::suggest::{self, SuggestCtx, Suggestion};
 use barrendero_core::tree::Tree;
 
 use crate::gb;
@@ -58,23 +66,82 @@ fn scan(path: &Path) -> Result<Scanned, String> {
     })
 }
 
-fn digest_of(scanned: &Scanned, home: Option<&Path>) -> Option<Digest> {
+/// The drive that holds `path`: the one with the longest mount point that starts it.
+fn drive_of(path: &Path) -> Option<Drive> {
+    let path = std::path::absolute(path).ok()?;
+    drives::list_drives()
+        .ok()?
+        .into_iter()
+        .filter(|d| path.starts_with(&d.mount_point))
+        .max_by_key(|d| d.mount_point.len())
+}
+
+/// What the digest of a drive adds (D1), as the app gets it: free space and Trash of the drive
+/// that holds `path`, and the suggestions of the rules on the scanned tree.
+fn drive_facts(
+    path: &Path,
+    scanned: &Scanned,
+    home: Option<&Path>,
+) -> (DriveFacts, Vec<Suggestion>) {
+    let drive = drive_of(path);
+    let rules = suggest::builtin().unwrap_or_default();
+    let ctx = SuggestCtx {
+        os: Os::current(),
+        home: home.map(Path::to_path_buf),
+    };
+    // As the app: no checks on disk on a network drive.
+    let network = drive.as_ref().is_some_and(|d| d.kind == DriveKind::Network);
+    let found = crate::suggest::suggestions(&scanned.tree, &ctx, rules, !network);
+    let trash_bytes =
+        drive
+            .as_ref()
+            .and_then(|d| match SystemTrashes::new(TrashEnv::current()).state(d) {
+                TrashState::Available { total_bytes, .. } => Some(total_bytes),
+                TrashState::NoAccess | TrashState::NoTrash => None,
+            });
+    let facts = DriveFacts {
+        drive_free: drive
+            .as_ref()
+            .and_then(|d| d.space.map(|s| s.available_bytes))
+            .unwrap_or(0),
+        trash_bytes,
+        rule_suggestions: RuleSuggestion::from_suggestions(
+            &scanned.tree,
+            Os::current(),
+            home,
+            &found,
+        ),
+    };
+    (facts, found)
+}
+
+fn digest_of(
+    path: &Path,
+    scanned: &Scanned,
+    home: Option<&Path>,
+    drive: bool,
+) -> Option<(Digest, Vec<Suggestion>)> {
     let input = DigestInput {
         tree: &scanned.tree,
         classifier: &scanned.classifier,
         protected: &scanned.protected,
         os: Os::current(),
         home,
-        budget: Budget::FOLDER,
+        budget: if drive { Budget::DRIVE } else { Budget::FOLDER },
     };
-    ai::digest(&input, scanned.tree.root())
+    if drive {
+        let (facts, found) = drive_facts(path, scanned, home);
+        ai::drive_digest(&input, facts).map(|d| (d, found))
+    } else {
+        ai::digest(&input, scanned.tree.root()).map(|d| (d, Vec::new()))
+    }
 }
 
 fn count(entry: &ai::Entry) -> usize {
     1 + entry.children.iter().map(count).sum::<usize>()
 }
 
-pub fn digest(path: &Path, json: bool) -> ExitCode {
+pub fn digest(path: &Path, json: bool, drive: bool) -> ExitCode {
     cancel_on_ctrl_c();
     let scanned = match scan(path) {
         Ok(scanned) => scanned,
@@ -84,26 +151,28 @@ pub fn digest(path: &Path, json: bool) -> ExitCode {
         }
     };
     let home = std::env::home_dir();
-    let Some(digest) = digest_of(&scanned, home.as_deref()) else {
+    let Some((digest, _)) = digest_of(path, &scanned, home.as_deref(), drive) else {
         eprintln!("error: {} is not a folder", path.display());
         return ExitCode::FAILURE;
     };
+    let budget = if drive { Budget::DRIVE } else { Budget::FOLDER };
     let text = serde_json::to_string_pretty(&digest).unwrap_or_default();
     if json {
         println!("{text}");
         return ExitCode::SUCCESS;
     }
     println!(
-        "Digest of {} ({})",
+        "{} of {} ({})",
+        if drive { "Drive digest" } else { "Digest" },
         digest.focus.path,
         gb(digest.focus.bytes)
     );
     println!(
         "{} entries listed (budget: depth {}, {} per folder, {} in total), {} left out ({})",
         count(&digest.tree),
-        Budget::FOLDER.max_depth,
-        Budget::FOLDER.per_folder,
-        Budget::FOLDER.max_entries,
+        budget.max_depth,
+        budget.per_folder,
+        budget.max_entries,
         digest.truncated.count,
         gb(digest.truncated.bytes)
     );
@@ -112,6 +181,21 @@ pub fn digest(path: &Path, json: bool) -> ExitCode {
     }
     for file in digest.largest_files.iter().take(5) {
         println!("  file {:>10}  {}", gb(file.bytes), file.path);
+    }
+    if let Some(facts) = &digest.drive {
+        println!(
+            "Free: {} · Trash: {}",
+            gb(facts.drive_free),
+            facts.trash_bytes.map_or_else(|| "unknown".to_owned(), gb)
+        );
+        for rule in &facts.rule_suggestions {
+            println!(
+                "  rule {:>10}  {} ({} folders)",
+                gb(rule.bytes),
+                rule.rule,
+                rule.count
+            );
+        }
     }
     println!(
         "{} bytes of JSON; nothing was sent (use --json to see it)",
@@ -130,7 +214,23 @@ pub fn status() -> ExitCode {
     ExitCode::SUCCESS
 }
 
-pub fn explain(path: &Path, model: AiModel, language: Language) -> ExitCode {
+/// How `ai-explain` runs.
+pub struct ExplainOptions<'a> {
+    pub model: AiModel,
+    pub language: Language,
+    /// The whole drive (`analyzeDrive`) instead of one folder.
+    pub drive: bool,
+    /// Where to write Claude Code's output as it is (to record a fixture).
+    pub save_output: Option<&'a Path>,
+}
+
+pub fn explain(path: &Path, options: &ExplainOptions<'_>) -> ExitCode {
+    let ExplainOptions {
+        model,
+        language,
+        drive,
+        save_output,
+    } = *options;
     cancel_on_ctrl_c();
     let Some(program) = ai::locate(Os::current(), &SystemEnv) else {
         eprintln!("error: Claude Code not found");
@@ -144,18 +244,28 @@ pub fn explain(path: &Path, model: AiModel, language: Language) -> ExitCode {
         }
     };
     let home = std::env::home_dir();
-    let Some(digest) = digest_of(&scanned, home.as_deref()) else {
+    let Some((digest, found)) = digest_of(path, &scanned, home.as_deref(), drive) else {
         eprintln!("error: {} is not a folder", path.display());
         return ExitCode::FAILURE;
     };
     eprintln!("Asking Claude ({}) with {program}…", model.alias());
-    let call = ai::explain_folder_call(&digest, language, model);
+    let (call, timeout_secs) = if drive {
+        (
+            ai::analyze_drive_call(&digest, language, model),
+            DRIVE_TIMEOUT_SECS,
+        )
+    } else {
+        (
+            ai::explain_folder_call(&digest, language, model),
+            FOLDER_TIMEOUT_SECS,
+        )
+    };
     let tick = |secs: u32| {
         if secs.is_multiple_of(10) {
             eprintln!("  {secs} s");
         }
     };
-    let timeout = Duration::from_secs(FOLDER_TIMEOUT_SECS);
+    let timeout = Duration::from_secs(timeout_secs);
     let stdout = match ai::run_claude(&program, &call, timeout, &CANCEL, &tick) {
         RunEnd::Output(stdout) => stdout,
         RunEnd::NotStarted(detail) => {
@@ -163,7 +273,7 @@ pub fn explain(path: &Path, model: AiModel, language: Language) -> ExitCode {
             return ExitCode::FAILURE;
         }
         RunEnd::Timeout => {
-            eprintln!("error: no answer in {FOLDER_TIMEOUT_SECS} s");
+            eprintln!("error: no answer in {timeout_secs} s");
             return ExitCode::FAILURE;
         }
         RunEnd::Cancelled => {
@@ -171,24 +281,53 @@ pub fn explain(path: &Path, model: AiModel, language: Language) -> ExitCode {
             return ExitCode::from(130);
         }
     };
-    let answer = match ai::classify(ai::parse_output::<FolderReport>(&stdout), || {
-        ai::auth_status(&program)
-    }) {
-        Ok(answer) => answer,
-        Err(error) => {
-            eprintln!("error: {error:?}");
-            return ExitCode::FAILURE;
+    if let Some(file) = save_output {
+        if let Err(error) = std::fs::write(file, &stdout) {
+            eprintln!("error: {}: {error}", file.display());
+        } else {
+            eprintln!("Claude Code's output saved in {}", file.display());
+        }
+    }
+    let auth = || ai::auth_status(&program);
+    let (text, recommendations, model_name): (String, Vec<RawRecommendation>, String) = if drive {
+        match ai::classify(ai::parse_output::<DriveReport>(&stdout), auth) {
+            Ok(a) => (a.report.overview, a.report.recommendations, a.model),
+            Err(error) => {
+                eprintln!("error: {error:?}");
+                return ExitCode::FAILURE;
+            }
+        }
+    } else {
+        match ai::classify(ai::parse_output::<FolderReport>(&stdout), auth) {
+            Ok(a) => (a.report.summary, a.report.recommendations, a.model),
+            Err(error) => {
+                eprintln!("error: {error:?}");
+                return ExitCode::FAILURE;
+            }
         }
     };
+    println!("{} — {model_name}\n", digest.focus.path);
+    println!("{text}\n");
+    print_checked(&scanned, home.as_deref(), &recommendations, &found);
+    ExitCode::SUCCESS
+}
+
+/// Claude's recommendations as the app shows them: checked against the tree and, for a drive,
+/// without what the rules already suggest (`found` is empty for a folder).
+fn print_checked(
+    scanned: &Scanned,
+    home: Option<&Path>,
+    recommendations: &[RawRecommendation],
+    found: &[Suggestion],
+) {
     let ctx = TreeContext {
         tree: &scanned.tree,
         protected: &scanned.protected,
         os: Os::current(),
-        home: home.as_deref(),
+        home,
     };
-    let checked = ai::reconcile(&ctx, scanned.tree.root(), &answer.report.recommendations);
-    println!("{} — {}\n", digest.focus.path, answer.model);
-    println!("{}\n", answer.report.summary);
+    let mut checked = ai::reconcile(&ctx, scanned.tree.root(), recommendations);
+    let overlaps = ai::drop_rule_overlaps(&scanned.tree, &mut checked.recommendations, found);
     for rec in &checked.recommendations {
         println!(
             "{:>10}  {:?}/{:?}{}  {}\n            {}",
@@ -206,5 +345,93 @@ pub fn explain(path: &Path, model: AiModel, language: Language) -> ExitCode {
             checked.dropped
         );
     }
-    ExitCode::SUCCESS
+    if overlaps > 0 {
+        println!("{overlaps} recommendations dropped (the rules already suggest them)");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+    use std::time::SystemTime;
+
+    use clap::Parser;
+
+    use super::*;
+    use crate::{Cli, Command};
+
+    #[test]
+    fn parses_drive_and_save_output() {
+        let cli = Cli::parse_from(["barrendero-cli", "ai-digest", "/", "--drive", "--json"]);
+        assert!(matches!(
+            cli.command,
+            Command::AiDigest {
+                drive: true,
+                json: true,
+                ..
+            }
+        ));
+        let cli = Cli::parse_from([
+            "barrendero-cli",
+            "ai-explain",
+            "/",
+            "--drive",
+            "--model",
+            "haiku",
+            "--save-output",
+            "out.json",
+        ]);
+        assert!(matches!(
+            cli.command,
+            Command::AiExplain {
+                drive: true,
+                save_output: Some(_),
+                ..
+            }
+        ));
+    }
+
+    /// `ai-digest --drive` on a temporary folder: the digest of the whole «drive», with the
+    /// suggestions of the rules and `~`, without network nor Claude Code. Nothing is deleted.
+    #[test]
+    fn the_drive_digest_of_a_temporary_folder_has_the_rules_and_no_user_name() {
+        // Not in the system's temporary folder: on macOS it is inside `/private`, protected with
+        // everything in it, so the rules would suggest nothing there.
+        let home = tempfile::Builder::new()
+            .prefix("barrendero-ai-digest-")
+            .tempdir_in(crate::delete_demo::base_dir().unwrap())
+            .unwrap();
+        let project = home.path().join("web");
+        let modules = project.join("node_modules");
+        fs::create_dir_all(modules.join("pkg")).unwrap();
+        fs::write(modules.join("pkg").join("blob"), vec![1u8; 60_000_000]).unwrap();
+        fs::write(project.join("package.json"), "{}").unwrap();
+        fs::create_dir_all(home.path().join("docs")).unwrap();
+        fs::write(home.path().join("docs").join("a.txt"), "hola").unwrap();
+        let old = SystemTime::now() - Duration::from_hours(24 * 90);
+        suggest::set_modified(&modules.join("pkg"), old).unwrap();
+        suggest::set_modified(&modules, old).unwrap();
+
+        let scanned = scan(home.path()).unwrap();
+        let (digest, found) = digest_of(home.path(), &scanned, Some(home.path()), true).unwrap();
+        assert_eq!(digest.focus.path, "~");
+        let facts = digest.drive.as_ref().unwrap();
+        let rule = facts
+            .rule_suggestions
+            .iter()
+            .find(|r| r.rule == "node-modules")
+            .unwrap();
+        let sep = std::path::MAIN_SEPARATOR;
+        assert_eq!(rule.paths, [format!("~{sep}web{sep}node_modules")]);
+        assert_eq!(rule.count, 1);
+        assert!(found.iter().any(|s| s.rule == "node-modules"));
+        // The folder's digest has none of the drive's fields.
+        let (folder, none) = digest_of(home.path(), &scanned, Some(home.path()), false).unwrap();
+        assert!(folder.drive.is_none());
+        assert_eq!(none.len(), 0);
+        // The JSON never names the temporary home folder.
+        let json = serde_json::to_string(&digest).unwrap();
+        assert!(!json.contains(&home.path().display().to_string()));
+        assert!(modules.join("pkg").join("blob").exists());
+    }
 }

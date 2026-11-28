@@ -269,3 +269,102 @@ describe('paths of the mock', () => {
 		expect(withTilde('C:\\Users\\jomalopez\\AppData', mockHome('C:\\'))).toBe('~\\AppData');
 	});
 });
+
+describe('the analysis of the drive in the mock (add-ai-drive-analysis)', () => {
+	it('answers with the fixture checked against the tree and the rules', async () => {
+		const { backend, id } = await opened();
+		expect(await backend.getDriveReport(id)).toBeNull();
+		const progress: AiProgress[] = [];
+		const report = await backend.analyzeDrive(id, (p) => progress.push(p));
+		expect(progress[0]).toEqual({ kind: 'started', model: 'opus' });
+		expect(report.model).toBe('claude-opus-5-5');
+		expect(report.overview).toMatch(/^Macintosh HD has 776 GB/);
+		// DerivedData repeats a rule; ~/Parallels is not in the tree.
+		expect(report.droppedRuleOverlap).toBe(1);
+		expect(report.droppedNotInScan).toBe(1);
+		const paths = report.recommendations.map((r) => r.path);
+		expect(paths).toEqual([
+			'~/Library/Application Support/Docker',
+			'~/Downloads/Instaladores',
+			'~/Development/personal/archivo-2022',
+			'/private'
+		]);
+		// /private is protected: never «delete».
+		const priv = report.recommendations[3];
+		expect(priv.protected).toBe(true);
+		expect(priv.action).toBe('review');
+		expect(report.driftBytes).toBeNull();
+		// Saved: the same answer without Claude Code, and what was sent.
+		expect(await backend.getDriveReport(id)).toEqual(report);
+		const sent = JSON.parse((await backend.getDriveReportDigest(id))!);
+		expect(sent.task).toBe('analyzeDrive');
+		expect(sent.digest.ruleSuggestions.map((r: { rule: string }) => r.rule)).toContain(
+			'xcode-derived-data'
+		);
+	});
+
+	it('leaves out what was deleted since', async () => {
+		const { backend, id } = await opened();
+		await backend.analyzeDrive(id, () => {});
+		const installers = await nodeOf(backend, id, ...HOME, 'Downloads', 'Instaladores');
+		await backend.deleteNodes(id, [installers], 'trash', () => {});
+		const report = (await backend.getDriveReport(id))!;
+		expect(report.recommendations.map((r) => r.path)).not.toContain('~/Downloads/Instaladores');
+		expect(report.droppedNotInScan).toBe(2);
+	});
+
+	it('&aiDrive=saved and &aiDrive=stale start with a saved analysis', async () => {
+		const saved = await opened({ ai: { drive: 'saved', on: false } });
+		const fresh = (await saved.backend.getDriveReport(saved.id))!;
+		expect(fresh.createdAt).toBe(NOW - 3 * 60 * 60 * 1000);
+		expect(fresh.driftBytes).toBeNull();
+		const stale = await opened({ ai: { drive: 'stale' } });
+		const old = (await stale.backend.getDriveReport(stale.id))!;
+		expect(old.createdAt).toBe(NOW - 5 * 24 * 60 * 60 * 1000);
+		expect(old.driftBytes).toBe(-80_000_000_000);
+	});
+
+	it('runs one query at a time with «¿Qué es esto?», and is cancelled', async () => {
+		const { backend, id } = await opened({ ai: { delayMs: 10_000 } });
+		const home = await nodeOf(backend, id, ...HOME);
+		const running = backend.analyzeDrive(id, () => {});
+		expect(await rejection(backend.explainFolder(id, home, () => {}))).toEqual({ code: 'busy' });
+		await backend.cancelAi();
+		expect(await rejection(running)).toEqual({ code: 'cancelled' });
+		expect(await backend.getDriveReport(id)).toBeNull();
+		const folder = backend.explainFolder(id, home, () => {});
+		expect(await rejection(backend.analyzeDrive(id, () => {}))).toEqual({ code: 'busy' });
+		await backend.cancelAi();
+		await rejection(folder);
+	});
+
+	it('closing the scan cancels it and saves nothing', async () => {
+		const { backend, id } = await opened({ ai: { delayMs: 10_000 } });
+		const running = backend.analyzeDrive(id, () => {});
+		await backend.closeScan(id);
+		expect(await rejection(running)).toEqual({ code: 'cancelled' });
+	});
+
+	it('fails as &aiFail= says and with the AI off', async () => {
+		const { backend, id } = await opened({ ai: { fail: 'notLoggedIn' } });
+		expect((await rejection(backend.analyzeDrive(id, () => {}))).code).toBe('notLoggedIn');
+		expect(await backend.getDriveReport(id)).toBeNull();
+		localStorage.clear();
+		const off = await opened({ ai: { on: false } });
+		expect(await rejection(off.backend.analyzeDrive(off.id, () => {}))).toEqual({
+			code: 'disabled'
+		});
+	});
+
+	it('on Windows: full paths with backslashes, the repeated rule and the invented one left out', async () => {
+		const { backend, id } = await opened({}, 'windows', 'C:\\');
+		const report = await backend.analyzeDrive(id, () => {});
+		expect(report.recommendations.map((r) => r.path)).toEqual([
+			'C:\\SteamLibrary\\Cyberpunk 2077',
+			'~\\AppData\\Local\\Docker',
+			'~\\Downloads\\Instaladores',
+			'C:\\Windows'
+		]);
+		expect([report.droppedRuleOverlap, report.droppedNotInScan]).toEqual([1, 1]);
+	});
+});

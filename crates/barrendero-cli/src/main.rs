@@ -108,6 +108,11 @@ enum Command {
         /// Print the whole digest as JSON.
         #[arg(long)]
         json: bool,
+        /// The digest of the whole drive («Analizar la unidad con Claude», add-ai-drive-analysis):
+        /// the folder is its root, with the free space and Trash of its drive and the
+        /// suggestions of the rules.
+        #[arg(long)]
+        drive: bool,
     },
     /// Say where Claude Code is and whether it is signed in, without using the subscription.
     AiStatus,
@@ -122,6 +127,13 @@ enum Command {
         /// Language of the answer.
         #[arg(long, default_value = "es", value_parser = ["es", "en"])]
         lang: String,
+        /// Analyze the whole drive («Analizar la unidad con Claude», add-ai-drive-analysis): the
+        /// folder is its root, and the answer leaves out what the rules already suggest.
+        #[arg(long)]
+        drive: bool,
+        /// Write Claude Code's output, as it is, to this file (to record a test fixture).
+        #[arg(long)]
+        save_output: Option<PathBuf>,
     },
 }
 
@@ -148,9 +160,15 @@ fn main() -> ExitCode {
         Command::Protected { paths } => protected::run(&paths),
         Command::DeleteDemo { mode, undo } => delete_demo::run(mode, undo),
         Command::Trash { drive } => trash::run(&drive),
-        Command::AiDigest { path, json } => ai::digest(&path, json),
+        Command::AiDigest { path, json, drive } => ai::digest(&path, json, drive),
         Command::AiStatus => ai::status(),
-        Command::AiExplain { path, model, lang } => {
+        Command::AiExplain {
+            path,
+            model,
+            lang,
+            drive,
+            save_output,
+        } => {
             let model = match model.as_str() {
                 "fable" => barrendero_core::settings::AiModel::Fable,
                 "sonnet" => barrendero_core::settings::AiModel::Sonnet,
@@ -162,7 +180,15 @@ fn main() -> ExitCode {
             } else {
                 barrendero_core::language::Language::Es
             };
-            ai::explain(&path, model, language)
+            ai::explain(
+                &path,
+                &ai::ExplainOptions {
+                    model,
+                    language,
+                    drive,
+                    save_output: save_output.as_deref(),
+                },
+            )
         }
         Command::Permissions => permissions::run(),
         Command::Saved { dir } => saved::run(dir.as_deref()),

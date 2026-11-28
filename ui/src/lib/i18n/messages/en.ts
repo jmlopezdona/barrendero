@@ -670,6 +670,35 @@ export const en: Messages = {
 		timeoutTitle: 'Claude took too long',
 		timeoutText: 'The query was stopped. Try again or choose a faster model in Settings.',
 		otherTitle: 'Couldn’t ask Claude',
-		otherText: 'Try again.'
+		otherText: 'Try again.',
+		drive: {
+			section: 'Claude’s suggestions',
+			intro:
+				'Claude looks for what the rules don’t cover, with your Claude Code. It gets the names and sizes of the drive’s folders and what the rules already suggest, never the contents of your files.',
+			analyze: 'Analyze the drive with Claude',
+			analyzing: (model, elapsed) => `Analyzing the drive with Claude (${model})… ${elapsed}`,
+			analyzingLabel: 'Analyzing the drive with Claude',
+			analyzingHint: 'It may take a few minutes. You can keep using the screen meanwhile.',
+			meta: (model, ago) => `${model} · ${ago}`,
+			again: 'Analyze again with Claude',
+			stale: (change, more) =>
+				`The drive has changed since Claude’s analysis: ${change} ${more ? 'more' : 'less'} in use. The recommendations may be out of date.`,
+			none: 'Claude found nothing else to free.',
+			dropped: (rules, gone, rulesText, goneText) => {
+				const total = rules + gone;
+				const head =
+					total === 1 ? '1 recommendation was left out' : `${total} recommendations were left out`;
+				if (gone === 0) return `${head}: the rules already suggest ${total === 1 ? 'it' : 'them'}.`;
+				if (rules === 0) return `${head}: not in the scan.`;
+				return `${head}: ${rulesText} already suggested by the rules and ${goneText} not in the scan.`;
+			},
+			opinion:
+				'This is Claude’s opinion: check it before deleting. Barrendero never selects a Claude suggestion on its own.',
+			protected: 'Protected: can’t be deleted',
+			includes: (n, count) =>
+				n === 1 ? 'Includes 1 Claude suggestion' : `Includes ${count} Claude suggestions`,
+			rowLabel: 'Claude suggestion',
+			sentTitle: 'What was sent to Claude'
+		}
 	}
 };

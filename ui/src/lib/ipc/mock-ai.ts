@@ -1,5 +1,8 @@
 import macos from '../../../fixtures/ai/macos.json' with { type: 'json' };
 import windows from '../../../fixtures/ai/windows.json' with { type: 'json' };
+import driveMacos from '../../../fixtures/ai/drive-macos.json' with { type: 'json' };
+import driveWindows from '../../../fixtures/ai/drive-windows.json' with { type: 'json' };
+import { driveDrift, dropRuleOverlaps } from '#lib/ai/drive-checks.ts';
 import type { MockTree } from './mock-tree.ts';
 import type {
 	Action,
@@ -10,11 +13,13 @@ import type {
 	AiSettings,
 	AiStatus,
 	Backend,
+	DriveReportView,
 	FolderReportView,
 	Language,
 	NodeId,
 	Recommendation,
-	Safety
+	Safety,
+	Suggestion
 } from './types.ts';
 
 // The AI of the simulated backend (add-ai-folder-explain, design D12): Claude Code is played by
@@ -23,6 +28,11 @@ import type {
 // (a saved report of the folder of `ui/fixtures/ai/`, two days old and out of date). Reports are
 // checked against the tree as the backend does: a path that is not there is dropped and a
 // protected folder never comes out as «delete».
+//
+// The analysis of the whole drive (add-ai-drive-analysis, D9) answers with
+// `ui/fixtures/ai/drive-<system>.json`, checked like the backend does: against the tree from its
+// root, and without what the rules suggest now. `&aiDrive=saved` starts with that analysis saved
+// three hours ago; `&aiDrive=stale`, five days ago, with 80 GB more in use then.
 
 /** Where the simulated backend remembers the AI settings, as the real one does in its file. */
 export const AI_SETTINGS_KEY = 'barrendero.settings.ai';
@@ -51,6 +61,8 @@ export interface MockAiSettings {
 	delayMs?: number | null;
 	/** `&aiReports`: start with the saved report of the fixture's folder. */
 	reports?: boolean;
+	/** `&aiDrive=`: `saved` or `stale`, a saved analysis of the drive (add-ai-drive-analysis). */
+	drive?: string | null;
 }
 
 /** What the AI needs from the rest of the simulated backend. */
@@ -63,6 +75,10 @@ export interface MockAiDeps {
 	saveError(): unknown;
 	now(): number;
 	storage(): Storage | null;
+	/** What the rules suggest now in the open scan (add-ai-drive-analysis). */
+	suggestions(scanId: number): Suggestion[];
+	/** The space in use of the drive now, or `null` if it does not say. */
+	usedNow(driveId: string): number | null;
 }
 
 interface FixtureRecommendation {
@@ -80,6 +96,17 @@ interface AiFixture {
 }
 
 const FIXTURES: AiFixture[] = [macos, windows];
+
+interface DriveFixture {
+	model: string;
+	overview: { es: string; en: string };
+	recommendations: FixtureRecommendation[];
+}
+
+const HOUR_MS = 60 * 60 * 1000;
+
+/** How much more was in use when the stale analysis was made (`&aiDrive=stale`). */
+export const MOCK_STALE_DRIVE_BYTES = 80_000_000_000;
 
 const MODELS: readonly AiModel[] = ['fable', 'opus', 'sonnet', 'haiku'];
 
@@ -267,6 +294,83 @@ function aiError(code: string): AiError {
 	}
 }
 
+interface SavedMockDrive {
+	overview: string;
+	raw: Parameters<typeof reconcile>[2];
+	model: string;
+	language: Language;
+	createdAt: number;
+	usedAtAsk: number;
+	sent: string;
+}
+
+/** The analysis of the drive of the fixture of the tree's system. */
+function driveAnswer(
+	tree: MockTree,
+	language: Language
+): { overview: string; raw: Parameters<typeof reconcile>[2]; model: string } {
+	const fixture: DriveFixture = isWindows(tree.rootPath) ? driveWindows : driveMacos;
+	return {
+		overview: fixture.overview[language],
+		model: fixture.model,
+		raw: fixture.recommendations.map((r) => ({
+			path: r.path,
+			action: r.action as Action,
+			safety: r.safety as Safety,
+			reason: r.reason[language]
+		}))
+	};
+}
+
+/** What was sent for the drive, as the backend shows it («Ver lo que se envió»). */
+function driveSentJson(
+	tree: MockTree,
+	language: Language,
+	rules: readonly Suggestion[],
+	usedNow: number | null
+): string {
+	const home = mockHome(tree.rootPath);
+	const root = tree.detail(tree.root);
+	return JSON.stringify(
+		{
+			task: 'analyzeDrive',
+			language,
+			digest: {
+				os: isWindows(tree.rootPath) ? 'windows' : 'macos',
+				focus: {
+					path: tree.rootPath,
+					bytes: root.bytes,
+					files: root.files,
+					dirs: root.dirs,
+					kind: root.kind,
+					protected: root.protected
+				},
+				tree: {
+					name: tree.rootPath,
+					bytes: root.bytes,
+					children: tree
+						.children(tree.root, 8)
+						.items.map((c) => ({ name: c.name, bytes: c.bytes, kind: c.kind }))
+				},
+				driveFree: usedNow === null ? 0 : Math.max(root.bytes - usedNow, 0),
+				trashBytes: null,
+				ruleSuggestions: rules
+					.filter((r) => r.nodes.length > 0)
+					.map((r) => ({
+						rule: r.rule,
+						group: r.group,
+						safety: r.safety,
+						paths: r.nodes.slice(0, 10).map((n) => withTilde(tree.path(n), home)),
+						count: r.nodes.length,
+						bytes: r.bytes
+					}))
+			}
+		},
+		null,
+		2
+	);
+}
+
 /** The AI methods of the simulated backend. */
 export function createMockAi(
 	settings: MockAiSettings,
@@ -282,11 +386,20 @@ export function createMockAi(
 	| 'listAiReports'
 	| 'getAiReport'
 	| 'getAiReportDigest'
-> {
+	| 'analyzeDrive'
+	| 'getDriveReport'
+	| 'getDriveReportDigest'
+> & {
+	/** The scan was closed: its analysis of the drive stops (`closeScan`). */
+	cancelScan(scanId: number): void;
+} {
 	let ai = storedAiSettings(deps.storage());
 	if (settings.on) ai = { ...ai, enabled: true };
 	let failNext = settings.fail ?? null;
-	let running: { cancelled: boolean; wake: () => void } | null = null;
+	let running: { cancelled: boolean; wake: () => void; scanId?: number } | null = null;
+	/** Saved analyses of each drive (add-ai-drive-analysis). */
+	const savedDrives = new Map<string, SavedMockDrive>();
+	const seededDrives = new Set<string>();
 	/** Saved reports by drive and folder path. */
 	const saved = new Map<string, SavedMockReport>();
 	const seeded = new Set<string>();
@@ -320,6 +433,87 @@ export function createMockAi(
 			bytesAtAsk: Math.round(open.tree.detail(node).bytes * 1.085),
 			sent: sentJson(open.tree, node, language)
 		});
+	};
+
+	/** With `&aiDrive=saved|stale`, the drive has a saved analysis. */
+	const seedDrive = (scanId: number, open: { tree: MockTree; driveId: string }) => {
+		if (!settings.drive || seededDrives.has(open.driveId)) return;
+		seededDrives.add(open.driveId);
+		const stale = settings.drive === 'stale';
+		const language = deps.language();
+		const answer = driveAnswer(open.tree, language);
+		const used = deps.usedNow(open.driveId) ?? 0;
+		savedDrives.set(open.driveId, {
+			...answer,
+			language,
+			createdAt: deps.now() - (stale ? 5 * DAY_MS : 3 * HOUR_MS),
+			usedAtAsk: stale ? used + MOCK_STALE_DRIVE_BYTES : used,
+			sent: driveSentJson(open.tree, language, deps.suggestions(scanId), used)
+		});
+	};
+
+	/** As the backend's `drive_view`: checked against the tree and the rules of now. */
+	const driveView = (
+		scanId: number,
+		open: { tree: MockTree; driveId: string },
+		report: SavedMockDrive
+	): DriveReportView => {
+		const { tree } = open;
+		const checked = reconcile(tree, tree.root, report.raw);
+		const ruleNodes = deps
+			.suggestions(scanId)
+			.flatMap((s) => s.nodes)
+			.filter((n) => tree.contains(n))
+			.map((n) => ({ path: tree.path(n), bytes: tree.detail(n).bytes }));
+		const placed = checked.recommendations.map((r) => ({
+			rec: r,
+			path: tree.path(r.node),
+			bytes: r.bytes
+		}));
+		const overlaps = dropRuleOverlaps(placed, ruleNodes, isWindows(tree.rootPath) ? '\\' : '/');
+		const usedNow = deps.usedNow(open.driveId);
+		return {
+			overview: report.overview,
+			recommendations: overlaps.kept.map((k) => k.rec),
+			model: report.model,
+			language: report.language,
+			createdAt: report.createdAt,
+			usedAtAsk: report.usedAtAsk,
+			usedNow,
+			driftBytes: usedNow === null ? null : driveDrift(report.usedAtAsk, usedNow),
+			droppedNotInScan: checked.dropped,
+			droppedRuleOverlap: overlaps.dropped
+		};
+	};
+
+	/** Waits `delayMs` (or the default) as a query does, sending the progress; `cancelled` if so. */
+	const wait = async (
+		me: { cancelled: boolean; wake: () => void },
+		onProgress: (progress: AiProgress) => void
+	) => {
+		const total = settings.delayMs ?? MOCK_AI_DELAY_MS;
+		let waited = 0;
+		while (waited < total && !me.cancelled) {
+			const step = Math.min(1000, total - waited);
+			await new Promise<void>((resolve) => {
+				const timer = setTimeout(resolve, step);
+				me.wake = () => {
+					clearTimeout(timer);
+					resolve();
+				};
+			});
+			waited += step;
+			if (!me.cancelled && waited % 1000 === 0) {
+				onProgress({ kind: 'elapsed', secs: waited / 1000 });
+			}
+		}
+		if (me.cancelled) throw { code: 'cancelled' } satisfies AiError;
+		if (settings.status === 'notLoggedIn') throw aiError('notLoggedIn');
+		if (failNext) {
+			const code = failNext;
+			if (settings.failOnce) failNext = null;
+			throw aiError(code);
+		}
 	};
 
 	const view = (tree: MockTree, node: NodeId, report: SavedMockReport): FolderReportView => {
@@ -384,29 +578,7 @@ export function createMockAi(
 				const model = ai.model;
 				const language = deps.language();
 				onProgress({ kind: 'started', model });
-				const total = settings.delayMs ?? MOCK_AI_DELAY_MS;
-				let waited = 0;
-				while (waited < total && !me.cancelled) {
-					const step = Math.min(1000, total - waited);
-					await new Promise<void>((resolve) => {
-						const timer = setTimeout(resolve, step);
-						me.wake = () => {
-							clearTimeout(timer);
-							resolve();
-						};
-					});
-					waited += step;
-					if (!me.cancelled && waited % 1000 === 0) {
-						onProgress({ kind: 'elapsed', secs: waited / 1000 });
-					}
-				}
-				if (me.cancelled) throw { code: 'cancelled' } satisfies AiError;
-				if (settings.status === 'notLoggedIn') throw aiError('notLoggedIn');
-				if (failNext) {
-					const code = failNext;
-					if (settings.failOnce) failNext = null;
-					throw aiError(code);
-				}
+				await wait(me, onProgress);
 				const answer = answerFor(open.tree, node, language);
 				const report: SavedMockReport = {
 					path: open.tree.path(node),
@@ -431,6 +603,57 @@ export function createMockAi(
 				running.cancelled = true;
 				running.wake();
 			}
+		},
+		cancelScan(scanId) {
+			if (running && running.scanId === scanId) {
+				running.cancelled = true;
+				running.wake();
+			}
+		},
+		async analyzeDrive(scanId, onProgress: (progress: AiProgress) => void) {
+			if (!ai.enabled) throw { code: 'disabled' } satisfies AiError;
+			if (running) throw { code: 'busy' } satisfies AiError;
+			const open = deps.open(scanId);
+			seedDrive(scanId, open);
+			if (settings.status === 'notInstalled') throw aiError('notInstalled');
+			const me = { cancelled: false, wake: () => {}, scanId };
+			running = me;
+			try {
+				const model = ai.model;
+				const language = deps.language();
+				const rules = deps.suggestions(scanId);
+				const used = deps.usedNow(open.driveId);
+				onProgress({ kind: 'started', model });
+				await wait(me, onProgress);
+				// Closed meanwhile: nothing is saved.
+				const current = deps.open(scanId);
+				const answer = driveAnswer(current.tree, language);
+				const report: SavedMockDrive = {
+					overview: answer.overview,
+					raw: answer.raw,
+					// The model chosen in Settings is the one that answers.
+					model: CONCRETE_MODEL[model],
+					language,
+					createdAt: deps.now(),
+					usedAtAsk: used ?? 0,
+					sent: driveSentJson(current.tree, language, rules, used)
+				};
+				savedDrives.set(current.driveId, report);
+				return driveView(scanId, current, report);
+			} finally {
+				if (running === me) running = null;
+			}
+		},
+		async getDriveReport(scanId) {
+			const open = deps.open(scanId);
+			seedDrive(scanId, open);
+			const report = savedDrives.get(open.driveId);
+			return report ? driveView(scanId, open, report) : null;
+		},
+		async getDriveReportDigest(scanId) {
+			const open = deps.open(scanId);
+			seedDrive(scanId, open);
+			return savedDrives.get(open.driveId)?.sent ?? null;
 		},
 		async listAiReports(scanId): Promise<AiReportRef[]> {
 			const open = deps.open(scanId);

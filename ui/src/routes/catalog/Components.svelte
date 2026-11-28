@@ -107,6 +107,21 @@
 			size: '29,4 GB'
 		}
 	];
+	// DeletePathList with a row of Claude (add-ai-drive-analysis).
+	const claudePaths = [
+		{ title: 'Xcode DerivedData', path: '~/Library/Developer/DerivedData', size: '41,2 GB' },
+		{
+			title: 'Instaladores',
+			path: '~/Downloads/Instaladores',
+			size: '12,0 GB',
+			mark: 'Sugerencia de Claude'
+		}
+	];
+	// SuggestionCard with `source="claude"` (add-ai-drive-analysis).
+	let installersOn = $state(true);
+	let dockerOn = $state(false);
+	const longClaude =
+		'C:\\Users\\jomalopez\\AppData\\Local\\Packages\\Microsoft.WindowsTerminal_8wekyb3d8bbwe\\LocalState\\DiagOutputDir';
 	// SuggestionCard and SelectionSummary (add-suggestions-screen).
 	let derivedOn = $state(true);
 	let archives = $state(false);
@@ -1226,6 +1241,112 @@
 					actionLabel="Ver los avisos del análisis"
 					onaction={() => record('Ver los avisos del análisis (sin casilla)')}
 				/>
+			</div>
+		</article>
+		<article class="card wide" data-testid="suggestion-claude-parts">
+			<h3>SuggestionCard de Claude · SelectionSummary</h3>
+			<span class="note">
+				SuggestionCard de Claude (4.4b) · seleccionada a mano con su acción, «Revisar» sin acción,
+				protegida con candado y consejo de «Mover» sin casilla, ruta larga de Windows · y el resumen
+				con «Incluye 1 sugerencia de Claude»
+			</span>
+			<div class="suggestion-grid">
+				<div class="suggestion-list">
+					<SuggestionCard
+						data-testid="suggestion-claude"
+						source="claude"
+						title="Instaladores"
+						safety="review"
+						badge="Revisar"
+						path="~/Downloads/Instaladores"
+						verb="Borrar"
+						explanation="Instaladores .dmg y .pkg de apps que ya están en Aplicaciones. Si alguno no lo está, guárdalo antes."
+						size="12,0 GB"
+						checked={installersOn}
+						onchange={(checked) => {
+							installersOn = checked;
+							record(`Instaladores: ${checked ? 'seleccionada' : 'sin seleccionar'}`);
+						}}
+					/>
+					<SuggestionCard
+						data-testid="suggestion-claude-review"
+						source="claude"
+						title="Docker"
+						safety="review"
+						badge="Revisar"
+						path="~/Library/Application Support/Docker"
+						explanation="Imagen de disco de Docker Desktop. Libera espacio con «docker system prune» o desde Docker Desktop."
+						size="22,6 GB"
+						checked={dockerOn}
+						onchange={(checked) => {
+							dockerOn = checked;
+							record(`Docker: ${checked ? 'seleccionada' : 'sin seleccionar'}`);
+						}}
+					/>
+					<SuggestionCard
+						data-testid="suggestion-claude-protected"
+						source="claude"
+						title="private"
+						safety="review"
+						badge="Revisar"
+						path="/private"
+						verb="Protegida: no se puede borrar"
+						explanation="Temporales y cachés del sistema de cada usuario. macOS los limpia solo al reiniciar."
+						size="31,7 GB"
+						checked={false}
+						onchange={() => record('private (no debería)')}
+						blocked
+						locked
+					/>
+					<SuggestionCard
+						data-testid="suggestion-claude-move"
+						source="claude"
+						title="archivo-2022"
+						safety="review"
+						badge="Revisar"
+						path="~/Development/personal/archivo-2022"
+						verb="Mover a otro disco"
+						explanation="Proyectos que no se tocan desde 2022: muévelos a un disco externo."
+						size="11,3 GB"
+						checked={false}
+						onchange={() => record('archivo-2022 (no debería)')}
+						blocked
+					/>
+					<SuggestionCard
+						data-testid="suggestion-claude-long"
+						source="claude"
+						title="DiagOutputDir"
+						safety="safe"
+						badge="Seguro"
+						path={longClaude}
+						pathText={truncateMiddle(longClaude, 48)}
+						verb="Vaciar su contenido"
+						explanation="Registros de diagnóstico de Windows Terminal."
+						size="1,4 GB"
+						checked={false}
+						onchange={() => record('DiagOutputDir')}
+					/>
+				</div>
+				<div class="suggestion-list">
+					<SelectionSummary
+						data-testid="summary-claude"
+						label="Resumen con una de Claude"
+						heading="Seleccionado"
+						total="107 GB"
+						detail="5 de 7 sugerencias · hasta 326 GB libres al borrarlas y vaciar la Papelera"
+						extra="Incluye 1 sugerencia de Claude"
+						secondary={[
+							{ label: 'Solo las seguras', onclick: () => record('Solo las seguras') },
+							{ label: 'Ninguna', onclick: () => record('Ninguna') }
+						]}
+						primary={{ label: 'Revisar y borrar…', onclick: () => record('Revisar y borrar…') }}
+					/>
+					<DeletePathList
+						data-testid="paths-claude"
+						label="Con una sugerencia de Claude"
+						items={claudePaths}
+					/>
+				</div>
 			</div>
 		</article>
 	</div>

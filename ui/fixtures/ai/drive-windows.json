@@ -1,0 +1,64 @@
+{
+	"description": "Análisis de la unidad de Claude de ejemplo para el árbol de Windows (add-ai-drive-analysis). Una recomendación repite una sugerencia de las reglas (Temp) y otra no está en el árbol (VirtualBox VMs): el mock las descarta, como el backend. C:\\Windows es protegida: sale sin casilla.",
+	"model": "claude-opus-5-5",
+	"overview": {
+		"es": "C: tiene casi todo el espacio ocupado. Lo que más ocupa son los juegos de Steam (93 GB), Windows y los programas instalados. Las reglas ya cubren los temporales, la caché de NuGet y node_modules; además hay 13 GB de instaladores en Descargas y el disco virtual de Docker.",
+		"en": "C: is almost full. Steam games (93 GB), Windows and the installed programs take the most. The rules already cover the temporary files, the NuGet cache and node_modules; there are also 13 GB of installers in Downloads and Docker’s virtual disk."
+	},
+	"recommendations": [
+		{
+			"path": "C:\\SteamLibrary\\Cyberpunk 2077",
+			"action": "move",
+			"safety": "review",
+			"reason": {
+				"es": "Juego de 71 GB. Si no lo juegas a menudo, muévelo a otro disco desde Steam (Propiedades › Archivos instalados › Mover).",
+				"en": "A 71 GB game. If you don’t play it often, move it to another drive from Steam (Properties › Installed Files › Move)."
+			}
+		},
+		{
+			"path": "C:\\Users\\jomalopez\\AppData\\Local\\Docker",
+			"action": "review",
+			"safety": "review",
+			"reason": {
+				"es": "Disco virtual de Docker Desktop (WSL). No lo borres a mano: libera espacio con «docker system prune» o desde Docker Desktop.",
+				"en": "Docker Desktop’s virtual disk (WSL). Don’t delete it by hand: free space with “docker system prune” or from Docker Desktop."
+			}
+		},
+		{
+			"path": "C:\\Users\\jomalopez\\Downloads\\Instaladores",
+			"action": "delete",
+			"safety": "review",
+			"reason": {
+				"es": "Instaladores .exe y .msi de programas que ya están instalados. Guarda los que no lo estén.",
+				"en": ".exe and .msi installers of programs already installed. Keep any that is not."
+			}
+		},
+		{
+			"path": "C:\\Windows",
+			"action": "deleteContents",
+			"safety": "review",
+			"reason": {
+				"es": "Carpeta del sistema. Para liberar espacio usa Configuración › Sistema › Almacenamiento.",
+				"en": "The system folder. To free space, use Settings › System › Storage."
+			}
+		},
+		{
+			"path": "C:\\Users\\jomalopez\\AppData\\Local\\Temp",
+			"action": "deleteContents",
+			"safety": "safe",
+			"reason": {
+				"es": "Temporales.",
+				"en": "Temporary files."
+			}
+		},
+		{
+			"path": "C:\\Users\\jomalopez\\VirtualBox VMs",
+			"action": "review",
+			"safety": "review",
+			"reason": {
+				"es": "Máquinas virtuales de VirtualBox.",
+				"en": "VirtualBox virtual machines."
+			}
+		}
+	]
+}

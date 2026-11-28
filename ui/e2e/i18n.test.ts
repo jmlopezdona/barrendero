@@ -732,3 +732,38 @@ test.describe('«What is this?» in English (add-ai-folder-explain)', () => {
 		await expect(page).toHaveScreenshot('ai-report-en.png', { animations: 'disabled' });
 	});
 });
+
+test.describe('«Claude’s suggestions» in English (add-ai-drive-analysis)', () => {
+	test('the section, its cards, the summary and the confirmation, with no Spanish left', async ({
+		page
+	}) => {
+		await page.setViewportSize({ width: 1280, height: 1740 });
+		await page.goto(`${MAC}?scan=instant&lang=en&aiOn&aiDelay=0`);
+		await expect(page).toHaveURL(/\/explore\/1$/);
+		await page.getByTestId('explore-suggestions').click();
+		const section = page.getByTestId('suggestions-claude');
+		await expect(section.getByRole('heading', { level: 2 })).toHaveText('Claude’s suggestions');
+		await section.getByRole('button', { name: 'Analyze the drive with Claude' }).click();
+		await expect(section.getByTestId('claude-report')).toContainText(
+			'Macintosh HD has 776 GB in use'
+		);
+		await expect(section).toContainText('Claude Opus 5.5 · just now');
+		await expect(section).toContainText('Protected: can’t be deleted');
+		await expect(section).toContainText('Move to another drive');
+		await expect(section.getByTestId('claude-dropped')).toHaveText(
+			'2 recommendations were left out: 1 already suggested by the rules and 1 not in the scan.'
+		);
+		await page.getByRole('checkbox', { name: 'Instaladores', exact: true }).check();
+		const status = page.getByTestId('suggestions-summary').getByRole('status');
+		await expect(status).toContainText('Includes 1 Claude suggestion');
+		for (const word of ['Borrar', 'Revisar', 'Seguro', 'Protegida', 'Incluye', 'Analizar']) {
+			await expect(section).not.toContainText(word);
+		}
+		await page.evaluate(() => document.fonts.ready);
+		await page.mouse.move(0, 0);
+		await expect(page).toHaveScreenshot('claude-suggestions-en.png', {
+			animations: 'disabled',
+			fullPage: true
+		});
+	});
+});

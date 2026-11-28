@@ -226,7 +226,13 @@ fn cancel_scan(state: tauri::State<'_, Mutex<ScanState>>, scan_id: u32) {
     clippy::needless_pass_by_value,
     reason = "Tauri injects State by value"
 )]
-fn close_scan(state: tauri::State<'_, Mutex<ScanState>>, scan_id: u32) {
+fn close_scan(
+    state: tauri::State<'_, Mutex<ScanState>>,
+    ai: tauri::State<'_, ai::AiState>,
+    scan_id: u32,
+) {
+    // The analysis of its drive with Claude stops and saves nothing (add-ai-drive-analysis).
+    ai.cancel_scan(scan_id);
     scan::lock(&state).close(scan_id);
 }
 
@@ -661,6 +667,9 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             ai::list_ai_reports,
             ai::get_ai_report,
             ai::get_ai_report_digest,
+            ai::analyze_drive,
+            ai::get_drive_report,
+            ai::get_drive_report_digest,
             list_drives,
             start_scan,
             list_saved_scans,

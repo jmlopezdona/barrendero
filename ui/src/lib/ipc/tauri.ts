@@ -80,6 +80,13 @@ export function createTauriBackend(): Backend {
 		cancelAi: () => commands.cancelAi(),
 		listAiReports: (scanId) => commands.listAiReports(scanId),
 		getAiReport: (scanId, node) => commands.getAiReport(scanId, node),
-		getAiReportDigest: (scanId, node) => commands.getAiReportDigest(scanId, node)
+		getAiReportDigest: (scanId, node) => commands.getAiReportDigest(scanId, node),
+		analyzeDrive: (scanId, onProgress) => {
+			const channel = new Channel<AiProgress>();
+			channel.onmessage = onProgress;
+			return commands.analyzeDrive(scanId, channel);
+		},
+		getDriveReport: (scanId) => commands.getDriveReport(scanId),
+		getDriveReportDigest: (scanId) => commands.getDriveReportDigest(scanId)
 	};
 }

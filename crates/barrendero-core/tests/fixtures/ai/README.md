@@ -7,6 +7,7 @@ Se les quitaron `session_id`, `uuid`, el correo, la organización y las carpetas
 | Fichero | Origen |
 |---|---|
 | `success.json` | real: informe de una carpeta con el esquema del informe |
+| `drive-success.json` | real: informe de la unidad (`analyzeDrive`, esquema `DriveReport`) con `~/Library` como raíz, grabado con `barrendero-cli ai-explain ~/Library --drive --model haiku --save-output …` (add-ai-drive-analysis, 2026-11-28) |
 | `not-logged-in.json` | real: sin sesión (`CLAUDE_CONFIG_DIR` vacío) |
 | `invalid-api-key.json` | real: `ANTHROPIC_API_KEY` falsa en el entorno (401) |
 | `auth-status-logged-in.json` / `auth-status-logged-out.json` | real: `claude auth status --json` |

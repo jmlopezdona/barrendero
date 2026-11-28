@@ -145,6 +145,22 @@ test.describe('with the system in light', () => {
 		await expect(page.getByTestId('suggestions')).toBeVisible();
 		await screenshot(page, 'theme-suggestions.png');
 	});
+
+	test('Claude’s suggestions with a selected one (add-ai-drive-analysis)', async ({ page }) => {
+		await page.setViewportSize({ width: 1280, height: 1740 });
+		await page.goto(`${MAC}&trashBefore&aiOn&aiDrive=saved`);
+		await expect(page).toHaveURL(/\/explore\/1$/);
+		await page.getByTestId('explore-suggestions').click();
+		await expect(page.getByTestId('claude-report')).toBeVisible();
+		await page.getByRole('checkbox', { name: 'Instaladores', exact: true }).check();
+		await expect(html(page)).toHaveCSS('background-color', LIGHT_CANVAS);
+		await page.evaluate(() => document.fonts.ready);
+		await page.mouse.move(0, 0);
+		await expect(page).toHaveScreenshot('theme-claude-suggestions.png', {
+			animations: 'disabled',
+			fullPage: true
+		});
+	});
 });
 
 test.describe('the appearance in Settings', () => {

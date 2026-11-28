@@ -2,6 +2,10 @@
 //! sizes, counts, kind, protected and unreadable, the largest files and the bytes per extension.
 //! Never the contents of a file. Its size does not depend on the disk: the tree is cut by depth,
 //! by children per folder and by total entries, and what is left out is summed in `rest`.
+//!
+//! For the whole drive (D1 of add-ai-drive-analysis, RF-AI-5) the digest starts at the root with
+//! its own budget ([`Budget::DRIVE`]) and adds the free space, the size of the Trash and the
+//! suggestions the rules already made ([`DriveFacts`]), so that Claude looks for what they miss.
 
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap, VecDeque};
@@ -12,6 +16,7 @@ use serde::{Deserialize, Serialize};
 use super::paths::display_path;
 use crate::kind::{Classifier, Kind, KindCtx, Os};
 use crate::protected::ProtectedNodes;
+use crate::suggest::{Group, Safety, Suggestion};
 use crate::tree::{Flags, NodeId, Tree};
 use crate::view::{chain, context};
 
@@ -42,6 +47,78 @@ impl Budget {
         max_extensions: 15,
         walk_nodes: 100_000,
     };
+
+    /// The whole drive (D1 of add-ai-drive-analysis): deeper and narrower than a folder, because
+    /// what hides on a drive is usually deep (`~/Library/Containers/<app>/Data/…`) and small
+    /// siblings say little.
+    pub const DRIVE: Budget = Budget {
+        max_depth: 6,
+        per_folder: 12,
+        max_entries: 800,
+        max_files: 25,
+        max_extensions: 20,
+        walk_nodes: 200_000,
+    };
+}
+
+/// Folders of one rule suggestion listed in the digest of a drive, the largest ones.
+pub const MAX_RULE_PATHS: usize = 10;
+
+/// What the rules already suggest, as sent to Claude: the rule, its folders and its size.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RuleSuggestion {
+    pub rule: String,
+    pub group: Group,
+    pub safety: Safety,
+    /// The largest folders of the suggestion (at most [`MAX_RULE_PATHS`]), with `~`.
+    pub paths: Vec<String>,
+    /// Every folder of the suggestion, listed or not.
+    pub count: u64,
+    pub bytes: u64,
+}
+
+impl RuleSuggestion {
+    /// The suggestions of `get_suggestions` (the same function of the core) as sent to Claude.
+    /// Those with nothing to delete are left out: they only say why a rule found nothing.
+    pub fn from_suggestions(
+        tree: &Tree,
+        os: Os,
+        home: Option<&Path>,
+        suggestions: &[Suggestion],
+    ) -> Vec<RuleSuggestion> {
+        suggestions
+            .iter()
+            .filter(|s| !s.nodes.is_empty())
+            .map(|s| RuleSuggestion {
+                rule: s.rule.clone(),
+                group: s.group,
+                safety: s.safety,
+                // `nodes` come largest first.
+                paths: s
+                    .nodes
+                    .iter()
+                    .filter(|&&id| tree.contains(id))
+                    .take(MAX_RULE_PATHS)
+                    .map(|&id| display_path(tree, os, home, id))
+                    .collect(),
+                count: s.nodes.len() as u64,
+                bytes: s.bytes,
+            })
+            .collect()
+    }
+}
+
+/// What only the digest of a drive has (D1).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DriveFacts {
+    /// Free space of the drive when asking.
+    pub drive_free: u64,
+    /// Bytes in the Trash of the drive; `null` when unknown (no access, or no Trash), never 0.
+    pub trash_bytes: Option<u64>,
+    /// What the rules already suggest, so that Claude does not repeat it.
+    pub rule_suggestions: Vec<RuleSuggestion>,
 }
 
 /// What [`digest`] needs: the tree and how to read it.
@@ -129,6 +206,9 @@ pub struct Digest {
     pub extensions_from: String,
     /// Everything left out of `tree`, summed.
     pub truncated: Rest,
+    /// Only in the digest of a drive ([`drive_digest`]).
+    #[serde(default, flatten, skip_serializing_if = "Option::is_none")]
+    pub drive: Option<DriveFacts>,
 }
 
 #[expect(
@@ -220,7 +300,12 @@ pub fn digest(input: &DigestInput<'_>, node: NodeId) -> Option<Digest> {
             count: sum.count + r.count,
             bytes: sum.bytes + r.bytes,
         });
-    let entry = build(tree, protected, &nodes, 0);
+    let mut entry = build(tree, protected, &nodes, 0);
+    let focus_path = display_path(tree, os, home, node);
+    if node == tree.root() {
+        // The root's name is the whole scanned path: the user name must not leave the machine.
+        entry.name.clone_from(&focus_path);
+    }
 
     let (largest_files, extensions) = files_and_extensions(input, node);
     let (files, dirs) = tree.counts(node);
@@ -231,7 +316,7 @@ pub fn digest(input: &DigestInput<'_>, node: NodeId) -> Option<Digest> {
         }
         .to_owned(),
         focus: Focus {
-            path: display_path(tree, os, home, node),
+            path: focus_path,
             bytes: tree.total_bytes(node),
             files,
             dirs,
@@ -243,7 +328,16 @@ pub fn digest(input: &DigestInput<'_>, node: NodeId) -> Option<Digest> {
         extensions,
         extensions_from: "largeFiles".to_owned(),
         truncated,
+        drive: None,
     })
+}
+
+/// The digest of the whole drive (D1): from the root of the tree, with `input.budget` (normally
+/// [`Budget::DRIVE`]) and the facts of the drive. `None` only if the root is a file.
+pub fn drive_digest(input: &DigestInput<'_>, facts: DriveFacts) -> Option<Digest> {
+    let mut digest = digest(input, input.tree.root())?;
+    digest.drive = Some(facts);
+    Some(digest)
 }
 
 fn build(tree: &Tree, protected: &ProtectedNodes, nodes: &[Pending], i: usize) -> Entry {
@@ -713,6 +807,325 @@ mod tests {
             &serde_json::to_value(f.digest("Users/ana")).unwrap(),
             &allowed,
         );
+    }
+
+    // --- The digest of a drive (add-ai-drive-analysis, D1) ---
+
+    struct NoDisk;
+    impl crate::suggest::DiskProbe for NoDisk {
+        fn exists(&self, _: &Path) -> std::io::Result<bool> {
+            Err(std::io::Error::other("no disk in the tests"))
+        }
+        fn newest_mtime(&self, _: &Path) -> std::io::Result<std::time::SystemTime> {
+            Err(std::io::Error::other("no disk in the tests"))
+        }
+    }
+
+    impl Fixture {
+        fn input(&self, budget: Budget) -> DigestInput<'_> {
+            DigestInput {
+                tree: &self.tree,
+                classifier: &self.classifier,
+                protected: &self.protected,
+                os: self.os,
+                home: Some(&self.home),
+                budget,
+            }
+        }
+
+        /// The suggestions of the built-in rules, by the same function as `get_suggestions`.
+        fn rule_suggestions(&self) -> (Vec<Suggestion>, Vec<RuleSuggestion>) {
+            let ctx = crate::suggest::SuggestCtx {
+                os: self.os,
+                home: Some(self.home.clone()),
+            };
+            let found = crate::suggest::suggest(
+                &self.tree,
+                &self.protected,
+                &ctx,
+                crate::suggest::builtin().unwrap(),
+                &NoDisk,
+                std::time::Instant::now() + std::time::Duration::from_secs(1),
+            );
+            let sent =
+                RuleSuggestion::from_suggestions(&self.tree, self.os, Some(&self.home), &found);
+            (found, sent)
+        }
+
+        fn drive(&self, trash_bytes: Option<u64>) -> Digest {
+            let (_, rule_suggestions) = self.rule_suggestions();
+            drive_digest(
+                &self.input(Budget::DRIVE),
+                DriveFacts {
+                    drive_free: 212 * GB,
+                    trash_bytes,
+                    rule_suggestions,
+                },
+            )
+            .expect("the root is a folder")
+        }
+    }
+
+    fn depth(entry: &Entry) -> u32 {
+        entry
+            .children
+            .iter()
+            .map(|c| 1 + depth(c))
+            .max()
+            .unwrap_or(0)
+    }
+
+    fn widest(entry: &Entry) -> usize {
+        entry
+            .children
+            .iter()
+            .map(widest)
+            .max()
+            .unwrap_or(0)
+            .max(entry.children.len())
+    }
+
+    #[test]
+    fn the_drive_digest_starts_at_the_root_within_its_budget() {
+        // 40 folders of 30 subfolders, plus a chain 9 levels deep.
+        let mut list: Vec<(String, u64)> = Vec::new();
+        for i in 0..40u64 {
+            for j in 0..30u64 {
+                list.push((format!("Users/ana/p{i:02}/s{j:02}/x"), MB * (1 + i + j)));
+            }
+        }
+        list.push(("deep/a/b/c/d/e/f/g".to_owned(), 90 * GB));
+        let refs: Vec<(&str, u64)> = list.iter().map(|(p, b)| (p.as_str(), *b)).collect();
+        let f = Fixture::new(Os::MacOs, "/", &refs);
+        let d = f.drive(Some(GB));
+        assert_eq!(d.focus.path, "/");
+        assert_eq!(d.tree.name, "/");
+        assert!(entries(&d.tree) <= Budget::DRIVE.max_entries);
+        assert!(widest(&d.tree) <= Budget::DRIVE.per_folder);
+        // Deeper than a folder's digest: down to 6 levels, the rest summed there.
+        assert_eq!(depth(&d.tree), Budget::DRIVE.max_depth);
+        let e = find(&d.tree, "e").unwrap();
+        assert_eq!(e.children, []);
+        assert_eq!(e.rest.unwrap().count, 1);
+        // Everything left out is accounted for.
+        assert!(d.truncated.count > 0);
+        let ana = find(&d.tree, "ana").unwrap();
+        let listed: u64 = ana.children.iter().map(|c| c.bytes).sum();
+        assert_eq!(listed + ana.rest.unwrap().bytes, ana.bytes);
+    }
+
+    #[test]
+    fn the_drive_digest_goes_level_by_level_from_the_root() {
+        // A huge folder at the root does not use up the budget of its siblings.
+        let mut list: Vec<(String, u64)> =
+            (0..2000).map(|i| (format!("big/c{i:04}/y"), GB)).collect();
+        for i in 0..8 {
+            list.push((format!("small{i}/x"), MB));
+        }
+        let refs: Vec<(&str, u64)> = list.iter().map(|(p, b)| (p.as_str(), *b)).collect();
+        let f = Fixture::new(Os::MacOs, "/Volumes/X", &refs);
+        let d = f.drive(None);
+        assert_eq!(d.tree.children.len(), 9);
+        for i in 0..8 {
+            assert!(find(&d.tree, &format!("small{i}")).is_some());
+        }
+        assert_eq!(find(&d.tree, "big").unwrap().children.len(), 12);
+    }
+
+    #[test]
+    fn the_drive_digest_names_the_home_folder_tilde_on_macos() {
+        let f = Fixture::new(
+            Os::MacOs,
+            "/",
+            &[
+                (
+                    "Users/ana/Library/Developer/Xcode/DerivedData/App-abc",
+                    41 * GB,
+                ),
+                ("Users/ana/Movies/entrevista.mov!", 12 * GB),
+                ("Applications/Xcode.app", 12 * GB),
+            ],
+        );
+        let d = f.drive(Some(6 * GB));
+        assert_eq!(d.os, "macos");
+        assert_eq!(d.focus.path, "/");
+        assert_eq!(d.largest_files[0].path, "~/Movies/entrevista.mov");
+        let rules = &d.drive.as_ref().unwrap().rule_suggestions;
+        let derived = rules
+            .iter()
+            .find(|r| r.rule == "xcode-derived-data")
+            .unwrap();
+        assert_eq!(
+            derived.paths,
+            ["~/Library/Developer/Xcode/DerivedData/App-abc"]
+        );
+        // The user name never leaves the machine.
+        let text = serde_json::to_string(&d).unwrap();
+        assert!(!text.contains("/Users/ana"), "{text}");
+    }
+
+    /// A scan whose root is under the home folder (the CLI on `~/Library`): its name in the
+    /// digest is `~/Library`, never the absolute path with the user name.
+    #[test]
+    fn the_root_of_the_scan_is_named_with_tilde() {
+        let f = Fixture::new(Os::MacOs, "/Users/ana/Library", &[("Caches", GB)]);
+        let input = f.input(Budget::FOLDER);
+        let d = digest(&input, f.tree.root()).unwrap();
+        assert_eq!(d.tree.name, "~/Library");
+        assert_eq!(d.focus.path, "~/Library");
+        assert!(!serde_json::to_string(&d).unwrap().contains("/Users/ana"));
+    }
+
+    #[test]
+    fn the_drive_digest_names_the_home_folder_tilde_on_windows() {
+        let f = Fixture::new(
+            Os::Windows,
+            r"C:\",
+            &[
+                ("Users/ana/AppData/Local/Temp", 9 * GB),
+                ("Users/ana/.nuget/packages/foo", 6 * GB),
+                ("Users/ana/AppData/Local/Docker/disk.vhdx!", 18 * GB),
+                ("Windows/WinSxS", 8 * GB),
+            ],
+        );
+        let d = f.drive(Some(4 * GB));
+        assert_eq!(d.os, "windows");
+        assert_eq!(d.focus.path, r"C:\");
+        assert_eq!(d.largest_files[0].path, r"~\AppData\Local\Docker\disk.vhdx");
+        let rules = &d.drive.as_ref().unwrap().rule_suggestions;
+        assert!(
+            rules
+                .iter()
+                .flat_map(|r| &r.paths)
+                .all(|p| p.starts_with(r"~\")),
+            "{rules:?}"
+        );
+        assert_ne!(rules.len(), 0);
+    }
+
+    #[test]
+    fn an_unknown_trash_is_sent_as_null_never_as_zero() {
+        let f = mac();
+        let unknown = serde_json::to_value(f.drive(None)).unwrap();
+        assert_eq!(unknown["trashBytes"], Value::Null);
+        assert_eq!(unknown["driveFree"], 212 * GB);
+        let known = serde_json::to_value(f.drive(Some(6 * GB))).unwrap();
+        assert_eq!(known["trashBytes"], 6 * GB);
+        // A folder's digest has none of the fields of a drive.
+        let folder = serde_json::to_value(f.digest("Users/ana")).unwrap();
+        for key in ["driveFree", "trashBytes", "ruleSuggestions"] {
+            assert!(folder.get(key).is_none(), "{key}");
+        }
+    }
+
+    #[test]
+    fn the_rule_suggestions_are_those_of_get_suggestions() {
+        let mut list: Vec<(String, u64)> = vec![
+            (
+                "Users/ana/Library/Developer/Xcode/DerivedData/A-1".to_owned(),
+                30 * GB,
+            ),
+            (
+                "Users/ana/Library/Developer/Xcode/DerivedData/B-2".to_owned(),
+                11 * GB,
+            ),
+            ("Users/ana/Library/Logs/x".to_owned(), 2 * GB),
+        ];
+        // A suggestion with more folders than are listed.
+        for i in 0..14u64 {
+            list.push((format!("Users/ana/Library/Caches/app{i:02}/x"), GB + i * MB));
+        }
+        let refs: Vec<(&str, u64)> = list.iter().map(|(p, b)| (p.as_str(), *b)).collect();
+        let f = Fixture::new(Os::MacOs, "/", &refs);
+        let (found, sent) = f.rule_suggestions();
+        let with_nodes: Vec<&Suggestion> = found.iter().filter(|s| !s.nodes.is_empty()).collect();
+        assert_eq!(sent.len(), with_nodes.len());
+        for (s, r) in with_nodes.iter().zip(&sent) {
+            assert_eq!((&r.rule, r.group, r.safety), (&s.rule, s.group, s.safety));
+            assert_eq!(r.bytes, s.bytes);
+            assert_eq!(r.count, s.nodes.len() as u64);
+            assert_eq!(r.paths.len(), s.nodes.len().min(MAX_RULE_PATHS));
+            assert_eq!(
+                r.paths[0],
+                display_path(&f.tree, Os::MacOs, Some(&f.home), s.nodes[0])
+            );
+        }
+        let caches = sent.iter().find(|r| r.rule == "user-caches").unwrap();
+        assert_eq!(caches.count, 14);
+        assert_eq!(caches.paths.len(), MAX_RULE_PATHS);
+        assert_eq!(caches.paths[0], "~/Library/Caches/app13");
+        // As JSON: what Claude reads.
+        let json = serde_json::to_value(&sent[0]).unwrap();
+        assert_eq!(json["rule"], "xcode-derived-data");
+        assert_eq!(json["group"], "dev");
+        assert_eq!(json["safety"], "safe");
+    }
+
+    /// RF-AI-2 also for a drive: names, paths, sizes, counts, flags and rule ids, never contents.
+    #[test]
+    fn the_drive_digest_has_no_field_for_contents() {
+        fn keys(value: &Value, out: &mut BTreeSet<String>) {
+            match value {
+                Value::Object(map) => {
+                    for (key, child) in map {
+                        out.insert(key.clone());
+                        keys(child, out);
+                    }
+                }
+                Value::Array(items) => items.iter().for_each(|v| keys(v, out)),
+                _ => {}
+            }
+        }
+        let mut found = BTreeSet::new();
+        keys(
+            &serde_json::to_value(mac().drive(Some(GB))).unwrap(),
+            &mut found,
+        );
+        let allowed: BTreeSet<String> = [
+            "os",
+            "focus",
+            "tree",
+            "largestFiles",
+            "extensions",
+            "extensionsFrom",
+            "truncated",
+            "path",
+            "bytes",
+            "files",
+            "dirs",
+            "kind",
+            "protected",
+            "name",
+            "file",
+            "unreadable",
+            "otherFilesBytes",
+            "children",
+            "rest",
+            "count",
+            "ext",
+            "driveFree",
+            "trashBytes",
+            "ruleSuggestions",
+            "rule",
+            "group",
+            "safety",
+            "paths",
+        ]
+        .iter()
+        .map(|&k| k.to_owned())
+        .collect();
+        let unexpected: Vec<&String> = found.difference(&allowed).collect();
+        assert!(unexpected.is_empty(), "{unexpected:?}");
+    }
+
+    #[test]
+    fn the_drive_digest_survives_a_round_trip() {
+        let f = mac();
+        for trash in [None, Some(6 * GB)] {
+            let d = f.drive(trash);
+            let text = serde_json::to_string(&d).unwrap();
+            assert_eq!(serde_json::from_str::<Digest>(&text).unwrap(), d);
+        }
     }
 
     #[test]

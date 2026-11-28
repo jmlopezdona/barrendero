@@ -1,7 +1,11 @@
 //! Checking Claude's answer against the tree before showing it (design D6, RF-AI-3): a path that
 //! is not in the scan, or not under the folder asked about, is dropped; a protected folder never
 //! comes out as «delete»; the size is the tree's, not the model's.
+//!
+//! For a drive (D3 of add-ai-drive-analysis), [`drop_rule_overlaps`] also drops what the rules
+//! already suggest, so that no recommendation repeats a suggestion of the rules.
 
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
@@ -10,6 +14,7 @@ use super::paths::display_path;
 use super::report::{Action, RawRecommendation, Safety};
 use crate::kind::Os;
 use crate::protected::ProtectedNodes;
+use crate::suggest::Suggestion;
 use crate::tree::{NodeId, Tree};
 
 /// A recommendation checked against the tree, as the UI shows it.
@@ -86,6 +91,62 @@ pub fn reconcile(ctx: &TreeContext<'_>, focus: NodeId, raw: &[RawRecommendation]
     out
 }
 
+/// Removes the recommendations that repeat a suggestion of the rules (D3 of
+/// add-ai-drive-analysis) and says how many. A recommendation goes if its node is a node of a
+/// suggestion, is inside one, or holds nodes of suggestions that make up more than half of its
+/// size (recommending `~/Library/Developer` when the rules already suggest `DerivedData` in it).
+/// A folder that holds a small suggestion stays.
+///
+/// O(rule nodes × depth): each node of the suggestions walks up its ancestors once.
+pub fn drop_rule_overlaps(
+    tree: &Tree,
+    recommendations: &mut Vec<Recommendation>,
+    rules: &[Suggestion],
+) -> u32 {
+    let recommended: HashSet<NodeId> = recommendations.iter().map(|r| r.node).collect();
+    // For each recommended node: whether it is or is inside a node of the rules, and the bytes
+    // of the nodes of the rules it holds.
+    let mut covered: HashSet<NodeId> = HashSet::new();
+    let mut held: HashMap<NodeId, u64> = HashMap::new();
+    let rule_nodes: HashSet<NodeId> = rules
+        .iter()
+        .flat_map(|s| s.nodes.iter().copied())
+        .filter(|&id| tree.contains(id))
+        .collect();
+    for &node in &rule_nodes {
+        if recommended.contains(&node) {
+            covered.insert(node);
+        }
+        let bytes = tree.total_bytes(node);
+        let mut current = tree.parent(node);
+        while let Some(id) = current {
+            if recommended.contains(&id) {
+                *held.entry(id).or_default() += bytes;
+            }
+            current = tree.parent(id);
+        }
+    }
+    for &id in &recommended {
+        // Inside a node of the rules: one of its ancestors is one.
+        let mut current = tree.parent(id);
+        while let Some(parent) = current {
+            if rule_nodes.contains(&parent) {
+                covered.insert(id);
+                break;
+            }
+            current = tree.parent(parent);
+        }
+    }
+    let before = recommendations.len();
+    recommendations.retain(|r| {
+        let mostly_rules = held
+            .get(&r.node)
+            .is_some_and(|&bytes| bytes.saturating_mul(2) > tree.total_bytes(r.node));
+        !covered.contains(&r.node) && !mostly_rules
+    });
+    u32::try_from(before - recommendations.len()).unwrap_or(u32::MAX)
+}
+
 /// The node at `path` (as Claude wrote it) under `focus`, whose path is `focus_path`.
 fn resolve(ctx: &TreeContext<'_>, focus: NodeId, focus_path: &str, path: &str) -> Option<NodeId> {
     let is_sep = |c: char| c == '/' || (ctx.os == Os::Windows && c == '\\');
@@ -95,7 +156,22 @@ fn resolve(ctx: &TreeContext<'_>, focus: NodeId, focus_path: &str, path: &str) -
         let lead = if p.starts_with(is_sep) { "/" } else { "" };
         format!("{lead}{}", names.join("/"))
     };
-    let (path, focus_path) = (canon(path.trim()), canon(focus_path));
+    // Paths are compared as the digest spells them. Under the home folder that is `~/…`, and
+    // the absolute spelling is not accepted. Above it (the root of a drive, add-ai-drive-analysis)
+    // the digest still writes what is inside the home folder as `~/Library/…`: there `~` is
+    // expanded to the home folder.
+    let expand = |p: &str| -> String {
+        match (ctx.home, p.strip_prefix('~')) {
+            (Some(home), Some(rest))
+                if !focus_path.starts_with('~')
+                    && (rest.is_empty() || rest.starts_with(is_sep)) =>
+            {
+                format!("{}{rest}", home.to_string_lossy())
+            }
+            _ => p.to_owned(),
+        }
+    };
+    let (path, focus_path) = (canon(&expand(path.trim())), canon(focus_path));
     let rest = if path == focus_path {
         ""
     } else if focus_path == "/" {
@@ -376,5 +452,278 @@ mod tests {
             &[raw("~/Library/caches", Action::Delete, Safety::Safe)],
         );
         assert_eq!(out.dropped, 1);
+    }
+
+    /// From the root of a drive (add-ai-drive-analysis) Claude writes the paths of the digest:
+    /// `~` for the home folder, the absolute path for the rest.
+    #[test]
+    fn from_the_root_tilde_is_the_home_folder() {
+        let f = mac();
+        let ctx = TreeContext {
+            tree: &f.tree,
+            protected: &f.protected,
+            os: f.os,
+            home: Some(&f.home),
+        };
+        let out = reconcile(
+            &ctx,
+            f.tree.root(),
+            &[
+                raw("~/Library/Caches", Action::DeleteContents, Safety::Safe),
+                raw("/Users/luis/Library", Action::Review, Safety::Review),
+                raw("~luis/Library", Action::Review, Safety::Review),
+            ],
+        );
+        let paths: Vec<&str> = out
+            .recommendations
+            .iter()
+            .map(|r| r.path.as_str())
+            .collect();
+        assert_eq!(paths, ["~/Library/Caches", "/Users/luis/Library"]);
+        assert_eq!(out.dropped, 1);
+    }
+
+    #[test]
+    fn from_the_root_of_c_tilde_is_the_home_folder_on_windows() {
+        let f = fixture(
+            Os::Windows,
+            r"C:\",
+            &[
+                ("Users/ana/AppData/Local/Temp", 9 * GB),
+                ("Windows/Temp", GB),
+            ],
+        );
+        let ctx = TreeContext {
+            tree: &f.tree,
+            protected: &f.protected,
+            os: f.os,
+            home: Some(&f.home),
+        };
+        let out = reconcile(
+            &ctx,
+            f.tree.root(),
+            &[
+                raw(
+                    r"~\AppData\Local\Temp",
+                    Action::DeleteContents,
+                    Safety::Safe,
+                ),
+                raw(r"C:\Windows\Temp", Action::DeleteContents, Safety::Safe),
+            ],
+        );
+        let paths: Vec<&str> = out
+            .recommendations
+            .iter()
+            .map(|r| r.path.as_str())
+            .collect();
+        assert_eq!(paths, [r"~\AppData\Local\Temp", r"C:\Windows\Temp"]);
+        // C:\Windows is protected: never «delete».
+        assert!(out.recommendations[1].protected);
+        assert_eq!(out.recommendations[1].action, Action::Review);
+    }
+
+    // --- drop_rule_overlaps (add-ai-drive-analysis, D3) ---
+
+    fn rule(f: &Fixture, id: &str, nodes: &[&str]) -> Suggestion {
+        let nodes: Vec<NodeId> = nodes.iter().map(|p| f.ids[*p]).collect();
+        Suggestion {
+            rule: id.to_owned(),
+            group: crate::suggest::Group::Dev,
+            safety: Safety::Safe,
+            bytes: nodes.iter().map(|&n| f.tree.total_bytes(n)).sum(),
+            folders: u32::try_from(nodes.len()).unwrap(),
+            nodes,
+            common_path: String::new(),
+            older_than_days: None,
+            excluded: crate::suggest::Excluded::default(),
+        }
+    }
+
+    fn drive() -> Fixture {
+        fixture(
+            Os::MacOs,
+            "/",
+            &[
+                (
+                    "Users/ana/Library/Developer/Xcode/DerivedData/App-abc",
+                    30 * GB,
+                ),
+                (
+                    "Users/ana/Library/Developer/Xcode/DerivedData/Lib-def",
+                    11 * GB,
+                ),
+                ("Users/ana/Library/Developer/Toolchains", 4 * GB),
+                ("Users/ana/Library/Caches/com.app", 2 * GB),
+                ("Users/ana/Library/Containers/docker", 23 * GB),
+                ("Users/ana/Downloads/Instaladores", 12 * GB),
+            ],
+        )
+    }
+
+    /// Claude's recommendations for the whole drive, after `reconcile`, without what the rules
+    /// (`DerivedData`'s contents, and `~/Library/Caches/com.app`) already suggest.
+    fn drive_run(f: &Fixture, paths: &[&str]) -> (Vec<String>, u32, u32) {
+        let ctx = TreeContext {
+            tree: &f.tree,
+            protected: &f.protected,
+            os: f.os,
+            home: Some(&f.home),
+        };
+        let raw: Vec<RawRecommendation> = paths
+            .iter()
+            .map(|p| raw(p, Action::Delete, Safety::Review))
+            .collect();
+        let mut out = reconcile(&ctx, f.tree.root(), &raw);
+        let rules = [
+            rule(
+                f,
+                "xcode-derived-data",
+                &[
+                    "Users/ana/Library/Developer/Xcode/DerivedData/App-abc",
+                    "Users/ana/Library/Developer/Xcode/DerivedData/Lib-def",
+                ],
+            ),
+            rule(f, "user-caches", &["Users/ana/Library/Caches/com.app"]),
+        ];
+        let overlaps = drop_rule_overlaps(&f.tree, &mut out.recommendations, &rules);
+        let kept = out.recommendations.iter().map(|r| r.path.clone()).collect();
+        (kept, out.dropped, overlaps)
+    }
+
+    #[test]
+    fn a_recommendation_equal_to_a_rule_node_is_dropped_and_counted() {
+        let f = drive();
+        let (kept, not_in_scan, overlaps) = drive_run(
+            &f,
+            &[
+                "~/Library/Developer/Xcode/DerivedData/App-abc",
+                "~/Downloads/Instaladores",
+            ],
+        );
+        assert_eq!(kept, ["~/Downloads/Instaladores"]);
+        assert_eq!((not_in_scan, overlaps), (0, 1));
+    }
+
+    #[test]
+    fn a_recommendation_inside_a_rule_node_is_dropped() {
+        let f = fixture(
+            Os::MacOs,
+            "/",
+            &[
+                ("Users/ana/Library/Caches/com.app/Cache.db", 2 * GB),
+                (
+                    "Users/ana/Library/Developer/Xcode/DerivedData/App-abc",
+                    30 * GB,
+                ),
+                (
+                    "Users/ana/Library/Developer/Xcode/DerivedData/Lib-def",
+                    11 * GB,
+                ),
+            ],
+        );
+        let (kept, _, overlaps) = drive_run(&f, &["~/Library/Caches/com.app/Cache.db"]);
+        assert_eq!(kept, Vec::<String>::new());
+        assert_eq!(overlaps, 1);
+    }
+
+    #[test]
+    fn a_recommendation_that_is_mostly_rule_nodes_is_dropped() {
+        let f = drive();
+        // ~/Library/Developer is 45 GB, 41 of them DerivedData's contents; DerivedData is all of
+        // it (the folder of a `contents` rule).
+        let (kept, _, overlaps) = drive_run(
+            &f,
+            &[
+                "~/Library/Developer",
+                "~/Library/Developer/Xcode/DerivedData",
+                "~/Library/Containers/docker",
+            ],
+        );
+        assert_eq!(kept, ["~/Library/Containers/docker"]);
+        assert_eq!(overlaps, 2);
+    }
+
+    #[test]
+    fn a_folder_holding_a_small_rule_suggestion_stays() {
+        // ~/Library is 29 GB, of which only 4 GB are nodes of the rules (14 %): it stays.
+        let f = fixture(
+            Os::MacOs,
+            "/",
+            &[
+                ("Users/ana/Library/Caches/com.app", 2 * GB),
+                ("Users/ana/Library/Containers/docker", 23 * GB),
+                ("Users/ana/Library/Developer/Xcode/DerivedData/App-abc", GB),
+                ("Users/ana/Library/Developer/Xcode/DerivedData/Lib-def", GB),
+            ],
+        );
+        let (kept, _, overlaps) = drive_run(&f, &["~/Library"]);
+        assert_eq!(kept, ["~/Library"]);
+        assert_eq!(overlaps, 0);
+        // ~/Library/Caches is all rule nodes: it goes.
+        let (kept, _, overlaps) = drive_run(&f, &["~/Library/Caches"]);
+        assert_eq!(kept, Vec::<String>::new());
+        assert_eq!(overlaps, 1);
+    }
+
+    #[test]
+    fn not_in_the_scan_and_repeating_the_rules_are_counted_apart() {
+        let f = drive();
+        let (kept, not_in_scan, overlaps) = drive_run(
+            &f,
+            &[
+                "~/Library/Developer/Xcode/DerivedData/Lib-def",
+                "~/Inventada",
+                "~/Downloads/Instaladores",
+            ],
+        );
+        assert_eq!(kept, ["~/Downloads/Instaladores"]);
+        assert_eq!((not_in_scan, overlaps), (1, 1));
+    }
+
+    #[test]
+    fn after_deleting_a_folder_its_recommendation_is_gone() {
+        let mut f = drive();
+        let paths = ["~/Downloads/Instaladores", "~/Library/Containers/docker"];
+        assert_eq!(drive_run(&f, &paths).0.len(), 2);
+        // Deleted from the Explorer: the saved report is checked again against the tree.
+        f.tree
+            .remove(f.ids["Users/ana/Downloads/Instaladores"])
+            .unwrap();
+        let (kept, not_in_scan, overlaps) = drive_run(&f, &paths);
+        assert_eq!(kept, ["~/Library/Containers/docker"]);
+        assert_eq!((not_in_scan, overlaps), (1, 0));
+    }
+
+    #[test]
+    fn a_rule_node_gone_from_the_tree_no_longer_drops_anything() {
+        let mut f = drive();
+        let rules = [rule(
+            &f,
+            "user-caches",
+            &["Users/ana/Library/Caches/com.app"],
+        )];
+        f.tree
+            .remove(f.ids["Users/ana/Library/Caches/com.app"])
+            .unwrap();
+        let ctx = TreeContext {
+            tree: &f.tree,
+            protected: &f.protected,
+            os: f.os,
+            home: Some(&f.home),
+        };
+        let mut out = reconcile(
+            &ctx,
+            f.tree.root(),
+            &[raw(
+                "~/Library/Containers/docker",
+                Action::Delete,
+                Safety::Review,
+            )],
+        );
+        assert_eq!(
+            drop_rule_overlaps(&f.tree, &mut out.recommendations, &rules),
+            0
+        );
+        assert_eq!(out.recommendations.len(), 1);
     }
 }

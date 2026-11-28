@@ -19,11 +19,12 @@ mod report;
 mod store;
 
 pub use command::{
-    AUTH_STATUS_ARGS, ClaudeCall, FOLDER_TIMEOUT_SECS, REMOVED_ENV, SYSTEM_PROMPT_FILE,
-    VERSION_ARGS, explain_folder_call,
+    AUTH_STATUS_ARGS, ClaudeCall, DRIVE_TIMEOUT_SECS, FOLDER_TIMEOUT_SECS, REMOVED_ENV,
+    SYSTEM_PROMPT_FILE, VERSION_ARGS, analyze_drive_call, explain_folder_call,
 };
 pub use digest::{
-    Budget, Digest, DigestInput, Entry, ExtensionBytes, FileBytes, Focus, Rest, digest,
+    Budget, Digest, DigestInput, DriveFacts, Entry, ExtensionBytes, FileBytes, Focus,
+    MAX_RULE_PATHS, Rest, RuleSuggestion, digest, drive_digest,
 };
 pub use locate::{LocateEnv, locate};
 pub use outcome::{
@@ -33,8 +34,12 @@ pub use outcome::{
 pub use paths::display_path;
 pub use process::{AiStatus, RunEnd, SystemEnv, auth_status, quick, run_claude, status_of};
 pub use prompt::{PROMPT_VERSION, SYSTEM_PROMPT};
-pub use reconcile::{Recommendation, Reconciled, TreeContext, reconcile};
+pub use reconcile::{Recommendation, Reconciled, TreeContext, drop_rule_overlaps, reconcile};
 pub use report::{
-    Action, FolderReport, MAX_FOLDER_RECOMMENDATIONS, RawRecommendation, Safety, folder_schema,
+    Action, DriveReport, FolderReport, MAX_DRIVE_RECOMMENDATIONS, MAX_FOLDER_RECOMMENDATIONS,
+    RawRecommendation, Safety, drive_schema, folder_schema,
 };
-pub use store::{AiReportRef, REPORT_VERSION, ReportStore, SavedReport, find_rel, root_rel_path};
+pub use store::{
+    AiReportRef, DRIVE_DRIFT_BYTES, DRIVE_DRIFT_SHARE, DRIVE_FILE, REPORT_VERSION, ReportStore,
+    SavedDriveReport, SavedReport, drive_drift, find_rel, root_rel_path,
+};

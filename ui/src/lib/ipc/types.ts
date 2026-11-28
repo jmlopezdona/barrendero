@@ -7,6 +7,7 @@ import type {
 	AiReportRef,
 	AiSettings,
 	AiStatus_Serialize as AiStatus,
+	DriveReportView_Serialize as DriveReportView,
 	FolderReportView,
 	Recommendation,
 	AppInfo_Serialize as AppInfo,
@@ -92,6 +93,7 @@ export type {
 	AiReportRef,
 	AiSettings,
 	AiStatus,
+	DriveReportView,
 	FolderReportView,
 	Recommendation,
 	AppInfo,
@@ -347,6 +349,25 @@ export interface Backend {
 	getAiReport(scanId: number, node: NodeId): Promise<FolderReportView | null>;
 	/** Exactly what was sent for a folder's saved report, as indented JSON, or `null`. */
 	getAiReportDigest(scanId: number, node: NodeId): Promise<string | null>;
+	/**
+	 * «Analizar la unidad con Claude» (add-ai-drive-analysis): asks the user's Claude Code about
+	 * the whole drive of the open scan, with the suggestions of the rules, calling `onProgress`
+	 * with the model and then each second; saves the analysis and resolves with it checked
+	 * against the tree and the rules. Rejects with an `AiError` code (`busy` while «¿Qué es
+	 * esto?» runs, and the other way round). Selects, marks and deletes nothing; closing the scan
+	 * cancels it.
+	 */
+	analyzeDrive(
+		scanId: number,
+		onProgress: (progress: AiProgress) => void
+	): Promise<DriveReportView>;
+	/**
+	 * The saved analysis of the drive of the open scan, checked against the tree and the rules
+	 * now, or `null`. Never runs Claude Code, also with the AI off.
+	 */
+	getDriveReport(scanId: number): Promise<DriveReportView | null>;
+	/** Exactly what was sent for the drive's saved analysis, as indented JSON, or `null`. */
+	getDriveReportDigest(scanId: number): Promise<string | null>;
 }
 
 export type BackendKind = 'tauri' | 'mock';

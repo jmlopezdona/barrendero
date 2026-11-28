@@ -797,7 +797,44 @@ export const es = {
 		timeoutText:
 			'Se ha detenido la consulta. Vuelve a intentarlo o elige un modelo más rápido en Ajustes.',
 		otherTitle: 'No se ha podido preguntar a Claude',
-		otherText: 'Vuelve a intentarlo.'
+		otherText: 'Vuelve a intentarlo.',
+		/** «Sugerencias de Claude» in Sugerencias (add-ai-drive-analysis). */
+		drive: {
+			section: 'Sugerencias de Claude',
+			intro:
+				'Claude busca lo que las reglas no cubren, con tu Claude Code. Se envían los nombres y tamaños de las carpetas de la unidad y lo que ya sugieren las reglas, nunca el contenido de los ficheros.',
+			analyze: 'Analizar la unidad con Claude',
+			/** `elapsed` as `formatElapsed` (1:12). */
+			analyzing: (model: string, elapsed: string) =>
+				`Analizando la unidad con Claude (${model})… ${elapsed}`,
+			analyzingLabel: 'Analizando la unidad con Claude',
+			analyzingHint: 'Puede tardar unos minutos. Mientras tanto puedes seguir usando la pantalla.',
+			/** `model` as `modelLabel`, `ago` as `ago`. */
+			meta: (model: string, ago: string) => `${model} · ${ago}`,
+			again: 'Volver a analizar con Claude',
+			/** `change` is a size; `more`, whether more space is in use now. */
+			stale: (change: string, more: boolean) =>
+				`La unidad ha cambiado desde el análisis de Claude: hay ${change} ${more ? 'más' : 'menos'} en uso. Puede que las recomendaciones no estén al día.`,
+			none: 'Claude no ha encontrado nada más que liberar.',
+			/** `rules`: repeated the rules; `gone`: not in the scan. Counts already formatted. */
+			dropped: (rules: number, gone: number, rulesText: string, goneText: string): string => {
+				const total = rules + gone;
+				const head =
+					total === 1 ? 'Se descartó 1 recomendación' : `Se descartaron ${total} recomendaciones`;
+				if (gone === 0) return `${head} que ya sugieren las reglas.`;
+				if (rules === 0) return `${head} que no ${total === 1 ? 'está' : 'están'} en el análisis.`;
+				return `${head}: ${rulesText} ya ${rules === 1 ? 'la sugieren' : 'las sugieren'} las reglas y ${goneText} no ${gone === 1 ? 'está' : 'están'} en el análisis.`;
+			},
+			opinion:
+				'Es la opinión de Claude: revísala antes de borrar. Barrendero no selecciona ninguna sugerencia de Claude por su cuenta.',
+			protected: 'Protegida: no se puede borrar',
+			/** The line of the summary. */
+			includes: (n: number, count: string): string =>
+				n === 1 ? 'Incluye 1 sugerencia de Claude' : `Incluye ${count} sugerencias de Claude`,
+			/** The icon of a Claude row in the confirmation. */
+			rowLabel: 'Sugerencia de Claude',
+			sentTitle: 'Lo que se envió a Claude'
+		}
 	}
 };
 

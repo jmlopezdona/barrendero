@@ -58,12 +58,16 @@ pub enum Bench {
     },
     /// Build the tree of `bench view` and compute the digest sent to Claude for «¿Qué es
     /// esto?» at the root, at mid depth and on the big folder; print the median of 20 and the
-    /// size of its JSON (add-ai-folder-explain: less than 50 ms each).
+    /// size of its JSON (add-ai-folder-explain: less than 50 ms each). With `--drive`, the
+    /// digest of the whole drive instead, with the suggestions of the rules (add-ai-drive-analysis:
+    /// less than 100 ms).
     AiDigest {
         #[arg(long, default_value_t = 5_000_000)]
         nodes: usize,
         #[arg(long, default_value_t = 1_000_000)]
         big: usize,
+        #[arg(long)]
+        drive: bool,
     },
 }
 
@@ -78,6 +82,8 @@ const SUGGEST_TARGET: Duration = Duration::from_secs(1);
 /// Digests measured per focus in `bench ai-digest`, and the time each one must stay under.
 const AI_DIGEST_RUNS: usize = 20;
 const AI_DIGEST_TARGET: Duration = Duration::from_millis(50);
+/// The digest of the whole drive, with the suggestions of the rules (add-ai-drive-analysis, D1).
+const AI_DRIVE_DIGEST_TARGET: Duration = Duration::from_millis(100);
 
 /// Views measured per focus in `bench view`, and the time each one must stay under.
 const VIEW_RUNS: usize = 50;
@@ -123,8 +129,16 @@ pub fn run(bench: &Bench) -> ExitCode {
                 ExitCode::FAILURE
             }
         },
-        Bench::AiDigest { nodes, big } => {
-            if bench_ai_digest(*nodes, *big) {
+        Bench::AiDigest { nodes, big, drive } => {
+            let ok = if *drive {
+                bench_ai_drive_digest(*nodes, *big)
+            } else {
+                Ok(bench_ai_digest(*nodes, *big))
+            };
+            if ok.unwrap_or_else(|error| {
+                eprintln!("error: {error}");
+                false
+            }) {
                 ExitCode::SUCCESS
             } else {
                 ExitCode::FAILURE
@@ -596,6 +610,118 @@ fn bench_ai_digest(nodes: usize, big: usize) -> bool {
         );
     }
     ok
+}
+
+fn bench_ai_drive_digest(
+    nodes: usize,
+    big: usize,
+) -> Result<bool, barrendero_core::suggest::RuleError> {
+    use barrendero_core::ai::{Budget, DigestInput, DriveFacts, RuleSuggestion, drive_digest};
+    use barrendero_core::suggest::{self, SuggestCtx};
+
+    let rules = suggest::builtin()?;
+    let start = Instant::now();
+    let mut builder = synthetic_tree(nodes, big);
+    add_rule_matches(&mut builder);
+    let tree = builder.finish(true);
+    println!(
+        "{} nodes (one folder with {big} children) built in {:.2} s",
+        tree.len(),
+        start.elapsed().as_secs_f64()
+    );
+    // The whole tree is the home folder, as in `bench suggest`: the rules find the most there,
+    // and every path of the digest is shortened to `~`.
+    let home = tree.root_path().to_path_buf();
+    let protected = ProtectedNodes::resolve(
+        &Protector::new(
+            Os::MacOs,
+            &ProtectedInputs {
+                home: Some(home.clone()),
+                ..ProtectedInputs::default()
+            },
+        ),
+        &tree,
+    );
+    let classifier = Classifier::new(Os::MacOs, Some(&home), true);
+    let ctx = SuggestCtx {
+        os: Os::MacOs,
+        home: Some(home.clone()),
+    };
+    // The rules have their own bench (`bench suggest`): they run once, before measuring.
+    let plan = suggest::plan(&tree, &protected, &ctx, rules);
+    let passed = vec![true; plan.checks().len()];
+    let found = suggest::finish(&tree, rules, &plan, &passed, ctx.os);
+    let input = DigestInput {
+        tree: &tree,
+        classifier: &classifier,
+        protected: &protected,
+        os: Os::MacOs,
+        home: Some(&home),
+        budget: Budget::DRIVE,
+    };
+    let mut times = Vec::with_capacity(AI_DIGEST_RUNS);
+    let mut bytes = 0;
+    for _ in 0..AI_DIGEST_RUNS {
+        let start = Instant::now();
+        let facts = DriveFacts {
+            drive_free: 212_000_000_000,
+            trash_bytes: Some(6_800_000_000),
+            rule_suggestions: RuleSuggestion::from_suggestions(
+                &tree,
+                Os::MacOs,
+                Some(&home),
+                &found,
+            ),
+        };
+        let result = drive_digest(&input, facts).expect("the root is a folder");
+        times.push(start.elapsed());
+        bytes = serde_json::to_vec(&result).map_or(0, |json| json.len());
+    }
+    times.sort_unstable();
+    let median = times[AI_DIGEST_RUNS / 2];
+    let ok = median < AI_DRIVE_DIGEST_TARGET;
+    println!(
+        "Drive digest (rule suggestions: {}): median {:.2} ms of {AI_DIGEST_RUNS}, {:.1} KB of JSON; target < {} ms: {}",
+        found
+            .iter()
+            .filter(|s| !s.nodes.is_empty())
+            .map(|s| format!("{} × {}", s.rule, s.nodes.len()))
+            .collect::<Vec<_>>()
+            .join(", "),
+        median.as_secs_f64() * 1e3,
+        f64::from(u32::try_from(bytes).unwrap_or(u32::MAX)) / 1e3,
+        AI_DRIVE_DIGEST_TARGET.as_millis(),
+        verdict(ok)
+    );
+    Ok(ok)
+}
+
+/// Folders that the built-in rules find under `~` (the root of the synthetic tree), many per
+/// rule, so that the drive digest carries the suggestions of the rules at their largest.
+fn add_rule_matches(builder: &mut TreeBuilder) {
+    let dir = |builder: &mut TreeBuilder, parent, name: &str| {
+        builder.add_dir(parent, std::ffi::OsStr::new(name))
+    };
+    let root = builder.root();
+    let library = dir(builder, root, "Library");
+    let caches = dir(builder, library, "Caches");
+    let developer = dir(builder, library, "Developer");
+    let xcode = dir(builder, developer, "Xcode");
+    let derived = dir(builder, xcode, "DerivedData");
+    let projects = dir(builder, root, "Development");
+    for i in 0..50 {
+        let app = builder.add_dir(
+            caches,
+            std::ffi::OsStr::new(&format!("com.example.app{i:02}")),
+        );
+        builder.add_loose(app, 300_000_000 + i * 1_000_000, 10);
+        let build = builder.add_dir(derived, std::ffi::OsStr::new(&format!("App{i:02}-abcdef")));
+        builder.add_loose(build, 900_000_000 + i * 1_000_000, 10);
+        let project = builder.add_dir(projects, std::ffi::OsStr::new(&format!("project{i:02}")));
+        builder.add_file(project, std::ffi::OsStr::new("package.json"), 1_000);
+        let modules = builder.add_dir(project, std::ffi::OsStr::new("node_modules"));
+        builder.add_loose(modules, 400_000_000 + i * 1_000_000, 1_000);
+    }
 }
 
 fn bench_suggest(nodes: usize) -> Result<bool, barrendero_core::suggest::RuleError> {

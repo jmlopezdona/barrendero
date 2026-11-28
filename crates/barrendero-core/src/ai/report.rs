@@ -60,6 +60,18 @@ pub struct FolderReport {
 /// Recommendations Claude may give for one folder.
 pub const MAX_FOLDER_RECOMMENDATIONS: usize = 12;
 
+/// The answer for the whole drive (`task: analyzeDrive`, D2 of add-ai-drive-analysis): where
+/// the space goes, and what the rules do not already suggest.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DriveReport {
+    pub overview: String,
+    pub recommendations: Vec<RawRecommendation>,
+}
+
+/// Recommendations Claude may give for a drive.
+pub const MAX_DRIVE_RECOMMENDATIONS: usize = 15;
+
 fn codes<T: Serialize>(values: &[T]) -> Vec<Value> {
     values
         .iter()
@@ -83,21 +95,31 @@ fn recommendation_schema() -> Value {
     })
 }
 
-/// The JSON Schema of [`FolderReport`], for `--json-schema`.
-pub fn folder_schema() -> Value {
+/// A report with one text (`text_field`) and its recommendations.
+fn report_schema(text_field: &str, max: usize) -> Value {
     json!({
         "type": "object",
         "additionalProperties": false,
-        "required": ["summary", "recommendations"],
+        "required": [text_field, "recommendations"],
         "properties": {
-            "summary": { "type": "string" },
+            text_field: { "type": "string" },
             "recommendations": {
                 "type": "array",
-                "maxItems": MAX_FOLDER_RECOMMENDATIONS,
+                "maxItems": max,
                 "items": recommendation_schema()
             }
         }
     })
+}
+
+/// The JSON Schema of [`FolderReport`], for `--json-schema`.
+pub fn folder_schema() -> Value {
+    report_schema("summary", MAX_FOLDER_RECOMMENDATIONS)
+}
+
+/// The JSON Schema of [`DriveReport`], for `--json-schema`.
+pub fn drive_schema() -> Value {
+    report_schema("overview", MAX_DRIVE_RECOMMENDATIONS)
 }
 
 #[cfg(test)]
@@ -170,6 +192,60 @@ mod tests {
         assert!(
             serde_json::from_value::<FolderReport>(output["structured_output"].clone()).is_err()
         );
+    }
+
+    /// The keys of a serialized value, sorted.
+    fn keys(value: &Value) -> Vec<String> {
+        let mut keys: Vec<String> = value.as_object().unwrap().keys().cloned().collect();
+        keys.sort();
+        keys
+    }
+
+    fn strings(value: &Value) -> Vec<String> {
+        let mut out: Vec<String> = value
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_str().unwrap().to_owned())
+            .collect();
+        out.sort();
+        out
+    }
+
+    #[test]
+    fn the_drive_schema_is_valid_json_and_matches_the_rust_type() {
+        let schema = drive_schema();
+        // What Claude Code receives in `--json-schema`: one JSON argument.
+        let text = schema.to_string();
+        assert_eq!(serde_json::from_str::<Value>(&text).unwrap(), schema);
+        assert_eq!(schema["properties"]["recommendations"]["maxItems"], 15);
+        // The same recommendation as a folder's.
+        assert_eq!(
+            schema["properties"]["recommendations"]["items"],
+            folder_schema()["properties"]["recommendations"]["items"]
+        );
+        let sample = DriveReport {
+            overview: "o".to_owned(),
+            recommendations: Vec::new(),
+        };
+        let value = serde_json::to_value(sample).unwrap();
+        assert_eq!(keys(&value), strings(&schema["required"]));
+        assert_eq!(keys(&value), keys(&schema["properties"]));
+        // A folder report is not a drive report, nor the other way round.
+        let folder = json!({ "summary": "s", "recommendations": [] });
+        assert!(serde_json::from_value::<DriveReport>(folder).is_err());
+        assert!(serde_json::from_value::<FolderReport>(value).is_err());
+    }
+
+    /// The answer Claude Code gave for a drive (recorded by hand with Haiku, 2.3).
+    #[test]
+    fn a_real_answer_reads_as_a_drive_report() {
+        let output = fixture("drive-success.json");
+        let report: DriveReport =
+            serde_json::from_value(output["structured_output"].clone()).unwrap();
+        assert_ne!(report.overview.trim(), "");
+        assert!(report.recommendations.len() <= MAX_DRIVE_RECOMMENDATIONS);
+        assert_ne!(report.recommendations.len(), 0);
     }
 
     #[test]

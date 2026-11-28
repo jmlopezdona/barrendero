@@ -703,6 +703,79 @@ test.describe('SuggestionCard and SelectionSummary (add-suggestions-screen)', ()
 	});
 });
 
+test.describe('SuggestionCard of Claude, its summary and confirmation row (add-ai-drive-analysis)', () => {
+	test('a selectable one: named by the folder, its action before the reason, it toggles', async ({
+		page
+	}) => {
+		const card = page.getByTestId('suggestion-claude');
+		await expect(card).toHaveAttribute('data-source', 'claude');
+		const box = card.getByRole('checkbox', { name: 'Instaladores', exact: true });
+		await expect(box).toBeChecked();
+		await expect(box).toHaveAccessibleDescription('Revisar, ~/Downloads/Instaladores, 12,0 GB');
+		await expect(card.locator('.verb')).toHaveText('Borrar');
+		await expect(card.locator('.explanation')).toHaveText(
+			'Borrar · Instaladores .dmg y .pkg de apps que ya están en Aplicaciones. Si alguno no lo está, guárdalo antes.'
+		);
+		await card.getByText('Instaladores .dmg', { exact: false }).click();
+		await expect(lastAction(page)).toHaveText('Instaladores: sin seleccionar');
+		// «Revisar» says no action: the badge says it.
+		const review = page.getByTestId('suggestion-claude-review');
+		await expect(review.locator('.verb')).toHaveCount(0);
+		await expect(review.getByRole('checkbox', { name: 'Docker' })).not.toBeChecked();
+	});
+
+	test('protected and advice: no checkbox, a padlock or an info circle, and the size', async ({
+		page
+	}) => {
+		const locked = page.getByTestId('suggestion-claude-protected');
+		await expect(locked.getByRole('checkbox')).toHaveCount(0);
+		await expect(locked).toContainText('Protegida: no se puede borrar');
+		await expect(locked).toContainText('31,7 GB');
+		await expect(locked.locator('.lucide-lock-keyhole')).toHaveCount(1);
+		await locked.click({ position: { x: 20, y: 20 } });
+		await expect(lastAction(page)).not.toHaveText('private (no debería)');
+		const move = page.getByTestId('suggestion-claude-move');
+		await expect(move.getByRole('checkbox')).toHaveCount(0);
+		await expect(move).toContainText('Mover a otro disco');
+		await expect(move).toContainText('11,3 GB');
+		await expect(move.locator('.lucide-info')).toHaveCount(1);
+		// Nothing in them takes the focus: Tab goes from Docker's checkbox to the long one.
+		await page.getByRole('checkbox', { name: 'Docker' }).focus();
+		await page.keyboard.press('Tab');
+		await expect(page.getByRole('checkbox', { name: 'DiagOutputDir' })).toBeFocused();
+	});
+
+	test('a long Windows path is cut in the middle and complete in its title', async ({ page }) => {
+		const path = page.getByTestId('suggestion-claude-long').locator('.path');
+		await expect(path).toHaveAttribute('title', /\\DiagOutputDir$/);
+		await expect(path).toContainText('…');
+	});
+
+	test("the summary says how many are Claude's, and the confirmation marks its row", async ({
+		page
+	}) => {
+		const summary = page.getByRole('complementary', { name: 'Resumen con una de Claude' });
+		await expect(summary.getByRole('status')).toContainText('Incluye 1 sugerencia de Claude');
+		const rows = page
+			.getByRole('list', { name: 'Con una sugerencia de Claude' })
+			.getByRole('listitem');
+		await expect(rows.nth(1).locator('.mark')).toHaveCount(1);
+		await expect(rows.nth(0).locator('.mark')).toHaveCount(0);
+		await expect(rows.nth(1)).toContainText(
+			'Sugerencia de Claude, Instaladores, ~/Downloads/Instaladores, 12,0 GB'
+		);
+	});
+
+	test('visual reference', async ({ page }) => {
+		await page.setViewportSize({ width: 1280, height: 800 });
+		await page.evaluate(() => document.fonts.ready);
+		await expect(page.getByTestId('suggestion-claude-parts')).toHaveScreenshot(
+			'suggestion-claude-parts.png',
+			{ animations: 'disabled' }
+		);
+	});
+});
+
 test.describe('PathBox, SizeRow, Notice and paused ProgressBar (add-scan-progress)', () => {
 	test('the path box gives the full path to screen readers and as a tooltip', async ({ page }) => {
 		const full =

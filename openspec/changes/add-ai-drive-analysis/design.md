@@ -39,7 +39,7 @@ Más profundidad y menos anchura que el de una carpeta: los consumidores escondi
 - `trashBytes` (`null` si `noAccess` o `noTrash`);
 - `ruleSuggestions: [{ rule, group, safety, paths (hasta 10, con ~), count, bytes }]`.
 
-Las sugerencias de las reglas se toman de `get_suggestions` en el núcleo (la misma función pura), no de lo que tenga la UI. JSON de unos 60–90 KB en el peor caso. Prueba de rendimiento en `bench ai-digest --drive` (< 100 ms en 5 M de nodos).
+Las sugerencias de las reglas se toman de `get_suggestions` en el núcleo (la misma función pura), no de lo que tenga la UI. Al implementar (2.1): `paths` son las carpetas más grandes de la sugerencia (sus `nodes`) y `count` el número total de ellas; las sugerencias sin nada que borrar (solo exclusiones) no se envían. `Budget::DRIVE` lista también hasta 25 ficheros grandes y 20 extensiones, y recorre hasta 200.000 nodos para encontrarlos (el doble que el de una carpeta). Los tres campos de la unidad van en `DriveFacts`, aplanado en el `Digest` solo con `drive_digest`, que devuelve `None` solo si la raíz es un fichero. JSON de unos 60–90 KB en el peor caso (al medirlo en 2.2, 127 KB con el árbol sintético de 5 M de nodos y tres reglas de 50 carpetas: casi todo son las 800 entradas del árbol; unos 35.000 tokens, holgado para Claude). Prueba de rendimiento en `bench ai-digest --drive` (< 100 ms en 5 M de nodos).
 
 ### D2. Mensaje y esquema del informe de unidad
 
@@ -64,10 +64,13 @@ Los descartes se cuentan aparte (`droppedNotInScan`, `droppedRuleOverlap`). En l
 
 Pruebas: la recomendación dentro, igual o que contiene; una carpeta que contiene una sugerencia pequeña se conserva.
 
+Al implementar (2.4): `drop_rule_overlaps(tree, &mut recomendaciones, &sugerencias) -> u32` recorre una vez los antepasados de cada nodo de las reglas (O(nodos × profundidad)), y «más del 50 %» se mide con la suma de los nodos de las reglas que contiene. Además, `reconcile` no reconocía las rutas con `~` cuando el foco es la raíz de la unidad (en «¿Qué es esto?» el foco siempre estaba bajo `~`). Ahora, si el foco no empieza por `~`, expande `~` a la carpeta personal antes de comparar. Con el foco bajo `~` se comporta como en 4.4a: la ruta absoluta de la carpeta personal se sigue descartando.
+
 ### D4. Informe guardado por unidad
 
 - `ReportStore` gana `kind: "drive"`, en `<app_data_dir>/ai/<clave del volumen>/drive.json`, con el mismo formato que los de carpeta más `ruleSuggestions` enviadas, `usedAtAsk` (espacio usado de la unidad al preguntar) y `generationAtAsk`.
 - **Desfase**: `|usado ahora − usedAtAsk|` > 5 % del usado o > 10 GB → aviso «La unidad ha cambiado desde el análisis de Claude (−80 GB)». El usado de ahora sale de `list_drives`, como `get_scan_drift`.
+- Al implementar (2.5): `SavedDriveReport` (con `kind: "drive"`) en `drive.json` de la carpeta del volumen (`ReportStore::save_drive` / `load_drive`); la lista de informes de carpeta lo ignora. `drive_drift(usado al preguntar, usado ahora)` da el cambio con signo si supera el 5 % del usado al preguntar o los 10 GB.
 - Al abrirlo se vuelven a aplicar `reconcile` y `drop_rule_overlaps` con el árbol y las reglas de ahora: lo borrado desaparece, y si una regla nueva cubre algo, también.
 
 ### D5. IPC
@@ -81,6 +84,14 @@ Pruebas: la recomendación dentro, igual o que contiene; una carpeta que contien
 `cancel_ai` y `AiState` son los de 4.4a. Mientras corre `analyze_drive`, «¿Qué es esto?» del Explorador aparece deshabilitado con «Ya hay una consulta en curso», y al revés.
 
 `Recommendation` gana `node` estable para la selección (ya lo tenía en 4.4a).
+
+Al implementar (3.1):
+- **`DriveReportView`** gana `driftBytes`: el cambio del espacio usado con signo, solo si supera los umbrales de D4. Lo calcula el backend con `ai::drive_drift`, y la UI no repite la regla. `usedNow` es `null` si la unidad no responde.
+- **Descartes:** `droppedNotInScan` y `droppedRuleOverlap` como en D3.
+- **Sugerencias de las reglas:** salen de `suggest::core_suggestions`, la misma función que `get_suggestions` pero con los tipos del núcleo.
+- **Cerrar el análisis del disco:** `AiState` apunta el `scan_id` de la consulta de unidad y `close_scan` la cancela (`cancel_scan`). Antes de guardar se vuelve a comprobar que el análisis sigue abierto y que no se canceló, así que cerrarlo a mitad no guarda nada.
+- **Privacidad:** el nombre de la raíz del árbol en el resumen es ahora la ruta del foco con `~` (antes era la ruta entera de la carpeta analizada). Afecta también a «¿Qué es esto?» de la raíz de un análisis bajo la carpeta personal, que solo se da en la CLI.
+- **CLI:** `ai-explain` gana también `--save-output <fichero>`, para grabar los fixtures.
 
 ### D6. Sección «Sugerencias de Claude» en `Suggestions.svelte`
 
@@ -104,7 +115,7 @@ Posición: tras el último grupo de las reglas y antes de la tarjeta de la Papel
   - `source: "claude"`: el título es la carpeta (nombre corto) y debajo la ruta, la acción traducida y el motivo, en el sitio de la explicación de la regla.
   - Badge `safe` / `review`.
   - Con `action` `keep` / `move`, o protegida, se usa `blocked` (sin casilla), como las reglas sin nada que borrar de 4.1c.
-  - Si el canvas pide una tarjeta propia, se hace un componente nuevo en `/catalog` y se anota aquí.
+  - **Decidido en el canvas (1.1)**: no hace falta un componente propio; es `SuggestionCard` con `source: "claude"`. La acción va en negrita delante del motivo («**Borrar** · …»; sin acción cuando es «Revisar»). Sin casilla: las protegidas llevan el candado y «Protegida: no se puede borrar» en el sitio de la acción; las de `keep` / `move`, el icono de información y la acción como consejo. En las dos, el título y el tamaño van atenuados, pero el tamaño se muestra.
 - **Selección** (`ui/src/lib/suggest/selection.ts`): la clave de las de Claude es `claude:<node>` (las de las reglas siguen siendo `rule:<id>`).
   - Al abrir la pantalla, y con «Solo las seguras», se seleccionan solo las `rule:*` seguras. **Nunca** las `claude:*`.
   - «Ninguna» las deselecciona todas.
@@ -124,7 +135,7 @@ Página «IA» (de 4.4a), fuente `Sugerencias`:
 |---|---|
 | 04.9 | Sugerencias con la sección «Sugerencias de Claude» sin informe |
 | 04.10 | Analizando la unidad con Claude (con una regla seleccionada) |
-| 04.11 | Con informe: visión general, tres tarjetas (una protegida sin casilla), una seleccionada en el resumen |
+| 04.11 | Con informe: visión general, cuatro tarjetas (una seleccionada a mano, una protegida y un consejo de «Mover» sin casilla) y el resumen con «Incluye 1 sugerencia de Claude» |
 | 04.12 | Informe desfasado con descartados |
 | 04.13 | Confirmación con una sugerencia de Claude |
 | 04.14 | Error sin sesión (Windows 11) |
@@ -170,3 +181,21 @@ Capturas que implementa: `docs/design-hifi/04.9`–`04.14` (nuevas).
 - `docs/04-diseno-ui.md`: estados de Sugerencias en §3, `SuggestionCard` con `source: "claude"`, glosario §2.9 («Sugerencias de Claude», «Analizar la unidad con Claude», «Analizando la unidad con Claude…»).
 - `docs/design-hifi/`: mesas 04.9–04.14 y su sección en `README.md`.
 - `AGENTS.md` y `README.md`: `&aiDrive=`, `ai-digest --drive` y `ai-explain --drive`.
+
+**Desviaciones encontradas al implementar** (revisadas en 5.7; ya están en los documentos de arriba):
+- **`01-funcional.md`**: RF-AI-5 detalla los topes, los descartes y que nada se selecciona solo. RF-AI-4 tiene la segunda parte (`drive.json`, el desfase y que se muestra también con la IA desactivada). RF-SUG-3 tiene la sección de Claude. La decisión 26 va detrás de la 25.
+- **`02-arquitectura.md`**:
+  - la `~` de `reconcile` desde la raíz;
+  - el nombre de la raíz del árbol en el resumen, ahora con `~`;
+  - `DriveReportView` con `driftBytes`;
+  - `suggest::core_suggestions`;
+  - `close_scan` que cancela el análisis de la unidad;
+  - `bench ai-digest --drive` (0,7 ms, 127 KB).
+- **`04-diseno-ui.md`**: además de `SuggestionCard`, ganan propiedades `SelectionSummary` (`extra`) y `DeletePathList` (`mark`).
+- **Pruebas:**
+  - las del mock de unidad están en `ui/src/lib/ipc/mock-ai.test.ts`, junto a las de 4.4a, y no en `mock.test.ts`;
+  - la lógica que el mock comparte con el backend está en `ui/src/lib/ai/drive-checks.ts`, con los mismos casos que el núcleo;
+  - el bloque de Claude del catálogo es un `article` propio (`suggestion-claude-parts`), para que `suggestion-parts.png` y `delete-lists.png` no cambien. Cambian `catalog-dev` y `components-dev` (por el bloque nuevo), que hay que regenerar también en Windows.
+- **Mock:** con `?drives=windows`, `appInfo` da también la carpeta personal de Windows (`C:\Users\jomalopez`). Hacía falta para mostrar completas las rutas `~\…` de Claude.
+- **CLI:** `ai-explain --save-output <fichero>`. El fixture real de la unidad (`drive-success.json`) se grabó con Haiku sobre `~/Library` como raíz.
+- **Canvas (5.5):** se ajustó a la app (formatos, la línea de descartados y el aviso de error), se reexportaron 4.9–4.14 y se publicó también en claude.ai.

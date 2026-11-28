@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { en } from '#lib/i18n/messages/en.ts';
 import { es } from '#lib/i18n/messages/es.ts';
-import type { Suggestion } from '#lib/ipc/types.ts';
+import type { Recommendation, Suggestion } from '#lib/ipc/types.ts';
 import {
+	claudeCardsOf,
+	claudeConfirmRows,
+	claudeKey,
+	claudePathOf,
+	isClaudeSelected,
+	pruneClaude,
+	selectedClaudeOf,
 	confirmRows,
 	groupsOf,
 	inScreenOrder,
@@ -369,6 +376,156 @@ describe('what the rules left out (add-suggestion-exclusions)', () => {
 		expect(inScreenOrder([logsBlocked, homeProtected]).map((s) => s.rule)).toEqual([
 			'user-temp',
 			'user-logs'
+		]);
+	});
+});
+
+// --- Claude's recommendations for the drive (add-ai-drive-analysis, D7) ---
+
+function rec(
+	over: Partial<Recommendation> & Pick<Recommendation, 'node' | 'path'>
+): Recommendation {
+	return {
+		bytes: GB,
+		action: 'delete',
+		safety: 'review',
+		reason: 'Porque sí.',
+		protected: false,
+		...over
+	};
+}
+
+const installers = rec({ node: 50, path: '~/Downloads/Instaladores', bytes: 12 * GB });
+const docker = rec({
+	node: 51,
+	path: '~/Library/Application Support/Docker',
+	bytes: 22.6 * GB,
+	action: 'review'
+});
+const safeTemp = rec({ node: 52, path: '~/tmp', action: 'deleteContents', safety: 'safe' });
+const privateFolder = rec({
+	node: 53,
+	path: '/private',
+	action: 'review',
+	protected: true,
+	bytes: 31.7 * GB
+});
+const old = rec({ node: 54, path: '~/Development/archivo-2022', action: 'move' });
+const recs = [installers, docker, safeTemp, privateFolder, old];
+
+describe('Claude in the selection', () => {
+	it('never comes selected, not even a «Seguro» one', () => {
+		expect(recs.map((r) => isClaudeSelected({}, r))).toEqual([false, false, false, false, false]);
+		expect(selectedClaudeOf(recs, {})).toEqual([]);
+	});
+
+	it('is selected only by the user, and only with a checkbox', () => {
+		const selection = {
+			[claudeKey(50)]: true,
+			[claudeKey(53)]: true,
+			[claudeKey(54)]: true
+		};
+		expect(selectedClaudeOf(recs, selection)).toEqual([installers]);
+	});
+
+	it('«Solo las seguras» selects the safe rules and nothing of Claude', () => {
+		const selection = { [claudeKey(50)]: true, [claudeKey(52)]: true };
+		const next = onlySafe(items, selection);
+		expect(selectedClaudeOf(recs, next)).toEqual([]);
+		expect(selectedOf(items, next).map((s) => s.rule)).toEqual([
+			'xcode-derived-data',
+			'user-caches',
+			'node-modules'
+		]);
+	});
+
+	it('«Ninguna» also takes Claude out', () => {
+		const next = selectNone(items, { [claudeKey(50)]: true });
+		expect(selectedClaudeOf(recs, next)).toEqual([]);
+		expect(selectedOf(items, next)).toEqual([]);
+	});
+
+	it('a recommendation gone from the report leaves the selection', () => {
+		const selection = { [claudeKey(50)]: true, [claudeKey(51)]: true, 'node-modules': false };
+		const next = pruneClaude(selection, [docker]);
+		expect(next).toEqual({ [claudeKey(51)]: true, 'node-modules': false });
+	});
+
+	it("the summary counts both, and how many are Claude's", () => {
+		const space = { available: 200 * GB, trash: 0, trashName: 'Papelera' };
+		const none = plain(summaryOf(items, {}, space, es.suggest, 'es', recs));
+		// 4 rules + 3 of Claude with a checkbox; the safe rules selected, nothing of Claude.
+		expect(none.detail.startsWith('3 de 7 sugerencias')).toBe(true);
+		expect(none.claude).toBe(0);
+		const one = plain(summaryOf(items, { [claudeKey(50)]: true }, space, es.suggest, 'es', recs));
+		expect(one.detail.startsWith('4 de 7 sugerencias')).toBe(true);
+		expect(one.claude).toBe(1);
+		expect(one.bytes).toBeCloseTo((41.2 + 29.4 + 18.4 + 12) * GB);
+		// Only Claude's selected: «Revisar y borrar…» is enabled.
+		const only = summaryOf(items, selectNone(items, {}), space, es.suggest, 'es', recs);
+		expect(only.empty).toBe(true);
+		const claudeOnly = summaryOf(
+			items,
+			{ ...selectNone(items, {}), [claudeKey(51)]: true },
+			space,
+			es.suggest,
+			'es',
+			recs
+		);
+		expect(claudeOnly.empty).toBe(false);
+		expect(es.ai.drive.includes(1, '1')).toBe('Incluye 1 sugerencia de Claude');
+		expect(en.ai.drive.includes(2, '2')).toBe('Includes 2 Claude suggestions');
+	});
+});
+
+describe('Claude cards and rows', () => {
+	it('show the folder, its path, the action and why; no checkbox when protected or advice', () => {
+		const cards = plain(claudeCardsOf(recs, { [claudeKey(50)]: true }, es, 'es', HOME));
+		expect(cards.map((c) => [c.title, c.verb, c.blocked, c.checked])).toEqual([
+			['Instaladores', 'Borrar', false, true],
+			['Docker', undefined, false, false],
+			['tmp', 'Vaciar su contenido', false, false],
+			['private', 'Protegida: no se puede borrar', true, false],
+			['archivo-2022', 'Mover a otro disco', true, false]
+		]);
+		expect(cards[0].size).toBe('12,0 GB');
+		expect(cards[0].badge).toBe('Revisar');
+		expect(cards[2].badge).toBe('Seguro');
+		expect(cards[3].locked).toBe(true);
+		expect(cards[4].locked).toBe(false);
+		const english = claudeCardsOf([docker], {}, en, 'en', HOME);
+		expect(english[0].badge).toBe('Review');
+	});
+
+	it('show Windows paths in full, with backslashes', () => {
+		const home = 'C:\\Users\\jomalopez';
+		expect(claudePathOf('~\\AppData\\Local\\Docker', home)).toBe(
+			'C:\\Users\\jomalopez\\AppData\\Local\\Docker'
+		);
+		expect(claudePathOf('C:\\Windows', home)).toBe('C:\\Windows');
+		expect(claudePathOf('~', home)).toBe(home);
+		// macOS keeps `~`, as the cards of the rules.
+		expect(claudePathOf('~/Library', HOME)).toBe('~/Library');
+		const [card] = claudeCardsOf(
+			[rec({ node: 1, path: '~\\Downloads\\Instaladores' })],
+			{},
+			es,
+			'es',
+			home
+		);
+		expect(card.title).toBe('Instaladores');
+		expect(card.path).toBe('C:\\Users\\jomalopez\\Downloads\\Instaladores');
+	});
+
+	it("one row per Claude recommendation in the confirmation, marked as Claude's", () => {
+		expect(claudeConfirmRows([installers], HOME)).toEqual([
+			{
+				title: 'Instaladores',
+				path: '~/Downloads/Instaladores',
+				text: '~/Downloads/Instaladores',
+				bytes: 12 * GB,
+				claude: true
+			}
 		]);
 	});
 });

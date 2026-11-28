@@ -12,9 +12,18 @@
   outside the checkbox's label, so activating it never toggles the card. `blocked` is the card of
   a rule that cannot be suggested: no checkbox nor size, title and badge dimmed, a decorative
   «ban» icon in place of the checkbox; only the link takes the focus.
+
+  add-ai-drive-analysis (docs/design-hifi/04.11-claude-informe.png): with `source="claude"` the card
+  is a recommendation of Claude. The title is the folder's name, `explanation` is Claude's reason
+  and `verb` («Borrar», «Vaciar su contenido»…) goes before it in bold. Blocked, it keeps its size
+  (dimmed) and its icon is a padlock (`locked`: protected, «Protegida: no se puede borrar» as the
+  `verb`) or an «info» circle (advice: «Conservar», «Mover a otro disco»). It is never checked
+  unless the user checks it: that is up to whoever passes `checked`.
 -->
 <script lang="ts">
 	import Ban from '@lucide/svelte/icons/ban';
+	import Info from '@lucide/svelte/icons/info';
+	import LockKeyhole from '@lucide/svelte/icons/lock-keyhole';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import Badge from './Badge.svelte';
 	import Checkbox from './Checkbox.svelte';
@@ -42,6 +51,12 @@
 		onaction?: () => void;
 		/** Nothing to delete: no checkbox nor size, `excluded` says why. */
 		blocked?: boolean;
+		/** `claude`: a recommendation of Claude for the drive (add-ai-drive-analysis). */
+		source?: 'rules' | 'claude';
+		/** Before the explanation, in bold: «Borrar», «Protegida: no se puede borrar». */
+		verb?: string;
+		/** Blocked for being protected: a padlock instead of the «info» circle (Claude). */
+		locked?: boolean;
 		[key: `data-${string}`]: unknown;
 	};
 
@@ -59,8 +74,15 @@
 		actionLabel,
 		onaction,
 		blocked = false,
+		source = 'rules',
+		verb,
+		locked = false,
 		...rest
 	}: Props = $props();
+
+	const claude = $derived(source === 'claude');
+	const blockedIcon = $derived(claude ? (locked ? LockKeyhole : Info) : Ban);
+	const joiner = $derived(verb && explanation ? ' · ' : '');
 
 	const id = $props.id();
 </script>
@@ -71,7 +93,11 @@
 		<Badge variant={blocked ? 'neutral' : safety}>{badge}</Badge>
 	</span>
 	<span class="path bz-mono" title={path}>{pathText ?? path}</span>
-	{#if explanation}<span class="explanation">{explanation}</span>{/if}
+	{#if explanation || verb}
+		<span class="explanation">
+			{#if verb}<strong class="verb">{verb}</strong>{/if}{joiner}{explanation ?? ''}
+		</span>
+	{/if}
 {/snippet}
 
 {#snippet excludedLine()}
@@ -86,14 +112,22 @@
 	{/if}
 {/snippet}
 
-<div class="suggestion" class:checked={checked && !blocked} class:blocked {...rest}>
+<div
+	class="suggestion"
+	class:checked={checked && !blocked}
+	class:blocked
+	class:claude
+	data-source={source}
+	{...rest}
+>
 	{#if blocked}
 		<div class="row">
-			<span class="lead"><Icon icon={Ban} size="18" /></span>
+			<span class="lead"><Icon icon={blockedIcon} size="18" /></span>
 			<span class="body">
 				{@render heading()}
 				{@render excludedLine()}
 			</span>
+			{#if claude}<span class="size bz-mono">{size}</span>{/if}
 		</div>
 	{:else}
 		<Checkbox
@@ -200,6 +234,11 @@
 		white-space: nowrap;
 	}
 
+	.verb {
+		font-weight: var(--bz-type-weight-semibold);
+		color: var(--bz-text-primary);
+	}
+
 	.explanation {
 		font-size: var(--bz-type-size-13);
 		line-height: var(--bz-type-line-height-snug);
@@ -236,6 +275,10 @@
 		font-size: var(--bz-type-size-16);
 		font-weight: var(--bz-type-weight-semibold);
 		color: var(--bz-text-primary);
+	}
+
+	.blocked .size {
+		color: var(--bz-text-secondary);
 	}
 
 	.visually-hidden {

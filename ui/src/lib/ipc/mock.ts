@@ -195,7 +195,8 @@ export interface MockScanSettings {
 	rescanDelayMs?: number | null;
 	/**
 	 * The AI (add-ai-folder-explain): `?ai=` (Claude Code's status), `&aiOn`, `&aiFail=`,
-	 * `&aiFailOnce`, `&aiDelay=` and `&aiReports`; see `mock-ai.ts`.
+	 * `&aiFailOnce`, `&aiDelay=`, `&aiReports` and (add-ai-drive-analysis) `&aiDrive=`; see
+	 * `mock-ai.ts`.
 	 */
 	ai?: MockAiSettings;
 	/**
@@ -300,7 +301,8 @@ function scanSettingsFromUrl(): MockScanSettings {
 			fail: params.get('aiFail'),
 			failOnce: params.has('aiFailOnce'),
 			delayMs: number('aiDelay'),
-			reports: params.has('aiReports')
+			reports: params.has('aiReports'),
+			drive: params.get('aiDrive')
 		}
 	};
 }
@@ -525,14 +527,31 @@ export function createMockBackend(
 		saveError: () =>
 			({ code: 'saveFailed', detail: MOCK_SAVE_SETTINGS_DETAIL }) satisfies SaveSettingsError,
 		now,
-		storage
+		storage,
+		suggestions: (scanId) => {
+			const current = openTree(scanId);
+			if (scanSettings.suggest === 'none') return [];
+			return suggestionsFor(
+				current.tree,
+				suggestionFixtureFor(current.tree.rootPath, scanSettings.suggest === 'excluded')
+			).items;
+		},
+		usedNow: (driveId) => {
+			const drive = drives.find((d) => d.id === driveId);
+			if (!drive?.space) return null;
+			return Math.max(drive.space.usedBytes - (freed.get(driveId) ?? 0), 0);
+		}
 	});
 
 	return {
 		...ai,
 		async appInfo() {
 			// `?drives=windows` plays Windows also for what asks the platform (add-light-theme).
-			return { ...MOCK_APP_INFO, ...(scenario === 'windows' ? { os: 'windows' } : {}) };
+			// …and its home folder (add-ai-drive-analysis: Claude's `~\` is the user's folder).
+			return {
+				...MOCK_APP_INFO,
+				...(scenario === 'windows' ? { os: 'windows', homeDir: 'C:\\Users\\jomalopez' } : {})
+			};
 		},
 		async getLanguage() {
 			// `?lang=` (or the browser's languages) plays the system's language (D8).
@@ -686,6 +705,8 @@ export function createMockBackend(
 			if (scan?.scanId === scanId) scan.cancel();
 		},
 		async closeScan(scanId) {
+			// The analysis of its drive with Claude stops and saves nothing (add-ai-drive-analysis).
+			ai.cancelScan(scanId);
 			if (scan?.scanId === scanId && !scan.isEnded) scan.unmount();
 			if (scan?.scanId === scanId) scan = null;
 			if (open?.scanId === scanId) open = null;

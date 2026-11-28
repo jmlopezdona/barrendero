@@ -3,8 +3,12 @@
 // suggest.test.ts; the texts arrive as the dictionary, so it works in both languages.
 // add-suggestion-exclusions (D4): what each rule left out, and suggestions without nodes that can
 // never be selected nor counted.
+// add-ai-drive-analysis (D7): Claude's recommendations for the drive share the selection, the
+// summary and the confirmation, under the keys `claude:<node>`. They are never selected on
+// opening nor by «Solo las seguras»: only the user selects them.
 
 import type { Messages, RuleTexts } from '#lib/i18n/messages/es.ts';
+import type { NodeId, Recommendation } from '#lib/ipc/types.ts';
 import { formatCount } from '#lib/format/number.ts';
 import { truncateMiddle } from '#lib/format/path.ts';
 import { formatBytes } from '#lib/format/size.ts';
@@ -41,16 +45,59 @@ export function select(selection: Selection, rule: string, selected: boolean): S
 	return { ...selection, [rule]: selected };
 }
 
-/** «Solo las seguras»: every safe one selected, no «Revisar». */
+/** The key of a Claude recommendation in the selection (D7). */
+export function claudeKey(node: NodeId): string {
+	return `claude:${node}`;
+}
+
+/** The selection without any Claude recommendation. */
+export function withoutClaude(selection: Selection): Record<string, boolean> {
+	return Object.fromEntries(
+		Object.entries(selection).filter(([key]) => !key.startsWith('claude:'))
+	);
+}
+
+/**
+ * Whether a Claude recommendation has a checkbox: not protected, and an action that deletes or
+ * asks to look first. «Conservar» and «Mover a otro disco» are advice (RF-AI-3).
+ */
+export function claudeSelectable(rec: Recommendation): boolean {
+	return !rec.protected && rec.action !== 'keep' && rec.action !== 'move';
+}
+
+/** Only what the user selected: never by default. */
+export function isClaudeSelected(selection: Selection, rec: Recommendation): boolean {
+	return claudeSelectable(rec) && selection[claudeKey(rec.node)] === true;
+}
+
+export function selectedClaudeOf(
+	recs: readonly Recommendation[],
+	selection: Selection
+): Recommendation[] {
+	return recs.filter((rec) => isClaudeSelected(selection, rec));
+}
+
+/**
+ * The selection without the Claude recommendations that are no longer in the report (deleted,
+ * or now covered by a rule) or no longer selectable.
+ */
+export function pruneClaude(selection: Selection, recs: readonly Recommendation[]): Selection {
+	const keep = new Set(recs.filter(claudeSelectable).map((rec) => claudeKey(rec.node)));
+	return Object.fromEntries(
+		Object.entries(selection).filter(([key]) => !key.startsWith('claude:') || keep.has(key))
+	);
+}
+
+/** «Solo las seguras»: every safe one of the rules selected, no «Revisar» and nothing of Claude. */
 export function onlySafe(items: readonly Suggestion[], selection: Selection): Selection {
-	const next = { ...selection };
+	const next = withoutClaude(selection);
 	for (const s of items) if (selectable(s)) next[s.rule] = s.safety === 'safe';
 	return next;
 }
 
-/** «Ninguna». */
+/** «Ninguna»: also Claude's. */
 export function selectNone(items: readonly Suggestion[], selection: Selection): Selection {
-	const next = { ...selection };
+	const next = withoutClaude(selection);
 	for (const s of items) if (selectable(s)) next[s.rule] = false;
 	return next;
 }
@@ -200,6 +247,8 @@ export type SummaryView = {
 	/** Nothing selected: «Revisar y borrar…» is disabled. */
 	empty: boolean;
 	announce: string;
+	/** Selected recommendations of Claude, for «Incluye 1 sugerencia de Claude». */
+	claude: number;
 };
 
 /**
@@ -211,17 +260,25 @@ export function summaryOf(
 	selection: Selection,
 	space: { available: number; trash: number; trashName: string } | undefined,
 	texts: Texts,
-	language: Language
+	language: Language,
+	recs: readonly Recommendation[] = []
 ): SummaryView {
 	const selected = selectedOf(items, selection);
-	const bytes = selected.reduce((sum, s) => sum + s.bytes, 0);
+	const claude = selectedClaudeOf(recs, selection);
+	const n = selected.length + claude.length;
+	const bytes =
+		selected.reduce((sum, s) => sum + s.bytes, 0) + claude.reduce((sum, r) => sum + r.bytes, 0);
 	const total = formatBytes(bytes, language);
-	const count = formatCount(selected.length, language);
-	// Those without nodes can never be selected: they do not count in «N de M».
-	const all = formatCount(items.filter(selectable).length, language);
+	const count = formatCount(n, language);
+	// Those without nodes, and Claude's without a checkbox, can never be selected: they do not
+	// count in «N de M».
+	const all = formatCount(
+		items.filter(selectable).length + recs.filter(claudeSelectable).length,
+		language
+	);
 	const s = texts.summary;
 	let tail: string | undefined;
-	if (selected.length === 0) tail = s.nothing;
+	if (n === 0) tail = s.nothing;
 	else if (space) {
 		const free = formatBytes(space.available + bytes + space.trash, language);
 		tail = space.trash > 0 ? s.freeAfterTrash(free, space.trashName) : s.freeAfter(free);
@@ -231,8 +288,9 @@ export function summaryOf(
 		bytes,
 		total,
 		detail: tail ? `${head} · ${tail}` : head,
-		empty: selected.length === 0,
-		announce: s.announce(total, count, all)
+		empty: n === 0,
+		announce: s.announce(total, count, all),
+		claude: claude.length
 	};
 }
 
@@ -243,6 +301,8 @@ export type ConfirmRow = {
 	text: string;
 	detail?: string;
 	bytes: number;
+	/** A recommendation of Claude (add-ai-drive-analysis): the icon `sparkles` before the title. */
+	claude?: boolean;
 };
 
 /**
@@ -270,6 +330,91 @@ export function confirmRows(
 			text: truncateMiddle(path, PATH_CHARS),
 			detail,
 			bytes: s.bytes
+		};
+	});
+}
+
+/** The name of a folder from its path, with either separator. */
+function lastName(path: string): string {
+	const parts = path.split(/[\\/]/).filter((p) => p !== '' && p !== '~');
+	return parts.at(-1) ?? path;
+}
+
+/**
+ * A Claude path as the screen shows it (add-ai-drive-analysis): `~/…` on macOS, as the backend
+ * sends it; the full path on Windows, as the cards of the rules (`~\…` back to the home folder).
+ */
+export function claudePathOf(path: string, home: string | null | undefined): string {
+	if (!home || !/^[A-Za-z]:\\/.test(home)) return path;
+	if (/^~\\/.test(path)) return home.replace(/\\$/, '') + path.slice(1);
+	if (path === '~') return home;
+	return path;
+}
+
+export type ClaudeCardView = {
+	key: string;
+	node: NodeId;
+	/** The name of the folder. */
+	title: string;
+	safety: Safety;
+	badge: string;
+	path: string;
+	pathText: string;
+	/** «Borrar», «Vaciar su contenido»…, or «Protegida: no se puede borrar»; none for «Revisar». */
+	verb: string | undefined;
+	reason: string;
+	size: string;
+	checked: boolean;
+	/** No checkbox: protected (`locked`) or advice («Conservar», «Mover a otro disco»). */
+	blocked: boolean;
+	locked: boolean;
+};
+
+/** The cards of Claude's recommendations, in the order of the report (D7). */
+export function claudeCardsOf(
+	recs: readonly Recommendation[],
+	selection: Selection,
+	t: Messages,
+	language: Language,
+	home: string | null | undefined
+): ClaudeCardView[] {
+	return recs.map((rec) => {
+		const path = claudePathOf(rec.path, home);
+		return {
+			key: claudeKey(rec.node),
+			node: rec.node,
+			title: lastName(rec.path),
+			safety: rec.safety,
+			badge: t.suggest.safety[rec.safety],
+			path,
+			pathText: truncateMiddle(path, PATH_CHARS),
+			verb: rec.protected
+				? t.ai.drive.protected
+				: rec.action === 'review'
+					? undefined
+					: t.ai.action[rec.action],
+			reason: rec.reason,
+			size: formatBytes(rec.bytes, language),
+			checked: isClaudeSelected(selection, rec),
+			blocked: !claudeSelectable(rec),
+			locked: rec.protected
+		};
+	});
+}
+
+/** One row of the confirmation per selected Claude recommendation, with its folder and size. */
+export function claudeConfirmRows(
+	selected: readonly Recommendation[],
+	home: string | null | undefined
+): ConfirmRow[] {
+	return selected.map((rec) => {
+		const path = claudePathOf(rec.path, home);
+		return {
+			title: lastName(rec.path),
+			path,
+			text: truncateMiddle(path, PATH_CHARS),
+			bytes: rec.bytes,
+			claude: true
 		};
 	});
 }

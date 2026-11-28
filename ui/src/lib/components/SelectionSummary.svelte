@@ -5,9 +5,13 @@
   action («Revisar y borrar…», which may be disabled) and a note. The total and the detail are a
   status region, so a change is announced. `busy`: shapes instead of the total, every action
   disabled. Presentational: texts arrive formatted, the actions are callbacks.
+  add-ai-drive-analysis (04.11): `extra` is one more line of the status after the detail, with the
+  `sparkles` icon («Incluye 1 sugerencia de Claude»).
 -->
 <script lang="ts">
+	import Sparkles from '@lucide/svelte/icons/sparkles';
 	import Button from './Button.svelte';
+	import Icon from './Icon.svelte';
 
 	type Action = { label: string; onclick: () => void; disabled?: boolean };
 
@@ -20,6 +24,8 @@
 		total: string;
 		/** «5 de 8 sugerencias · hasta 328 GB libres al borrarlas». */
 		detail: string;
+		/** «Incluye 1 sugerencia de Claude», under the detail. */
+		extra?: string;
 		/** Nothing selected: the total is shown dimmed. */
 		empty?: boolean;
 		/** While the suggestions are being computed. */
@@ -35,6 +41,7 @@
 		heading,
 		total,
 		detail,
+		extra,
 		empty = false,
 		busy = false,
 		secondary,
@@ -53,6 +60,9 @@
 			<span class="total bz-type-display" class:empty>{total}</span>
 		{/if}
 		<span class="detail">{detail}</span>
+		{#if extra && !busy}
+			<span class="extra"><Icon icon={Sparkles} size="14" />{extra}</span>
+		{/if}
 	</div>
 	<div class="secondary">
 		{#each secondary as action (action.label)}
@@ -115,6 +125,19 @@
 		font-size: var(--bz-type-size-14);
 		line-height: var(--bz-type-line-height-snug);
 		color: var(--bz-accent-text-muted);
+	}
+
+	.extra {
+		display: flex;
+		align-items: center;
+		gap: var(--bz-space-6);
+		margin-top: calc(var(--bz-space-8) - var(--bz-space-16));
+		font-size: var(--bz-type-size-13);
+		color: var(--bz-accent-text-muted);
+	}
+
+	.extra :global(svg) {
+		color: var(--bz-accent);
 	}
 
 	.secondary {

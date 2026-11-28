@@ -21,7 +21,7 @@ use crate::gb;
 static CANCEL: AtomicBool = AtomicBool::new(false);
 
 /// Time for every check on disk together, as in the app.
-const CHECK_LIMIT: Duration = Duration::from_secs(2);
+pub(crate) const CHECK_LIMIT: Duration = Duration::from_secs(2);
 
 pub fn run(path: Option<&Path>, list_rules: bool, home: Option<PathBuf>) -> ExitCode {
     let rules = match suggest::builtin() {
@@ -95,7 +95,12 @@ pub fn run(path: Option<&Path>, list_rules: bool, home: Option<PathBuf>) -> Exit
 }
 
 /// The suggestions of `tree` with the protected paths of this machine.
-fn suggestions(tree: &Tree, ctx: &SuggestCtx, rules: &[Rule], check_disk: bool) -> Vec<Suggestion> {
+pub(crate) fn suggestions(
+    tree: &Tree,
+    ctx: &SuggestCtx,
+    rules: &[Rule],
+    check_disk: bool,
+) -> Vec<Suggestion> {
     let protected = ProtectedNodes::resolve(&Protector::for_this_machine(), tree);
     let plan = suggest::plan(tree, &protected, ctx, rules);
     let passed = if check_disk {

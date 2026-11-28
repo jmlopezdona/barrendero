@@ -6,7 +6,7 @@ use serde_json::json;
 
 use super::digest::Digest;
 use super::prompt::SYSTEM_PROMPT;
-use super::report::folder_schema;
+use super::report::{drive_schema, folder_schema};
 use crate::language::Language;
 use crate::settings::AiModel;
 
@@ -16,6 +16,10 @@ pub const REMOVED_ENV: [&str; 2] = ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"]
 
 /// Seconds a query of one folder may take before it is stopped.
 pub const FOLDER_TIMEOUT_SECS: u64 = 180;
+
+/// Seconds the analysis of a whole drive may take (D2 of add-ai-drive-analysis): its digest is
+/// larger and the answer longer.
+pub const DRIVE_TIMEOUT_SECS: u64 = 300;
 
 /// The file, in Claude Code's working folder, that holds the system prompt. A file and not an
 /// argument: npm's `claude.cmd` on Windows is a batch file, and Rust refuses to pass it an
@@ -81,6 +85,21 @@ pub fn explain_folder_call(digest: &Digest, language: Language, model: AiModel) 
     }
 }
 
+/// The analysis of the whole drive (D2 of add-ai-drive-analysis), answered in `language`. The
+/// digest is a drive's ([`super::drive_digest`]): it carries the suggestions of the rules.
+pub fn analyze_drive_call(digest: &Digest, language: Language, model: AiModel) -> ClaudeCall {
+    let message = json!({
+        "task": "analyzeDrive",
+        "language": language_code(language),
+        "digest": digest,
+    });
+    ClaudeCall {
+        args: base_args(model, &drive_schema()),
+        stdin: message.to_string(),
+        files: vec![(SYSTEM_PROMPT_FILE, SYSTEM_PROMPT.to_owned())],
+    }
+}
+
 /// `claude --version`, and `claude auth status --json`: neither of them uses the subscription.
 pub const VERSION_ARGS: [&str; 1] = ["--version"];
 pub const AUTH_STATUS_ARGS: [&str; 3] = ["auth", "status", "--json"];
@@ -119,6 +138,7 @@ mod tests {
             extensions: Vec::new(),
             extensions_from: "largeFiles".to_owned(),
             truncated: Rest::default(),
+            drive: None,
         }
     }
 
@@ -171,6 +191,38 @@ mod tests {
         assert_eq!(message["task"], "explainFolder");
         assert_eq!(message["language"], "en");
         assert_eq!(message["digest"]["focus"]["path"], "~/Library");
+    }
+
+    #[test]
+    fn the_drive_call_has_its_task_schema_and_the_same_isolation() {
+        let mut d = digest();
+        d.drive = Some(crate::ai::DriveFacts {
+            drive_free: 5,
+            trash_bytes: None,
+            rule_suggestions: Vec::new(),
+        });
+        let call = analyze_drive_call(&d, Language::Es, AiModel::Haiku);
+        let folder = explain_folder_call(&d, Language::Es, AiModel::Haiku);
+        // Only the schema differs from a folder's arguments.
+        let without_schema = |args: &[String]| -> Vec<String> {
+            let i = args.iter().position(|a| a == "--json-schema").unwrap();
+            args.iter()
+                .enumerate()
+                .filter(|&(j, _)| j != i + 1)
+                .map(|(_, a)| a.clone())
+                .collect()
+        };
+        assert_eq!(without_schema(&call.args), without_schema(&folder.args));
+        let schema: serde_json::Value =
+            serde_json::from_str(value_after(&call.args, "--json-schema")).unwrap();
+        assert_eq!(schema, drive_schema());
+        let message: serde_json::Value = serde_json::from_str(&call.stdin).unwrap();
+        assert_eq!(message["task"], "analyzeDrive");
+        assert_eq!(message["language"], "es");
+        assert_eq!(message["digest"]["driveFree"], 5);
+        assert_eq!(message["digest"]["trashBytes"], serde_json::Value::Null);
+        assert_eq!(call.files, folder.files);
+        assert_eq!((FOLDER_TIMEOUT_SECS, DRIVE_TIMEOUT_SECS), (180, 300));
     }
 
     #[test]

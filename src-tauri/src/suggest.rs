@@ -121,6 +121,31 @@ pub fn suggestions<P>(
 where
     P: DiskProbe + Send + Sync + 'static,
 {
+    let (generation, items) = core_suggestions(state, scan_id, ctx, probe, check_disk, limit)?;
+    Ok(SuggestionList {
+        generation,
+        items: items.into_iter().map(Suggestion::from).collect(),
+    })
+}
+
+/// [`suggestions`] as the core gives them, with the version of the tree they were computed on:
+/// what the analysis of a drive sends to Claude and leaves out of its answer
+/// (add-ai-drive-analysis, D1 and D3).
+///
+/// # Errors
+///
+/// As [`suggestions`].
+pub fn core_suggestions<P>(
+    state: &Mutex<ScanState>,
+    scan_id: u32,
+    ctx: &SuggestCtx,
+    probe: &Arc<P>,
+    check_disk: bool,
+    limit: Duration,
+) -> Result<(u64, Vec<suggest::Suggestion>), SuggestError>
+where
+    P: DiskProbe + Send + Sync + 'static,
+{
     let rules = suggest::builtin().map_err(|error| SuggestError::Failed {
         detail: error.to_string(),
     })?;
@@ -153,14 +178,11 @@ fn list(
     plan: &Plan,
     passed: &[bool],
     ctx: &SuggestCtx,
-) -> SuggestionList {
-    SuggestionList {
-        generation: tree.generation(),
-        items: suggest::finish(tree, rules, plan, passed, ctx.os)
-            .into_iter()
-            .map(Suggestion::from)
-            .collect(),
-    }
+) -> (u64, Vec<suggest::Suggestion>) {
+    (
+        tree.generation(),
+        suggest::finish(tree, rules, plan, passed, ctx.os),
+    )
 }
 
 /// Runs the checks on a thread of its own; whatever is not answered within `limit` fails.

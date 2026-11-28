@@ -3,6 +3,10 @@
 //! as the saved scans (`cache::ScanStore`), so another drive mounted at the same place does not
 //! see them. Readable JSON, written atomically; a damaged file or one of another version is
 //! ignored and replaced by the next report.
+//!
+//! The analysis of the whole drive (D4 of add-ai-drive-analysis) is one more file in the folder
+//! of the volume, `drive.json`: only the last one, with the space used when asking, to say when
+//! the drive has changed a lot since.
 
 use std::fs::{self, File};
 use std::io::{self, Write};
@@ -11,7 +15,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use super::digest::Digest;
-use super::report::FolderReport;
+use super::report::{DriveReport, FolderReport};
 use crate::cache::fnv1a;
 use crate::language::Language;
 use crate::tree::{NodeId, Tree};
@@ -46,6 +50,82 @@ pub struct SavedReport {
     /// Claude's answer before checking it against the tree: it is checked again every time it
     /// is opened, so that what was deleted since does not show up.
     pub report: FolderReport,
+}
+
+/// The saved analysis of a whole drive (D4 of add-ai-drive-analysis).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SavedDriveReport {
+    pub version: u32,
+    /// Always `drive`.
+    pub kind: String,
+    /// When Claude answered, in ms since the Unix epoch.
+    pub created_at: u64,
+    /// The model that answered, as Claude Code names it.
+    pub model: String,
+    pub language: Language,
+    pub prompt_version: u32,
+    /// When the scan the digest came from ended, in ms since the Unix epoch.
+    pub scanned_at: u64,
+    /// Space used on the drive when asking, as the system gives it.
+    pub used_at_ask: u64,
+    /// The version of the tree the digest was made from.
+    pub generation_at_ask: u64,
+    /// Exactly what was sent, with the suggestions of the rules («Ver lo que se envió»).
+    pub digest: Digest,
+    /// Claude's answer before checking it against the tree and the rules: checked again every
+    /// time it is opened.
+    pub report: DriveReport,
+}
+
+/// The file of the analysis of a drive, in the folder of its volume.
+pub const DRIVE_FILE: &str = "drive.json";
+
+/// The drive changed «a lot» since Claude analyzed it (D4): the space used moved by more than
+/// this share of what was used then…
+pub const DRIVE_DRIFT_SHARE: f64 = 0.05;
+/// …or by more than this many bytes.
+pub const DRIVE_DRIFT_BYTES: u64 = 10_000_000_000;
+
+/// How much the space used changed since the analysis (`now − then`), if it changed a lot.
+pub fn drive_drift(used_at_ask: u64, used_now: u64) -> Option<i64> {
+    let change = used_now.abs_diff(used_at_ask);
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "a share of a drive: a few bytes of precision do not matter"
+    )]
+    let share = used_at_ask as f64 * DRIVE_DRIFT_SHARE;
+    #[expect(clippy::cast_precision_loss, reason = "as above")]
+    let over_share = change as f64 > share;
+    (over_share || change > DRIVE_DRIFT_BYTES).then(|| {
+        let change = i64::try_from(change).unwrap_or(i64::MAX);
+        if used_now >= used_at_ask {
+            change
+        } else {
+            -change
+        }
+    })
+}
+
+/// Writes `bytes` to `target` in `dir`, replacing it only once the new file is whole.
+fn write_atomic(dir: &Path, target: &Path, bytes: &[u8]) -> io::Result<()> {
+    fs::create_dir_all(dir)?;
+    let name = target
+        .file_name()
+        .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+    let tmp = dir.join(format!("{name}{TMP_MARK}{}", std::process::id()));
+    let written = (|| {
+        let mut file = File::create(&tmp)?;
+        file.write_all(bytes)?;
+        file.write_all(b"\n")?;
+        file.sync_all()?;
+        drop(file);
+        fs::rename(&tmp, target)
+    })();
+    if written.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    written
 }
 
 /// The fields read to list the reports without reading each one whole.
@@ -122,24 +202,34 @@ impl ReportStore {
     pub fn save(&self, volume_key: &str, report: &SavedReport) -> io::Result<()> {
         let bytes = serde_json::to_vec_pretty(report).map_err(io::Error::other)?;
         let target = self.file_for(volume_key, &report.root_rel_path);
-        let dir = self.volume_dir(volume_key);
-        fs::create_dir_all(&dir)?;
-        let name = target
-            .file_name()
-            .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-        let tmp = dir.join(format!("{name}{TMP_MARK}{}", std::process::id()));
-        let written = (|| {
-            let mut file = File::create(&tmp)?;
-            file.write_all(&bytes)?;
-            file.write_all(b"\n")?;
-            file.sync_all()?;
-            drop(file);
-            fs::rename(&tmp, &target)
-        })();
-        if written.is_err() {
-            let _ = fs::remove_file(&tmp);
-        }
-        written
+        write_atomic(&self.volume_dir(volume_key), &target, &bytes)
+    }
+
+    /// The file of the analysis of the drive `volume_key`.
+    pub fn drive_file(&self, volume_key: &str) -> PathBuf {
+        self.volume_dir(volume_key).join(DRIVE_FILE)
+    }
+
+    /// Saves the analysis of the drive `volume_key`, replacing the previous one only once the
+    /// new one is whole.
+    ///
+    /// # Errors
+    ///
+    /// If the folder cannot be created or the file cannot be written.
+    pub fn save_drive(&self, volume_key: &str, report: &SavedDriveReport) -> io::Result<()> {
+        let bytes = serde_json::to_vec_pretty(report).map_err(io::Error::other)?;
+        write_atomic(
+            &self.volume_dir(volume_key),
+            &self.drive_file(volume_key),
+            &bytes,
+        )
+    }
+
+    /// The analysis of the drive `volume_key`, or `None` if there is none or it cannot be read.
+    pub fn load_drive(&self, volume_key: &str) -> Option<SavedDriveReport> {
+        let bytes = fs::read(self.drive_file(volume_key)).ok()?;
+        let report: SavedDriveReport = serde_json::from_slice(&bytes).ok()?;
+        (report.version == REPORT_VERSION && report.kind == "drive").then_some(report)
     }
 
     /// The report of the folder `rel`, or `None` if there is none or it cannot be read.
@@ -236,6 +326,7 @@ mod tests {
                 extensions: Vec::new(),
                 extensions_from: "largeFiles".to_owned(),
                 truncated: Rest::default(),
+                drive: None,
             },
             report: FolderReport {
                 summary: "Datos de las apps.".to_owned(),
@@ -376,5 +467,118 @@ mod tests {
             store.load("vol-A", "Users/ana/Library").unwrap().created_at,
             10
         );
+    }
+
+    // --- The analysis of a drive (add-ai-drive-analysis, D4) ---
+
+    fn saved_drive(created_at: u64, used_at_ask: u64) -> SavedDriveReport {
+        let mut digest = saved("", 1).digest;
+        digest.drive = Some(crate::ai::DriveFacts {
+            drive_free: 212,
+            trash_bytes: None,
+            rule_suggestions: Vec::new(),
+        });
+        SavedDriveReport {
+            version: REPORT_VERSION,
+            kind: "drive".to_owned(),
+            created_at,
+            model: "claude-haiku-5-5".to_owned(),
+            language: Language::En,
+            prompt_version: 2,
+            scanned_at: 1,
+            used_at_ask,
+            generation_at_ask: 7,
+            digest,
+            report: DriveReport {
+                overview: "Where the space goes.".to_owned(),
+                recommendations: Vec::new(),
+            },
+        }
+    }
+
+    #[test]
+    fn a_drive_report_is_saved_loaded_and_replaced() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = ReportStore::new(dir.path().join("ai"));
+        assert_eq!(store.load_drive("vol-A"), None);
+        let first = saved_drive(10, 500);
+        store.save_drive("vol-A", &first).unwrap();
+        assert_eq!(store.load_drive("vol-A"), Some(first));
+        store.save_drive("vol-A", &saved_drive(20, 400)).unwrap();
+        let loaded = store.load_drive("vol-A").unwrap();
+        assert_eq!((loaded.created_at, loaded.used_at_ask), (20, 400));
+        assert!(loaded.digest.drive.is_some());
+        // Only one file, no temporary one left.
+        let files: Vec<_> = fs::read_dir(store.volume_dir("vol-A")).unwrap().collect();
+        assert_eq!(files.len(), 1);
+        assert!(store.drive_file("vol-A").ends_with(DRIVE_FILE));
+    }
+
+    #[test]
+    fn the_drive_report_lives_beside_the_folder_reports_without_mixing() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = ReportStore::new(dir.path());
+        let (tree, library, _) = tree();
+        store
+            .save("vol-A", &saved("Users/ana/Library", 10))
+            .unwrap();
+        store.save_drive("vol-A", &saved_drive(20, 1)).unwrap();
+        // The list of folder reports does not take the drive's for one.
+        assert_eq!(
+            store.list("vol-A", &tree),
+            [AiReportRef {
+                node: library,
+                created_at: 10
+            }]
+        );
+        // A folder report at the root is not the drive's.
+        store.save("vol-A", &saved("", 30)).unwrap();
+        assert_eq!(store.load_drive("vol-A").unwrap().created_at, 20);
+        assert_eq!(store.load("vol-A", "").unwrap().created_at, 30);
+    }
+
+    #[test]
+    fn another_volume_does_not_see_the_drive_report() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = ReportStore::new(dir.path());
+        store.save_drive("vol-A", &saved_drive(10, 1)).unwrap();
+        assert_eq!(store.load_drive("vol-B"), None);
+    }
+
+    #[test]
+    fn a_damaged_or_other_version_drive_report_is_ignored() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = ReportStore::new(dir.path());
+        store.save_drive("vol-A", &saved_drive(10, 1)).unwrap();
+        fs::write(store.drive_file("vol-A"), b"{ broken").unwrap();
+        assert_eq!(store.load_drive("vol-A"), None);
+        let mut other = saved_drive(10, 1);
+        other.version = REPORT_VERSION + 1;
+        store.save_drive("vol-A", &other).unwrap();
+        assert_eq!(store.load_drive("vol-A"), None);
+        // A folder report written where the drive's goes is not taken for it.
+        let folder = serde_json::to_vec(&saved("", 10)).unwrap();
+        fs::write(store.drive_file("vol-A"), folder).unwrap();
+        assert_eq!(store.load_drive("vol-A"), None);
+        // The next analysis repairs it.
+        store.save_drive("vol-A", &saved_drive(30, 1)).unwrap();
+        assert_eq!(store.load_drive("vol-A").unwrap().created_at, 30);
+    }
+
+    #[test]
+    fn the_drive_drifts_past_five_percent_or_ten_gb() {
+        const GB: u64 = 1_000_000_000;
+        // 776 GB used: 5 % is 38.8 GB, so the 10 GB decide.
+        assert_eq!(drive_drift(776 * GB, 776 * GB), None);
+        assert_eq!(drive_drift(776 * GB, 786 * GB), None);
+        assert_eq!(drive_drift(776 * GB, 787 * GB), Some(11 * 1_000_000_000));
+        assert_eq!(drive_drift(776 * GB, 696 * GB), Some(-80 * 1_000_000_000));
+        // 100 GB used: 5 % (5 GB) decides before the 10 GB.
+        assert_eq!(drive_drift(100 * GB, 105 * GB), None);
+        assert_eq!(drive_drift(100 * GB, 106 * GB), Some(6 * 1_000_000_000));
+        assert_eq!(drive_drift(100 * GB, 94 * GB), Some(-6 * 1_000_000_000));
+        // A drive that was empty.
+        assert_eq!(drive_drift(0, 0), None);
+        assert_eq!(drive_drift(0, 1), Some(1));
     }
 }

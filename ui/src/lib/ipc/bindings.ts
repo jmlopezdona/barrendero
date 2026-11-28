@@ -61,6 +61,19 @@ export const commands = {
 	/**  Exactly what was sent for a folder's saved report, as indented JSON, or `null`. */
 	getAiReportDigest: (scanId: number, node: NodeId, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("get_ai_report_digest", { scanId, node }, options),
 	/**
+	 *  «Analizar la unidad con Claude» (RF-AI-5): asks the user's Claude Code about the whole drive
+	 *  of the open scan, with the suggestions of the rules, sending an [`AiProgress`] each second,
+	 *  and saves the analysis. Selects, marks and deletes nothing. Closing the scan cancels it.
+	 */
+	analyzeDrive: (scanId: number, onProgress: Channel<AiProgress>, options?: InvokeOptions) => __TAURI_INVOKE<DriveReportView_Serialize>("analyze_drive", { scanId, onProgress }, options),
+	/**
+	 *  The saved analysis of the drive of the open scan, checked against the tree and the rules
+	 *  now, or `null`. Never runs Claude Code (also with the AI off).
+	 */
+	getDriveReport: (scanId: number, options?: InvokeOptions) => __TAURI_INVOKE<DriveReportView_Serialize | null>("get_drive_report", { scanId }, options),
+	/**  Exactly what was sent for the drive's saved analysis, as indented JSON, or `null`. */
+	getDriveReportDigest: (scanId: number, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("get_drive_report_digest", { scanId }, options),
+	/**
 	 *  Mounted drives with the space the OS reports (RF-DRV-1, 2). Runs off the main thread: a
 	 *  network drive may take up to the probe timeout (2 s) to answer.
 	 */
@@ -501,6 +514,64 @@ export type DriveKind = "internal" | "external" | "removable" | "network";
 
 /**  Storage medium, when the OS reports it. */
 export type DriveMedia = "ssd" | "hdd" | "unknown";
+
+/**
+ *  The analysis of the whole drive as the UI shows it (D5 of add-ai-drive-analysis), checked
+ *  against the open tree and without what the rules suggest now.
+ */
+export type DriveReportView = DriveReportView_Serialize | DriveReportView_Deserialize;
+
+/**
+ *  The analysis of the whole drive as the UI shows it (D5 of add-ai-drive-analysis), checked
+ *  against the open tree and without what the rules suggest now.
+ */
+export type DriveReportView_Deserialize = {
+	overview: string,
+	recommendations: Recommendation[],
+	/**  The model that answered, as Claude Code names it (`claude-opus-5-5`). */
+	model: string,
+	/**  The language it was asked in. */
+	language: Language,
+	/**  When Claude answered, in ms since 1970. */
+	createdAt: number,
+	/**  Space used on the drive when asking, and now (`null` if the drive does not say). */
+	usedAtAsk: number,
+	usedNow?: number | null,
+	/**  How much the space used changed since, only if it changed a lot (> 5 % or > 10 GB). */
+	driftBytes?: number | null,
+	/**
+	 *  Recommendations not shown: not in the scan (or repeated), and already in a suggestion of
+	 *  the rules.
+	 */
+	droppedNotInScan: number,
+	droppedRuleOverlap: number,
+};
+
+/**
+ *  The analysis of the whole drive as the UI shows it (D5 of add-ai-drive-analysis), checked
+ *  against the open tree and without what the rules suggest now.
+ */
+export type DriveReportView_Serialize = {
+	overview: string,
+	recommendations: Recommendation[],
+	/**  The model that answered, as Claude Code names it (`claude-opus-5-5`). */
+	model: string,
+	/**  The language it was asked in. */
+	language: Language,
+	/**  When Claude answered, in ms since 1970. */
+	createdAt: number,
+	/**  Space used on the drive when asking, and now (`null` if the drive does not say). */
+	usedAtAsk: number,
+	usedNow: number | null,
+	/**  How much the space used changed since, only if it changed a lot (> 5 % or > 10 GB). */
+	driftBytes: number | null,
+	/**
+	 *  Recommendations not shown: not in the scan (or repeated), and already in a suggestion of
+	 *  the rules.
+	 */
+	droppedNotInScan: number,
+	droppedRuleOverlap: number,
+};
 
 /**
  *  Space reported by the OS, in bytes. `used = total - available`, like Finder and Explorer.

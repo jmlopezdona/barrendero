@@ -1,0 +1,64 @@
+{
+	"description": "Análisis de la unidad de Claude de ejemplo para el árbol de macOS (add-ai-drive-analysis), como en las mesas 04.11–04.13. Una recomendación repite una sugerencia de las reglas (DerivedData) y otra no está en el árbol (~/Parallels): el mock las descarta, como el backend. /private es protegida: sale sin casilla.",
+	"model": "claude-opus-5-5",
+	"overview": {
+		"es": "Macintosh HD tiene 776 GB en uso. Lo que más ocupa es tu carpeta personal: proyectos de desarrollo (142 GB), vídeos de Final Cut (71 GB) y los datos de las apps en ~/Library. Las reglas ya cubren las cachés de Xcode, node_modules y las cachés de usuario; además hay una imagen de Docker de 23 GB, 20 GB de instaladores en Descargas y proyectos antiguos que podrías llevar a otro disco.",
+		"en": "Macintosh HD has 776 GB in use. Your home folder takes the most: development projects (142 GB), Final Cut videos (71 GB) and the apps’ data in ~/Library. The rules already cover Xcode’s caches, node_modules and the user caches; there is also a 23 GB Docker disk image, 20 GB of installers in Downloads and old projects you could move to another drive."
+	},
+	"recommendations": [
+		{
+			"path": "/Users/jomalopez/Library/Application Support/Docker",
+			"action": "review",
+			"safety": "review",
+			"reason": {
+				"es": "Imagen de disco de Docker Desktop. Libera espacio con «docker system prune» o desde Docker Desktop; borrarla elimina todas tus imágenes y contenedores.",
+				"en": "Docker Desktop’s disk image. Free space with “docker system prune” or from Docker Desktop; deleting it removes all your images and containers."
+			}
+		},
+		{
+			"path": "/Users/jomalopez/Downloads/Instaladores",
+			"action": "delete",
+			"safety": "review",
+			"reason": {
+				"es": "Instaladores .dmg y .pkg de apps que ya están en Aplicaciones. Si alguno no lo está, guárdalo antes.",
+				"en": ".dmg and .pkg installers of apps already in Applications. Keep any that is not."
+			}
+		},
+		{
+			"path": "/Users/jomalopez/Development/personal/archivo-2022",
+			"action": "move",
+			"safety": "review",
+			"reason": {
+				"es": "Proyectos que no se tocan desde 2022: muévelos a un disco externo.",
+				"en": "Projects untouched since 2022: move them to an external drive."
+			}
+		},
+		{
+			"path": "/private",
+			"action": "deleteContents",
+			"safety": "review",
+			"reason": {
+				"es": "Temporales y cachés del sistema de cada usuario. macOS los limpia solo al reiniciar.",
+				"en": "Temporary files and caches of the system for each user. macOS cleans them on restart."
+			}
+		},
+		{
+			"path": "/Users/jomalopez/Library/Developer/DerivedData",
+			"action": "deleteContents",
+			"safety": "safe",
+			"reason": {
+				"es": "Caché de compilación de Xcode.",
+				"en": "Xcode’s build cache."
+			}
+		},
+		{
+			"path": "/Users/jomalopez/Parallels",
+			"action": "review",
+			"safety": "review",
+			"reason": {
+				"es": "Máquinas virtuales de Parallels.",
+				"en": "Parallels virtual machines."
+			}
+		}
+	]
+}

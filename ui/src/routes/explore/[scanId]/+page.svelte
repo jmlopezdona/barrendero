@@ -184,7 +184,12 @@
 		View
 	} from '#lib/ipc/types.ts';
 	import { displayPath } from '#lib/scan/paths.ts';
-	import { confirmRows, selectedOf } from '#lib/suggest/suggest.ts';
+	import {
+		claudeConfirmRows,
+		confirmRows,
+		selectedClaudeOf,
+		selectedOf
+	} from '#lib/suggest/suggest.ts';
 	import Suggestions from './Suggestions.svelte';
 	import AiReportDialog from './AiReportDialog.svelte';
 	import { aiAgo } from '#lib/ai/report.ts';
@@ -409,7 +414,8 @@
 						path: r.path,
 						text: r.text,
 						detail: r.detail,
-						size: formatBytes(r.bytes, language)
+						size: formatBytes(r.bytes, language),
+						mark: r.claude ? t.ai.drive.rowLabel : undefined
 					}))
 				: deletion.items.map((i) => ({
 						path: i.path,
@@ -567,8 +573,9 @@
 				label: t.ai.menu,
 				icon: CircleHelp,
 				badge: t.ai.menuBadge,
-				disabled: aiTarget !== null,
-				detail: aiTarget !== null ? t.ai.busy : undefined
+				// One query at a time: also while the drive is analyzed (add-ai-drive-analysis).
+				disabled: aiTarget !== null || !!explorer?.claude.running,
+				detail: aiTarget !== null || explorer?.claude.running ? t.ai.busy : undefined
 			});
 		}
 		return items;
@@ -718,7 +725,12 @@
 	 */
 	async function reviewSuggested() {
 		if (!explorer || menu) return;
-		await explorer.openSuggested((selected) => confirmRows(selected, t.suggest, language, home));
+		// Claude's selected recommendations go after the rules', each with its mark
+		// (add-ai-drive-analysis, D7).
+		await explorer.openSuggested((selected, claude) => [
+			...confirmRows(selected, t.suggest, language, home),
+			...claudeConfirmRows(claude, home)
+		]);
 	}
 
 	/** The total of every suggestion, for «Sugerencias · 98,3 GB» in the header. */
@@ -1028,7 +1040,8 @@
 		if (!explorer || explorer.status !== 'ready') return;
 		// In Sugerencias the shortcut reviews the selected suggestions (add-suggestions-screen).
 		const pending = showSuggestions
-			? selectedOf(explorer.suggestions.list?.items ?? [], explorer.suggestions.selection).length
+			? selectedOf(explorer.suggestions.list?.items ?? [], explorer.suggestions.selection).length +
+				selectedClaudeOf(explorer.claudeRecommendations, explorer.suggestions.selection).length
 			: explorer.cart.marks.length;
 		if (pending === 0) return;
 		if (explorer.busy || menu) return;
@@ -1197,6 +1210,9 @@
 				onreview={reviewSuggested}
 				onempty={openEmpty}
 				onnotices={() => (noticesOpen = true)}
+				{ai}
+				aiBusy={aiTarget !== null}
+				onopensettings={() => settingsDialog.show()}
 			/>
 		{:else}
 			{#if space}

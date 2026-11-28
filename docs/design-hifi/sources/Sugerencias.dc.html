@@ -111,6 +111,117 @@ a{color:var(--c-accent)}a:hover{color:var(--c-accent-hover)}
         </section>
       </sc-for>
 
+      <sc-if value="{{ai.show}}" hint-placeholder-val="{{ false }}">
+      <section aria-labelledby="bz-ai-title" style="display: flex; flex-direction: column; gap: 10px;">
+        <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px;">
+          <h2 id="bz-ai-title" style="margin: 0; display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--c-text-secondary);">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="{{pal.accent}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="align-self: center;"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"></path><path d="M20 3v4"></path><path d="M22 5h-4"></path><path d="M4 17v2"></path><path d="M5 18H3"></path></svg>
+            Sugerencias de Claude
+          </h2>
+          <span style="font-size: 13px; color: var(--c-text-secondary); font-family: 'JetBrains Mono', monospace;">{{ai.total}}</span>
+        </div>
+
+        <sc-if value="{{ai.empty}}" hint-placeholder-val="{{ false }}">
+        <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 18px; border-radius: 12px; background: var(--c-bg-surface); border: 1px solid var(--c-border);">
+          <p style="margin: 0; font-size: 14px; color: var(--c-text-body); line-height: 1.5; max-width: 640px;">Claude busca lo que las reglas no cubren, con tu Claude Code. Se envían los nombres y tamaños de las carpetas de la unidad y lo que ya sugieren las reglas, nunca el contenido de los ficheros.</p>
+          <button type="button" onClick="{{ai.analyze}}" style="display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--c-border-strong); background: transparent; color: var(--c-text-primary); font: 500 13px Inter, sans-serif; cursor: pointer;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="{{pal.textPrimary}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"></path></svg>
+            Analizar la unidad con Claude
+          </button>
+        </div>
+        </sc-if>
+
+        <sc-if value="{{ai.running}}" hint-placeholder-val="{{ false }}">
+        <div aria-busy="true" style="display: flex; flex-direction: column; gap: 12px; padding: 18px; border-radius: 12px; background: var(--c-bg-surface); border: 1px solid var(--c-border);">
+          <span role="status" style="font-size: 14px; color: var(--c-text-body);">Analizando la unidad con Claude (Opus)… 1:12</span>
+          <div role="progressbar" aria-label="Analizando la unidad con Claude" style="position: relative; height: 8px; border-radius: 4px; background: var(--c-usage-free); overflow: hidden;">
+            <div style="position: absolute; left: 30%; width: 34%; height: 100%; background: var(--c-accent); border-radius: 4px;"></div>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
+            <span style="font-size: 13px; color: var(--c-text-secondary); line-height: 1.45;">Puede tardar unos minutos. Mientras tanto puedes seguir usando la pantalla.</span>
+            <button type="button" onClick="{{ai.cancel}}" style="min-height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--c-border-strong); background: transparent; color: var(--c-text-primary); font: 500 13px Inter, sans-serif; cursor: pointer;">Cancelar</button>
+          </div>
+        </div>
+        </sc-if>
+
+        <sc-if value="{{ai.error}}" hint-placeholder-val="{{ false }}">
+        <div role="alert" style="display: flex; gap: 12px; padding: 18px; border-radius: 12px; background: var(--c-accent-surface); border: 1px solid var(--c-accent-border);">
+          <span style="display: inline-flex; flex: 0 0 auto; padding-top: 2px; color: var(--c-accent);">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg>
+          </span>
+          <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0;">
+            <strong style="font-size: 15px; font-weight: 600; color: var(--c-text-primary);">Claude Code no tiene la sesión iniciada</strong>
+            <span style="font-size: 14px; line-height: 1.45; color: var(--c-text-secondary);">O la sesión ha caducado. Abre {{ai.terminal}}, ejecuta esta orden e inicia sesión con tu suscripción de Claude (escribe /login si no te lo pide):</span>
+            <code style="font: 500 13px 'JetBrains Mono', monospace; color: var(--c-text-body); background: var(--c-bg-code); padding: 6px 10px; border-radius: 6px;">claude</code>
+            <span style="font-size: 12px; color: var(--c-text-secondary); font-family: 'JetBrains Mono', monospace;">Not logged in · Please run /login</span>
+            <button type="button" onClick="{{ai.analyze}}" style="margin-top: 4px; min-height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--c-border-strong); background: transparent; color: var(--c-text-primary); font: 500 13px Inter, sans-serif; cursor: pointer;">Reintentar</button>
+          </div>
+        </div>
+        </sc-if>
+
+        <sc-if value="{{ai.report}}" hint-placeholder-val="{{ false }}">
+        <div style="display: flex; flex-direction: column; gap: 10px; padding: 2px 0 4px;">
+          <p style="margin: 0; font-size: 14px; color: var(--c-text-body); line-height: 1.55;">{{ai.overview}}</p>
+          <span style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13px; color: var(--c-text-secondary);">
+            <span>{{ai.meta}}</span>
+            <span aria-hidden="true">·</span>
+            <button type="button" style="padding: 0; border: none; background: none; color: var(--c-accent); font: 500 13px Inter, sans-serif; cursor: pointer;">Ver lo que se envió</button>
+            <span aria-hidden="true">·</span>
+            <button type="button" onClick="{{ai.analyze}}" style="padding: 0; border: none; background: none; color: var(--c-accent); font: 500 13px Inter, sans-serif; cursor: pointer;">Volver a analizar con Claude</button>
+          </span>
+        </div>
+        <sc-if value="{{ai.stale}}" hint-placeholder-val="{{ false }}">
+        <div role="note" style="display: flex; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--c-bg-code);">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{pal.textSecondary}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 auto; margin-top: 2px;"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5"></path><path d="M12 8h.01"></path></svg>
+          <span style="font-size: 13px; line-height: 1.45; color: var(--c-text-body);">La unidad ha cambiado desde el análisis de Claude: hay 80,0 GB menos en uso. Puede que las recomendaciones no estén al día.</span>
+        </div>
+        </sc-if>
+        <sc-for list="{{ai.items}}" as="it" hint-placeholder-count="3">
+          <sc-if value="{{it.blocked}}" hint-placeholder-val="{{ false }}">
+          <div style="display: flex; gap: 14px; align-items: flex-start; padding: 16px 18px; border-radius: 12px; background: var(--c-bg-surface); border: 1px solid var(--c-border);">
+            <sc-if value="{{it.locked}}" hint-placeholder-val="{{ false }}">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{pal.textSecondary}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin: 2px 0 0; flex: 0 0 auto;"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>
+            </sc-if>
+            <sc-if value="{{it.advice}}" hint-placeholder-val="{{ false }}">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="{{pal.textSecondary}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin: 2px 0 0; flex: 0 0 auto;"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5"></path><path d="M12 8h.01"></path></svg>
+            </sc-if>
+            <span style="display: flex; flex-direction: column; gap: 6px; flex: 1 1 auto; min-width: 0;">
+              <span style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px;">
+                <strong style="font-size: 15px; font-weight: 600; color: var(--c-text-secondary);">{{it.name}}</strong>
+                <span style="font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: var(--c-badge-neutral-surface); color: var(--c-text-secondary);">{{it.badge}}</span>
+              </span>
+              <span style="font-size: 12px; font-family: 'JetBrains Mono', monospace; color: var(--c-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{it.path}}</span>
+              <span style="font-size: 13px; color: var(--c-text-body); line-height: 1.45;"><strong style="font-weight: 600; color: var(--c-text-primary);">{{it.act}}</strong> · {{it.why}}</span>
+            </span>
+            <span style="font-size: 16px; font-weight: 600; font-family: 'JetBrains Mono', monospace; flex: 0 0 auto; color: var(--c-text-secondary);">{{it.size}}</span>
+          </div>
+          </sc-if>
+          <sc-if value="{{it.normal}}" hint-placeholder-val="{{ true }}">
+          <label class="bz-item" style="display: flex; gap: 14px; align-items: flex-start; padding: 16px 18px; border-radius: 12px; background: var(--c-bg-surface); border: 1px solid {{it.border}}; cursor: pointer;">
+            <input type="checkbox" checked="{{it.checked}}" onChange="{{it.toggle}}" style="width: 18px; height: 18px; accent-color: var(--c-accent); margin: 2px 0 0; flex: 0 0 auto;">
+            <span style="display: flex; flex-direction: column; gap: 6px; flex: 1 1 auto; min-width: 0;">
+              <span style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px;">
+                <strong style="font-size: 15px; font-weight: 600;">{{it.name}}</strong>
+                <span style="font-size: 12px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: {{it.badgeBg}}; color: {{it.badgeColor}};">{{it.badge}}</span>
+              </span>
+              <span style="font-size: 12px; font-family: 'JetBrains Mono', monospace; color: var(--c-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{it.path}}</span>
+              <span style="font-size: 13px; color: var(--c-text-body); line-height: 1.45;"><sc-if value="{{it.hasAct}}" hint-placeholder-val="{{ true }}"><strong style="font-weight: 600; color: var(--c-text-primary);">{{it.act}}</strong> · </sc-if>{{it.why}}</span>
+            </span>
+            <span style="font-size: 16px; font-weight: 600; font-family: 'JetBrains Mono', monospace; flex: 0 0 auto;">{{it.size}}</span>
+          </label>
+          </sc-if>
+        </sc-for>
+        <sc-if value="{{ai.noRecs}}" hint-placeholder-val="{{ false }}">
+        <p style="margin: 0; font-size: 14px; color: var(--c-text-secondary);">Claude no ha encontrado nada más que liberar.</p>
+        </sc-if>
+        <sc-if value="{{ai.hasDropped}}" hint-placeholder-val="{{ false }}">
+        <span style="font-size: 12px; color: var(--c-text-secondary);">{{ai.dropped}}</span>
+        </sc-if>
+        <span style="font-size: 12px; line-height: 1.45; color: var(--c-text-secondary);">Es la opinión de Claude: revísala antes de borrar. Barrendero no selecciona ninguna sugerencia de Claude por su cuenta.</span>
+        </sc-if>
+      </section>
+      </sc-if>
+
       <sc-if value="{{trash.show}}" hint-placeholder-val="{{ true }}">
       <section style="display: flex; flex-direction: column; gap: 10px;">
         <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px;">
@@ -139,6 +250,12 @@ a{color:var(--c-accent)}a:hover{color:var(--c-accent-hover)}
       <span style="font-size: 40px; font-weight: 700; letter-spacing: -0.03em; font-family: 'JetBrains Mono', monospace; color: {{totalColor}};">{{totalLabel}}</span>
       </sc-if>
       <span style="font-size: 14px; color: var(--c-accent-text-muted);">{{line}}</span>
+      <sc-if value="{{hasClaude}}" hint-placeholder-val="{{ false }}">
+      <span style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--c-accent-text-muted);">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="{{pal.accent}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"></path></svg>
+        {{claudeLine}}
+      </span>
+      </sc-if>
       <div style="display: flex; gap: 8px; flex-wrap: wrap;">
         <button type="button" onClick="{{selectSafe}}" disabled="{{loading}}" style="min-height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--c-accent-border-strong); background: transparent; color: {{secColor}}; opacity: {{secOpacity}}; font: 500 13px Inter, sans-serif; cursor: pointer;">Solo las seguras</button>
         <button type="button" onClick="{{selectNone}}" disabled="{{loading}}" style="min-height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--c-accent-border-strong); background: transparent; color: {{secColor}}; opacity: {{secOpacity}}; font: 500 13px Inter, sans-serif; cursor: pointer;">Ninguna</button>
@@ -160,7 +277,7 @@ a{color:var(--c-accent)}a:hover{color:var(--c-accent-hover)}
           <sc-for list="{{rows}}" as="r" hint-placeholder-count="2">
             <li style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 10px 14px; font-size: 13px;">
               <span style="display: flex; flex-direction: column; gap: 3px; min-width: 0;">
-                <span style="font-size: 14px; font-weight: 600; color: var(--c-text-primary);">{{r.name}}</span>
+                <span style="display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--c-text-primary);"><sc-if value="{{r.claude}}" hint-placeholder-val="{{ false }}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="{{pal.accent}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Sugerencia de Claude" style="flex: 0 0 auto;"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"></path></svg></sc-if>{{r.name}}</span>
                 <span style="font-family: 'JetBrains Mono', monospace; color: var(--c-text-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;">{{r.path}}</span>
               </span>
               <span style="font-family: 'JetBrains Mono', monospace; flex: 0 0 auto;">{{r.size}}</span>
@@ -187,7 +304,7 @@ a{color:var(--c-accent)}a:hover{color:var(--c-accent-hover)}
   </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"tema":{"editor":"enum","options":["oscuro","claro"],"default":"oscuro"},"platform":{"editor":"enum","options":["macOS","Windows"],"default":"macOS"},"scenario":{"editor":"enum","options":["normal","cargando","vacia","ninguna","sin-acceso","confirmar","excluidas"],"default":"normal"},"$preview":{"width":1280,"height":1000}}'>
+<script type="text/x-dc" data-dc-script data-props='{"tema":{"editor":"enum","options":["oscuro","claro"],"default":"oscuro"},"platform":{"editor":"enum","options":["macOS","Windows"],"default":"macOS"},"scenario":{"editor":"enum","options":["normal","cargando","vacia","ninguna","sin-acceso","confirmar","excluidas","ia-sin-informe","ia-analizando","ia-informe","ia-desfasado","ia-confirmar","ia-sin-sesion"],"default":"normal"},"$preview":{"width":1280,"height":1000}}'>
 // Sugerencias de limpieza (add-suggestions-screen, 4.1b). The suggestions are the ones of the
 // simulated backend (ui/fixtures/suggestions/) over the canvas trees: only rules of
 // rules/suggestions.toml (no Docker, simulators, Windows Update or installers, decision 19); the
@@ -198,6 +315,10 @@ a{color:var(--c-accent)}a:hover{color:var(--c-accent-hover)}
 // permiso») with «Ver los avisos del análisis», and a rule with nothing to delete is a card
 // without a checkbox or size that never counts in the selection or in «N de M sugerencias».
 // add-light-theme (3.6): every colour comes from the palette of the «tema» prop, by token name.
+// add-ai-drive-analysis (4.4b): the «ia-*» scenarios add the «Sugerencias de Claude» section after
+// the rule groups and before the Trash. Claude's cards are checked against the scan and against the
+// rules (repeats dropped); the ones that can be deleted have a checkbox but are never selected on
+// open nor by «Solo las seguras»; protected ones and «keep» / «move» advice have none.
 const PALETTES = {
   oscuro: {
     "colorScheme": "dark",
@@ -351,7 +472,14 @@ class Component extends DCLogic {
   constructor(props) {
     super(props);
     const sc = props.scenario ?? 'normal';
-    this.state = { off: {}, none: sc === 'ninguna', confirm: sc === 'confirmar', mode: 'trash' };
+    this.state = {
+      off: sc === 'ia-analizando' ? { m4: false } : sc === 'ia-confirmar' ? { m2: true, m3: true } : {},
+      none: sc === 'ninguna',
+      confirm: sc === 'confirmar' || sc === 'ia-confirmar',
+      mode: 'trash',
+      claudeOn: sc === 'ia-informe' || sc === 'ia-confirmar' ? { c1: true } : {},
+      ai: sc.startsWith('ia-') ? sc.slice(3) : null
+    };
   }
   fmt(g) {
     if (g === 0) return '0 B';
@@ -380,6 +508,15 @@ class Component extends DCLogic {
       { name: 'Sistema y apps', items: [
         { id: 'm6', name: 'Registros de usuario', path: '~/Library/Logs', g: 0, safe: true, blocked: true, why: 'Registros de las apps; solo sirven para diagnosticar problemas pasados.', excluded: 'No se ha podido leer: 1 carpeta sin permiso', action: true } ] }
     ] : []);
+  }
+  claude(win, stale) {
+    if (win) return [];
+    return [
+      { id: 'c1', name: 'Instaladores', path: '~/Downloads/Instaladores', g: 12.0, action: 'delete', safe: false, why: 'Instaladores .dmg y .pkg de apps que ya están en Aplicaciones. Si alguno no lo está, guárdalo antes.' },
+      { id: 'c2', name: 'com.docker.docker', path: '~/Library/Containers/com.docker.docker', g: 22.8, action: 'review', safe: false, why: 'Imagen de disco de Docker Desktop. Libera espacio con «docker system prune» o desde Docker Desktop; borrarla elimina todas tus imágenes y contenedores.' },
+      { id: 'c3', name: 'folders', path: '/private/var/folders', g: 8.6, action: 'deleteContents', safe: false, locked: true, why: 'Temporales y cachés del sistema de cada usuario. macOS los limpia solo al reiniciar.' },
+      { id: 'c4', name: 'archivo-2022', path: '~/Development/archivo-2022', g: 31.5, action: 'move', safe: false, why: 'Proyectos que no se tocan desde 2022: muévelos a un disco externo.' }
+    ].filter((c) => !(stale && c.id === 'c1'));
   }
   renderScreen() {
     const win = (this.props.platform ?? 'macOS') === 'Windows';
@@ -417,6 +554,53 @@ class Component extends DCLogic {
       });
       return { name: g.name, total: g.items.every((it) => it.blocked) ? '' : this.fmt(gt), items };
     });
+    // Claude's section (4.4b).
+    const aiSt = this.state.ai;
+    const stale = aiSt === 'desfasado';
+    const withReport = aiSt === 'informe' || aiSt === 'desfasado' || aiSt === 'confirmar';
+    const ACT = { delete: 'Borrar', deleteContents: 'Vaciar su contenido', review: 'Revisar', keep: 'Conservar', move: 'Mover a otro disco' };
+    const cRaw = withReport ? this.claude(win, stale) : [];
+    const cOn = this.state.claudeOn;
+    let claudeCount = 0, cTotal = 0, cAll = 0;
+    const cItems = cRaw.map((c) => {
+      const blocked = !!c.locked || c.action === 'keep' || c.action === 'move';
+      if (blocked) {
+        return { blocked: true, normal: false, locked: !!c.locked, advice: !c.locked, name: c.name, path: c.path, size: this.fmt(c.g), badge: 'Revisar', act: c.locked ? 'Protegida: no se puede borrar' : ACT[c.action], why: c.why };
+      }
+      cAll++;
+      cTotal += c.g;
+      const on = !this.state.none && !!cOn[c.id];
+      if (on) { total += c.g; count++; claudeCount++; picked.push({ ...c, short: c.name, claude: true }); }
+      return {
+        blocked: false, normal: true, name: c.name, path: c.path, size: this.fmt(c.g), why: c.why,
+        hasAct: c.action !== 'review', act: ACT[c.action],
+        checked: on,
+        border: on ? 'var(--c-accent-border-strong)' : 'var(--c-border)',
+        badge: c.safe ? 'Seguro' : 'Revisar',
+        badgeBg: c.safe ? 'var(--c-badge-safe-surface)' : 'var(--c-badge-review-surface)',
+        badgeColor: c.safe ? 'var(--c-success-text)' : 'var(--c-badge-review-text)',
+        toggle: () => this.setState({ none: false, claudeOn: { ...this.state.claudeOn, [c.id]: !on } })
+      };
+    });
+    const allCount = allItems.length + cAll;
+    const ai = {
+      show: !!aiSt && !loading,
+      empty: aiSt === 'sin-informe',
+      running: aiSt === 'analizando',
+      error: aiSt === 'sin-sesion',
+      report: withReport,
+      terminal: win ? 'PowerShell' : 'Terminal',
+      total: withReport && cAll ? this.fmt(cTotal) : '',
+      overview: 'Macintosh HD tiene 776 GB en uso. Lo que más ocupa es tu carpeta personal: proyectos de desarrollo (142 GB), vídeos de Final Cut (96 GB) y los datos de las apps en ~/Library. Las reglas ya cubren las cachés de Xcode, node_modules y las cachés de usuario; además hay una imagen de Docker de 23 GB, 12 GB de instaladores en Descargas y proyectos antiguos que podrías llevar a otro disco.',
+      meta: stale ? 'Claude Opus 5.5 · hace 5 días' : 'Claude Opus 5.5 · hace 3 h',
+      stale,
+      items: cItems,
+      noRecs: withReport && cItems.length === 0,
+      hasDropped: stale,
+      dropped: 'Se descartaron 3 recomendaciones: 2 ya las sugieren las reglas y 1 no está en el análisis.',
+      analyze: () => this.setState({ ai: 'analizando' }),
+      cancel: () => this.setState({ ai: 'sin-informe' })
+    };
     const has = count > 0 && !loading;
     // The same «→ hasta N libres» as the drive bar of the Explorer: with something in the Trash,
     // emptying it counts too.
@@ -426,12 +610,15 @@ class Component extends DCLogic {
     const line = loading
       ? 'Buscando sugerencias…'
       : has
-        ? count + ' de ' + allItems.length + ' sugerencias · hasta ' + after + ' libres al borrarlas' + (trashKnown ? ' y vaciar la ' + P.trash : '')
-        : '0 de ' + allItems.length + ' sugerencias · marca las que quieras borrar';
+        ? count + ' de ' + allCount + ' sugerencias · hasta ' + after + ' libres al borrarlas' + (trashKnown ? ' y vaciar la ' + P.trash : '')
+        : '0 de ' + allCount + ' sugerencias · marca las que quieras borrar';
     const isTrash = this.state.mode === 'trash';
     return {
       P,
       groups,
+      ai,
+      hasClaude: claudeCount > 0 && !loading,
+      claudeLine: claudeCount === 1 ? 'Incluye 1 sugerencia de Claude' : 'Incluye ' + claudeCount + ' sugerencias de Claude',
       loading, empty,
       summary: !empty,
       colMax: empty ? '720px' : 'none',
@@ -453,13 +640,13 @@ class Component extends DCLogic {
       },
       ctaDisabled: !has,
       cta: has ? { bg: 'var(--c-accent)', color: 'var(--c-text-inverse)', cursor: 'pointer' } : { bg: 'var(--c-accent-disabled-surface)', color: 'var(--c-accent-disabled-text)', cursor: 'not-allowed' },
-      selectSafe: () => { const o = {}; allItems.forEach((it) => { o[it.id] = !it.safe; }); this.setState({ none: false, off: o }); },
-      selectNone: () => this.setState({ none: true, off: {} }),
+      selectSafe: () => { const o = {}; allItems.forEach((it) => { o[it.id] = !it.safe; }); this.setState({ none: false, off: o, claudeOn: {} }); },
+      selectNone: () => this.setState({ none: true, off: {}, claudeOn: {} }),
       openConfirm: () => { if (has) this.setState({ confirm: true, mode: 'trash' }); },
       closeConfirm: () => this.setState({ confirm: false }),
       confirming: this.state.confirm && has,
       confirmTitle: 'Borrar ' + count + ' sugerencias · ' + this.fmt(total),
-      rows: picked.map((it) => ({ name: it.short ?? it.name, path: it.path + (it.detail ? ' · ' + it.detail : ''), size: this.fmt(it.g) })),
+      rows: picked.map((it) => ({ claude: !!it.claude, name: it.short ?? it.name, path: it.path + (it.detail ? ' · ' + it.detail : ''), size: this.fmt(it.g) })),
       isTrash, isPerm: !isTrash,
       setTrash: () => this.setState({ mode: 'trash' }),
       setPerm: () => this.setState({ mode: 'permanent' }),
