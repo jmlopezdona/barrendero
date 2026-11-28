@@ -1,0 +1,16 @@
+# Salidas de Claude Code para las pruebas de `ai`
+
+Grabadas con Claude Code 2.1.332 en macOS (2026-11-28), con
+`claude -p --model haiku --tools "" --safe-mode --setting-sources "" --no-session-persistence --output-format json`.
+Se les quitaron `session_id`, `uuid`, el correo, la organización y las carpetas de configuración.
+
+| Fichero | Origen |
+|---|---|
+| `success.json` | real: informe de una carpeta con el esquema del informe |
+| `not-logged-in.json` | real: sin sesión (`CLAUDE_CONFIG_DIR` vacío) |
+| `invalid-api-key.json` | real: `ANTHROPIC_API_KEY` falsa en el entorno (401) |
+| `auth-status-logged-in.json` / `auth-status-logged-out.json` | real: `claude auth status --json` |
+| `synthetic-usage-limit.json` | sintético: como `not-logged-in.json` con `api_error_status: 429` (no se puede provocar a voluntad) |
+| `synthetic-no-structured-output.json` | sintético: éxito sin `structured_output` |
+| `synthetic-bad-schema.json` | sintético: `structured_output` con una acción desconocida |
+| `synthetic-truncated.json` | sintético: la salida real cortada por la mitad |

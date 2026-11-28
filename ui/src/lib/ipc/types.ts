@@ -1,5 +1,14 @@
 import type {
+	Action,
 	ActionError,
+	AiError,
+	AiModel,
+	AiProgress,
+	AiReportRef,
+	AiSettings,
+	AiStatus_Serialize as AiStatus,
+	FolderReportView,
+	Recommendation,
 	AppInfo_Serialize as AppInfo,
 	AppearanceChoice,
 	ChildEntry,
@@ -75,7 +84,16 @@ import type {
  * (`*_Serialize` in the generated bindings).
  */
 export type {
+	Action,
 	ActionError,
+	AiError,
+	AiModel,
+	AiProgress,
+	AiReportRef,
+	AiSettings,
+	AiStatus,
+	FolderReportView,
+	Recommendation,
 	AppInfo,
 	AppearanceChoice,
 	ChildEntry,
@@ -297,6 +315,38 @@ export interface Backend {
 	 * `RelaunchError` code (`cancelled` if the UAC prompt was declined), changing nothing.
 	 */
 	relaunchElevated(): Promise<void>;
+	/** «Inteligencia Artificial» in Settings: whether it is on and the model (add-ai-folder-explain). */
+	getAiSettings(): Promise<AiSettings>;
+	/**
+	 * Turns the AI on or off. If it cannot be saved, it is applied anyway and the promise is
+	 * rejected with a `SaveSettingsError` code.
+	 */
+	setAiEnabled(enabled: boolean): Promise<void>;
+	/** Chooses the model; like `setAiEnabled` if it cannot be saved. */
+	setAiModel(model: AiModel): Promise<void>;
+	/**
+	 * Whether the user's Claude Code is there and signed in, without using the subscription;
+	 * `refresh` looks for it again. Rejects with `{ code: 'disabled' }` with the AI off.
+	 */
+	getAiStatus(refresh: boolean): Promise<AiStatus>;
+	/**
+	 * «¿Qué es esto?»: asks the user's Claude Code about a folder of the open scan, calling
+	 * `onProgress` with the model and then each second, saves the report and resolves with it
+	 * checked against the tree. Rejects with an `AiError` code. Marks and deletes nothing.
+	 */
+	explainFolder(
+		scanId: number,
+		node: NodeId,
+		onProgress: (progress: AiProgress) => void
+	): Promise<FolderReportView>;
+	/** Cancels the running query: it rejects with `{ code: 'cancelled' }` and nothing is saved. */
+	cancelAi(): Promise<void>;
+	/** The folders of the open scan with a saved report (the selection card offers it). */
+	listAiReports(scanId: number): Promise<AiReportRef[]>;
+	/** The saved report of a folder checked against the tree, or `null`. Never runs Claude Code. */
+	getAiReport(scanId: number, node: NodeId): Promise<FolderReportView | null>;
+	/** Exactly what was sent for a folder's saved report, as indented JSON, or `null`. */
+	getAiReportDigest(scanId: number, node: NodeId): Promise<string | null>;
 }
 
 export type BackendKind = 'tauri' | 'mock';

@@ -707,3 +707,28 @@ test.describe('switching to English in Settings (add-language-setting)', () => {
 		await expectEnglish(page);
 	});
 });
+
+test.describe('«What is this?» in English (add-ai-folder-explain)', () => {
+	test('the menu, the dialog and Settings, with no Spanish left', async ({ page }) => {
+		await page.setViewportSize({ width: 1440, height: 1060 });
+		await page.goto(`${MAC}?scan=instant&lang=en&aiOn&aiDelay=0`);
+		await expect(page).toHaveURL(/\/explore\/1$/);
+		const list = page.getByTestId('children-panel').getByRole('listbox');
+		await list.getByRole('option', { name: /^Users,/ }).click();
+		await list.getByRole('option', { name: /^jomalopez,/ }).click({ button: 'right' });
+		await page
+			.getByTestId('context-menu')
+			.getByRole('menuitem', { name: /^What is this\?/ })
+			.click();
+		const dialog = page.getByRole('dialog', { name: 'What is “jomalopez”?' });
+		const report = dialog.getByTestId('ai-report');
+		await expect(report).toContainText('To save space');
+		await expect(report).toContainText('Empty its contents');
+		await expect(report).toContainText('This is your home folder');
+		await expect(report).toContainText('Claude Opus 5.5 · just now');
+		for (const word of ['Para ahorrar', 'Vaciar', 'Revisar', 'Seguro', 'Protegida', 'ahora']) {
+			await expect(dialog).not.toContainText(word);
+		}
+		await expect(page).toHaveScreenshot('ai-report-en.png', { animations: 'disabled' });
+	});
+});

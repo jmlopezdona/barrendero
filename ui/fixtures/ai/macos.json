@@ -1,0 +1,74 @@
+{
+	"description": "Informe de Claude de ejemplo para la carpeta personal del árbol de macOS (add-ai-folder-explain), como en las mesas 08.2 y 08.3. Una ruta no existe en el árbol: el mock la descarta, como el backend.",
+	"folder": "/Users/jomalopez",
+	"model": "claude-opus-5-5",
+	"summary": {
+		"es": "Es tu carpeta personal: tus documentos, fotos y vídeos, los datos de las apps (Library) y tus proyectos de desarrollo. Lo que más ocupa son los vídeos de Final Cut, las cachés de desarrollo de Xcode y tus proyectos. Hay unos 70 GB de cachés que se regeneran solas.",
+		"en": "This is your home folder: your documents, photos and videos, the data of your apps (Library) and your development projects. Final Cut videos, Xcode's development caches and your projects take the most space. About 70 GB are caches that come back on their own."
+	},
+	"recommendations": [
+		{
+			"path": "/Users/jomalopez/Library/Developer/DerivedData",
+			"action": "deleteContents",
+			"safety": "safe",
+			"reason": {
+				"es": "Caché de compilación de Xcode. Se regenera en el siguiente build, que tardará algo más.",
+				"en": "Xcode's build cache. It comes back on the next build, which takes a little longer."
+			}
+		},
+		{
+			"path": "/Users/jomalopez/Library/Caches",
+			"action": "deleteContents",
+			"safety": "safe",
+			"reason": {
+				"es": "Cachés de las apps; se vuelven a crear solas. Cierra las apps antes de vaciarla.",
+				"en": "The apps' caches; they are created again on their own. Quit the apps before emptying it."
+			}
+		},
+		{
+			"path": "/Users/jomalopez/Movies/Final Cut Library",
+			"action": "review",
+			"safety": "review",
+			"reason": {
+				"es": "Biblioteca de Final Cut Pro. Los ficheros de render y de proxy se pueden borrar desde Final Cut con «Eliminar ficheros generados», sin tocar tus proyectos.",
+				"en": "Final Cut Pro library. Render and proxy files can be removed from Final Cut with “Delete Generated Library Files”, without touching your projects."
+			}
+		},
+		{
+			"path": "/Users/jomalopez/Downloads",
+			"action": "deleteContents",
+			"safety": "review",
+			"reason": {
+				"es": "Instaladores y comprimidos que probablemente ya no necesitas. Revisa antes de borrar.",
+				"en": "Installers and archives you probably no longer need. Check before deleting."
+			}
+		},
+		{
+			"path": "/Users/jomalopez/Library/Application Support/Docker",
+			"action": "review",
+			"safety": "review",
+			"reason": {
+				"es": "Imagen de disco de Docker Desktop. Libera espacio con «docker system prune» o desde Docker Desktop, no borrándola a mano.",
+				"en": "Docker Desktop's disk image. Free space with “docker system prune” or from Docker Desktop, not by deleting it by hand."
+			}
+		},
+		{
+			"path": "/Users/jomalopez/Development/personal/archivo-2022",
+			"action": "move",
+			"safety": "review",
+			"reason": {
+				"es": "Proyectos de 2022 que no se han tocado en mucho tiempo: muévelos a un disco externo.",
+				"en": "Projects from 2022 untouched for a long time: move them to an external drive."
+			}
+		},
+		{
+			"path": "/Users/jomalopez/Library/Caches/NoExiste",
+			"action": "delete",
+			"safety": "safe",
+			"reason": {
+				"es": "Inventada.",
+				"en": "Made up."
+			}
+		}
+	]
+}

@@ -1,0 +1,90 @@
+{
+  "duration_api_ms": 6757,
+  "stop_reason": "tool_use",
+  "total_cost_usd": 0.0010605,
+  "usage": {
+    "input_tokens": 2,
+    "cache_creation_input_tokens": 1669,
+    "cache_read_input_tokens": 0,
+    "output_tokens": 1453,
+    "output_tokens_details": {
+      "thinking_tokens": 508
+    },
+    "server_tool_use": {
+      "web_search_requests": 0,
+      "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 1669,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "inference_geo": "global",
+    "iterations": [
+      {
+        "input_tokens": 2,
+        "output_tokens": 1453,
+        "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 1669,
+        "cache_creation": {
+          "ephemeral_5m_input_tokens": 0,
+          "ephemeral_1h_input_tokens": 1669
+        },
+        "type": "message"
+      }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+  },
+  "modelUsage": {
+    "claude-haiku-5-5": {
+      "inputTokens": 2,
+      "outputTokens": 1453,
+      "cacheReadInputTokens": 0,
+      "cacheCreationInputTokens": 1669,
+      "webSearchRequests": 0,
+      "costUSD": 0.0010605,
+      "contextWindow": 1000000,
+      "maxOutputTokens": 128000,
+      "thinkingTokens": 508,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationEphemeral1hInputTokens": 1669,
+      "canonicalModel": "claude-haiku-5-5",
+      "provider": "firstParty",
+      "costBasis": "list"
+    }
+  },
+  "permission_denials": [],
+  "terminal_reason": "completed",
+  "fast_mode_state": "off",
+  "fast_mode_disabled_reason": "sdk_opt_in_required",
+  "subagent_stats": {
+    "spawned": 0,
+    "requested": {
+      "background": 0,
+      "foreground": 0,
+      "unset": 0
+    },
+    "started_in_background": 0,
+    "max_depth": 0,
+    "spawned_by_subagents": 0,
+    "completed": 0,
+    "failed": 0,
+    "killed": {
+      "parent": 0,
+      "user": 0,
+      "system": 0
+    },
+    "refused": {
+      "depth_limit": 0,
+      "concurrency_limit": 0,
+      "budget": 0
+    },
+    "by_type": {}
+  },
+  "safety_stops": 0,
+  "is_error": false,
+  "num_turns": 2,
+  "subtype": "success",
+  "api_error_status": null,
+  "result": "{\"summary\":\"La carpeta ~/Library/Developer ocupa unos 61 GB (820 000 archivos). Casi todo es de Xcode (52 GB) y del simulador de iOS, CoreSimulator (9 GB). La mayor parte corresponde a cachés de compilación regenerables: DerivedData ocupa unos 41 GB. Lo más seguro para liberar espacio es vaciar DerivedData y las cachés de CoreSimulator; después conviene revisar iOS DeviceSupport, los Archives y los dispositivos de simulador, que pueden contener datos que sí quieres conservar.\",\"recommendations\":[{\"path\":\"~/Library/Developer/Xcode/DerivedData\",\"action\":\"deleteContents\",\"safety\":\"safe\",\"reason\":\"Caché de compilación de Xcode que se regenera sola. Al borrarla, el próximo build tardará más porque hay que recompilar. Es el mayor candidato para liberar espacio (unos 41 GB).\",\"estimatedBytes\":41200000000},{\"path\":\"~/Library/Developer/CoreSimulator/Caches\",\"action\":\"deleteContents\",\"safety\":\"safe\",\"reason\":\"Cachés del simulador de iOS que el sistema recrea cuando hace falta. No contienen tus apps ni tus datos.\",\"estimatedBytes\":3100000000},{\"path\":\"~/Library/Developer/CoreSimulator/Devices\",\"action\":\"review\",\"safety\":\"review\",\"reason\":\"Contiene los simuladores con sus apps y datos. Para limpiar sin tocar archivos a mano, usa 'xcrun simctl delete unavailable' para borrar solo simuladores huérfanos o de 

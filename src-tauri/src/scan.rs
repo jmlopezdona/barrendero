@@ -305,7 +305,7 @@ pub(crate) struct Open {
     id: u32,
     pub(crate) drive_id: String,
     pub(crate) tree: Tree,
-    classifier: Classifier,
+    pub(crate) classifier: Classifier,
     pub(crate) protected: ProtectedNodes,
     /// The rules of the guard, checked again by every deletion (add-folder-deletion).
     pub(crate) protector: Arc<Protector>,
@@ -314,8 +314,8 @@ pub(crate) struct Open {
     pub(crate) undo: Option<crate::delete::PendingUndo>,
     /// The volume it is saved for, when it ended (ms since 1970) and the version of the tree
     /// last saved (add-scan-cache, D4).
-    volume_key: String,
-    scanned_at: u64,
+    pub(crate) volume_key: String,
+    pub(crate) scanned_at: u64,
     saved_generation: Option<u64>,
     /// The space the OS should report in use on the drive if nothing changed outside
     /// Barrendero: what it reported when the scan ended, moved by what the app changed since

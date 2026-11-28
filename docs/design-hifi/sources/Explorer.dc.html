@@ -299,6 +299,12 @@ a{color:var(--c-accent)}a:hover{color:var(--c-accent-hover)}
             <span>Volver a analizar esta carpeta</span>
           </button>
         </sc-if>
+        <sc-if value="{{aiQ.card}}" hint-placeholder-val="{{ false }}">
+          <button type="button" onClick="{{aiQ.cardOpen}}" style="align-self: flex-start; margin: 0 0 0 -10px; min-height: 36px; padding: 0 10px; display: flex; align-items: center; gap: 8px; border-radius: 8px; border: none; background: transparent; color: var(--c-accent); font: 500 14px Inter, sans-serif; cursor: pointer;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6"></path><path d="M12 17h.01"></path></svg>
+            <span>{{aiQ.cardLabel}}</span>
+          </button>
+        </sc-if>
       </div>
 
       <sc-if value="{{panel}}" hint-placeholder-val="{{ true }}">
@@ -473,7 +479,7 @@ a{color:var(--c-accent)}a:hover{color:var(--c-accent-hover)}
       </sc-if>
       <sc-if value="{{aiMenu}}" hint-placeholder-val="{{ true }}">
         <div role="separator" style="height: 1px; background: var(--c-border-strong); margin: 4px;"></div>
-        <button type="button" role="menuitem" class="bz-mi" onClick="{{closeMenu}}" style="min-height: 40px; padding: 0 10px; display: flex; align-items: center; gap: 10px; border: none; border-radius: 8px; background: transparent; color: var(--c-text-primary); font: 500 14px Inter, sans-serif; text-align: left; cursor: pointer;">
+        <button type="button" role="menuitem" class="bz-mi" onClick="{{aiQ.fromMenu}}" style="min-height: 40px; padding: 0 10px; display: flex; align-items: center; gap: 10px; border: none; border-radius: 8px; background: transparent; color: var(--c-text-primary); font: 500 14px Inter, sans-serif; text-align: left; cursor: pointer;">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6"></path><path d="M12 17h.01"></path></svg>
           <span style="flex: 1 1 auto;">¿Qué es esto?</span>
           <span style="font-size: 11px; font-weight: 600; padding: 2px 6px; border-radius: 999px; background: var(--c-badge-neutral-surface); color: var(--c-badge-neutral-text);">IA</span>
@@ -538,6 +544,108 @@ a{color:var(--c-accent)}a:hover{color:var(--c-accent-hover)}
             </li>
           </sc-for>
         </ul>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{aiQ.show}}" hint-placeholder-val="{{ false }}">
+    <div style="position: absolute; inset: 0; background: var(--c-overlay-scrim); display: flex; align-items: flex-start; justify-content: center; padding: 72px 24px 24px; z-index: 30;">
+      <div role="dialog" aria-modal="true" aria-labelledby="bz-ai-title" style="width: 100%; max-width: 720px; max-height: calc(100% - 112px); box-sizing: border-box; display: flex; flex-direction: column; gap: 18px; padding: 26px; border-radius: 16px; background: var(--c-bg-surface); border: 1px solid var(--c-border-strong); box-shadow: var(--c-shadow-dialog);">
+        <div style="display: flex; gap: 14px; align-items: flex-start; min-width: 0;">
+          <div style="width: 44px; height: 44px; border-radius: 12px; background: var(--c-accent-icon-surface); display: flex; align-items: center; justify-content: center; flex: 0 0 auto; color: var(--c-accent);">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6"></path><path d="M12 17h.01"></path></svg>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 auto;">
+            <h2 id="bz-ai-title" style="margin: 0; font-size: 20px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">¿Qué es «{{aiQ.name}}»?</h2>
+            <span style="font-size: 14px; color: var(--c-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{aiQ.path}} · {{aiQ.size}}</span>
+          </div>
+        </div>
+
+        <sc-if value="{{aiQ.asking}}" hint-placeholder-val="{{ false }}">
+          <div style="display: flex; flex-direction: column; gap: 10px;">
+            <div role="progressbar" aria-label="Preguntando a Claude" style="position: relative; height: 8px; border-radius: 4px; background: var(--c-usage-free); overflow: hidden;">
+              <div style="position: absolute; left: 30%; width: 34%; height: 100%; background: var(--c-accent); border-radius: 4px;"></div>
+            </div>
+            <span role="status" style="font-size: 14px; color: var(--c-text-body);">{{aiQ.askingLine}}</span>
+          </div>
+          <p style="margin: 0; font-size: 14px; line-height: 1.45; color: var(--c-text-secondary);">Claude recibe los nombres y tamaños de esta carpeta, nunca el contenido de los ficheros. Puede tardar un minuto.</p>
+          <div style="display: flex; justify-content: flex-end;">
+            <button type="button" onClick="{{aiQ.close}}" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid var(--c-border-strong); background: var(--c-bg-menu-hover); color: var(--c-text-primary); font: 500 14px Inter, sans-serif; cursor: pointer; outline: 2px solid var(--c-accent); outline-offset: 2px;">Cancelar</button>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{aiQ.report}}" hint-placeholder-val="{{ false }}">
+          <div style="display: flex; flex-direction: column; gap: 14px; overflow: auto; min-height: 0; margin: 0 -6px; padding: 0 6px;">
+            <span style="font-size: 12px; color: var(--c-text-secondary);">{{aiQ.meta}}</span>
+            <sc-if value="{{aiQ.stale}}" hint-placeholder-val="{{ false }}">
+              <div role="note" style="display: flex; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--c-bg-code);">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{pal.textSecondary}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: 0 0 auto; margin-top: 2px;"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5"></path><path d="M12 8h.01"></path></svg>
+                <span style="font-size: 13px; line-height: 1.45; color: var(--c-text-body);">{{aiQ.staleText}}</span>
+              </div>
+            </sc-if>
+            <p style="margin: 0; font-size: 14px; line-height: 1.55; color: var(--c-text-body);">{{aiQ.summary}}</p>
+            <h3 style="margin: 4px 0 0; font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--c-text-secondary);">Para ahorrar espacio</h3>
+            <ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px;">
+              <sc-for list="{{aiQ.recs}}" as="r" hint-placeholder-count="4">
+                <li style="display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--c-border);">
+                  <div style="display: flex; justify-content: space-between; gap: 12px; align-items: baseline; min-width: 0;">
+                    <button type="button" onClick="{{r.go}}" title="Ir a esta carpeta en el Explorador" style="padding: 0; border: none; background: transparent; color: var(--c-text-primary); font: 500 13px 'JetBrains Mono', monospace; text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0;">{{r.path}}</button>
+                    <span style="font: 500 13px 'JetBrains Mono', monospace; flex: 0 0 auto;">{{r.size}}</span>
+                  </div>
+                  <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                    <sc-if value="{{r.hasAct}}" hint-placeholder-val="{{ true }}">
+                      <span style="font-size: 13px; font-weight: 600; color: var(--c-text-primary);">{{r.act}}</span>
+                    </sc-if>
+                    <span style="font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: {{r.badgeBg}}; color: {{r.badgeFg}};">{{r.badge}}</span>
+                    <sc-if value="{{r.locked}}" hint-placeholder-val="{{ false }}">
+                      <span style="display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--c-text-secondary);"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="{{pal.textSecondary}}" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>Protegida</span>
+                    </sc-if>
+                  </div>
+                  <span style="font-size: 13px; line-height: 1.45; color: var(--c-text-secondary);">{{r.reason}}</span>
+                </li>
+              </sc-for>
+            </ul>
+            <sc-if value="{{aiQ.hasDropped}}" hint-placeholder-val="{{ false }}">
+              <span style="font-size: 12px; color: var(--c-text-secondary);">{{aiQ.dropped}}</span>
+            </sc-if>
+            <span style="font-size: 12px; line-height: 1.45; color: var(--c-text-secondary);">Es la opinión de Claude: revísala antes de borrar. Barrendero no marca ni borra nada por su cuenta.</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px;">
+            <button type="button" onClick="{{aiQ.toSent}}" style="min-height: 36px; padding: 0; border: none; background: transparent; color: var(--c-accent); font: 500 14px Inter, sans-serif; cursor: pointer;">Ver lo que se envió</button>
+            <div style="display: flex; gap: 10px;">
+              <button type="button" onClick="{{aiQ.ask}}" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid var(--c-border-strong); background: transparent; color: var(--c-text-primary); font: 500 14px Inter, sans-serif; cursor: pointer;">Volver a preguntar</button>
+              <button type="button" onClick="{{aiQ.close}}" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: none; background: var(--c-accent); color: var(--c-text-inverse); font: 600 14px Inter, sans-serif; cursor: pointer;">Cerrar</button>
+            </div>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{aiQ.sent}}" hint-placeholder-val="{{ false }}">
+          <p style="margin: 0; font-size: 14px; line-height: 1.45; color: var(--c-text-secondary);">Esto es exactamente lo que recibió Claude: nombres, tamaños y recuentos, recortados a las carpetas más grandes. Ningún contenido de ficheros.</p>
+          <pre style="margin: 0; padding: 14px 16px; border-radius: 10px; background: var(--c-bg-code); color: var(--c-text-body); font: 400 12px/1.55 'JetBrains Mono', monospace; overflow: auto; min-height: 0; max-height: 520px; white-space: pre;">{{aiQ.sentJson}}</pre>
+          <div style="display: flex; justify-content: flex-end;">
+            <button type="button" onClick="{{aiQ.toReport}}" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid var(--c-border-strong); background: transparent; color: var(--c-text-primary); font: 500 14px Inter, sans-serif; cursor: pointer;">Volver al informe</button>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{aiQ.error}}" hint-placeholder-val="{{ false }}">
+          <div role="alert" style="display: flex; gap: 12px;">
+            <span style="display: inline-flex; flex: 0 0 auto; padding-top: 2px; color: var(--c-accent);">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></svg>
+            </span>
+            <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0;">
+              <strong style="font-size: 15px; font-weight: 600; color: var(--c-text-primary);">{{aiQ.err.title}}</strong>
+              <span style="font-size: 14px; line-height: 1.45; color: var(--c-text-secondary);">{{aiQ.err.text}}</span>
+              <code style="font: 500 13px 'JetBrains Mono', monospace; color: var(--c-text-body); background: var(--c-bg-code); padding: 6px 10px; border-radius: 6px;">{{aiQ.err.code}}</code>
+              <sc-if value="{{aiQ.hasDetail}}" hint-placeholder-val="{{ false }}">
+                <span style="font-size: 12px; color: var(--c-text-secondary); font-family: 'JetBrains Mono', monospace;">{{aiQ.err.detail}}</span>
+              </sc-if>
+            </div>
+          </div>
+          <div style="display: flex; justify-content: flex-end; gap: 10px;">
+            <button type="button" onClick="{{aiQ.close}}" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid var(--c-border-strong); background: transparent; color: var(--c-text-primary); font: 500 14px Inter, sans-serif; cursor: pointer;">Cerrar</button>
+            <button type="button" onClick="{{aiQ.ask}}" style="min-height: 44px; padding: 0 18px; border-radius: 10px; border: none; background: var(--c-accent); color: var(--c-text-inverse); font: 600 14px Inter, sans-serif; cursor: pointer;">{{aiQ.err.primary}}</button>
+          </div>
+        </sc-if>
       </div>
     </div>
   </sc-if>
@@ -746,7 +854,7 @@ a{color:var(--c-accent)}a:hover{color:var(--c-accent-hover)}
   </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"tema":{"editor":"enum","options":["oscuro","claro"],"default":"oscuro"},"platform":{"editor":"enum","options":["macOS","Windows"],"default":"macOS","section":"Vista"},"scenario":{"editor":"enum","options":["inicial","marcadas","menu","confirmar","papelera","vaciar","definitivo","ficheros","nombres","profundo","un-hijo","miles","tooltip","cargando","parcial","sin-analisis","menu-fila","miles-fila","copiada","ya-no-esta","vacia","protegida","personal","menu-protegida","dentro","muchas","muchas-abierta","confirmar-definitivo","borrando","borrado-parcial","sin-papelera","oferta","rechazada","foco-borrado","deshacer","deshaciendo","restaurado","deshacer-fallos","vaciando","vaciada","vaciar-fallos","vaciar-sin-acceso","avisos","avisos-lista","avisos-concedido","avisos-relanzar","usuarios","ficheros-tip","reanalizar-tarjeta","reanalizando","reanalizada","reanalizada-ya-no","desfase"],"default":"inicial","section":"Vista"},"alcance":{"editor":"enum","options":["completo","1.4b","1.5","2.1","2.2","2.3b","2.4","2.5","3.3b","3.3c","4.1b","4.2","3.5","3.4"],"default":"completo","section":"Vista"},"vista":{"editor":"enum","options":["icicle","treemap"],"default":"icicle","section":"Vista"},"selector":{"editor":"enum","options":["reposo","foco"],"default":"reposo","section":"Vista"},"divisor":{"editor":"enum","options":["reposo","encima","arrastrando","foco"],"default":"reposo","section":"Vista"},"depth":{"editor":"range","min":2,"max":5,"step":1,"default":4,"section":"Icicle"},"ai":{"editor":"boolean","default":false,"section":"Vista"},"$preview":{"width":1440,"height":1060}}'>
+<script type="text/x-dc" data-dc-script data-props='{"tema":{"editor":"enum","options":["oscuro","claro"],"default":"oscuro"},"platform":{"editor":"enum","options":["macOS","Windows"],"default":"macOS","section":"Vista"},"scenario":{"editor":"enum","options":["inicial","marcadas","menu","confirmar","papelera","vaciar","definitivo","ficheros","nombres","profundo","un-hijo","miles","tooltip","cargando","parcial","sin-analisis","menu-fila","miles-fila","copiada","ya-no-esta","vacia","protegida","personal","menu-protegida","dentro","muchas","muchas-abierta","confirmar-definitivo","borrando","borrado-parcial","sin-papelera","oferta","rechazada","foco-borrado","deshacer","deshaciendo","restaurado","deshacer-fallos","vaciando","vaciada","vaciar-fallos","vaciar-sin-acceso","avisos","avisos-lista","avisos-concedido","avisos-relanzar","usuarios","ficheros-tip","reanalizar-tarjeta","reanalizando","reanalizada","reanalizada-ya-no","desfase","ia-menu","ia-preguntando","ia-informe","ia-guardado","ia-enviado","ia-sin-sesion","ia-no-instalado"],"default":"inicial","section":"Vista"},"alcance":{"editor":"enum","options":["completo","1.4b","1.5","2.1","2.2","2.3b","2.4","2.5","3.3b","3.3c","4.1b","4.2","3.5","3.4","4.4a"],"default":"completo","section":"Vista"},"vista":{"editor":"enum","options":["icicle","treemap"],"default":"icicle","section":"Vista"},"selector":{"editor":"enum","options":["reposo","foco"],"default":"reposo","section":"Vista"},"divisor":{"editor":"enum","options":["reposo","encima","arrastrando","foco"],"default":"reposo","section":"Vista"},"depth":{"editor":"range","min":2,"max":5,"step":1,"default":4,"section":"Icicle"},"ai":{"editor":"boolean","default":false,"section":"Vista"},"$preview":{"width":1440,"height":1060}}'>
 // add-light-theme (3.6): every colour comes from the palette of the «tema» prop, by token name.
 const PALETTES = {
   oscuro: {
@@ -911,7 +1019,7 @@ class Component extends DCLogic {
     // add-treemap-view (4.2): the map drawn, switched with the selector next to the breadcrumbs.
     this.state.vista = props.vista ?? 'icicle';
     // Before the deletion cart (2.2) nothing can be marked.
-    if (!['completo', '2.2', '2.3b', '2.4', '2.5', '3.3b', '3.3c', '4.1b', '4.2', '3.5', '3.4'].includes(props.alcance ?? 'completo')) this.state.marked = {};
+    if (!['completo', '2.2', '2.3b', '2.4', '2.5', '3.3b', '3.3c', '4.1b', '4.2', '3.5', '3.4', '4.4a'].includes(props.alcance ?? 'completo')) this.state.marked = {};
   }
   scenario(st, sc, win) {
     const focus = win ? 'local' : 'lib';
@@ -933,6 +1041,17 @@ class Component extends DCLogic {
       return { ...st, focus: again.focus, sel: again.focus, tree: this.without(st.tree, gone), toast: { kind: 'rescan-gone', name: win ? 'datasets' : 'archivo-2022' } };
     }
     if (sc === 'desfase') return { ...st, drift: win ? -8.0 : 12.4 };
+    // add-ai-folder-explain (4.4a): «¿Qué es esto?» on the home folder (macOS) or AppData\Local
+    // (Windows). `ia-guardado`: the report saved 2 days ago, opened from the card after
+    // DerivedData was deleted (so it is gone from the report and the folder shrank).
+    const aiTarget = win ? { focus: 'appdata', sel: 'local' } : { focus: 'users', sel: 'me' };
+    if (sc === 'ia-menu') return { ...st, focus: 'lib', sel: 'dev', menu: { id: 'dev', x: 150, y: 330, scenario: true, ai: true } };
+    if (sc === 'ia-preguntando') return { ...st, ...aiTarget, ai: { view: 'asking', id: aiTarget.sel } };
+    if (sc === 'ia-informe') return { ...st, ...aiTarget, ai: { view: 'report', id: aiTarget.sel } };
+    if (sc === 'ia-guardado') return { ...st, ...aiTarget, tree: win ? st.tree : this.without(st.tree, 'derived'), aiSaved: true, ai: { view: 'report', id: aiTarget.sel, saved: true } };
+    if (sc === 'ia-enviado') return { ...st, ...aiTarget, ai: { view: 'sent', id: aiTarget.sel } };
+    if (sc === 'ia-sin-sesion') return { ...st, focus: 'me', sel: 'lib', ai: { view: 'error', id: 'lib', error: 'notLoggedIn' } };
+    if (sc === 'ia-no-instalado') return { ...st, focus: 'appdata', sel: 'local', ai: { view: 'error', id: 'local', error: 'notInstalled' } };
     if (sc === 'ficheros-tip') return { ...st, focus: win ? 'wdown' : 'downloads', sel: win ? 'iso' : 'mov', tip: win ? 'iso' : 'mov' };
     if (sc === 'ficheros') return { ...st, focus: win ? 'wdown' : 'downloads', sel: win ? 'iso' : 'mov' };
     if (sc === 'menu') return { ...st, focus, sel: win ? 'temp' : 'derived', marked: win ? { wdocker: true } : { caches: true }, menu: { id: win ? 'temp' : 'derived', x: win ? 520 : 150, y: 430, scenario: true } };
@@ -1203,6 +1322,75 @@ class Component extends DCLogic {
     if (this.edge) return '/Volumes/Casos extremos' + (parts.length ? '/' + parts.join('/') : '');
     return win ? 'C:\\' + parts.join('\\') : '/' + parts.join('/');
   }
+  // add-ai-folder-explain (4.4a): the «¿Qué es esto?» dialog. The report is what Claude answered,
+  // already checked against the tree: paths not in the scan dropped, protected ones without
+  // «delete», sizes from the tree. Barrendero never marks or deletes anything from it.
+  aiVals(st, map, parent, win, t44, sel) {
+    const none = { show: false, asking: false, report: false, sent: false, error: false, card: false };
+    const home = win ? 'C:\\Users\\jomalopez' : '/Users/jomalopez';
+    const tilde = (id) => { const p = this.pathOf(id, map, parent, win); return p.startsWith(home) ? '~' + p.slice(home.length) : p; };
+    const cardShow = t44 && !!st.aiSaved && sel && sel.id === (win ? 'local' : 'me');
+    const card = { fromMenu: () => st.menu && this.setState({ menu: null, ai: { view: 'asking', id: st.menu.id } }), card: cardShow, cardLabel: 'Informe de Claude · hace 2 días', cardOpen: () => this.setState({ ai: { view: 'report', id: sel.id, saved: true } }) };
+    if (!st.ai || !map[st.ai.id]) return { ...none, ...card };
+    const n = map[st.ai.id];
+    const close = () => this.setState({ ai: null });
+    const action = { delete: 'Borrar', deleteContents: 'Vaciar su contenido', review: 'Revisar', keep: 'Conservar', move: 'Mover a otro disco' };
+    const raw = win ? [
+      { id: 'temp', action: 'deleteContents', safety: 'safe', reason: 'Ficheros temporales de Windows y de las apps. Se pueden vaciar con las apps cerradas; lo que esté en uso no se borrará.' },
+      { id: 'wdocker', action: 'review', safety: 'review', reason: 'Disco virtual de Docker Desktop (WSL). No lo borres a mano: libera espacio con «docker system prune» o desde Docker Desktop.' },
+      { id: 'wgoogle', action: 'review', safety: 'review', reason: 'Sobre todo la caché y los perfiles de Chrome. Vacía la caché desde el propio Chrome para no perder sesiones ni marcadores.' },
+      { id: 'msft', action: 'keep', safety: 'review', reason: 'Datos de Edge, OneDrive y otras apps de Microsoft. Mejor limpiarlos desde cada app o desde Configuración › Almacenamiento.' }
+    ] : [
+      { id: 'derived', action: 'deleteContents', safety: 'safe', reason: 'Caché de compilación de Xcode. Se regenera en el siguiente build, que tardará algo más.' },
+      { id: 'caches', action: 'deleteContents', safety: 'safe', reason: 'Cachés de las apps; se vuelven a crear solas. Cierra las apps antes de vaciarla.' },
+      { id: 'fcp', action: 'review', safety: 'review', reason: 'Biblioteca de Final Cut Pro. Los ficheros de render y de proxy se pueden borrar desde Final Cut con «Eliminar ficheros generados», sin tocar tus proyectos.' },
+      { id: 'downloads', action: 'deleteContents', safety: 'review', reason: 'Instaladores y comprimidos que probablemente ya no necesitas. Revisa antes de borrar.' },
+      { id: 'docker', action: 'review', safety: 'review', reason: 'Imagen de disco de Docker Desktop. Libera espacio con «docker system prune» o desde Docker Desktop, no borrándola a mano.' },
+      { id: 'old', action: 'move', safety: 'review', reason: 'Proyectos de 2022 que no se han tocado en mucho tiempo: muévelos a un disco externo.' }
+    ];
+    const recs = raw.filter((r) => map[r.id]).map((r) => {
+      const m = map[r.id];
+      const locked = m._p && (r.action === 'delete' || r.action === 'deleteContents');
+      const safe = r.safety === 'safe' && !locked;
+      return {
+        path: tilde(r.id), size: this.fmt(m._s), act: locked || r.action === 'review' ? '' : action[r.action], hasAct: !locked && r.action !== 'review',
+        badge: safe ? 'Seguro' : 'Revisar',
+        badgeBg: safe ? 'var(--c-badge-safe-surface)' : 'var(--c-badge-review-surface)',
+        badgeFg: safe ? 'var(--c-badge-safe-text)' : 'var(--c-badge-review-text)',
+        locked, reason: r.reason,
+        go: () => this.setState({ ai: null, focus: parent[r.id] || 'root', sel: r.id })
+      };
+    });
+    const saved = !!st.ai.saved;
+    const before = win ? 45.1 : 525.7;
+    const summary = win
+      ? 'AppData\\Local es donde las apps guardan los datos de tu usuario que no se sincronizan: cachés, temporales, el disco virtual de Docker y los perfiles de los navegadores. Casi la mitad se puede recuperar, pero conviene hacerlo desde cada app.'
+      : 'Es tu carpeta personal: tus documentos, fotos y vídeos, los datos de las apps (Library) y tus proyectos de desarrollo. Lo que más ocupa son los vídeos de Final Cut, las cachés de desarrollo de Xcode y tus proyectos. Hay unos 70 GB de cachés que se regeneran solas.';
+    const sentJson = win
+      ? '{\n  "task": "explainFolder",\n  "language": "es",\n  "digest": {\n    "os": "windows",\n    "focus": { "path": "~\\\\AppData\\\\Local", "bytes": 45100000000,\n               "files": 214350, "dirs": 30122, "kind": "cache", "protected": true },\n    "tree": { "name": "Local", "bytes": 45100000000, "children": [\n      { "name": "Docker", "bytes": 18300000000, "kind": "dev", "children": [ … ] },\n      { "name": "Temp", "bytes": 9800000000, "files": 48210 },\n      { "name": "Microsoft", "bytes": 8700000000, "children": [ … ] },\n      { "name": "Google", "bytes": 6100000000, "children": [ … ] }\n    ], "rest": { "count": 214, "bytes": 2200000000 } },\n    "largestFiles": [ { "path": "~\\\\AppData\\\\Local\\\\Docker\\\\wsl\\\\disk\\\\docker_data.vhdx", "bytes": 17900000000 } ],\n    "extensions": [ { "ext": "vhdx", "bytes": 17900000000, "count": 1 }, … ],\n    "truncated": { "entries": 1840, "bytes": 3100000000 }\n  }\n}'
+      : '{\n  "task": "explainFolder",\n  "language": "es",\n  "digest": {\n    "os": "macos",\n    "focus": { "path": "~", "bytes": 525700000000, "files": 1912400,\n               "dirs": 241800, "kind": "docs", "protected": true },\n    "tree": { "name": "jomalopez", "bytes": 525700000000, "children": [\n      { "name": "Library", "bytes": 200500000000, "kind": "cache", "protected": true,\n        "children": [ { "name": "Developer", "bytes": 78700000000, "children": [ … ] }, … ] },\n      { "name": "Development", "bytes": 142500000000, "kind": "dev", "children": [ … ] },\n      { "name": "Movies", "bytes": 96200000000, "kind": "media", "protected": true, … },\n      { "name": "Downloads", "bytes": 48300000000, "protected": true, … }\n    ] },\n    "largestFiles": [ { "path": "~/Downloads/entrevista-completa.mov", "bytes": 12100000000 }, … ],\n    "extensions": [ { "ext": "mov", "bytes": 20500000000, "count": 2 }, … ],\n    "truncated": { "entries": 9480, "bytes": 41200000000 }\n  }\n}';
+    const err = st.ai.error === 'notInstalled'
+      ? { title: 'No se encuentra Claude Code', text: 'Para usar «¿Qué es esto?» hace falta Claude Code con una suscripción de Claude. Instálalo desde claude.com/claude-code (instalador para Windows) o con npm, y vuelve a intentarlo:', code: 'npm install -g @anthropic-ai/claude-code', detail: '', primary: 'Abrir Ajustes' }
+      : { title: 'Claude Code no tiene la sesión iniciada', text: 'O la sesión ha caducado. Abre Terminal, ejecuta esta orden e inicia sesión con tu suscripción de Claude (escribe /login si no te lo pide):', code: 'claude', detail: 'Not logged in · Please run /login', primary: 'Reintentar' };
+    return {
+      show: true, ...card,
+      asking: st.ai.view === 'asking', report: st.ai.view === 'report', sent: st.ai.view === 'sent', error: st.ai.view === 'error',
+      // As the app shows it (add-ai-folder-explain, 7.5): the full path and the size under the title.
+      name: n.n, path: n.id === 'root' ? (win ? 'C:\\' : '/') : this.pathOf(n.id, map, parent, win), size: this.fmt(n._s),
+      askingLine: 'Preguntando a Claude (Opus)… 0:24',
+      meta: saved ? 'Claude Opus 5.5 · hace 2 días · sobre el análisis del 26 nov' : 'Claude Opus 5.5 · ahora',
+      stale: saved && !win, staleText: 'La carpeta ha cambiado desde que se preguntó: ahora ' + this.fmt(n._s) + ', antes ' + this.fmt(before) + '. Puede que las recomendaciones no estén al día.',
+      summary, recs, hasRecs: recs.length > 0,
+      dropped: saved ? 'Se descartó 1 recomendación que ya no está en el análisis.' : '',
+      hasDropped: saved,
+      sentJson,
+      err, hasDetail: !!err.detail,
+      close, ask: () => this.setState({ ai: { view: 'asking', id: n.id } }),
+      fromMenu: () => st.menu && this.setState({ menu: null, ai: { view: 'asking', id: st.menu.id } }),
+      toSent: () => this.setState({ ai: { ...st.ai, view: 'sent' } }),
+      toReport: () => this.setState({ ai: { ...st.ai, view: 'report' } })
+    };
+  }
   blockReason(n, parent, marked) {
     if (n._p) return 'Protegida: no se puede borrar';
     if (n.loose) return 'Ficheros sueltos: no se pueden marcar en bloque';
@@ -1461,7 +1649,10 @@ class Component extends DCLogic {
     // add-language-setting (3.5): 4.2 plus the Settings gear in the header.
     // add-folder-rescan (3.4): 3.5 plus «Volver a analizar esta carpeta» in the menu and the card,
     // its dialog and notices, and the drift banner below the header.
-    const t34 = alcance === '3.4';
+    // add-ai-folder-explain (4.4a): 3.4 plus «¿Qué es esto?» (Claude through the user's Claude Code),
+    // its dialog and the saved report's line on the selection card.
+    const t44 = alcance === '4.4a';
+    const t34 = alcance === '3.4' || t44;
     const t35 = alcance === '3.5' || t34;
     const t42 = alcance === '4.2' || t35;
     const t25 = alcance === '2.5' || alcance === '3.3b' || alcance === '3.3c' || alcance === '4.1b' || t42;
@@ -1723,7 +1914,8 @@ class Component extends DCLogic {
       tip,
       hint: cartOn ? 'Clic: entrar · clic derecho: acciones · Espacio: marcar' : panel ? 'Clic: entrar · clic derecho: acciones · Retroceso: subir' : 'Clic: entrar · flechas: moverse · Retroceso: subir',
       ai: !!this.props.ai,
-      aiMenu: full && !!this.props.ai,
+      aiMenu: (full || t44) && (!!this.props.ai || sc.startsWith('ia-')) && !!st.menu && !!map[st.menu.id] && !map[st.menu.id].file && !map[st.menu.id].loose,
+      aiQ: this.aiVals(st, map, parent, win, t44, sel),
       panel,
       toastError,
       // «↑ <carpeta de arriba>» on its own line above the panel's title when the focus is not the

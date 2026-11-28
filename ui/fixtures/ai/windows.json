@@ -1,0 +1,56 @@
+{
+	"description": "Informe de Claude de ejemplo para AppData\\Local del árbol de Windows (add-ai-folder-explain). Una ruta no existe en el árbol: el mock la descarta, como el backend.",
+	"folder": "C:\\Users\\jomalopez\\AppData\\Local",
+	"model": "claude-opus-5-5",
+	"summary": {
+		"es": "AppData\\Local es donde las apps guardan los datos de tu usuario que no se sincronizan: cachés, temporales, el disco virtual de Docker y los perfiles de los navegadores. Casi la mitad se puede recuperar, pero conviene hacerlo desde cada app.",
+		"en": "AppData\\Local is where apps keep your user's data that is not synced: caches, temporary files, Docker's virtual disk and the browsers' profiles. Almost half of it can be freed, but it is best done from each app."
+	},
+	"recommendations": [
+		{
+			"path": "C:\\Users\\jomalopez\\AppData\\Local\\Temp",
+			"action": "deleteContents",
+			"safety": "safe",
+			"reason": {
+				"es": "Ficheros temporales de Windows y de las apps. Se pueden vaciar con las apps cerradas; lo que esté en uso no se borrará.",
+				"en": "Temporary files of Windows and the apps. They can be emptied with the apps closed; what is in use will not be deleted."
+			}
+		},
+		{
+			"path": "C:\\Users\\jomalopez\\AppData\\Local\\Docker",
+			"action": "review",
+			"safety": "review",
+			"reason": {
+				"es": "Disco virtual de Docker Desktop (WSL). No lo borres a mano: libera espacio con «docker system prune» o desde Docker Desktop.",
+				"en": "Docker Desktop's virtual disk (WSL). Do not delete it by hand: free space with “docker system prune” or from Docker Desktop."
+			}
+		},
+		{
+			"path": "C:\\Users\\jomalopez\\AppData\\Local\\Google",
+			"action": "review",
+			"safety": "review",
+			"reason": {
+				"es": "Sobre todo la caché y los perfiles de Chrome. Vacía la caché desde el propio Chrome para no perder sesiones ni marcadores.",
+				"en": "Mostly Chrome's cache and profiles. Clear the cache from Chrome itself so as not to lose sessions or bookmarks."
+			}
+		},
+		{
+			"path": "C:\\Users\\jomalopez\\AppData\\Local\\Microsoft",
+			"action": "keep",
+			"safety": "review",
+			"reason": {
+				"es": "Datos de Edge, OneDrive y otras apps de Microsoft. Mejor limpiarlos desde cada app o desde Configuración › Almacenamiento.",
+				"en": "Data of Edge, OneDrive and other Microsoft apps. Better cleaned from each app or from Settings › Storage."
+			}
+		},
+		{
+			"path": "C:\\Users\\jomalopez\\AppData\\Local\\NoExiste",
+			"action": "delete",
+			"safety": "safe",
+			"reason": {
+				"es": "Inventada.",
+				"en": "Made up."
+			}
+		}
+	]
+}

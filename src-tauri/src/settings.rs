@@ -7,7 +7,7 @@ use std::sync::{Mutex, MutexGuard};
 
 use barrendero_core::language::Language;
 use barrendero_core::settings::{
-    self, AppearanceChoice, LanguageChoice, Settings, effective_language,
+    self, AiModel, AiSettings, AppearanceChoice, LanguageChoice, Settings, effective_language,
 };
 use serde::{Deserialize, Serialize};
 use tauri::State;
@@ -93,6 +93,31 @@ impl SettingsState {
     /// [`SaveSettingsError::SaveFailed`] if the file cannot be written.
     pub fn set_appearance(&mut self, choice: AppearanceChoice) -> Result<(), SaveSettingsError> {
         self.settings.appearance = choice;
+        self.save()
+    }
+
+    /// «Inteligencia Artificial» in Settings (add-ai-folder-explain).
+    pub fn ai(&self) -> AiSettings {
+        self.settings.ai
+    }
+
+    /// Turns the AI on or off and saves it. Applied even if saving fails.
+    ///
+    /// # Errors
+    ///
+    /// [`SaveSettingsError::SaveFailed`] if the file cannot be written.
+    pub fn set_ai_enabled(&mut self, enabled: bool) -> Result<(), SaveSettingsError> {
+        self.settings.ai.enabled = enabled;
+        self.save()
+    }
+
+    /// Chooses the model of the AI and saves it. Applied even if saving fails.
+    ///
+    /// # Errors
+    ///
+    /// [`SaveSettingsError::SaveFailed`] if the file cannot be written.
+    pub fn set_ai_model(&mut self, model: AiModel) -> Result<(), SaveSettingsError> {
+        self.settings.ai.model = model;
         self.save()
     }
 
@@ -187,6 +212,47 @@ pub(crate) fn set_appearance_choice(
     result
 }
 
+/// «Inteligencia Artificial» in Settings: whether it is on and the model (add-ai-folder-explain).
+#[tauri::command]
+#[specta::specta]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri injects State by value"
+)]
+pub(crate) fn get_ai_settings(state: State<'_, Mutex<SettingsState>>) -> AiSettings {
+    lock(&state).ai()
+}
+
+/// Turns the AI on or off. Turning it off does not touch the saved reports. If it cannot be
+/// saved, it is applied anyway and the promise is rejected.
+#[tauri::command]
+#[specta::specta]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri injects State by value"
+)]
+pub(crate) fn set_ai_enabled(
+    state: State<'_, Mutex<SettingsState>>,
+    enabled: bool,
+) -> Result<(), SaveSettingsError> {
+    lock(&state).set_ai_enabled(enabled)
+}
+
+/// Chooses the model the AI uses. If it cannot be saved, it is applied anyway and the promise is
+/// rejected.
+#[tauri::command]
+#[specta::specta]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "Tauri injects State by value"
+)]
+pub(crate) fn set_ai_model(
+    state: State<'_, Mutex<SettingsState>>,
+    model: AiModel,
+) -> Result<(), SaveSettingsError> {
+    lock(&state).set_ai_model(model)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -242,6 +308,26 @@ mod tests {
         let result = state.set_appearance(AppearanceChoice::Dark);
         assert!(matches!(result, Err(SaveSettingsError::SaveFailed { .. })));
         assert_eq!(state.appearance(), AppearanceChoice::Dark);
+    }
+
+    #[test]
+    fn the_ai_is_remembered_and_kept_in_memory_if_it_cannot_be_saved() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut state = SettingsState::load(Some(dir.path().to_owned()), Language::Es);
+        assert_eq!(state.ai(), AiSettings::default());
+        assert_eq!(state.set_ai_enabled(true), Ok(()));
+        assert_eq!(state.set_ai_model(AiModel::Sonnet), Ok(()));
+        let next = SettingsState::load(Some(dir.path().to_owned()), Language::Es);
+        assert_eq!(
+            next.ai(),
+            AiSettings {
+                enabled: true,
+                model: AiModel::Sonnet
+            }
+        );
+        let mut unsaved = SettingsState::load(None, Language::Es);
+        assert!(unsaved.set_ai_enabled(true).is_err());
+        assert!(unsaved.ai().enabled);
     }
 
     #[test]

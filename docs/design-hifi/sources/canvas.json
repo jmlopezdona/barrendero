@@ -1390,6 +1390,106 @@
       "w": 1280,
       "x": 1520,
       "y": 4460
+    },
+    "AjustesIaDesactivada.dc.html": {
+      "expand": "fill",
+      "h": 800,
+      "is_interactive": true,
+      "page": "ajustes",
+      "title": "06.5 · Ajustes › IA desactivada",
+      "w": 1280,
+      "x": 2720,
+      "y": 920
+    },
+    "AjustesIaLista.dc.html": {
+      "expand": "fill",
+      "h": 800,
+      "is_interactive": true,
+      "page": "ajustes",
+      "title": "06.6 · Ajustes › IA activada, Claude Code listo",
+      "w": 1280,
+      "x": 0,
+      "y": 1840
+    },
+    "AjustesIaNoEncontrado.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "ajustes",
+      "title": "06.7 · Ajustes › IA sin Claude Code (Windows 11)",
+      "w": 1280,
+      "x": 1360,
+      "y": 1840
+    },
+    "IaMenu.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "ia",
+      "title": "08 · Menú con «¿Qué es esto?»",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "IaPreguntando.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "ia",
+      "title": "08.1 · Preguntando a Claude",
+      "w": 1440,
+      "x": 1520,
+      "y": 0
+    },
+    "IaInforme.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "ia",
+      "title": "08.2 · Informe de Claude",
+      "w": 1440,
+      "x": 3040,
+      "y": 0
+    },
+    "IaGuardado.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "ia",
+      "title": "08.3 · Informe guardado y desfasado, desde la tarjeta",
+      "w": 1440,
+      "x": 0,
+      "y": 1180
+    },
+    "IaEnviado.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "ia",
+      "title": "08.4 · Lo que se envió",
+      "w": 1440,
+      "x": 1520,
+      "y": 1180
+    },
+    "IaSinSesion.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "ia",
+      "title": "08.5 · Error: Claude Code sin sesión (macOS)",
+      "w": 1440,
+      "x": 3040,
+      "y": 1180
+    },
+    "IaNoInstalado.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "ia",
+      "title": "08.6 · Error: Claude Code no instalado (Windows 11)",
+      "w": 1440,
+      "x": 0,
+      "y": 2360
     }
   },
   "createdOnFiles": {
@@ -1605,7 +1705,17 @@
     "TemaConfirmar.dc.html",
     "TemaDeshacer.dc.html",
     "TemaSugerencias.dc.html",
-    "TemaAjustes.dc.html"
+    "TemaAjustes.dc.html",
+    "AjustesIaDesactivada.dc.html",
+    "AjustesIaLista.dc.html",
+    "AjustesIaNoEncontrado.dc.html",
+    "IaMenu.dc.html",
+    "IaPreguntando.dc.html",
+    "IaInforme.dc.html",
+    "IaGuardado.dc.html",
+    "IaEnviado.dc.html",
+    "IaSinSesion.dc.html",
+    "IaNoInstalado.dc.html"
   ],
   "pages": [
     {
@@ -1639,6 +1749,10 @@
     {
       "id": "tema-claro",
       "name": "Tema claro"
+    },
+    {
+      "id": "ia",
+      "name": "IA"
     }
   ],
   "title": "Barrendero — UI/UX"

@@ -18,6 +18,8 @@ clap = { workspace = true }
 ctrlc = "3"
 # `bench scan` creates its synthetic tree in parallel, inside a temporary folder.
 rayon = "1"
+# `ai-digest --json` and the size of the digest in `bench ai-digest`.
+serde_json = { workspace = true }
 tempfile = "3"
 
 [dev-dependencies]

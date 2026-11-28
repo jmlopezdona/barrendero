@@ -341,6 +341,13 @@ impl Tree {
         }
     }
 
+    /// Files and folders in the subtree of `id` (as in [`NodeInfo`]), in O(1): unlike
+    /// [`Tree::node`], it does not go through the children (add-ai-folder-explain).
+    pub fn counts(&self, id: NodeId) -> (u32, u32) {
+        let node = self.raw(id);
+        (node.files, node.dirs)
+    }
+
     /// Folders and large files directly inside `id`, in O(1).
     pub fn child_count(&self, id: NodeId) -> u32 {
         self.raw(id).child_count

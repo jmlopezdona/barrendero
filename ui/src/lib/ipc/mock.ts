@@ -9,6 +9,7 @@ import {
 	type ScanFixture
 } from './mock-scan.ts';
 import { suggestionFixtureFor, suggestionsFor } from './mock-suggest.ts';
+import { createMockAi, type MockAiSettings } from './mock-ai.ts';
 import { countReasons, treeError, treeFor, type MockTree } from './mock-tree.ts';
 import { theme } from '#lib/design/theme.svelte.ts';
 import { effectiveLanguage, pickLanguage } from '#lib/i18n/pick.ts';
@@ -193,6 +194,11 @@ export interface MockScanSettings {
 	/** How long a rescan takes, in ms (`&rescanDelay=`, to see its dialog and cancel it). */
 	rescanDelayMs?: number | null;
 	/**
+	 * The AI (add-ai-folder-explain): `?ai=` (Claude Code's status), `&aiOn`, `&aiFail=`,
+	 * `&aiFailOnce`, `&aiDelay=` and `&aiReports`; see `mock-ai.ts`.
+	 */
+	ai?: MockAiSettings;
+	/**
 	 * How the space in use of the drive compares with what the scan expects (add-folder-rescan,
 	 * `&drift=`): `more` (12,4 GB more, stale), `less` (8 GB less, stale) or `unknown`; by
 	 * default it is current. `window.__barrenderoMock.setDrift()` changes it later.
@@ -287,7 +293,15 @@ function scanSettingsFromUrl(): MockScanSettings {
 		rescanDelayMs: number('rescanDelay'),
 		drift: params.get('drift'),
 		langSaveFail: params.has('langSaveFail') || params.has('settingsSaveFail'),
-		theme: params.get('theme')
+		theme: params.get('theme'),
+		ai: {
+			status: params.get('ai'),
+			on: params.has('aiOn'),
+			fail: params.get('aiFail'),
+			failOnce: params.has('aiFailOnce'),
+			delayMs: number('aiDelay'),
+			reports: params.has('aiReports')
+		}
 	};
 }
 
@@ -503,8 +517,19 @@ export function createMockBackend(
 	};
 	let scanDrive = '';
 	if (typeof window !== 'undefined') window.__barrenderoMock = controls;
+	const ai = createMockAi(scanSettings.ai ?? {}, {
+		open: (scanId) => openTree(scanId),
+		// The URL the app was loaded with: `?lang=` is gone once the Explorer opens.
+		language: () => effectiveLanguage(languageChoice, languageFromEnvironment(launchSearch)),
+		saveFails: () => langSaveFail,
+		saveError: () =>
+			({ code: 'saveFailed', detail: MOCK_SAVE_SETTINGS_DETAIL }) satisfies SaveSettingsError,
+		now,
+		storage
+	});
 
 	return {
+		...ai,
 		async appInfo() {
 			// `?drives=windows` plays Windows also for what asks the platform (add-light-theme).
 			return { ...MOCK_APP_INFO, ...(scenario === 'windows' ? { os: 'windows' } : {}) };

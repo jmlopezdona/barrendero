@@ -180,6 +180,13 @@
 	.button[data-variant='ghost']:hover:not(:disabled, [aria-busy]) {
 		background: var(--bz-bg-row-hover);
 	}
+	/* A link-like action (add-ai-folder-explain): «Ver lo que se envió», «Informe de Claude». */
+	.button[data-variant='ghost'][data-tone='accent'] {
+		color: var(--bz-accent);
+	}
+	.button[data-variant='ghost'][data-tone='accent']:hover:not(:disabled, [aria-busy]) {
+		color: var(--bz-accent-hover);
+	}
 
 	.button[data-variant='secondary']:disabled,
 	.button[data-variant='ghost']:disabled {

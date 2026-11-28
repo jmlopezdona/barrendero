@@ -697,6 +697,107 @@ export const es = {
 		/** `os` is `os.name`: macOS or Windows. */
 		appearanceHint: (os: string) => `«Igual que el sistema» sigue el modo claro u oscuro de ${os}.`,
 		appearanceName: { system: 'Igual que el sistema', light: 'Claro', dark: 'Oscuro' }
+	},
+	/**
+	 * add-ai-folder-explain: «¿Qué es esto?» with the user's Claude Code, and the
+	 * «Inteligencia Artificial» section of Settings. Claude's own texts (summary, reasons) come
+	 * from the backend in the language they were asked in; these are the app's.
+	 */
+	ai: {
+		section: 'Inteligencia Artificial',
+		use: 'Usar Claude',
+		useHint:
+			'Envía a Claude, con tu Claude Code, los nombres y tamaños de las carpetas que elijas; nunca el contenido de los ficheros. Hace falta Claude Code con una suscripción de Claude.',
+		checking: 'Comprobando Claude Code…',
+		/** `plan` is what Claude Code says (`max`, `pro`), shown as it comes. */
+		ready: (version: string, plan: string | null) =>
+			`Claude Code ${version} · sesión iniciada${plan ? ` (${plan.charAt(0).toUpperCase()}${plan.slice(1)})` : ''}`,
+		checkAgain: 'Comprobar de nuevo',
+		model: 'Modelo',
+		modelHint: 'Opus por defecto. Haiku responde antes; Fable es el más capaz.',
+		modelName: { fable: 'Fable', opus: 'Opus', sonnet: 'Sonnet', haiku: 'Haiku' },
+		/** How to solve each status or error. `terminal` is «Terminal» or «PowerShell». */
+		notInstalledTitle: 'No se encuentra Claude Code',
+		notInstalledText: (windows: boolean): string =>
+			windows
+				? 'Instálalo desde claude.com/claude-code (instalador para Windows) o con npm:'
+				: 'Instálalo desde claude.com/claude-code o con npm:',
+		installCommand: 'npm install -g @anthropic-ai/claude-code',
+		notLoggedInTitle: 'Claude Code no tiene la sesión iniciada',
+		notLoggedInText: (terminal: string) =>
+			`O la sesión ha caducado. Abre ${terminal}, ejecuta esta orden e inicia sesión con tu suscripción de Claude (escribe /login si no te lo pide):`,
+		loginCommand: 'claude',
+		unknownTitle: 'No se ha podido comprobar Claude Code',
+		unknownText:
+			'Claude Code no ha respondido como se esperaba. Comprueba que funciona en una terminal y vuelve a intentarlo.',
+		/** The context menu entry and its badge. */
+		menu: '¿Qué es esto?',
+		menuBadge: 'IA',
+		busy: 'Ya hay una consulta en curso',
+		/** The dialog. */
+		title: (name: string) => `¿Qué es «${name}»?`,
+		/** `elapsed` as `formatElapsed` (0:24). */
+		asking: (model: string, elapsed: string) => `Preguntando a Claude (${model})… ${elapsed}`,
+		askingHint:
+			'Claude recibe los nombres y tamaños de esta carpeta, nunca el contenido de los ficheros. Puede tardar un minuto.',
+		askingLabel: 'Preguntando a Claude',
+		cancel: 'Cancelar',
+		/** `model` as `modelLabel`, `ago` as `ago`, `date` the day of the scan («26 nov»). */
+		meta: (model: string, ago: string, date: string) =>
+			`${model} · ${ago} · sobre el análisis del ${date}`,
+		metaNow: (model: string) => `${model} · ahora`,
+		ago: {
+			now: 'ahora',
+			minutes: (n: number) => `hace ${n} min`,
+			hours: (n: number) => `hace ${n} h`,
+			days: (n: number): string => (n === 1 ? 'hace 1 día' : `hace ${n} días`)
+		},
+		/** `now` and `before` are sizes. */
+		stale: (now: string, before: string) =>
+			`La carpeta ha cambiado desde que se preguntó: ahora ${now}, antes ${before}. Puede que las recomendaciones no estén al día.`,
+		/** `language` as `settings.languageInText`. */
+		otherLanguage: (language: string) => `Este informe está en ${language}.`,
+		recommendations: 'Para ahorrar espacio',
+		none: 'Claude no ve nada que se pueda liberar en esta carpeta.',
+		action: {
+			delete: 'Borrar',
+			deleteContents: 'Vaciar su contenido',
+			review: 'Revisar',
+			keep: 'Conservar',
+			move: 'Mover a otro disco'
+		},
+		protected: 'Protegida',
+		goTo: 'Ir a esta carpeta en el Explorador',
+		dropped: (n: number): string =>
+			n === 1
+				? 'Se descartó 1 recomendación que no está en el análisis.'
+				: `Se descartaron ${n} recomendaciones que no están en el análisis.`,
+		opinion:
+			'Es la opinión de Claude: revísala antes de borrar. Barrendero no marca ni borra nada por su cuenta.',
+		showSent: 'Ver lo que se envió',
+		sentHint:
+			'Esto es exactamente lo que recibió Claude: nombres, tamaños y recuentos, recortados a las carpetas más grandes. Ningún contenido de ficheros.',
+		backToReport: 'Volver al informe',
+		askAgain: 'Volver a preguntar',
+		close: 'Cerrar',
+		retry: 'Reintentar',
+		openSettings: 'Abrir Ajustes',
+		/** The line of the selection card; `ago` as `ago`. */
+		cardLine: (ago: string) => `Informe de Claude · ${ago}`,
+		usageLimitTitle: 'Has llegado al límite de uso de tu suscripción',
+		usageLimitText:
+			'Claude Code no puede responder ahora. Vuelve a intentarlo cuando se renueve tu límite.',
+		serviceErrorTitle: 'Claude no ha podido responder',
+		serviceErrorText:
+			'Ha fallado Claude Code o el servicio. Vuelve a intentarlo dentro de un rato.',
+		badResponseTitle: 'La respuesta de Claude no es válida',
+		badResponseText:
+			'Claude ha respondido sin un informe con la forma esperada. Vuelve a intentarlo o elige otro modelo en Ajustes.',
+		timeoutTitle: 'Claude ha tardado demasiado',
+		timeoutText:
+			'Se ha detenido la consulta. Vuelve a intentarlo o elige un modelo más rápido en Ajustes.',
+		otherTitle: 'No se ha podido preguntar a Claude',
+		otherText: 'Vuelve a intentarlo.'
 	}
 };
 

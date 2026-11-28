@@ -1,5 +1,6 @@
 // Base components of the design system (add-base-components). Presentational only: no IPC and
 // no domain state; they receive already formatted text and report actions through callbacks.
+export { default as AiRecommendation } from './AiRecommendation.svelte';
 export { default as Icon } from './Icon.svelte';
 export { default as Button } from './Button.svelte';
 export { default as IconButton } from './IconButton.svelte';

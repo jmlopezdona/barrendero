@@ -71,6 +71,7 @@
 	import { onMount, tick } from 'svelte';
 	import ArrowUp from '@lucide/svelte/icons/arrow-up';
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
+	import CircleHelp from '@lucide/svelte/icons/circle-help';
 	import MagicBroom from '#lib/icons/MagicBroom.svelte';
 	import Copy from '@lucide/svelte/icons/copy';
 	import Folder from '@lucide/svelte/icons/folder';
@@ -174,6 +175,8 @@
 	import { launchSearch } from '#lib/ipc/mock.ts';
 	import type {
 		ActionError,
+		AiReportRef,
+		AiSettings,
 		Backend,
 		PermissionStatus,
 		RelaunchError,
@@ -183,6 +186,8 @@
 	import { displayPath } from '#lib/scan/paths.ts';
 	import { confirmRows, selectedOf } from '#lib/suggest/suggest.ts';
 	import Suggestions from './Suggestions.svelte';
+	import AiReportDialog from './AiReportDialog.svelte';
+	import { aiAgo } from '#lib/ai/report.ts';
 	import { skippedNotice } from '#lib/scan/texts.ts';
 	import {
 		unreadableListGroups,
@@ -275,6 +280,13 @@
 	let noticesOpen = $state(false);
 	/** The rescan dialog shows only after a short wait (`motion.reveal.delay`). */
 	let rescanShown = $state(false);
+	/**
+	 * add-ai-folder-explain (D10): the AI settings, the folders of this scan with a saved report
+	 * and the folder of the «¿Qué es esto?» dialog.
+	 */
+	let ai = $state<AiSettings | null>(null);
+	let aiReports = $state<AiReportRef[]>([]);
+	let aiTarget = $state<{ id: NodeId; name: string; path: string; sizeText: string } | null>(null);
 	/** «Cerrar» in the drift banner: hidden until the scan is opened again. */
 	let driftClosed = $state(false);
 	const drift = $derived(
@@ -289,6 +301,17 @@
 		if (!card || !summary || !selection || !('node' in selection)) return undefined;
 		if (card.isFile || selection.node === summary.root) return undefined;
 		return { id: selection.node, name: card.name, path: card.path };
+	});
+	/** The saved report of the selected folder, for the card's line (with the AI on or off). */
+	const cardAi = $derived.by(() => {
+		const selection = explorer?.selection;
+		if (!card || !selection || !('node' in selection) || card.isFile) return undefined;
+		const ref = aiReports.find((r) => r.node === selection.node);
+		if (!ref) return undefined;
+		return {
+			target: { id: selection.node, name: card.name, path: card.path, sizeText: card.size },
+			createdAt: ref.createdAt
+		};
 	});
 	/** The rescan in progress: what has been counted (there is no total: it may shrink or grow). */
 	const rescanProgress = $derived.by(() => {
@@ -406,7 +429,7 @@
 	/** What the screen reader hears when something is marked or unmarked. */
 	let cartAnnouncement = $state('');
 
-	let backend: Backend | undefined;
+	let backend = $state<Backend | undefined>();
 	/** The screen, for the menu's coordinates and bounds. */
 	let screen: HTMLElement | undefined = $state();
 	let screenWidth = $state(0);
@@ -536,6 +559,18 @@
 		) {
 			items.push({ id: 'rescan', label: t.explore.menu.rescanFolder, icon: RefreshCw });
 		}
+		// «¿Qué es esto?» (add-ai-folder-explain): any folder with the AI on, also the root and a
+		// protected one (asking deletes nothing); never a file or «Otros ficheros».
+		if (ai?.enabled && menu && menu.mark.id !== undefined && !menu.mark.isFile) {
+			items.push('separator', {
+				id: 'ai',
+				label: t.ai.menu,
+				icon: CircleHelp,
+				badge: t.ai.menuBadge,
+				disabled: aiTarget !== null,
+				detail: aiTarget !== null ? t.ai.busy : undefined
+			});
+		}
 		return items;
 	});
 	/** Height of the «Para borrar» bar, so that a toast goes above it. */
@@ -576,6 +611,7 @@
 				.catch(() => undefined);
 			await next.load();
 			void next.checkDrift();
+			void loadAi();
 		})();
 		let unmounted = false;
 		let stopDrives: (() => void) | undefined;
@@ -815,12 +851,35 @@
 		}
 	}
 
+	/** The AI settings and the saved reports (again when Settings closes or a report is saved). */
+	async function loadAi() {
+		if (!backend) return;
+		const api = backend;
+		ai = await api.getAiSettings().catch(() => null);
+		aiReports = await api.listAiReports(scanId).catch(() => []);
+	}
+
+	$effect(() => {
+		if (!settingsDialog.open) void loadAi();
+	});
+
 	async function act(id: string) {
 		const target = menu?.target;
 		const mark = menu?.mark;
 		closeMenu();
 		if (id === 'mark') {
 			toggleMark(mark);
+			return;
+		}
+		if (id === 'ai') {
+			if (target && mark?.id !== undefined) {
+				aiTarget = {
+					id: mark.id,
+					name: target.name,
+					path: target.header.path,
+					sizeText: target.header.size
+				};
+			}
 			return;
 		}
 		if (id === 'rescan') {
@@ -1316,6 +1375,21 @@
 								</Button>
 							</div>
 						{/if}
+						{#if cardAi}
+							{@const saved = cardAi}
+							<div class="selection-rescan">
+								<Button
+									variant="ghost"
+									size="dense"
+									tone="accent"
+									icon={CircleHelp}
+									data-testid="selection-ai"
+									onclick={() => (aiTarget = saved.target)}
+								>
+									{t.ai.cardLine(aiAgo(t, Date.now() - saved.createdAt))}
+								</Button>
+							</div>
+						{/if}
 					</section>
 					{#if panel}
 						<section class="panel children" data-testid="children-panel">
@@ -1558,6 +1632,20 @@
 			{/if}
 		</Dialog>
 
+		<AiReportDialog
+			{backend}
+			{scanId}
+			target={aiTarget}
+			model={ai?.model ?? 'opus'}
+			windows={os === 'windows'}
+			onclose={() => (aiTarget = null)}
+			ongo={(node) => {
+				aiTarget = null;
+				void explorer?.focus(node);
+			}}
+			onsaved={() => void loadAi()}
+			onopensettings={() => settingsDialog.show()}
+		/>
 		<Dialog
 			open={rescanShown && rescanProgress !== undefined}
 			size="sm"

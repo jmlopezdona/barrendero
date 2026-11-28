@@ -6,6 +6,7 @@ mod store;
 
 pub use format::{CacheError, Encoded, FORMAT_VERSION, SavedMeta, decode, encode, read_meta};
 pub use store::ScanStore;
+pub(crate) use store::fnv1a;
 
 use crate::drives::Drive;
 

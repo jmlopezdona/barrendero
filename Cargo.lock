@@ -325,6 +325,7 @@ dependencies = [
  "clap",
  "ctrlc",
  "rayon",
+ "serde_json",
  "tempfile",
 ]
 

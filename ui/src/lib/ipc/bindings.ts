@@ -27,6 +27,39 @@ export const commands = {
 	 *  If it cannot be saved, it is applied anyway and the promise is rejected.
 	 */
 	setAppearanceChoice: (choice: AppearanceChoice, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_appearance_choice", { choice }, options),
+	/**  «Inteligencia Artificial» in Settings: whether it is on and the model (add-ai-folder-explain). */
+	getAiSettings: (options?: InvokeOptions) => __TAURI_INVOKE<AiSettings>("get_ai_settings", undefined, options),
+	/**
+	 *  Turns the AI on or off. Turning it off does not touch the saved reports. If it cannot be
+	 *  saved, it is applied anyway and the promise is rejected.
+	 */
+	setAiEnabled: (enabled: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_ai_enabled", { enabled }, options),
+	/**
+	 *  Chooses the model the AI uses. If it cannot be saved, it is applied anyway and the promise is
+	 *  rejected.
+	 */
+	setAiModel: (model: AiModel, options?: InvokeOptions) => __TAURI_INVOKE<null>("set_ai_model", { model }, options),
+	/**
+	 *  What Settings shows about Claude Code: found or not, its version and whether it is signed
+	 *  in. Uses no subscription. `refresh` looks for Claude Code again («Comprobar de nuevo»).
+	 */
+	getAiStatus: (refresh: boolean, options?: InvokeOptions) => __TAURI_INVOKE<AiStatus_Serialize>("get_ai_status", { refresh }, options),
+	/**
+	 *  «¿Qué es esto?» (RF-AI-1..4): asks the user's Claude Code about a folder of the open scan,
+	 *  sending an [`AiProgress`] each second, and saves the report. Marks and deletes nothing.
+	 */
+	explainFolder: (scanId: number, node: NodeId, onProgress: Channel<AiProgress>, options?: InvokeOptions) => __TAURI_INVOKE<FolderReportView>("explain_folder", { scanId, node, onProgress }, options),
+	/**  Cancels the running query, if any: it ends with the code `cancelled` and nothing is saved. */
+	cancelAi: (options?: InvokeOptions) => __TAURI_INVOKE<void>("cancel_ai", undefined, options),
+	/**  The folders of scan `scan_id` with a saved report (for the selection card). */
+	listAiReports: (scanId: number, options?: InvokeOptions) => __TAURI_INVOKE<AiReportRef[]>("list_ai_reports", { scanId }, options),
+	/**
+	 *  The saved report of a folder, checked against the open tree, or `null`. Never runs Claude
+	 *  Code.
+	 */
+	getAiReport: (scanId: number, node: NodeId, options?: InvokeOptions) => __TAURI_INVOKE<FolderReportView | null>("get_ai_report", { scanId, node }, options),
+	/**  Exactly what was sent for a folder's saved report, as indented JSON, or `null`. */
+	getAiReportDigest: (scanId: number, node: NodeId, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("get_ai_report_digest", { scanId, node }, options),
 	/**
 	 *  Mounted drives with the space the OS reports (RF-DRV-1, 2). Runs off the main thread: a
 	 *  network drive may take up to the probe timeout (2 s) to answer.
@@ -178,6 +211,9 @@ export const events = {
 };
 
 /* Types */
+/**  What to do with a recommended folder. The UI translates it (RNF-9). */
+export type Action = "delete" | "deleteContents" | "review" | "keep" | "move";
+
 /**
  *  Why «Show in Finder / File Explorer» or «Copy path» failed (add-folder-panel, D3). A code,
  *  not a text; only `Failed` carries the system's own message, shown as it comes.
@@ -191,6 +227,91 @@ export type ActionError =
 { code: "pathGone" } | 
 /**  The system refused: the file manager or the clipboard is not available. */
 { code: "failed"; detail: string };
+
+/**
+ *  Why a query of Claude did not give a report. The UI says it in the active language, with
+ *  instructions to solve it; `detail` is Claude Code's own message, shown untranslated.
+ */
+export type AiError = 
+/**  The AI is off in Settings. */
+{ code: "disabled" } | 
+/**  Another query is running. */
+{ code: "busy" } | 
+/**  The scan is no longer open. */
+{ code: "scanNotOpen" } | 
+/**  The node is not a folder of the tree (a file, or gone). */
+{ code: "notAFolder" } | 
+/**  Claude Code was not found, or could not be started. */
+{ code: "notInstalled" } | 
+/**  Claude Code is not signed in, or its session expired. */
+{ code: "notLoggedIn"; detail: string } | 
+/**  The subscription's usage limit was reached. */
+{ code: "usageLimit"; detail: string } | 
+/**  Claude Code or the service failed for another reason. */
+{ code: "serviceError"; detail: string } | 
+/**  Claude Code finished without a report of the expected shape. */
+{ code: "badResponse"; detail: string } | 
+/**  The query took longer than allowed and was stopped. */
+{ code: "timeout" } | 
+/**  The user cancelled the query. */
+{ code: "cancelled" };
+
+/**
+ *  The Claude model the AI uses (add-ai-folder-explain): an alias of Claude Code's `--model`, so
+ *  it always means the current model of that family.
+ */
+export type AiModel = "fable" | 
+/**  The default (decision of the user, 2026-11-28). */
+"opus" | "sonnet" | "haiku";
+
+/**  The progress of a query: the model it started with, then the seconds elapsed. */
+export type AiProgress = { kind: "started"; model: AiModel } | { kind: "elapsed"; secs: number };
+
+/**  A saved report of a folder of the open tree. */
+export type AiReportRef = {
+	node: NodeId,
+	createdAt: number,
+};
+
+/**  «Inteligencia Artificial» in Settings (add-ai-folder-explain): off until the user turns it on. */
+export type AiSettings = {
+	enabled: boolean,
+	model: AiModel,
+};
+
+/**
+ *  What Settings shows about Claude Code, obtained without using the subscription
+ *  (`claude --version` and `claude auth status`).
+ */
+export type AiStatus = AiStatus_Serialize | AiStatus_Deserialize;
+
+/**
+ *  What Settings shows about Claude Code, obtained without using the subscription
+ *  (`claude --version` and `claude auth status`).
+ */
+export type AiStatus_Deserialize = 
+/**  Claude Code was not found where it can be (design D2). */
+{ state: "notInstalled" } | 
+/**  Found and signed in. `subscription` is the plan Claude Code says (`max`, `pro`…). */
+{ state: "ready"; version: string; subscription?: string | null } | 
+/**  Found, but not signed in. */
+{ state: "notLoggedIn"; version: string } | 
+/**  Found, but its answer was not understood (or it is older than the oldest supported). */
+{ state: "unknown"; version?: string | null; detail: string };
+
+/**
+ *  What Settings shows about Claude Code, obtained without using the subscription
+ *  (`claude --version` and `claude auth status`).
+ */
+export type AiStatus_Serialize = 
+/**  Claude Code was not found where it can be (design D2). */
+{ state: "notInstalled" } | 
+/**  Found and signed in. `subscription` is the plan Claude Code says (`max`, `pro`…). */
+{ state: "ready"; version: string; subscription: string | null } | 
+/**  Found, but not signed in. */
+{ state: "notLoggedIn"; version: string } | 
+/**  Found, but its answer was not understood (or it is older than the oldest supported). */
+{ state: "unknown"; version: string | null; detail: string };
 
 /**  Basic information about the application build and the platform it runs on. */
 export type AppInfo = AppInfo_Serialize | AppInfo_Deserialize;
@@ -537,6 +658,24 @@ export type FolderChildren = {
 	looseBytes: number,
 };
 
+/**  A report of a folder as the UI shows it, checked against the open tree. */
+export type FolderReportView = {
+	summary: string,
+	recommendations: Recommendation[],
+	/**  Recommendations not shown: not in the scan, outside the folder or repeated. */
+	dropped: number,
+	/**  The model that answered, as Claude Code names it (`claude-opus-5-5`). */
+	model: string,
+	/**  The language it was asked in. */
+	language: Language,
+	/**  When Claude answered and when the scan it was asked about ended, in ms since 1970. */
+	createdAt: number,
+	scannedAt: number,
+	/**  The size of the folder when it was asked about, and in the open tree. */
+	bytesAtAsk: number,
+	bytesNow: number,
+};
+
 /**
  *  The narrowest block of a view, as a fraction of its focus. A plain `number` in TypeScript
  *  (a bare `f64` argument would be `number | null`).
@@ -636,6 +775,18 @@ export type Protection =
 { code: "inside"; rule: string } | 
 /**  The path holds a protected path, which deleting it would delete. */
 { code: "contains"; rule: string };
+
+/**  A recommendation checked against the tree, as the UI shows it. */
+export type Recommendation = {
+	node: NodeId,
+	/**  The path with `~` and the separator of the system. */
+	path: string,
+	bytes: number,
+	action: Action,
+	safety: Safety,
+	reason: string,
+	protected: boolean,
+};
 
 /**  Why Barrendero could not relaunch itself as administrator. */
 export type RelaunchError = 

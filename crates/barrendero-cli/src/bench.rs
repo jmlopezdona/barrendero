@@ -56,6 +56,15 @@ pub enum Bench {
         #[arg(long, default_value_t = 5_000_000)]
         nodes: usize,
     },
+    /// Build the tree of `bench view` and compute the digest sent to Claude for «¿Qué es
+    /// esto?» at the root, at mid depth and on the big folder; print the median of 20 and the
+    /// size of its JSON (add-ai-folder-explain: less than 50 ms each).
+    AiDigest {
+        #[arg(long, default_value_t = 5_000_000)]
+        nodes: usize,
+        #[arg(long, default_value_t = 1_000_000)]
+        big: usize,
+    },
 }
 
 /// What the Explorer may wait while a scan is encoded, and opening a saved scan (add-scan-cache).
@@ -65,6 +74,10 @@ const OPEN_TARGET: Duration = Duration::from_secs(3);
 /// Evaluating the suggestion rules on the whole tree (add-suggestion-rules).
 const SUGGEST_RUNS: usize = 5;
 const SUGGEST_TARGET: Duration = Duration::from_secs(1);
+
+/// Digests measured per focus in `bench ai-digest`, and the time each one must stay under.
+const AI_DIGEST_RUNS: usize = 20;
+const AI_DIGEST_TARGET: Duration = Duration::from_millis(50);
 
 /// Views measured per focus in `bench view`, and the time each one must stay under.
 const VIEW_RUNS: usize = 50;
@@ -110,6 +123,13 @@ pub fn run(bench: &Bench) -> ExitCode {
                 ExitCode::FAILURE
             }
         },
+        Bench::AiDigest { nodes, big } => {
+            if bench_ai_digest(*nodes, *big) {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            }
+        }
         Bench::View { nodes, big } => {
             if bench_view(*nodes, *big) {
                 ExitCode::SUCCESS
@@ -512,6 +532,70 @@ fn median_list(
         .collect();
     times.sort();
     times[VIEW_RUNS / 2]
+}
+
+fn bench_ai_digest(nodes: usize, big: usize) -> bool {
+    use barrendero_core::ai::{Budget, DigestInput, digest};
+
+    let start = Instant::now();
+    let tree = synthetic_tree(nodes, big).finish(true);
+    println!(
+        "{} nodes (one folder with {big} children) built in {:.2} s",
+        tree.len(),
+        start.elapsed().as_secs_f64()
+    );
+    let classifier = Classifier::new(Os::MacOs, None, true);
+    let protected = ProtectedNodes::resolve(
+        &Protector::new(Os::MacOs, &ProtectedInputs::default()),
+        &tree,
+    );
+    let input = DigestInput {
+        tree: &tree,
+        classifier: &classifier,
+        protected: &protected,
+        os: Os::MacOs,
+        home: None,
+        budget: Budget::FOLDER,
+    };
+    let root = tree.root();
+    let mut middle = root;
+    for _ in 0..3 {
+        if let Some(child) = tree
+            .children(middle)
+            .find(|&c| tree.children(c).next().is_some())
+        {
+            middle = child;
+        }
+    }
+    let mut targets = vec![("root", root), ("mid depth", middle)];
+    targets.extend(
+        tree.children(root)
+            .find(|&c| tree.name(c) == "big")
+            .map(|id| ("big folder", id)),
+    );
+    let mut ok = true;
+    for (label, focus) in targets {
+        let mut times = Vec::with_capacity(AI_DIGEST_RUNS);
+        let mut bytes = 0;
+        for _ in 0..AI_DIGEST_RUNS {
+            let start = Instant::now();
+            let result = digest(&input, focus).expect("a folder of the tree");
+            times.push(start.elapsed());
+            bytes = serde_json::to_vec(&result).map_or(0, |json| json.len());
+        }
+        times.sort_unstable();
+        let median = times[AI_DIGEST_RUNS / 2];
+        let passed = median < AI_DIGEST_TARGET;
+        ok &= passed;
+        println!(
+            "Digest at {label}: median {:.2} ms, {:.1} KB of JSON; target < {} ms: {}",
+            median.as_secs_f64() * 1e3,
+            f64::from(u32::try_from(bytes).unwrap_or(u32::MAX)) / 1e3,
+            AI_DIGEST_TARGET.as_millis(),
+            verdict(passed)
+        );
+    }
+    ok
 }
 
 fn bench_suggest(nodes: usize) -> Result<bool, barrendero_core::suggest::RuleError> {

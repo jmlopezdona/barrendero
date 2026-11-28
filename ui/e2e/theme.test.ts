@@ -240,3 +240,25 @@ test.describe('the system changes with the app open', () => {
 		await expect(html(page)).toHaveCSS('background-color', DARK_CANVAS);
 	});
 });
+
+test.describe('«¿Qué es esto?» in light (add-ai-folder-explain)', () => {
+	test.use({ colorScheme: 'light' });
+
+	test('the report reads well in light', async ({ page }) => {
+		await page.setViewportSize({ width: 1440, height: 1060 });
+		await page.goto(`${MAC}&aiOn&aiDelay=0`);
+		await expect(page).toHaveURL(/\/explore\/1$/);
+		await row(page, 'Users').click();
+		await row(page, 'jomalopez').click({ button: 'right' });
+		await page
+			.getByTestId('context-menu')
+			.getByRole('menuitem', { name: /^¿Qué es esto\?/ })
+			.click();
+		const report = page
+			.getByRole('dialog', { name: '¿Qué es «jomalopez»?' })
+			.getByTestId('ai-report');
+		await expect(report).toBeVisible();
+		await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(244, 245, 247)');
+		await expect(page).toHaveScreenshot('ai-report-light.png', { animations: 'disabled' });
+	});
+});

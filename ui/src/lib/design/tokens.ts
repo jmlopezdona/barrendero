@@ -205,6 +205,7 @@ export const tokens = {
 	"dialog": {
 		"sm": 520,
 		"md": 560,
+		"lg": 720,
 		"list-max": 300
 	},
 	"bar": {
@@ -582,6 +583,7 @@ export const descriptions: Readonly<Record<string, string>> = {
 	"cart.open-max": "Alto máximo de los chips de la barra «Para borrar» desplegada (con scroll)",
 	"dialog.sm": "Diálogo de vaciar Papelera",
 	"dialog.md": "Diálogo de confirmar borrado",
+	"dialog.lg": "Diálogos anchos: Ajustes y el informe de Claude (add-ai-folder-explain)",
 	"dialog.list-max": "Alto máximo de una lista con scroll dentro de un diálogo (carpetas sin permiso, rutas a borrar, resultado del borrado)",
 	"bar.xs": "Barra fina de la fila de tamaño (lista «Lo más grande» de Analizando)",
 	"bar.sm": "Barra simple de la unidad",

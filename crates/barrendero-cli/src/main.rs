@@ -1,5 +1,6 @@
 //! Debugging CLI for Barrendero. More subcommands (`dump`) arrive with later changes.
 
+mod ai;
 mod bench;
 mod delete_demo;
 mod permissions;
@@ -99,6 +100,29 @@ enum Command {
         /// The drive's mount point, e.g. `/`, `/Volumes/T7` or `C:\`.
         drive: String,
     },
+    /// Scan a folder (read-only) and print what «¿Qué es esto?» would send to Claude
+    /// (add-ai-folder-explain), with the same code as the app. No network, no Claude Code.
+    AiDigest {
+        /// Folder to scan and describe, e.g. `~/Library`.
+        path: PathBuf,
+        /// Print the whole digest as JSON.
+        #[arg(long)]
+        json: bool,
+    },
+    /// Say where Claude Code is and whether it is signed in, without using the subscription.
+    AiStatus,
+    /// Ask the user's Claude Code about a folder, as «¿Qué es esto?» does: uses the
+    /// subscription, so only by hand. Nothing is marked, deleted or saved.
+    AiExplain {
+        /// Folder to scan and ask about.
+        path: PathBuf,
+        /// Claude model (Claude Code alias).
+        #[arg(long, default_value = "opus", value_parser = ["fable", "opus", "sonnet", "haiku"])]
+        model: String,
+        /// Language of the answer.
+        #[arg(long, default_value = "es", value_parser = ["es", "en"])]
+        lang: String,
+    },
 }
 
 fn main() -> ExitCode {
@@ -124,6 +148,22 @@ fn main() -> ExitCode {
         Command::Protected { paths } => protected::run(&paths),
         Command::DeleteDemo { mode, undo } => delete_demo::run(mode, undo),
         Command::Trash { drive } => trash::run(&drive),
+        Command::AiDigest { path, json } => ai::digest(&path, json),
+        Command::AiStatus => ai::status(),
+        Command::AiExplain { path, model, lang } => {
+            let model = match model.as_str() {
+                "fable" => barrendero_core::settings::AiModel::Fable,
+                "sonnet" => barrendero_core::settings::AiModel::Sonnet,
+                "haiku" => barrendero_core::settings::AiModel::Haiku,
+                _ => barrendero_core::settings::AiModel::Opus,
+            };
+            let language = if lang == "en" {
+                barrendero_core::language::Language::En
+            } else {
+                barrendero_core::language::Language::Es
+            };
+            ai::explain(&path, model, language)
+        }
         Command::Permissions => permissions::run(),
         Command::Saved { dir } => saved::run(dir.as_deref()),
         Command::Drives { raw } => {

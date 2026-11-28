@@ -37,6 +37,7 @@
 		IconButton,
 		Legend,
 		Notice,
+		AiRecommendation,
 		PathBox,
 		ProgressBar,
 		RadioGroup,
@@ -330,6 +331,9 @@
 				<Button variant="primary" onclick={() => record('Primario')}>Primario</Button>
 				<Button variant="secondary" onclick={() => record('Secundario')}>Secundario</Button>
 				<Button variant="ghost" onclick={() => record('Ghost')}>Ghost</Button>
+				<Button variant="ghost" tone="accent" onclick={() => record('Ghost accent')}>
+					Ghost accent
+				</Button>
 			</div>
 			<div class="row">
 				<Button variant="danger" onclick={() => record('Peligro')}>Peligro</Button>
@@ -1030,6 +1034,58 @@
 				<Skeleton variant="row" />
 			</div>
 		</article>
+		<article class="card wide" data-testid="ai-recommendations">
+			<h3>AiRecommendation</h3>
+			<span class="note">
+				Recomendaciones de Claude (4.4a): segura con acción, protegida (solo «Revisar» y el
+				candado), sin acción y carpeta larga recortada por el centro. Sin casilla: la IA nunca
+				marca. La carpeta lleva a ella en el Explorador
+			</span>
+			<ul class="ai-list">
+				<AiRecommendation
+					path="~/Library/Developer/DerivedData"
+					sizeText="41,2 GB"
+					actionLabel="Vaciar su contenido"
+					safety="safe"
+					safetyLabel="Seguro"
+					reason="Caché de compilación de Xcode. Se regenera en el siguiente build, que tardará algo más."
+					goToLabel="Ir a esta carpeta en el Explorador"
+					ongo={() => record('Ir a ~/Library/Developer/DerivedData')}
+				/>
+				<AiRecommendation
+					path="~/Downloads"
+					sizeText="48,3 GB"
+					actionLabel={null}
+					safety="review"
+					safetyLabel="Revisar"
+					protectedLabel="Protegida"
+					reason="Instaladores y comprimidos que probablemente ya no necesitas. Revisa antes de borrar."
+					goToLabel="Ir a esta carpeta en el Explorador"
+					ongo={() => record('Ir a ~/Downloads')}
+				/>
+				<AiRecommendation
+					path="~/Movies/Final Cut Library"
+					sizeText="71,4 GB"
+					actionLabel={null}
+					safety="review"
+					safetyLabel="Revisar"
+					reason="Biblioteca de Final Cut Pro. Los ficheros de render y de proxy se pueden borrar desde Final Cut."
+					goToLabel="Ir a esta carpeta en el Explorador"
+					ongo={() => record('Ir a ~/Movies/Final Cut Library')}
+				/>
+				<AiRecommendation
+					path={longSuggestion}
+					pathText={truncateMiddle(longSuggestion, 48)}
+					sizeText="9,8 GB"
+					actionLabel="Mover a otro disco"
+					safety="review"
+					safetyLabel="Revisar"
+					reason="Caché de un paquete de Windows Terminal."
+					goToLabel="Ir a esta carpeta en el Explorador"
+					ongo={() => record('Ir a la carpeta larga')}
+				/>
+			</ul>
+		</article>
 		<article class="card wide" data-testid="suggestion-parts">
 			<h3>SuggestionCard · SelectionSummary</h3>
 			<span class="note">
@@ -1574,5 +1630,14 @@
 	.note {
 		font-size: var(--bz-type-size-12);
 		color: var(--bz-text-secondary);
+	}
+
+	.ai-list {
+		display: flex;
+		flex-direction: column;
+		gap: var(--bz-space-8);
+		margin: 0;
+		padding: 0;
+		max-width: var(--bz-dialog-lg);
 	}
 </style>

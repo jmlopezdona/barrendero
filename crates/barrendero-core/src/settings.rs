@@ -56,11 +56,46 @@ pub enum Theme {
     Dark,
 }
 
+/// The Claude model the AI uses (add-ai-folder-explain): an alias of Claude Code's `--model`, so
+/// it always means the current model of that family.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+#[serde(rename_all = "lowercase")]
+pub enum AiModel {
+    Fable,
+    /// The default (decision of the user, 2026-11-28).
+    #[default]
+    Opus,
+    Sonnet,
+    Haiku,
+}
+
+impl AiModel {
+    /// The value of Claude Code's `--model` for this choice.
+    pub fn alias(self) -> &'static str {
+        match self {
+            AiModel::Fable => "fable",
+            AiModel::Opus => "opus",
+            AiModel::Sonnet => "sonnet",
+            AiModel::Haiku => "haiku",
+        }
+    }
+}
+
+/// «Inteligencia Artificial» in Settings (add-ai-folder-explain): off until the user turns it on.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "specta", derive(specta::Type))]
+pub struct AiSettings {
+    pub enabled: bool,
+    pub model: AiModel,
+}
+
 /// Everything the user can change in Settings.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Settings {
     pub language: LanguageChoice,
     pub appearance: AppearanceChoice,
+    pub ai: AiSettings,
 }
 
 /// The theme for a choice and the theme the system gives (dark if the system does not say).
@@ -95,8 +130,20 @@ pub fn parse(bytes: &[u8]) -> Settings {
         Ok(Value::Object(object)) => Settings {
             language: field(&object, "language"),
             appearance: field(&object, "appearance"),
+            ai: parse_ai(object.get("ai")),
         },
         _ => Settings::default(),
+    }
+}
+
+/// The AI settings, field by field: an unknown model keeps `enabled`, and the other way round.
+fn parse_ai(value: Option<&Value>) -> AiSettings {
+    match value {
+        Some(Value::Object(object)) => AiSettings {
+            enabled: field(object, "enabled"),
+            model: field(object, "model"),
+        },
+        _ => AiSettings::default(),
     }
 }
 
@@ -106,6 +153,7 @@ pub fn to_bytes(settings: &Settings) -> Vec<u8> {
         "version": VERSION,
         "language": settings.language,
         "appearance": settings.appearance,
+        "ai": settings.ai,
     });
     let mut bytes = serde_json::to_vec_pretty(&value).unwrap_or_default();
     bytes.push(b'\n');
@@ -162,6 +210,118 @@ mod tests {
         AppearanceChoice::Dark,
     ];
 
+    const MODELS: [AiModel; 4] = [
+        AiModel::Fable,
+        AiModel::Opus,
+        AiModel::Sonnet,
+        AiModel::Haiku,
+    ];
+
+    #[test]
+    fn every_ai_choice_survives_a_round_trip() {
+        let dir = tempfile::tempdir().unwrap();
+        for enabled in [false, true] {
+            for model in MODELS {
+                let settings = Settings {
+                    language: LanguageChoice::Es,
+                    appearance: AppearanceChoice::Dark,
+                    ai: AiSettings { enabled, model },
+                };
+                save(dir.path(), &settings).unwrap();
+                assert_eq!(load(dir.path()), settings);
+            }
+        }
+    }
+
+    #[test]
+    fn the_ai_is_off_and_opus_by_default() {
+        assert_eq!(
+            Settings::default().ai,
+            AiSettings {
+                enabled: false,
+                model: AiModel::Opus
+            }
+        );
+        assert_eq!(AiModel::default().alias(), "opus");
+    }
+
+    #[test]
+    fn a_file_without_the_ai_keeps_the_rest() {
+        // A settings.json written by 3.6 (add-light-theme) has no `ai`.
+        let settings = parse(br#"{"version": 1, "language": "en", "appearance": "light"}"#);
+        assert_eq!(settings.language, LanguageChoice::En);
+        assert_eq!(settings.appearance, AppearanceChoice::Light);
+        assert_eq!(settings.ai, AiSettings::default());
+    }
+
+    #[test]
+    fn an_unknown_model_gives_opus_and_keeps_the_rest() {
+        for bytes in [
+            &br#"{"language": "es", "ai": {"enabled": true, "model": "gpt"}}"#[..],
+            br#"{"language": "es", "ai": {"enabled": true, "model": 4}}"#,
+            br#"{"language": "es", "ai": {"enabled": true}}"#,
+        ] {
+            let settings = parse(bytes);
+            assert_eq!(settings.language, LanguageChoice::Es, "{bytes:?}");
+            assert!(settings.ai.enabled, "{bytes:?}");
+            assert_eq!(settings.ai.model, AiModel::Opus, "{bytes:?}");
+        }
+    }
+
+    #[test]
+    fn a_damaged_ai_section_gives_its_defaults_and_keeps_the_rest() {
+        for bytes in [
+            &br#"{"appearance": "dark", "ai": "yes"}"#[..],
+            br#"{"appearance": "dark", "ai": {"enabled": "yes", "model": "haiku"}}"#,
+            br#"{"appearance": "dark", "ai": null}"#,
+        ] {
+            let settings = parse(bytes);
+            assert_eq!(settings.appearance, AppearanceChoice::Dark, "{bytes:?}");
+            assert!(!settings.ai.enabled, "{bytes:?}");
+        }
+        // Each field on its own: a bad `enabled` does not lose a good model.
+        let settings = parse(br#"{"ai": {"enabled": "yes", "model": "haiku"}}"#);
+        assert_eq!(settings.ai.model, AiModel::Haiku);
+    }
+
+    #[test]
+    fn saving_the_ai_keeps_the_language_and_the_appearance() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut settings = Settings {
+            language: LanguageChoice::En,
+            appearance: AppearanceChoice::Light,
+            ..Settings::default()
+        };
+        save(dir.path(), &settings).unwrap();
+        settings.ai = AiSettings {
+            enabled: true,
+            model: AiModel::Sonnet,
+        };
+        save(dir.path(), &settings).unwrap();
+        let loaded = load(dir.path());
+        assert_eq!(loaded.language, LanguageChoice::En);
+        assert_eq!(loaded.appearance, AppearanceChoice::Light);
+        assert_eq!(loaded.ai.model, AiModel::Sonnet);
+    }
+
+    #[test]
+    fn the_model_serializes_in_lower_case() {
+        let text = String::from_utf8(to_bytes(&Settings {
+            ai: AiSettings {
+                enabled: true,
+                model: AiModel::Haiku,
+            },
+            ..Settings::default()
+        }))
+        .unwrap();
+        let value: Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(value["ai"]["enabled"], true);
+        assert_eq!(value["ai"]["model"], "haiku");
+        for model in MODELS {
+            assert_eq!(serde_json::to_value(model).unwrap(), model.alias());
+        }
+    }
+
     #[test]
     fn every_choice_survives_a_round_trip() {
         let dir = tempfile::tempdir().unwrap();
@@ -170,6 +330,7 @@ mod tests {
                 let settings = Settings {
                     language,
                     appearance,
+                    ..Settings::default()
                 };
                 save(dir.path(), &settings).unwrap();
                 assert_eq!(load(dir.path()), settings);
@@ -244,6 +405,7 @@ mod tests {
         let text = String::from_utf8(to_bytes(&Settings {
             language: LanguageChoice::En,
             appearance: AppearanceChoice::Light,
+            ..Settings::default()
         }))
         .unwrap();
         let value: Value = serde_json::from_str(&text).unwrap();

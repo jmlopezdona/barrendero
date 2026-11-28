@@ -25,7 +25,7 @@
 		icon?: Component<{ size?: number; strokeWidth?: number; class?: string }>;
 		/** Colour of the icon box: `danger` (deleting) or `accent` (nothing is deleted). */
 		iconTone?: 'danger' | 'accent';
-		size?: 'sm' | 'md';
+		size?: 'sm' | 'md' | 'lg';
 		/** CSS selector, inside the dialog, of the element that gets the focus when it opens. */
 		initialFocus?: string;
 		/** Called when the dialog asks to close (Esc). The owner sets `open` to false. */
@@ -167,7 +167,10 @@
 		box-sizing: border-box;
 		width: calc(100% - var(--bz-space-48));
 		max-width: var(--bz-dialog-md);
-		max-height: calc(100% - var(--bz-space-56) * 2);
+		/* Below its top margin and a bottom gap, so that a tall one (Settings with the AI,
+		   add-ai-folder-explain) scrolls inside instead of leaving the window. */
+		max-height: calc(100% - var(--bz-space-40) * 3 - var(--bz-space-24));
+		overflow-y: auto;
 		margin: calc(var(--bz-space-40) * 3) auto auto;
 		padding: var(--bz-space-26);
 		border-radius: var(--bz-radius-16);
@@ -190,6 +193,10 @@
 
 	.dialog[data-size='sm'] {
 		max-width: var(--bz-dialog-sm);
+	}
+
+	.dialog[data-size='lg'] {
+		max-width: var(--bz-dialog-lg);
 	}
 
 	.dialog::backdrop {

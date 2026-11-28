@@ -1,5 +1,6 @@
 //! Tauri layer: exposes `barrendero-core` as IPC commands. No business logic lives here.
 
+pub mod ai;
 pub mod delete;
 pub mod menu;
 pub mod permissions;
@@ -651,6 +652,15 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             settings::set_language_choice,
             settings::get_appearance_setting,
             settings::set_appearance_choice,
+            settings::get_ai_settings,
+            settings::set_ai_enabled,
+            settings::set_ai_model,
+            ai::get_ai_status,
+            ai::explain_folder,
+            ai::cancel_ai,
+            ai::list_ai_reports,
+            ai::get_ai_report,
+            ai::get_ai_report_digest,
             list_drives,
             start_scan,
             list_saved_scans,
@@ -757,6 +767,11 @@ pub fn run() {
                 Err(_) => ScanState::default(),
             };
             app.manage(Mutex::new(scans));
+            // The reports of the AI live next to the saved scans (add-ai-folder-explain, D7).
+            app.manage(match app.path().app_data_dir() {
+                Ok(dir) => ai::AiState::with_store(dir.join("ai")),
+                Err(_) => ai::AiState::default(),
+            });
             spawn_drive_watcher(app.handle().clone());
             Ok(())
         })

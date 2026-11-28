@@ -1281,3 +1281,54 @@ test.describe('Theme selector of the catalog (add-light-theme)', () => {
 		await expect(page.getByTestId('path-short')).toHaveCSS('background-color', 'rgb(20, 22, 26)');
 	});
 });
+
+test.describe('AiRecommendation (add-ai-folder-explain)', () => {
+	const card = (page: Page) => page.getByTestId('ai-recommendations');
+
+	test('shows the folder, the size, the action, the badge and the reason; no checkbox', async ({
+		page
+	}) => {
+		const first = card(page).getByTestId('ai-recommendation').first();
+		await expect(first).toContainText('~/Library/Developer/DerivedData');
+		await expect(first).toContainText('41,2 GB');
+		await expect(first).toContainText('Vaciar su contenido');
+		await expect(first).toContainText('Seguro');
+		await expect(first).toContainText('Caché de compilación de Xcode');
+		// The AI never marks (RF-AI-3): nothing to tick.
+		await expect(card(page).getByRole('checkbox')).toHaveCount(0);
+	});
+
+	test('a protected one shows only «Revisar» and the padlock', async ({ page }) => {
+		const protectedOne = card(page).getByTestId('ai-recommendation').nth(1);
+		await expect(protectedOne).toContainText('Protegida');
+		await expect(protectedOne).toContainText('Revisar');
+		await expect(protectedOne).not.toContainText('Vaciar su contenido');
+	});
+
+	test('the folder is a button with an accessible name that goes to it', async ({ page }) => {
+		const go = card(page).getByRole('button', {
+			name: 'Ir a esta carpeta en el Explorador: ~/Downloads'
+		});
+		await go.focus();
+		await page.keyboard.press('Enter');
+		await expect(lastAction(page)).toHaveText('Ir a ~/Downloads');
+	});
+
+	test('a long folder is cut in the middle and whole in its title', async ({ page }) => {
+		const path = card(page).getByTestId('ai-recommendation').last().locator('.path');
+		await expect(path).toHaveAttribute('title', /WindowsTerminal.*Temp$/);
+		await expect(path).toContainText('…');
+	});
+});
+
+test('a ghost button with the accent tone reads as a link (add-ai-folder-explain)', async ({
+	page
+}) => {
+	const accent = page.getByRole('button', { name: 'Ghost accent' });
+	const plain = page.getByRole('button', { name: 'Ghost', exact: true });
+	const color = (el: import('@playwright/test').Locator) =>
+		el.evaluate((node) => getComputedStyle(node).color);
+	expect(await color(accent)).not.toBe(await color(plain));
+	await accent.click();
+	await expect(lastAction(page)).toHaveText('Ghost accent');
+});

@@ -47,13 +47,15 @@ test.describe('opening Settings', () => {
 		await expect(dialog(page).getByRole('heading', { name: 'General' })).toBeVisible();
 		await expect(option(page, 'Igual que el sistema (Español)')).toBeFocused();
 		// The focus stays inside: Tab goes from the group to «Apariencia» (add-light-theme), to
-		// «Cerrar» and back.
+		// «Usar Claude» (add-ai-folder-explain), to «Cerrar» and back.
 		await page.keyboard.press('Tab');
 		await expect(
 			dialog(page)
 				.getByRole('group', { name: 'Apariencia' })
 				.getByRole('radio', { name: 'Igual que el sistema', exact: true })
 		).toBeFocused();
+		await page.keyboard.press('Tab');
+		await expect(dialog(page).getByRole('checkbox', { name: 'Usar Claude' })).toBeFocused();
 		await page.keyboard.press('Tab');
 		await expect(dialog(page).getByRole('button', { name: 'Cerrar' })).toBeFocused();
 		await page.keyboard.press('Tab');

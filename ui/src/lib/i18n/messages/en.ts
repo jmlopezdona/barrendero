@@ -588,5 +588,88 @@ export const en: Messages = {
 		appearance: 'Appearance',
 		appearanceHint: (os) => `“Same as system” follows the light or dark mode of ${os}.`,
 		appearanceName: { system: 'Same as system', light: 'Light', dark: 'Dark' }
+	},
+	ai: {
+		section: 'Artificial Intelligence',
+		use: 'Use Claude',
+		useHint:
+			'Sends Claude, through your Claude Code, the names and sizes of the folders you choose; never the contents of your files. Needs Claude Code with a Claude subscription.',
+		checking: 'Checking Claude Code…',
+		ready: (version, plan) =>
+			`Claude Code ${version} · signed in${plan ? ` (${plan.charAt(0).toUpperCase()}${plan.slice(1)})` : ''}`,
+		checkAgain: 'Check again',
+		model: 'Model',
+		modelHint: 'Opus by default. Haiku answers fastest; Fable is the most capable.',
+		modelName: { fable: 'Fable', opus: 'Opus', sonnet: 'Sonnet', haiku: 'Haiku' },
+		notInstalledTitle: 'Claude Code not found',
+		notInstalledText: (windows) =>
+			windows
+				? 'Install it from claude.com/claude-code (installer for Windows) or with npm:'
+				: 'Install it from claude.com/claude-code or with npm:',
+		installCommand: 'npm install -g @anthropic-ai/claude-code',
+		notLoggedInTitle: 'Claude Code isn’t signed in',
+		notLoggedInText: (terminal) =>
+			`Or its session expired. Open ${terminal}, run this command and sign in with your Claude subscription (type /login if it doesn’t ask):`,
+		loginCommand: 'claude',
+		unknownTitle: 'Couldn’t check Claude Code',
+		unknownText:
+			'Claude Code didn’t answer as expected. Check that it works in a terminal and try again.',
+		menu: 'What is this?',
+		menuBadge: 'AI',
+		busy: 'Another query is running',
+		title: (name) => `What is “${name}”?`,
+		asking: (model, elapsed) => `Asking Claude (${model})… ${elapsed}`,
+		askingHint:
+			'Claude gets the names and sizes in this folder, never the contents of your files. It may take a minute.',
+		askingLabel: 'Asking Claude',
+		cancel: 'Cancel',
+		meta: (model, ago, date) => `${model} · ${ago} · about the scan of ${date}`,
+		metaNow: (model) => `${model} · just now`,
+		ago: {
+			now: 'just now',
+			minutes: (n) => `${n} min ago`,
+			hours: (n) => `${n} h ago`,
+			days: (n) => (n === 1 ? '1 day ago' : `${n} days ago`)
+		},
+		stale: (now, before) =>
+			`The folder changed since it was asked about: ${now} now, ${before} before. The recommendations may be out of date.`,
+		otherLanguage: (language) => `This report is in ${language}.`,
+		recommendations: 'To save space',
+		none: 'Claude sees nothing to free in this folder.',
+		action: {
+			delete: 'Delete',
+			deleteContents: 'Empty its contents',
+			review: 'Review',
+			keep: 'Keep',
+			move: 'Move to another drive'
+		},
+		protected: 'Protected',
+		goTo: 'Go to this folder in the Explorer',
+		dropped: (n) =>
+			n === 1
+				? '1 recommendation that isn’t in the scan was left out.'
+				: `${n} recommendations that aren’t in the scan were left out.`,
+		opinion:
+			'This is Claude’s opinion: check it before deleting. Barrendero doesn’t mark or delete anything on its own.',
+		showSent: 'See what was sent',
+		sentHint:
+			'This is exactly what Claude got: names, sizes and counts, cut down to the largest folders. No file contents.',
+		backToReport: 'Back to the report',
+		askAgain: 'Ask again',
+		close: 'Close',
+		retry: 'Try again',
+		openSettings: 'Open Settings',
+		cardLine: (ago) => `Claude’s report · ${ago}`,
+		usageLimitTitle: 'You’ve reached your subscription’s usage limit',
+		usageLimitText: 'Claude Code can’t answer now. Try again when your limit resets.',
+		serviceErrorTitle: 'Claude couldn’t answer',
+		serviceErrorText: 'Claude Code or the service failed. Try again in a while.',
+		badResponseTitle: 'Claude’s answer isn’t valid',
+		badResponseText:
+			'Claude answered without a report of the expected shape. Try again or choose another model in Settings.',
+		timeoutTitle: 'Claude took too long',
+		timeoutText: 'The query was stopped. Try again or choose a faster model in Settings.',
+		otherTitle: 'Couldn’t ask Claude',
+		otherText: 'Try again.'
 	}
 };
