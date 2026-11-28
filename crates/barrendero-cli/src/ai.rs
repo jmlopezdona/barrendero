@@ -44,9 +44,10 @@ struct Scanned {
 }
 
 fn scan(path: &Path) -> Result<Scanned, String> {
-    // The rules of the protected paths compare absolute paths, as the app always scans.
+    // The rules of the protected paths compare absolute paths, as the app always scans. Not
+    // `canonicalize`: on Windows it adds `\\?\`, which no rule of the protected paths knows.
     let path =
-        &std::fs::canonicalize(path).map_err(|error| format!("{}: {error}", path.display()))?;
+        &std::path::absolute(path).map_err(|error| format!("{}: {error}", path.display()))?;
     let tree = scanner::scan(path, &ScanOptions::default(), &NoProgress, &CANCEL)
         .map_err(|error| error.to_string())?;
     let protected = ProtectedNodes::resolve(&Protector::for_this_machine(), &tree);
