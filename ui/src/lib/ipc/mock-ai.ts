@@ -26,8 +26,9 @@ import type {
 // `?ai=` (its status), `&aiOn` (the AI on at start), `&aiFail=<code>` (how a query fails;
 // `&aiFailOnce`, only the first time), `&aiDelay=<ms>` (how long a query takes) and `&aiReports`
 // (a saved report of the folder of `ui/fixtures/ai/`, two days old and out of date). Reports are
-// checked against the tree as the backend does: a path that is not there is dropped and a
-// protected folder never comes out as «delete».
+// checked against the tree as the backend does: a path that is not there is dropped, a
+// protected folder never comes out as «delete», and «safe» stays only inside a folder that is
+// just a cache or where a safe suggestion of the rules vouches for it (harden-ai-explain, D1/D8).
 //
 // The analysis of the whole drive (add-ai-drive-analysis, D9) answers with
 // `ui/fixtures/ai/drive-<system>.json`, checked like the backend does: against the tree from its
@@ -154,14 +155,54 @@ function under(path: string, folder: string): boolean {
 
 const DELETING: readonly Action[] = ['delete', 'deleteContents'];
 
-/** Claude's recommendations checked against the tree, as `ai::reconcile` in the core. */
+/** Folder names that are only caches, anywhere (`kind::STRICT_CACHE_NAMES` in the core). */
+const STRICT_CACHE_NAMES = ['caches', 'cache', '.cache', 'temp', 'tmp'];
+
+/** Whether `path` is, or is inside, a folder that is only a cache (`is_strict_cache`): not all of
+ * `~/Library` or `AppData`, which are Cache in the legend but also hold the data of apps. */
+export function isStrictCache(path: string, home: string): boolean {
+	const windows = isWindows(path);
+	const names = path.split(windows ? /[\\/]/ : '/').filter((n) => n !== '');
+	if (names.some((n) => STRICT_CACHE_NAMES.includes(n.toLowerCase()))) return true;
+	const exact = windows
+		? ['C:\\Windows\\Temp']
+		: [`${home}/Library/Caches`, '/Library/Caches', '/private/var/folders'];
+	const lower = path.toLowerCase();
+	return exact.some((cache) => under(lower, cache.toLowerCase()));
+}
+
+/** What the safe suggestions of `rules` vouch for (`ai::Vouched` in the core): their nodes and
+ * what is inside them, and a folder mostly made of them, but not what else it holds. */
+export function vouchedBy(tree: MockTree, rules: readonly Suggestion[]): (node: NodeId) => boolean {
+	const nodes = rules
+		.filter((s) => s.safety === 'safe')
+		.flatMap((s) => s.nodes)
+		.filter((n) => tree.contains(n))
+		.map((n) => ({ path: tree.path(n), bytes: tree.detail(n).bytes }));
+	const outermost = nodes.filter(
+		(n) => !nodes.some((other) => other.path !== n.path && under(n.path, other.path))
+	);
+	return (node) => {
+		const path = tree.path(node);
+		if (nodes.some((n) => under(path, n.path))) return true;
+		const held = outermost
+			.filter((n) => n.path !== path && under(n.path, path))
+			.reduce((sum, n) => sum + n.bytes, 0);
+		return held * 2 > tree.detail(node).bytes;
+	};
+}
+
+/** Claude's recommendations checked against the tree, as `ai::reconcile` in the core, with the
+ * suggestions of the rules now to vouch for «safe». */
 export function reconcile(
 	tree: MockTree,
 	focus: NodeId,
-	raw: readonly { path: string; action: Action; safety: Safety; reason: string }[]
+	raw: readonly { path: string; action: Action; safety: Safety; reason: string }[],
+	rules: readonly Suggestion[]
 ): { recommendations: Recommendation[]; dropped: number } {
 	const focusPath = tree.path(focus);
 	const home = mockHome(tree.rootPath);
+	const vouched = vouchedBy(tree, rules);
 	const recommendations: Recommendation[] = [];
 	let dropped = 0;
 	for (const rec of raw) {
@@ -177,12 +218,14 @@ export function reconcile(
 		const detail = tree.detail(node);
 		const action =
 			detail.protected && DELETING.includes(rec.action) ? ('review' as const) : rec.action;
+		// Claude alone does not make a folder safe (a name may carry instructions for it).
+		const backed = vouched(node) || isStrictCache(detail.path, home);
 		recommendations.push({
 			node,
 			path: withTilde(detail.path, home),
 			bytes: detail.bytes,
 			action,
-			safety: detail.protected ? 'review' : rec.safety,
+			safety: detail.protected || (rec.safety === 'safe' && !backed) ? 'review' : rec.safety,
 			reason: rec.reason,
 			protected: detail.protected
 		});
@@ -459,9 +502,9 @@ export function createMockAi(
 		report: SavedMockDrive
 	): DriveReportView => {
 		const { tree } = open;
-		const checked = reconcile(tree, tree.root, report.raw);
-		const ruleNodes = deps
-			.suggestions(scanId)
+		const rules = deps.suggestions(scanId);
+		const checked = reconcile(tree, tree.root, report.raw, rules);
+		const ruleNodes = rules
 			.flatMap((s) => s.nodes)
 			.filter((n) => tree.contains(n))
 			.map((n) => ({ path: tree.path(n), bytes: tree.detail(n).bytes }));
@@ -516,8 +559,13 @@ export function createMockAi(
 		}
 	};
 
-	const view = (tree: MockTree, node: NodeId, report: SavedMockReport): FolderReportView => {
-		const checked = reconcile(tree, node, report.raw);
+	const view = (
+		scanId: number,
+		tree: MockTree,
+		node: NodeId,
+		report: SavedMockReport
+	): FolderReportView => {
+		const checked = reconcile(tree, node, report.raw, deps.suggestions(scanId));
 		return {
 			summary: report.summary,
 			recommendations: checked.recommendations,
@@ -593,7 +641,7 @@ export function createMockAi(
 					sent: sentJson(open.tree, node, language)
 				};
 				saved.set(key(open.driveId, report.path), report);
-				return view(open.tree, node, report);
+				return view(scanId, open.tree, node, report);
 			} finally {
 				if (running === me) running = null;
 			}
@@ -670,7 +718,7 @@ export function createMockAi(
 		async getAiReport(scanId, node) {
 			const open = folderOf(scanId, node);
 			const report = saved.get(key(open.driveId, open.tree.path(node)));
-			return report ? view(open.tree, node, report) : null;
+			return report ? view(scanId, open.tree, node, report) : null;
 		},
 		async getAiReportDigest(scanId, node) {
 			const open = folderOf(scanId, node);

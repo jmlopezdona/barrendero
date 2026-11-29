@@ -72,6 +72,54 @@ pub struct DriveReport {
 /// Recommendations Claude may give for a drive.
 pub const MAX_DRIVE_RECOMMENDATIONS: usize = 15;
 
+/// The longest `summary` or `overview` kept, in characters (harden-ai-explain D4).
+pub const MAX_TEXT_CHARS: usize = 2_000;
+
+/// The longest `reason` of a recommendation kept, in characters.
+pub const MAX_REASON_CHARS: usize = 600;
+
+/// A report cut down to what the schema allows, whatever Claude Code let through
+/// (harden-ai-explain D4): the first recommendations, in Claude's order, and shortened texts.
+pub trait Capped {
+    #[must_use]
+    fn capped(self) -> Self;
+}
+
+/// `text` with at most `max` characters, never cutting one in half; «…» if it was longer.
+fn cap_text(mut text: String, max: usize) -> String {
+    if let Some((cut, _)) = text.char_indices().nth(max) {
+        text.truncate(cut);
+        text.push('…');
+    }
+    text
+}
+
+fn cap_recommendations(mut list: Vec<RawRecommendation>, max: usize) -> Vec<RawRecommendation> {
+    list.truncate(max);
+    for rec in &mut list {
+        rec.reason = cap_text(std::mem::take(&mut rec.reason), MAX_REASON_CHARS);
+    }
+    list
+}
+
+impl Capped for FolderReport {
+    fn capped(self) -> Self {
+        Self {
+            summary: cap_text(self.summary, MAX_TEXT_CHARS),
+            recommendations: cap_recommendations(self.recommendations, MAX_FOLDER_RECOMMENDATIONS),
+        }
+    }
+}
+
+impl Capped for DriveReport {
+    fn capped(self) -> Self {
+        Self {
+            overview: cap_text(self.overview, MAX_TEXT_CHARS),
+            recommendations: cap_recommendations(self.recommendations, MAX_DRIVE_RECOMMENDATIONS),
+        }
+    }
+}
+
 fn codes<T: Serialize>(values: &[T]) -> Vec<Value> {
     values
         .iter()

@@ -15,3 +15,5 @@ Se les quitaron `session_id`, `uuid`, el correo, la organización y las carpetas
 | `synthetic-no-structured-output.json` | sintético: éxito sin `structured_output` |
 | `synthetic-bad-schema.json` | sintético: `structured_output` con una acción desconocida |
 | `synthetic-truncated.json` | sintético: la salida real cortada por la mitad |
+| `synthetic-too-many.json` | sintético (harden-ai-explain): informe de una carpeta con 40 recomendaciones, un motivo de 20 000 caracteres y un resumen de 10 000, para los topes |
+| `synthetic-drive-too-many.json` | sintético (harden-ai-explain): lo mismo para el informe de la unidad |

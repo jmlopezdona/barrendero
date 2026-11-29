@@ -12,6 +12,10 @@ use crate::settings::AiModel;
 
 /// Variables removed from Claude Code's environment: with any of them, Claude Code uses that
 /// key instead of the user's subscription (checked in the spike, 1.1: a fake key gives 401).
+///
+/// `ANTHROPIC_BASE_URL` and the proxy variables stay (harden-ai-explain D7): they are the user's
+/// own configuration, as when they run `claude` in a terminal (a company gateway), and whoever
+/// can set them already controls the user's environment.
 pub const REMOVED_ENV: [&str; 2] = ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"];
 
 /// Seconds a query of one folder may take before it is stopped.
@@ -231,5 +235,22 @@ mod tests {
         assert!(REMOVED_ENV.contains(&"ANTHROPIC_AUTH_TOKEN"));
         // The subscription's own token of Claude Code is not Barrendero's business: it stays.
         assert!(!REMOVED_ENV.contains(&"CLAUDE_CODE_OAUTH_TOKEN"));
+    }
+
+    /// harden-ai-explain D7: exactly the two keys go; the gateway and proxies of the user stay.
+    #[test]
+    fn the_command_removes_only_the_api_keys() {
+        assert_eq!(REMOVED_ENV, ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"]);
+        for kept in [
+            "ANTHROPIC_BASE_URL",
+            "HTTPS_PROXY",
+            "HTTP_PROXY",
+            "NO_PROXY",
+            "https_proxy",
+            "http_proxy",
+            "no_proxy",
+        ] {
+            assert!(!REMOVED_ENV.contains(&kept), "{kept}");
+        }
     }
 }

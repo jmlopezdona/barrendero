@@ -54,8 +54,8 @@ export const commands = {
 	/**  The folders of scan `scan_id` with a saved report (for the selection card). */
 	listAiReports: (scanId: number, options?: InvokeOptions) => __TAURI_INVOKE<AiReportRef[]>("list_ai_reports", { scanId }, options),
 	/**
-	 *  The saved report of a folder, checked against the open tree, or `null`. Never runs Claude
-	 *  Code.
+	 *  The saved report of a folder, checked against the open tree and the rules now, or `null`.
+	 *  Never runs Claude Code.
 	 */
 	getAiReport: (scanId: number, node: NodeId, options?: InvokeOptions) => __TAURI_INVOKE<FolderReportView | null>("get_ai_report", { scanId, node }, options),
 	/**  Exactly what was sent for a folder's saved report, as indented JSON, or `null`. */

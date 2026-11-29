@@ -32,12 +32,18 @@ pub use outcome::{
     parse_version,
 };
 pub use paths::display_path;
-pub use process::{AiStatus, RunEnd, SystemEnv, auth_status, quick, run_claude, status_of};
+pub use process::{
+    AiStatus, MAX_OUTPUT_BYTES, MAX_QUICK_OUTPUT_BYTES, RunEnd, SystemEnv, auth_status,
+    in_windows_dir, quick, run_claude, status_of, system32,
+};
 pub use prompt::{PROMPT_VERSION, SYSTEM_PROMPT};
-pub use reconcile::{Recommendation, Reconciled, TreeContext, drop_rule_overlaps, reconcile};
+pub use reconcile::{
+    Recommendation, Reconciled, TreeContext, Vouched, drop_rule_overlaps, reconcile,
+};
 pub use report::{
-    Action, DriveReport, FolderReport, MAX_DRIVE_RECOMMENDATIONS, MAX_FOLDER_RECOMMENDATIONS,
-    RawRecommendation, Safety, drive_schema, folder_schema,
+    Action, Capped, DriveReport, FolderReport, MAX_DRIVE_RECOMMENDATIONS,
+    MAX_FOLDER_RECOMMENDATIONS, MAX_REASON_CHARS, MAX_TEXT_CHARS, RawRecommendation, Safety,
+    drive_schema, folder_schema,
 };
 pub use store::{
     AiReportRef, DRIVE_DRIFT_BYTES, DRIVE_DRIFT_SHARE, DRIVE_FILE, REPORT_VERSION, ReportStore,

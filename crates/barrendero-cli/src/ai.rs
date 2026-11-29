@@ -20,7 +20,7 @@ use std::time::Duration;
 use barrendero_core::ai::{
     self, Budget, DRIVE_TIMEOUT_SECS, Digest, DigestInput, DriveFacts, DriveReport,
     FOLDER_TIMEOUT_SECS, FolderReport, RawRecommendation, RuleSuggestion, RunEnd, SystemEnv,
-    TreeContext,
+    TreeContext, Vouched,
 };
 use barrendero_core::delete::{DriveTrashes, SystemTrashes, TrashEnv, TrashState};
 use barrendero_core::drives::{self, Drive, DriveKind};
@@ -84,14 +84,7 @@ fn drive_facts(
     home: Option<&Path>,
 ) -> (DriveFacts, Vec<Suggestion>) {
     let drive = drive_of(path);
-    let rules = suggest::builtin().unwrap_or_default();
-    let ctx = SuggestCtx {
-        os: Os::current(),
-        home: home.map(Path::to_path_buf),
-    };
-    // As the app: no checks on disk on a network drive.
-    let network = drive.as_ref().is_some_and(|d| d.kind == DriveKind::Network);
-    let found = crate::suggest::suggestions(&scanned.tree, &ctx, rules, !network);
+    let found = rule_suggestions(drive.as_ref(), scanned, home);
     let trash_bytes =
         drive
             .as_ref()
@@ -113,6 +106,22 @@ fn drive_facts(
         ),
     };
     (facts, found)
+}
+
+/// The suggestions of the rules on the scanned tree, as the app computes them.
+fn rule_suggestions(
+    drive: Option<&Drive>,
+    scanned: &Scanned,
+    home: Option<&Path>,
+) -> Vec<Suggestion> {
+    let rules = suggest::builtin().unwrap_or_default();
+    let ctx = SuggestCtx {
+        os: Os::current(),
+        home: home.map(Path::to_path_buf),
+    };
+    // As the app: no checks on disk on a network drive.
+    let network = drive.is_some_and(|d| d.kind == DriveKind::Network);
+    crate::suggest::suggestions(&scanned.tree, &ctx, rules, !network)
 }
 
 fn digest_of(
@@ -266,20 +275,10 @@ pub fn explain(path: &Path, options: &ExplainOptions<'_>) -> ExitCode {
         }
     };
     let timeout = Duration::from_secs(timeout_secs);
-    let stdout = match ai::run_claude(&program, &call, timeout, &CANCEL, &tick) {
-        RunEnd::Output(stdout) => stdout,
-        RunEnd::NotStarted(detail) => {
-            eprintln!("error: Claude Code did not start: {detail}");
-            return ExitCode::FAILURE;
-        }
-        RunEnd::Timeout => {
-            eprintln!("error: no answer in {timeout_secs} s");
-            return ExitCode::FAILURE;
-        }
-        RunEnd::Cancelled => {
-            eprintln!("cancelled");
-            return ExitCode::from(130);
-        }
+    let end = ai::run_claude(&program, &call, timeout, &CANCEL, &tick);
+    let stdout = match output_of(end, timeout_secs) {
+        Ok(stdout) => stdout,
+        Err(code) => return code,
     };
     if let Some(file) = save_output {
         if let Err(error) = std::fs::write(file, &stdout) {
@@ -308,21 +307,65 @@ pub fn explain(path: &Path, options: &ExplainOptions<'_>) -> ExitCode {
     };
     println!("{} — {model_name}\n", digest.focus.path);
     println!("{text}\n");
-    print_checked(&scanned, home.as_deref(), &recommendations, &found);
+    // For a folder too, the safe suggestions of the rules vouch for Claude's «safe» (D1 of
+    // harden-ai-explain); only the report of a drive drops what they already suggest.
+    let vouching = if drive {
+        found.clone()
+    } else {
+        rule_suggestions(drive_of(path).as_ref(), &scanned, home.as_deref())
+    };
+    print_checked(
+        &scanned,
+        home.as_deref(),
+        &recommendations,
+        &vouching,
+        &found,
+    );
     ExitCode::SUCCESS
 }
 
-/// Claude's recommendations as the app shows them: checked against the tree and, for a drive,
-/// without what the rules already suggest (`found` is empty for a folder).
+/// Claude Code's output, or the exit code after saying why there is none.
+fn output_of(end: RunEnd, timeout_secs: u64) -> Result<String, ExitCode> {
+    match end {
+        RunEnd::Output(stdout) => Ok(stdout),
+        RunEnd::NotStarted(detail) => {
+            eprintln!("error: Claude Code did not start: {detail}");
+            Err(ExitCode::FAILURE)
+        }
+        RunEnd::Timeout => {
+            eprintln!("error: no answer in {timeout_secs} s");
+            Err(ExitCode::FAILURE)
+        }
+        RunEnd::TooLarge => {
+            eprintln!(
+                "error: Claude Code wrote more than {} bytes (bad answer)",
+                ai::MAX_OUTPUT_BYTES
+            );
+            Err(ExitCode::FAILURE)
+        }
+        RunEnd::Cancelled => {
+            eprintln!("cancelled");
+            Err(ExitCode::from(130))
+        }
+    }
+}
+
+/// Claude's recommendations as the app shows them: checked against the tree, «safe» only where
+/// a cache or `vouching` backs it, and, for a drive, without what the rules already suggest
+/// (`found` is empty for a folder).
 fn print_checked(
     scanned: &Scanned,
     home: Option<&Path>,
     recommendations: &[RawRecommendation],
+    vouching: &[Suggestion],
     found: &[Suggestion],
 ) {
+    let vouched = Vouched::from_rules(&scanned.tree, vouching);
     let ctx = TreeContext {
         tree: &scanned.tree,
         protected: &scanned.protected,
+        classifier: &scanned.classifier,
+        vouched: &vouched,
         os: Os::current(),
         home,
     };

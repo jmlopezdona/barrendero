@@ -5,6 +5,8 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use super::report::Capped;
+
 /// Why a query of Claude did not give a report. The UI says it in the active language, with
 /// instructions to solve it; `detail` is Claude Code's own message, shown untranslated.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -97,8 +99,9 @@ fn model_of(output: &Value) -> String {
         .unwrap_or_default()
 }
 
-/// Reads the standard output of one run of Claude Code.
-pub fn parse_output<T: DeserializeOwned>(stdout: &str) -> Run<T> {
+/// Reads the standard output of one run of Claude Code. The report comes cut down to what the
+/// schema allows ([`Capped`]).
+pub fn parse_output<T: DeserializeOwned + Capped>(stdout: &str) -> Run<T> {
     let output: Value = match serde_json::from_str(stdout.trim()) {
         Ok(value @ Value::Object(_)) => value,
         Ok(_) | Err(_) => {
@@ -123,7 +126,7 @@ pub fn parse_output<T: DeserializeOwned>(stdout: &str) -> Run<T> {
         )),
         Some(report) => match T::deserialize(report) {
             Ok(report) => Run::Answer(Answer {
-                report,
+                report: T::capped(report),
                 model: model_of(&output),
             }),
             Err(error) => Run::Malformed(format!("structured_output of another shape: {error}")),
@@ -361,5 +364,53 @@ mod tests {
             serde_json::to_value(AiError::NotInstalled).unwrap(),
             serde_json::json!({ "code": "notInstalled" })
         );
+    }
+
+    /// harden-ai-explain D4: whatever Claude Code lets through, the report is cut to what the
+    /// schema allows, in Claude's order, with shortened texts.
+    #[test]
+    fn too_many_recommendations_and_long_texts_are_cut() {
+        use crate::ai::report::{
+            DriveReport, FolderReport, MAX_DRIVE_RECOMMENDATIONS, MAX_FOLDER_RECOMMENDATIONS,
+            MAX_REASON_CHARS, MAX_TEXT_CHARS,
+        };
+        let Run::Answer(answer) = parse_output::<FolderReport>(&fixture("synthetic-too-many.json"))
+        else {
+            panic!("an answer");
+        };
+        let report = answer.report;
+        assert_eq!(report.recommendations.len(), MAX_FOLDER_RECOMMENDATIONS);
+        assert_eq!(
+            report.recommendations[0].path,
+            "~/Library/Developer/Carpeta 00"
+        );
+        assert_eq!(
+            report.recommendations[11].path,
+            "~/Library/Developer/Carpeta 11"
+        );
+        let reason = &report.recommendations[0].reason;
+        assert_eq!(reason.chars().count(), MAX_REASON_CHARS + 1);
+        assert!(reason.starts_with("Ñandú ") && reason.ends_with("á…"));
+        assert_eq!(report.recommendations[1].reason, "Ñandú motivo 1");
+        assert_eq!(report.summary.chars().count(), MAX_TEXT_CHARS + 1);
+        assert!(report.summary.ends_with("é…"));
+
+        let Run::Answer(answer) =
+            parse_output::<DriveReport>(&fixture("synthetic-drive-too-many.json"))
+        else {
+            panic!("an answer");
+        };
+        assert_eq!(
+            answer.report.recommendations.len(),
+            MAX_DRIVE_RECOMMENDATIONS
+        );
+        assert_eq!(answer.report.overview.chars().count(), MAX_TEXT_CHARS + 1);
+        // A real answer is well under the limits and stays as it is.
+        let Run::Answer(real) = parse_output::<FolderReport>(&fixture("success.json")) else {
+            panic!("an answer");
+        };
+        let raw: Value = serde_json::from_str(&fixture("success.json")).unwrap();
+        assert_eq!(real.report.summary, raw["structured_output"]["summary"]);
+        assert_eq!(real.report.recommendations.len(), 5);
     }
 }

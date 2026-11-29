@@ -559,11 +559,17 @@ async fn open_trash(drive_id: String) -> Result<(), EmptyTrashError> {
         TrashLocation::Folder { path, .. } => {
             tauri_plugin_opener::open_path(&path, None::<&str>).map_err(|e| failed(&e))
         }
-        TrashLocation::RecycleBin { .. } => std::process::Command::new("explorer.exe")
+        // By its full path, never looked for in the `PATH` (harden-ai-explain D5).
+        TrashLocation::RecycleBin { .. } => {
+            std::process::Command::new(barrendero_core::ai::in_windows_dir(
+                std::env::var("SystemRoot").ok().as_deref(),
+                "explorer.exe",
+            ))
             .arg("shell:RecycleBinFolder")
             .spawn()
             .map(drop)
-            .map_err(|e| failed(&e)),
+            .map_err(|e| failed(&e))
+        }
         TrashLocation::None => Err(EmptyTrashError::NoTrash),
     }
 }

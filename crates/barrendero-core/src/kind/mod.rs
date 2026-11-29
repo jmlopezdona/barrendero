@@ -13,8 +13,8 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 pub use rules::{
-    COMMON_NAMES, DEV_ONLY_NAMES, EXTENSIONS, FILE_NAMES, MACOS_PATHS, SUFFIXES, WINDOWS_NAMES,
-    WINDOWS_PATHS,
+    COMMON_NAMES, DEV_ONLY_NAMES, EXTENSIONS, FILE_NAMES, MACOS_PATHS, MACOS_STRICT_CACHE_PATHS,
+    STRICT_CACHE_NAMES, SUFFIXES, WINDOWS_NAMES, WINDOWS_PATHS, WINDOWS_STRICT_CACHE_PATHS,
 };
 
 /// Content type. Serialized as the suffix of the `kind.*` design tokens.
@@ -100,6 +100,9 @@ pub struct Classifier {
     root_is_system: bool,
     /// Known paths as a tree of components; index 0 is the top of a volume.
     paths: Vec<PathNode>,
+    /// The exact paths of [`MACOS_STRICT_CACHE_PATHS`] / [`WINDOWS_STRICT_CACHE_PATHS`], as
+    /// components.
+    strict_caches: Vec<Vec<String>>,
 }
 
 impl Classifier {
@@ -119,23 +122,37 @@ impl Classifier {
             os,
             root_is_system,
             paths: vec![PathNode::default()],
+            strict_caches: Vec::new(),
         };
         let home = home.map(|home| home.to_string_lossy().into_owned());
-        let table = match os {
-            Os::MacOs => MACOS_PATHS,
-            Os::Windows => WINDOWS_PATHS,
-        };
-        for &(rule, kind) in table {
-            let full = if let Some(rest) = rule.strip_prefix('~') {
-                let Some(home) = &home else { continue };
-                format!("{home}{rest}")
+        let expand = |rule: &str| -> Option<String> {
+            Some(if let Some(rest) = rule.strip_prefix('~') {
+                format!("{}{rest}", home.as_ref()?)
             } else if let Some(rest) = rule.strip_prefix("C:") {
                 format!("{system_drive}{rest}")
             } else {
                 rule.to_owned()
-            };
-            classifier.insert(&full, kind);
+            })
+        };
+        let (table, strict) = match os {
+            Os::MacOs => (MACOS_PATHS, MACOS_STRICT_CACHE_PATHS),
+            Os::Windows => (WINDOWS_PATHS, WINDOWS_STRICT_CACHE_PATHS),
+        };
+        for &(rule, kind) in table {
+            if let Some(full) = expand(rule) {
+                classifier.insert(&full, kind);
+            }
         }
+        classifier.strict_caches = strict
+            .iter()
+            .filter_map(|rule| expand(rule))
+            .map(|full| {
+                components(os, &full)
+                    .into_iter()
+                    .map(str::to_owned)
+                    .collect()
+            })
+            .collect();
         classifier
     }
 
@@ -224,6 +241,22 @@ impl Classifier {
             })
     }
 
+    /// Whether `path` is, or is inside, a folder that is only a cache (harden-ai-explain D1): one
+    /// named like [`STRICT_CACHE_NAMES`], or one of the exact strict cache paths. Unlike
+    /// [`Kind::Cache`], not the whole of `~/Library` or `AppData`.
+    pub fn is_strict_cache(&self, path: &Path) -> bool {
+        let text = path.to_string_lossy();
+        let parts = components(self.os, &text);
+        parts.iter().any(|name| {
+            STRICT_CACHE_NAMES
+                .iter()
+                .any(|rule| rule.eq_ignore_ascii_case(name))
+        }) || self.strict_caches.iter().any(|cache| {
+            parts.len() >= cache.len()
+                && cache.iter().zip(&parts).all(|(a, b)| eq_ignore_case(a, b))
+        })
+    }
+
     /// Kind of the folder at `path`, inside a scan of `root`.
     pub fn of_path(&self, root: &Path, path: &Path) -> Kind {
         let root_text = root.to_string_lossy();
@@ -309,6 +342,50 @@ mod tests {
 
     fn win() -> Classifier {
         Classifier::new(Os::Windows, Some(&home_for_tests(Os::Windows)), true)
+    }
+
+    /// harden-ai-explain D1: only what is just a cache, not all of `~/Library` or `AppData`.
+    #[test]
+    fn strict_caches_are_not_all_of_library_or_appdata() {
+        let c = mac();
+        for path in [
+            "/Users/ana/Library/Caches",
+            "/Users/ana/Library/Caches/com.apple.Safari",
+            "/Library/Caches/x",
+            "/private/var/folders/zz",
+            "/Users/ana/dev/app/.cache",
+            "/Users/ana/Library/Application Support/Code/Cache",
+            "/Users/ana/Library/Containers/x/Data/tmp",
+        ] {
+            assert!(c.is_strict_cache(Path::new(path)), "{path}");
+        }
+        for path in [
+            "/Users/ana/Library",
+            "/Users/ana/Library/Mail",
+            "/Users/ana/Library/Application Support",
+            "/Users/ana/Library/Developer/Xcode/DerivedData",
+            "/Users/ana/Documents/Impuestos",
+            "/Users/ana/Documents/Cachets",
+        ] {
+            assert!(!c.is_strict_cache(Path::new(path)), "{path}");
+        }
+        let c = win();
+        for path in [
+            r"C:\Users\ana\AppData\Local\Temp",
+            r"C:\Users\ana\AppData\Local\temp\x",
+            r"C:\Windows\Temp",
+            r"\\?\C:\Windows\Temp\x",
+        ] {
+            assert!(c.is_strict_cache(Path::new(path)), "{path}");
+        }
+        for path in [
+            r"C:\Users\ana\AppData",
+            r"C:\Users\ana\AppData\Roaming\Thunderbird",
+            r"C:\Users\ana\Documents",
+            r"C:\Windows",
+        ] {
+            assert!(!c.is_strict_cache(Path::new(path)), "{path}");
+        }
     }
 
     /// Kind of `path` as a folder in a scan of `root`.

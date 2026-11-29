@@ -104,6 +104,21 @@ pub const WINDOWS_NAMES: &[(&str, Kind)] = &[
     ("AppData", Kind::Cache),
 ];
 
+/// Folder names that are caches and nothing else, anywhere (harden-ai-explain D1): what is in
+/// one of them may keep Claude's «safe». Not `~/Library` nor `AppData`, which are Cache in the
+/// legend but also hold the data of apps.
+pub const STRICT_CACHE_NAMES: &[&str] = &["Caches", "Cache", ".cache", "Temp", "tmp"];
+
+/// Exact cache paths on macOS, with the same meaning.
+pub const MACOS_STRICT_CACHE_PATHS: &[&str] = &[
+    "~/Library/Caches",
+    "/Library/Caches",
+    "/private/var/folders",
+];
+
+/// Exact cache paths on Windows 11, with the same meaning.
+pub const WINDOWS_STRICT_CACHE_PATHS: &[&str] = &[r"C:\Windows\Temp"];
+
 /// Names that only count inside something that is already Development.
 pub const DEV_ONLY_NAMES: &[&str] = &["target"];
 

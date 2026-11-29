@@ -17,6 +17,7 @@ use barrendero_core::ai::{
     self, AiError, AiReportRef, AiStatus, Budget, DRIVE_TIMEOUT_SECS, DigestInput, DriveFacts,
     DriveReport, FOLDER_TIMEOUT_SECS, FolderReport, PROMPT_VERSION, REPORT_VERSION, Recommendation,
     ReportStore, RuleSuggestion, RunEnd, SavedDriveReport, SavedReport, SystemEnv, TreeContext,
+    Vouched,
 };
 use barrendero_core::kind::Os;
 use barrendero_core::language::Language;
@@ -246,12 +247,25 @@ pub struct Ask {
     pub language: Language,
 }
 
-/// The view of `saved` against the open tree: its recommendations checked again (D6, D7).
-fn view_of(open: &scan::Open, node: NodeId, saved: &SavedReport) -> FolderReportView {
+/// The suggestions of the rules now, to vouch for Claude's «safe» (D1 of harden-ai-explain):
+/// empty if they fail or do not end in time, and then only a cache backs «safe».
+pub type RulesNow<'a> = &'a dyn Fn() -> Vec<Suggestion>;
+
+/// The view of `saved` against the open tree: its recommendations checked again (D6, D7), with
+/// «safe» only where a cache or a safe suggestion of `rules` backs it.
+fn view_of(
+    open: &scan::Open,
+    node: NodeId,
+    saved: &SavedReport,
+    rules: &[Suggestion],
+) -> FolderReportView {
     let home = home();
+    let vouched = Vouched::from_rules(&open.tree, rules);
     let ctx = TreeContext {
         tree: &open.tree,
         protected: &open.protected,
+        classifier: &open.classifier,
+        vouched: &vouched,
         os: Os::current(),
         home: home.as_deref(),
     };
@@ -290,6 +304,7 @@ pub fn explain(
     ask: Ask,
     scan_id: u32,
     node: NodeId,
+    rules: RulesNow<'_>,
     progress: &dyn Fn(AiProgress),
 ) -> Result<FolderReportView, AiError> {
     explain_with(
@@ -298,17 +313,23 @@ pub fn explain(
         ask,
         scan_id,
         node,
+        rules,
         Duration::from_secs(FOLDER_TIMEOUT_SECS),
         progress,
     )
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the state of the app and of the query"
+)]
 fn explain_with(
     scans: &Mutex<ScanState>,
     state: &AiState,
     ask: Ask,
     scan_id: u32,
     node: NodeId,
+    rules: RulesNow<'_>,
     timeout: Duration,
     progress: &dyn Fn(AiProgress),
 ) -> Result<FolderReportView, AiError> {
@@ -350,6 +371,7 @@ fn explain_with(
         }
         RunEnd::Timeout => return Err(AiError::Timeout),
         RunEnd::Cancelled => return Err(AiError::Cancelled),
+        RunEnd::TooLarge => return Err(too_large()),
     };
     let auth = || ai::auth_status(&program);
     let answer = ai::classify(ai::parse_output::<FolderReport>(&stdout), auth)?;
@@ -370,10 +392,12 @@ fn explain_with(
         // Not being able to save does not hide the answer: it is shown, just not kept.
         let _ = store.save(&volume_key, &saved);
     }
+    // Without the scan's lock: the rules may look at the disk.
+    let rules = rules();
     let scans = scan::lock(scans);
     let open = scans.open(scan_id).map_err(|_| AiError::ScanNotOpen)?;
     folder(open, node)?;
-    Ok(view_of(open, node, &saved))
+    Ok(view_of(open, node, &saved, &rules))
 }
 
 /// The saved report of folder `node`, checked against the open tree, without running Claude Code.
@@ -386,17 +410,26 @@ pub fn saved_report(
     state: &AiState,
     scan_id: u32,
     node: NodeId,
+    rules: RulesNow<'_>,
 ) -> Result<Option<FolderReportView>, AiError> {
+    let saved = {
+        let scans = scan::lock(scans);
+        let open = scans.open(scan_id).map_err(|_| AiError::ScanNotOpen)?;
+        folder(open, node)?;
+        let Some(store) = &state.store else {
+            return Ok(None);
+        };
+        store.load(&open.volume_key, &ai::root_rel_path(&open.tree, node))
+    };
+    let Some(saved) = saved else {
+        return Ok(None);
+    };
+    // Without the scan's lock: the rules may look at the disk.
+    let rules = rules();
     let scans = scan::lock(scans);
     let open = scans.open(scan_id).map_err(|_| AiError::ScanNotOpen)?;
     folder(open, node)?;
-    let Some(store) = &state.store else {
-        return Ok(None);
-    };
-    let rel = ai::root_rel_path(&open.tree, node);
-    Ok(store
-        .load(&open.volume_key, &rel)
-        .map(|saved| view_of(open, node, &saved)))
+    Ok(Some(view_of(open, node, &saved, &rules)))
 }
 
 /// Exactly what was sent for folder `node`'s saved report, as indented JSON («Ver lo que se
@@ -452,9 +485,12 @@ fn drive_view(
     used_now: Option<u64>,
 ) -> DriveReportView {
     let home = home();
+    let vouched = Vouched::from_rules(&open.tree, rules);
     let ctx = TreeContext {
         tree: &open.tree,
         protected: &open.protected,
+        classifier: &open.classifier,
+        vouched: &vouched,
         os: Os::current(),
         home: home.as_deref(),
     };
@@ -562,6 +598,7 @@ fn analyze_with(
         }
         RunEnd::Timeout => return Err(AiError::Timeout),
         RunEnd::Cancelled => return Err(AiError::Cancelled),
+        RunEnd::TooLarge => return Err(too_large()),
     };
     let auth = || ai::auth_status(&program);
     let answer = ai::classify(ai::parse_output::<DriveReport>(&stdout), auth)?;
@@ -723,6 +760,14 @@ fn drive_space_now(
     ))
 }
 
+/// Claude Code wrote more than [`ai::MAX_OUTPUT_BYTES`]: a bad answer, and nothing is saved
+/// (harden-ai-explain D4).
+fn too_large() -> AiError {
+    AiError::BadResponse {
+        detail: format!("output too large: more than {} bytes", ai::MAX_OUTPUT_BYTES),
+    }
+}
+
 fn join_error(error: impl std::fmt::Display) -> AiError {
     AiError::ServiceError {
         detail: error.to_string(),
@@ -854,12 +899,14 @@ pub(crate) async fn explain_folder(
     use tauri::Manager;
     let ask = ask_of(&app);
     tauri::async_runtime::spawn_blocking(move || {
+        let rules = || rules_now(&app, scan_id).unwrap_or_default();
         explain(
             &app.state::<Mutex<ScanState>>(),
             &app.state::<AiState>(),
             ask,
             scan_id,
             node,
+            &rules,
             &|progress| {
                 // The UI may have gone away; the query still ends and its report is saved.
                 let _ = on_progress.send(progress);
@@ -898,21 +945,28 @@ pub(crate) fn list_ai_reports(
     reports(&scans, &state, scan_id)
 }
 
-/// The saved report of a folder, checked against the open tree, or `null`. Never runs Claude
-/// Code.
+/// The saved report of a folder, checked against the open tree and the rules now, or `null`.
+/// Never runs Claude Code.
 #[tauri::command]
 #[specta::specta]
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "Tauri injects State by value"
-)]
-pub(crate) fn get_ai_report(
-    scans: tauri::State<'_, Mutex<ScanState>>,
-    state: tauri::State<'_, AiState>,
+pub(crate) async fn get_ai_report(
+    app: tauri::AppHandle,
     scan_id: u32,
     node: NodeId,
 ) -> Result<Option<FolderReportView>, AiError> {
-    saved_report(&scans, &state, scan_id, node)
+    use tauri::Manager;
+    tauri::async_runtime::spawn_blocking(move || {
+        let rules = || rules_now(&app, scan_id).unwrap_or_default();
+        saved_report(
+            &app.state::<Mutex<ScanState>>(),
+            &app.state::<AiState>(),
+            scan_id,
+            node,
+            &rules,
+        )
+    })
+    .await
+    .map_err(join_error)?
 }
 
 /// Exactly what was sent for a folder's saved report, as indented JSON, or `null`.
@@ -963,9 +1017,17 @@ mod tests {
         language: Language::Es,
     };
 
+    fn no_rules() -> Vec<Suggestion> {
+        Vec::new()
+    }
+
     /// A scanned temporary folder `analizada/{web/{node_modules, index.js}, privada, otra}`, with
     /// `privada` protected, and reports kept in a temporary store.
     fn fixture() -> Fixture {
+        fixture_with(Classifier::new(Os::current(), None, false))
+    }
+
+    fn fixture_with(classifier: Classifier) -> Fixture {
         let dir = tempfile::tempdir().unwrap();
         let base = fs::canonicalize(dir.path()).unwrap();
         let root = base.join("analizada");
@@ -981,7 +1043,7 @@ mod tests {
         let mut begun = scan::lock(&scans)
             .begin(
                 "/Volumes/T7",
-                Classifier::new(Os::current(), None, false),
+                classifier,
                 Arc::new(Protector::only(Os::current(), &[privada.as_path()])),
             )
             .unwrap();
@@ -1054,7 +1116,7 @@ mod tests {
         fake_claude(&f, &body);
         let web = node(&f, "web");
         let seen = Mutex::new(Vec::new());
-        let view = explain(&f.scans, &f.state, ASK, f.id, web, &|p| {
+        let view = explain(&f.scans, &f.state, ASK, f.id, web, &no_rules, &|p| {
             seen.lock().unwrap().push(p);
         })
         .unwrap();
@@ -1090,7 +1152,7 @@ mod tests {
         // Saved: listed for the card, reopened without Claude Code, and what was sent.
         assert_eq!(reports(&f.scans, &f.state, f.id).unwrap()[0].node, web);
         fake_claude(&f, "exit 99");
-        let again = saved_report(&f.scans, &f.state, f.id, web)
+        let again = saved_report(&f.scans, &f.state, f.id, web, &no_rules)
             .unwrap()
             .unwrap();
         assert_eq!(again.recommendations, view.recommendations);
@@ -1099,7 +1161,7 @@ mod tests {
             .unwrap();
         assert!(digest.contains("\"explainFolder\""));
         assert!(
-            saved_report(&f.scans, &f.state, f.id, node(&f, "otra"))
+            saved_report(&f.scans, &f.state, f.id, node(&f, "otra"), &no_rules)
                 .unwrap()
                 .is_none()
         );
@@ -1112,11 +1174,11 @@ mod tests {
         let web = node(&f, "web");
         let started = Instant::now();
         let result = thread::scope(|s| {
-            let query = s.spawn(|| explain(&f.scans, &f.state, ASK, f.id, web, &|_| {}));
+            let query = s.spawn(|| explain(&f.scans, &f.state, ASK, f.id, web, &no_rules, &|_| {}));
             thread::sleep(Duration::from_millis(400));
             // One query at a time.
             assert_eq!(
-                explain(&f.scans, &f.state, ASK, f.id, web, &|_| {}).unwrap_err(),
+                explain(&f.scans, &f.state, ASK, f.id, web, &no_rules, &|_| {}).unwrap_err(),
                 AiError::Busy
             );
             f.state.cancel();
@@ -1128,7 +1190,60 @@ mod tests {
         // And the next query can start.
         let body = answer(&f);
         fake_claude(&f, &body);
-        assert!(explain(&f.scans, &f.state, ASK, f.id, web, &|_| {}).is_ok());
+        assert!(explain(&f.scans, &f.state, ASK, f.id, web, &no_rules, &|_| {}).is_ok());
+    }
+
+    /// harden-ai-explain D1: a saved report with «safe» on a folder nothing vouches for comes out
+    /// as «review»; with a safe rule on it, «safe».
+    #[test]
+    fn a_saved_safe_without_backing_comes_out_as_review() {
+        // The temporary folder is a cache for macOS (`/private/var/folders`) or Linux (`/tmp`),
+        // which would back everything: the rules of Windows do not see it as one.
+        let classifier = Classifier::new(Os::Windows, None, false);
+        let f = fixture_with(classifier.clone());
+        assert!(!classifier.is_strict_cache(&f.root.join("web/node_modules")));
+        let body = answer(&f);
+        fake_claude(&f, &body);
+        let web = node(&f, "web");
+        let modules = node(&f, "web/node_modules");
+        let safety = |view: &FolderReportView| {
+            view.recommendations
+                .iter()
+                .find(|r| r.node == modules)
+                .map(|r| (r.action, r.safety))
+        };
+        // Claude said «safe»; no rule backs it now.
+        let view = explain(&f.scans, &f.state, ASK, f.id, web, &no_rules, &|_| {}).unwrap();
+        let review = Some((ai::Action::DeleteContents, ai::Safety::Review));
+        assert_eq!(safety(&view), review);
+        // The saved report keeps Claude's word, and is checked again when opened.
+        fake_claude(&f, "exit 99");
+        let again = saved_report(&f.scans, &f.state, f.id, web, &no_rules)
+            .unwrap()
+            .unwrap();
+        assert_eq!(safety(&again), review);
+        let rules = || rule_on_node_modules(&f);
+        let vouched = saved_report(&f.scans, &f.state, f.id, web, &rules)
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            safety(&vouched),
+            Some((ai::Action::DeleteContents, ai::Safety::Safe))
+        );
+    }
+
+    /// harden-ai-explain D4: a flood of output is a bad answer, and nothing is saved.
+    #[test]
+    fn an_output_over_the_limit_is_a_bad_answer() {
+        let f = fixture();
+        fake_claude(&f, "yes '{\"type\": \"result\"}'");
+        let web = node(&f, "web");
+        let error = explain(&f.scans, &f.state, ASK, f.id, web, &no_rules, &|_| {}).unwrap_err();
+        assert!(
+            matches!(&error, AiError::BadResponse { detail } if detail.contains("too large")),
+            "{error:?}"
+        );
+        assert_eq!(reports(&f.scans, &f.state, f.id).unwrap(), []);
     }
 
     #[test]
@@ -1142,6 +1257,7 @@ mod tests {
             ASK,
             f.id,
             web,
+            &no_rules,
             Duration::from_secs(1),
             &|_| {},
         );
@@ -1158,18 +1274,18 @@ mod tests {
         );
         fake_claude(&f, &not_logged);
         assert!(matches!(
-            explain(&f.scans, &f.state, ASK, f.id, web, &|_| {}),
+            explain(&f.scans, &f.state, ASK, f.id, web, &no_rules, &|_| {}),
             Err(AiError::NotLoggedIn { .. })
         ));
         fake_claude(&f, "echo 'not json'");
         assert!(matches!(
-            explain(&f.scans, &f.state, ASK, f.id, web, &|_| {}),
+            explain(&f.scans, &f.state, ASK, f.id, web, &no_rules, &|_| {}),
             Err(AiError::BadResponse { .. })
         ));
         f.state
             .set_program(Some(f.base.join("no-such-claude").display().to_string()));
         assert_eq!(
-            explain(&f.scans, &f.state, ASK, f.id, web, &|_| {}).unwrap_err(),
+            explain(&f.scans, &f.state, ASK, f.id, web, &no_rules, &|_| {}).unwrap_err(),
             AiError::NotInstalled
         );
         assert_eq!(reports(&f.scans, &f.state, f.id).unwrap(), []);
@@ -1185,17 +1301,17 @@ mod tests {
             ..ASK
         };
         assert_eq!(
-            explain(&f.scans, &f.state, off, f.id, web, &|_| {}).unwrap_err(),
+            explain(&f.scans, &f.state, off, f.id, web, &no_rules, &|_| {}).unwrap_err(),
             AiError::Disabled
         );
         // Small files are not nodes (only those of 1 GB or more): a node that is not in the tree.
         let file = NodeId::from_index(999_999);
         assert_eq!(
-            explain(&f.scans, &f.state, ASK, f.id, file, &|_| {}).unwrap_err(),
+            explain(&f.scans, &f.state, ASK, f.id, file, &no_rules, &|_| {}).unwrap_err(),
             AiError::NotAFolder
         );
         assert_eq!(
-            explain(&f.scans, &f.state, ASK, f.id + 1, web, &|_| {}).unwrap_err(),
+            explain(&f.scans, &f.state, ASK, f.id + 1, web, &no_rules, &|_| {}).unwrap_err(),
             AiError::ScanNotOpen
         );
         assert!(!f.base.join("args.txt").exists());
@@ -1320,7 +1436,7 @@ mod tests {
         assert!(digest.contains("\"analyzeDrive\""));
         // A folder report at the root is another thing: the drive's does not show up as one.
         assert!(
-            saved_report(&f.scans, &f.state, f.id, node(&f, "web"))
+            saved_report(&f.scans, &f.state, f.id, node(&f, "web"), &no_rules)
                 .unwrap()
                 .is_none()
         );
@@ -1357,7 +1473,7 @@ mod tests {
             let query = s.spawn(|| analyze_fixture(&f, Some(1), &rules));
             thread::sleep(Duration::from_millis(400));
             assert_eq!(
-                explain(&f.scans, &f.state, ASK, f.id, web, &|_| {}).unwrap_err(),
+                explain(&f.scans, &f.state, ASK, f.id, web, &no_rules, &|_| {}).unwrap_err(),
                 AiError::Busy
             );
             f.state.cancel();
@@ -1374,7 +1490,7 @@ mod tests {
         );
         // And the other way round.
         let result = thread::scope(|s| {
-            let query = s.spawn(|| explain(&f.scans, &f.state, ASK, f.id, web, &|_| {}));
+            let query = s.spawn(|| explain(&f.scans, &f.state, ASK, f.id, web, &no_rules, &|_| {}));
             thread::sleep(Duration::from_millis(400));
             assert_eq!(
                 analyze_fixture(&f, Some(1), &rules).unwrap_err(),

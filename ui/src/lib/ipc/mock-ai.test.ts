@@ -1,7 +1,13 @@
 // The AI of the simulated backend (add-ai-folder-explain, D12): the same contract as the AI
 // commands of the real one.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { AI_SETTINGS_KEY, mockHome, storedAiSettings, withTilde } from './mock-ai.ts';
+import {
+	AI_SETTINGS_KEY,
+	isStrictCache,
+	mockHome,
+	storedAiSettings,
+	withTilde
+} from './mock-ai.ts';
 import { createMockBackend, type MockScanSettings } from './mock.ts';
 import type { Clock } from './mock-scan.ts';
 import type { AiError, AiProgress, Backend } from './types.ts';
@@ -259,6 +265,64 @@ describe('explainFolder in the mock', () => {
 		const report = await backend.explainFolder(id, local, () => {});
 		expect(report.recommendations[0].path).toBe('~\\AppData\\Local\\Temp');
 		expect(report.dropped).toBe(1);
+	});
+});
+
+describe('«safe» backed by the core in the mock (harden-ai-explain, D8)', () => {
+	const safety = (report: { recommendations: { path: string; safety: string }[] }, path: string) =>
+		report.recommendations.find((r) => r.path === path)?.safety;
+
+	it('without the rule of DerivedData, its «safe» becomes «review»; a cache stays «safe»', async () => {
+		const { backend, id } = await opened({ suggest: 'none' });
+		const home = await nodeOf(backend, id, ...HOME);
+		const report = await backend.explainFolder(id, home, () => {});
+		const derived = report.recommendations.find(
+			(r) => r.path === '~/Library/Developer/DerivedData'
+		)!;
+		expect([derived.action, derived.safety]).toEqual(['deleteContents', 'review']);
+		expect(safety(report, '~/Library/Caches')).toBe('safe');
+		// The saved report is checked again when opened, with the same rule.
+		expect(safety((await backend.getAiReport(id, home))!, '~/Library/Developer/DerivedData')).toBe(
+			'review'
+		);
+	});
+
+	it('with the rules of the fixture, the badges of the fixture stay as they are', async () => {
+		const { backend, id } = await opened();
+		const home = await nodeOf(backend, id, ...HOME);
+		const report = await backend.explainFolder(id, home, () => {});
+		expect(safety(report, '~/Library/Developer/DerivedData')).toBe('safe');
+		expect(safety(report, '~/Library/Caches')).toBe('safe');
+		const drive = await backend.analyzeDrive(id, () => {});
+		expect(drive.recommendations.every((r) => r.safety === 'review')).toBe(true);
+	});
+
+	it('on Windows, Temp is a cache: «safe» without any rule', async () => {
+		const { backend, id } = await opened({ suggest: 'none' }, 'windows', 'C:\\');
+		const local = await nodeOf(backend, id, ...HOME, 'AppData', 'Local');
+		const report = await backend.explainFolder(id, local, () => {});
+		expect(safety(report, '~\\AppData\\Local\\Temp')).toBe('safe');
+	});
+
+	it('the analysis of the drive without rules: DerivedData comes back, as «review»', async () => {
+		const { backend, id } = await opened({ suggest: 'none' });
+		const drive = await backend.analyzeDrive(id, () => {});
+		expect(safety(drive, '~/Library/Developer/DerivedData')).toBe('review');
+	});
+
+	it('only folders that are just caches, not all of ~/Library or AppData', () => {
+		const mac = mockHome('/');
+		expect(isStrictCache('/Users/jomalopez/Library/Caches/com.app', mac)).toBe(true);
+		expect(isStrictCache('/private/var/folders/zz', mac)).toBe(true);
+		expect(isStrictCache('/Users/jomalopez/dev/.cache', mac)).toBe(true);
+		expect(isStrictCache('/Users/jomalopez/Library/Mail', mac)).toBe(false);
+		expect(isStrictCache('/Users/jomalopez/Library', mac)).toBe(false);
+		expect(isStrictCache('/Users/jomalopez/Documents/Impuestos', mac)).toBe(false);
+		const win = mockHome('C:\\');
+		expect(isStrictCache('C:\\Users\\jomalopez\\AppData\\Local\\Temp', win)).toBe(true);
+		expect(isStrictCache('C:\\Windows\\Temp\\x', win)).toBe(true);
+		expect(isStrictCache('C:\\Users\\jomalopez\\AppData\\Roaming\\App', win)).toBe(false);
+		expect(isStrictCache('C:\\Windows', win)).toBe(false);
 	});
 });
 

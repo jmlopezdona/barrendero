@@ -1,6 +1,10 @@
 //! Finding Claude Code (design D2): an app opened from Finder or the Start menu does not have the
 //! terminal's `PATH`, so besides the `PATH` it has, this looks at the login shell's (macOS) and
 //! where Claude Code's installers leave it. Pure: the system is behind [`LocateEnv`].
+//!
+//! Only absolute folders of the `PATH` count (an entry like `.` would run whatever `claude` is in
+//! the app's working folder), and on Windows any `claude.exe` wins over any `claude.cmd`
+//! (harden-ai-explain D2).
 
 use crate::kind::Os;
 
@@ -40,7 +44,23 @@ fn program_names(os: Os) -> &'static [&'static str] {
     }
 }
 
-/// Where the `PATH` would find Claude Code, in order.
+/// Whether `dir` is an absolute folder on `os`, whatever system the tests run on: `/…` on macOS;
+/// `X:\…` (or `X:/…`) or `\\server\…` on Windows.
+fn is_absolute(os: Os, dir: &str) -> bool {
+    match os {
+        Os::MacOs => dir.starts_with('/'),
+        Os::Windows => {
+            let bytes = dir.as_bytes();
+            dir.starts_with(r"\\")
+                || (bytes.len() >= 3
+                    && bytes[0].is_ascii_alphabetic()
+                    && bytes[1] == b':'
+                    && matches!(bytes[2], b'\\' | b'/'))
+        }
+    }
+}
+
+/// Where the `PATH` would find Claude Code, in order, only in absolute folders.
 fn in_path(os: Os, path_var: &str) -> Vec<String> {
     let list_sep = match os {
         Os::MacOs => ':',
@@ -49,7 +69,7 @@ fn in_path(os: Os, path_var: &str) -> Vec<String> {
     path_var
         .split(list_sep)
         .map(|dir| dir.trim().trim_matches('"'))
-        .filter(|dir| !dir.is_empty())
+        .filter(|dir| is_absolute(os, dir))
         .flat_map(|dir| {
             program_names(os)
                 .iter()
@@ -100,9 +120,23 @@ fn shell_answer(output: &str) -> Option<String> {
 }
 
 /// Claude Code's program, or `None` if it is not installed where it can be found. The login
-/// shell is only asked if the `PATH` does not have it.
+/// shell is only asked if the `PATH` does not have it. On Windows, the `PATH` and the places of
+/// the installers are looked through once for `claude.exe` and only then for `claude.cmd`.
 pub fn locate(os: Os, env: &impl LocateEnv) -> Option<String> {
     let path_var = env.var("PATH").unwrap_or_default();
+    if os == Os::Windows {
+        let candidates: Vec<String> = in_path(os, &path_var)
+            .into_iter()
+            .chain(known_places(os, env))
+            .collect();
+        return program_names(os).iter().find_map(|name| {
+            candidates
+                .iter()
+                .filter(|p| p.ends_with(&format!("\\{name}")))
+                .find(|p| env.is_executable(p))
+                .cloned()
+        });
+    }
     if let Some(found) = in_path(os, &path_var)
         .into_iter()
         .find(|p| env.is_executable(p))
@@ -285,5 +319,65 @@ mod tests {
             ]
         );
         assert_eq!(in_path(Os::MacOs, "/a/:/b"), ["/a/claude", "/b/claude"]);
+    }
+
+    /// harden-ai-explain D2: `.` or any relative folder of the `PATH` is never looked at.
+    #[test]
+    fn relative_path_entries_are_ignored() {
+        assert_eq!(
+            in_path(Os::MacOs, ".:bin:./tools:~/bin:/usr/local/bin"),
+            ["/usr/local/bin/claude"]
+        );
+        assert_eq!(
+            in_path(Os::Windows, r".;bin;C:tools;\tools;D:\Tools;\\server\share"),
+            [
+                r"D:\Tools\claude.exe",
+                r"D:\Tools\claude.cmd",
+                r"\\server\share\claude.exe",
+                r"\\server\share\claude.cmd",
+            ]
+        );
+        // A `claude` in the working folder, first in the `PATH`: the installer's is used.
+        let mut env = mac_env(&["./claude", "claude", "/Users/ana/.local/bin/claude"]);
+        env.vars.insert("PATH", ".:bin:/usr/bin");
+        assert_eq!(
+            locate(Os::MacOs, &env).as_deref(),
+            Some("/Users/ana/.local/bin/claude")
+        );
+        // Only there: not installed.
+        let mut env = mac_env(&["./claude", r"bin/claude"]);
+        env.vars.insert("PATH", ".:bin");
+        assert_eq!(locate(Os::MacOs, &env), None);
+        let env = windows_env(r".;bin", &[r".\claude.exe", r"bin\claude.cmd"]);
+        assert_eq!(locate(Os::Windows, &env), None);
+    }
+
+    /// harden-ai-explain D2: a `claude.cmd` anywhere in the `PATH` does not win over the
+    /// `claude.exe` of the native installer.
+    #[test]
+    fn windows_prefers_any_exe_to_any_cmd() {
+        let env = windows_env(
+            r"C:\Windows\system32;C:\Users\Jose\AppData\Roaming\npm",
+            &[
+                r"C:\Users\Jose\AppData\Roaming\npm\claude.cmd",
+                r"C:\Users\Jose\.local\bin\claude.exe",
+            ],
+        );
+        assert_eq!(
+            locate(Os::Windows, &env).as_deref(),
+            Some(r"C:\Users\Jose\.local\bin\claude.exe")
+        );
+        // An `.exe` in the `PATH` still wins over the installers' places.
+        let env = windows_env(
+            r"C:\Tools",
+            &[
+                r"C:\Tools\claude.exe",
+                r"C:\Users\Jose\.local\bin\claude.exe",
+            ],
+        );
+        assert_eq!(
+            locate(Os::Windows, &env).as_deref(),
+            Some(r"C:\Tools\claude.exe")
+        );
     }
 }

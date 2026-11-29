@@ -32,6 +32,19 @@ const FORMAT_V1: u32 = 1;
 /// The header is small (a key, a path and a few numbers); anything bigger is damaged.
 const MAX_HEADER: u32 = 64 * 1024;
 
+/// The most one node can take in the body (harden-ai-explain D6): its fixed fields in `postcard`
+/// (at most 24 bytes) and a name of up to 1 020 bytes of UTF-8 (255 UTF-16 units on NTFS, 255
+/// bytes on APFS), with room to spare.
+pub(crate) const MAX_BODY_BYTES_PER_NODE: u64 = 1_100;
+
+/// The body of a scan with few nodes may take this much, whatever their number.
+pub(crate) const MIN_BODY_LIMIT: u64 = 64 * 1024;
+
+/// The longest body `nodes` nodes can have: a longer one is damaged, before decompressing it.
+fn body_limit(nodes: u32) -> u64 {
+    (u64::from(nodes) * MAX_BODY_BYTES_PER_NODE).max(MIN_BODY_LIMIT)
+}
+
 /// What a saved scan says about itself, readable without the tree.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SavedMeta {
@@ -253,6 +266,11 @@ pub fn decode(bytes: &[u8], root_path: &Path) -> Result<(SavedMeta, Tree), Cache
         .get(PREFIX..PREFIX + len)
         .ok_or(CacheError::Damaged("header"))?;
     let meta = parse_meta(header, version)?;
+    // A body longer than its nodes can take is damaged: it is not decompressed, so a forged
+    // length cannot make it allocate or read gigabytes (harden-ai-explain D6).
+    if meta.body_len > body_limit(meta.nodes) {
+        return Err(CacheError::Damaged("body length"));
+    }
     let body = decompress(&bytes[PREFIX + len..], meta.body_len)?;
     let tree = rebuild(&meta, &body, root_path).map_err(CacheError::Damaged)?;
     Ok((meta, tree))
@@ -841,6 +859,74 @@ mod tests {
                 "{what}"
             );
         }
+    }
+
+    /// harden-ai-explain D6: 10 nodes cannot take 8 GB. The body is not even decompressed: it
+    /// is not zstd here, which would give «compression».
+    #[test]
+    fn a_body_length_out_of_proportion_is_damaged_without_decompressing() {
+        let mut big = meta(10, 0, 0, 10);
+        big.body_len = 8_000_000_000;
+        let header = postcard::to_stdvec(&big).unwrap();
+        let mut file = MAGIC.to_vec();
+        file.extend_from_slice(&FORMAT_VERSION.to_le_bytes());
+        file.extend_from_slice(&u32::try_from(header.len()).unwrap().to_le_bytes());
+        file.extend_from_slice(&header);
+        file.extend_from_slice(b"not zstd at all");
+        assert!(matches!(
+            decode(&file, Path::new("/r")),
+            Err(CacheError::Damaged("body length"))
+        ));
+        // At the limit (64 KiB for so few nodes), it is decompressed (and fails as not zstd).
+        big.body_len = MIN_BODY_LIMIT;
+        let header = postcard::to_stdvec(&big).unwrap();
+        let mut file = MAGIC.to_vec();
+        file.extend_from_slice(&FORMAT_VERSION.to_le_bytes());
+        file.extend_from_slice(&u32::try_from(header.len()).unwrap().to_le_bytes());
+        file.extend_from_slice(&header);
+        file.extend_from_slice(b"not zstd at all");
+        assert!(matches!(
+            decode(&file, Path::new("/r")),
+            Err(CacheError::Damaged("compression"))
+        ));
+    }
+
+    /// The limit leaves room for the longest names of both systems and the largest numbers.
+    #[test]
+    fn the_longest_names_of_both_systems_fit_under_the_body_limit() {
+        // NTFS: 255 UTF-16 units of 3 bytes each in UTF-8; also 1 020 bytes of 4-byte characters
+        // (more than either system allows); APFS: 255 bytes.
+        let names = [
+            "€".repeat(255),
+            "😀".repeat(255),
+            "a".repeat(255),
+            "ñ".repeat(127),
+        ];
+        let mut b = TreeBuilder::new(Path::new("/r"));
+        let mut parent = b.root();
+        for i in 0..400 {
+            let name = &names[i % names.len()];
+            if i % 2 == 0 {
+                parent = b.add_dir(parent, OsStr::new(name));
+                b.add_loose(parent, u64::MAX / 1_000_000, u32::MAX / 1_000);
+            } else {
+                b.add_file(parent, OsStr::new(name), u64::MAX / 1_000_000);
+            }
+        }
+        let tree = b.finish(true);
+        let encoded = encode(&tree, "uuid:X", 1, None);
+        let nodes = u64::from(encoded.meta.nodes);
+        assert!(
+            encoded.meta.body_len > MIN_BODY_LIMIT,
+            "the per-node limit is what counts"
+        );
+        assert!(
+            encoded.meta.body_len <= nodes * MAX_BODY_BYTES_PER_NODE,
+            "{} bytes for {nodes} nodes",
+            encoded.meta.body_len
+        );
+        let (_, back) = round_trip(&tree);
+        assert_eq!(snapshot(&back), snapshot(&tree));
     }
 
     #[test]
