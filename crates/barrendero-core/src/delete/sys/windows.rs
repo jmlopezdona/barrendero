@@ -216,7 +216,7 @@ fn error_of(code: HRESULT) -> TrashError {
     match code {
         COPYENGINE_E_RECYCLE_BIN_NOT_FOUND => TrashError::NoTrash,
         // Moving a folder to the Recycle Bin with a file open inside gives the `_DEST` code
-        // (found with `delete-demo` on pc-juegos).
+        // (found with `delete-demo` on the Windows PC).
         SHARING_VIOLATION
         | LOCK_VIOLATION
         | COPYENGINE_E_SHARING_VIOLATION_SRC

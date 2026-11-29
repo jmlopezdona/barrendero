@@ -262,9 +262,9 @@ mod tests {
     fn windows_env(path: &'static str, programs: &[&str]) -> FakeEnv {
         FakeEnv {
             vars: HashMap::from([
-                ("USERPROFILE", r"C:\Users\Jose"),
-                ("APPDATA", r"C:\Users\Jose\AppData\Roaming"),
-                ("LOCALAPPDATA", r"C:\Users\Jose\AppData\Local"),
+                ("USERPROFILE", r"C:\Users\ana"),
+                ("APPDATA", r"C:\Users\ana\AppData\Roaming"),
+                ("LOCALAPPDATA", r"C:\Users\ana\AppData\Local"),
                 ("PATH", path),
             ]),
             programs: programs.iter().map(|p| (*p).to_owned()).collect(),
@@ -272,19 +272,19 @@ mod tests {
         }
     }
 
-    /// pc-juegos (1.2): the native installer, in the user's `PATH`.
+    /// Windows PC (1.2): the native installer, in the user's `PATH`.
     #[test]
     fn windows_finds_the_native_installer_in_the_path() {
         let env = windows_env(
-            r"C:\Windows\system32;C:\Users\Jose\.local\bin;C:\Users\Jose\AppData\Roaming\npm",
+            r"C:\Windows\system32;C:\Users\ana\.local\bin;C:\Users\ana\AppData\Roaming\npm",
             &[
-                r"C:\Users\Jose\.local\bin\claude.exe",
-                r"C:\Users\Jose\AppData\Roaming\npm\claude.cmd",
+                r"C:\Users\ana\.local\bin\claude.exe",
+                r"C:\Users\ana\AppData\Roaming\npm\claude.cmd",
             ],
         );
         assert_eq!(
             locate(Os::Windows, &env).as_deref(),
-            Some(r"C:\Users\Jose\.local\bin\claude.exe")
+            Some(r"C:\Users\ana\.local\bin\claude.exe")
         );
         assert_eq!(env.shell_calls.get(), 0);
     }
@@ -293,16 +293,16 @@ mod tests {
     fn windows_finds_npm_and_the_known_places_without_the_path() {
         let env = windows_env(
             r"C:\Windows\system32",
-            &[r"C:\Users\Jose\AppData\Roaming\npm\claude.cmd"],
+            &[r"C:\Users\ana\AppData\Roaming\npm\claude.cmd"],
         );
         assert_eq!(
             locate(Os::Windows, &env).as_deref(),
-            Some(r"C:\Users\Jose\AppData\Roaming\npm\claude.cmd")
+            Some(r"C:\Users\ana\AppData\Roaming\npm\claude.cmd")
         );
-        let env = windows_env("", &[r"C:\Users\Jose\.local\bin\claude.exe"]);
+        let env = windows_env("", &[r"C:\Users\ana\.local\bin\claude.exe"]);
         assert_eq!(
             locate(Os::Windows, &env).as_deref(),
-            Some(r"C:\Users\Jose\.local\bin\claude.exe")
+            Some(r"C:\Users\ana\.local\bin\claude.exe")
         );
         assert_eq!(locate(Os::Windows, &windows_env("", &[])), None);
     }
@@ -357,22 +357,22 @@ mod tests {
     #[test]
     fn windows_prefers_any_exe_to_any_cmd() {
         let env = windows_env(
-            r"C:\Windows\system32;C:\Users\Jose\AppData\Roaming\npm",
+            r"C:\Windows\system32;C:\Users\ana\AppData\Roaming\npm",
             &[
-                r"C:\Users\Jose\AppData\Roaming\npm\claude.cmd",
-                r"C:\Users\Jose\.local\bin\claude.exe",
+                r"C:\Users\ana\AppData\Roaming\npm\claude.cmd",
+                r"C:\Users\ana\.local\bin\claude.exe",
             ],
         );
         assert_eq!(
             locate(Os::Windows, &env).as_deref(),
-            Some(r"C:\Users\Jose\.local\bin\claude.exe")
+            Some(r"C:\Users\ana\.local\bin\claude.exe")
         );
         // An `.exe` in the `PATH` still wins over the installers' places.
         let env = windows_env(
             r"C:\Tools",
             &[
                 r"C:\Tools\claude.exe",
-                r"C:\Users\Jose\.local\bin\claude.exe",
+                r"C:\Users\ana\.local\bin\claude.exe",
             ],
         );
         assert_eq!(

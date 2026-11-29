@@ -1,6 +1,8 @@
 {
   "name": "barrendero",
   "private": true,
+  "license": "GPL-3.0-only",
+  "repository": "github:jmlopezdona/barrendero",
   "packageManager": "pnpm@12.4.1",
   "engines": {
     "node": ">=22"
@@ -20,7 +22,8 @@
     "test:ui": "pnpm --filter ui test",
     "test:scripts": "node --test \"scripts/**/*.test.mjs\"",
     "test:e2e": "pnpm --filter ui test:e2e",
-    "release": "node scripts/release/release.mjs"
+    "release": "node scripts/release/release.mjs",
+    "audit:deps": "cargo deny check && node scripts/licenses/check.mjs && pnpm audit --prod"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.12.6"

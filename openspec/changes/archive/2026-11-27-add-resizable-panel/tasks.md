@@ -95,7 +95,7 @@
   - estrechar hasta 960 px;
   - VoiceOver en el divisor.
   - *Validado por el usuario en macOS (2026-11-27)*.
-- [ ] 6.3 Comprobación manual en Windows 11 (pc-juegos):
+- [ ] 6.3 Comprobación manual en Windows 11:
   - `pnpm lint`, `pnpm test` y `pnpm test:e2e`, con las capturas `-win32` regeneradas y revisadas;
   - con el `.exe` instalado: el arrastre, el doble clic, el teclado y el ancho recordado tras reabrir;
   - el escalado de pantalla al 125 % o al 150 %;

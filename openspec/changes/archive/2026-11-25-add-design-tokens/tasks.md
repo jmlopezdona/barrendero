@@ -47,7 +47,7 @@
   - con la apariencia del sistema en «Claro», `pnpm tauri dev` abre la ventana en oscuro y sin destello blanco, con Inter y JetBrains Mono;
   - `/catalog` en `pnpm dev` coincide con la captura de referencia;
   - con «Reducir movimiento» activo, la duración de tamaño mostrada en el catálogo es 0 ms.
-- [x] 5.4 Comprobación manual en Windows 11 (pc-juegos):
+- [x] 5.4 Comprobación manual en Windows 11:
   - con el modo de aplicaciones en «Claro», `pnpm tauri dev` abre la ventana en oscuro y sin destello blanco, con las tipografías incluidas;
   - `pnpm lint`, `pnpm test` y `pnpm test:e2e` pasan y se generan las capturas de referencia `-win32`;
   - con «Efectos de animación» desactivado, la duración de tamaño es 0 ms.

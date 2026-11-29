@@ -72,7 +72,7 @@ Datos de las mesas:
 
 ### D7 · Regla `windows-update` (decisión del usuario durante la implementación)
 
-`windows-update` (Windows, `system`, `safe`, `path = "C:/Windows/SoftwareDistribution/Download"`, la carpeta) va al final de `rules/suggestions.toml`. Como `C:\Windows` está protegida con todo lo que contiene, nunca tiene nodos: siempre es una sugerencia sin nodos con 1 protegida y sus bytes, si llegan a 50 MB. Su explicación dice que Windows la vacía solo cuando ya no la necesita y, si ocupa mucho, dónde probar a limpiarla («Configuración › Sistema › Almacenamiento › Archivos temporales»). El grupo Usuarios puede leer la carpeta (`icacls` en pc-juegos: `BUILTIN\Usuarios:(RX)`), así que su tamaño se conoce también sin elevar. Matiza la decisión 19 de `docs/01-funcional.md` §7: Windows Update sigue sin poder borrarse, pero se informa de él.
+`windows-update` (Windows, `system`, `safe`, `path = "C:/Windows/SoftwareDistribution/Download"`, la carpeta) va al final de `rules/suggestions.toml`. Como `C:\Windows` está protegida con todo lo que contiene, nunca tiene nodos: siempre es una sugerencia sin nodos con 1 protegida y sus bytes, si llegan a 50 MB. Su explicación dice que Windows la vacía solo cuando ya no la necesita y, si ocupa mucho, dónde probar a limpiarla («Configuración › Sistema › Almacenamiento › Archivos temporales»). El grupo Usuarios puede leer la carpeta (`icacls` en el PC con Windows: `BUILTIN\Usuarios:(RX)`), así que su tamaño se conoce también sin elevar. Matiza la decisión 19 de `docs/01-funcional.md` §7: Windows Update sigue sin poder borrarse, pero se informa de él.
 
 ### D6 · CLI y pruebas
 

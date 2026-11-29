@@ -30,7 +30,7 @@ Durante el análisis, el motor SHALL calcular las 6 carpetas más grandes encont
 - **THEN** el tamaño de cada carpeta de la última lista coincide con su total en el árbol resultante
 
 #### Scenario: Sin pérdida de rendimiento
-- **WHEN** se ejecuta el benchmark de 1 M de ficheros en el MacBook y en pc-juegos
+- **WHEN** se ejecuta el benchmark de 1 M de ficheros en el MacBook y en el PC con Windows
 - **THEN** el análisis sigue por debajo de 30 s (RNF-1) y no tarda más de un 10 % más que sin calcular las carpetas más grandes
 
 ### Requirement: Iniciar el análisis de una unidad desde la app

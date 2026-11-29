@@ -9,10 +9,10 @@
 
 ## 2. Núcleo: avance ampliado y carpetas más grandes
 
-- [x] 2.1 Medir la línea base: `cargo run --release -p barrendero-cli -- bench scan` en el MacBook y en pc-juegos, y anotar la mediana en D3 del design. Verificar que las dos cifras quedan anotadas
+- [x] 2.1 Medir la línea base: `cargo run --release -p barrendero-cli -- bench scan` en el MacBook y en el PC con Windows, y anotar la mediana en D3 del design. Verificar que las dos cifras quedan anotadas
 - [x] 2.2 Implementar la selección pura de las carpetas más grandes (D3: K candidatas, quitar la carpeta si está su subcarpeta, 6 primeras) con sus pruebas. Verificar con `cargo test -p barrendero-core` los casos «subcarpeta en lugar de su carpeta», orden descendente, menos de 6 candidatas y empates
 - [x] 2.3 Ampliar `Progress` con `elapsed`, `largest`, `new_unreadable` y `unreadable` (D2) y llevar en `WalkScanner` los tamaños parciales de las carpetas de nivel ≤ 4 dentro del cerrojo por carpeta (D3); el aviso final calcula `largest` sobre el árbol terminado. Adaptar `barrendero-cli scan`. Verificar con `cargo test -p barrendero-core` (sistema de ficheros falso) los escenarios de la spec: avisos ≤ 31 en 3 s con tiempo monótono, cada carpeta sin permiso en un único aviso y recuento acumulado, tamaños parciales que nunca disminuyen entre avisos, y la última lista igual a los totales del árbol; y que la prueba de propiedades y las de cancelación siguen pasando
-- [x] 2.4 Repetir `bench scan` en el MacBook y en pc-juegos. Verificar que sigue por debajo de 30 s y no supera la línea base en más de un 10 %; si la supera, aplicar el plan B de D3 y anotarlo en el design
+- [x] 2.4 Repetir `bench scan` en el MacBook y en el PC con Windows. Verificar que sigue por debajo de 30 s y no supera la línea base en más de un 10 %; si la supera, aplicar el plan B de D3 y anotarlo en el design
 - [x] 2.5 Actualizar `docs/02-arquitectura.md` §4.3 «Progreso» (campos nuevos y cálculo en vivo de las carpetas más grandes) y §7 (pruebas del núcleo), y `docs/01-funcional.md` RF-SCN-3 (qué carpetas entran en la lista). Verificar que los nombres citados coinciden con el código
 
 ## 3. App: sesión de análisis, comandos y desmontaje
@@ -57,7 +57,7 @@
   - Unidad desmontada: con una imagen de disco temporal de 720.000 ficheros, el análisis terminó (en < 0,6 s, caché caliente) antes de poder desmontarla; el caso queda cubierto por las pruebas de `scan.rs` (sondeo y comprobación al terminar) y por Playwright.
 
   **Pendiente con hardware real o a mano** (se archiva sin ello por decisión del usuario el 2026-11-25; anotado en `docs/03-planificacion.md` §5): desmontar un disco externo lento (USB HDD) a mitad de análisis y ver el error en < 7 s; Tab con anillo de foco y VoiceOver en la app (probados en Playwright, no en WKWebView).
-- [x] 7.5 Comprobación manual en Windows 11 (pc-juegos):
+- [x] 7.5 Comprobación manual en Windows 11:
   - `pnpm lint`, `pnpm test` y `pnpm test:e2e` pasan y se generan las capturas de referencia `-win32`;
   - `bench scan` medido en 2.1 y 2.4;
   - en `pnpm tauri dev`, analizar «Disco local (C:)»: porcentaje, cifras y lista con rutas `C:\…`; al terminar, tamaños como `barrendero-cli scan C:\`; aviso informativo de Windows;

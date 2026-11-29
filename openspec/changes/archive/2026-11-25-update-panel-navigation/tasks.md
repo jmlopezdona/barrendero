@@ -58,14 +58,14 @@
   Verificar anotando lo comprobado en esta tarea
   - *Parte automática hecha (2026-11-25)*: `pnpm lint`, `pnpm test` (Rust y 351 de vitest) y `pnpm test:e2e` (142) pasan; las e2e cubren el clic que entra, el clic que solo selecciona (fichero, «Otros ficheros», carpeta vacía), las flechas sin entrar, el clic derecho sin entrar y «↑ Users» con su nombre accesible. Capturas `-darwin` regeneradas y revisadas contra las mesas. Falta la comprobación a mano en `pnpm tauri dev` (análisis real y VoiceOver).
   - *Comprobado (2026-11-25)*: lo validó el usuario a mano en el MacBook con `pnpm tauri dev`.
-- [x] 6.5 Comprobación manual en Windows 11 (pc-juegos):
+- [x] 6.5 Comprobación manual en Windows 11:
   - `pnpm lint`, `pnpm test` y `pnpm test:e2e` pasan, con las capturas `-win32` regeneradas y revisadas.
   - En `pnpm tauri dev`, con un análisis de `C:`, los mismos recorridos que en 6.4, con Narrador.
   - Sin ningún borrado.
 
   Verificar anotando lo comprobado en esta tarea
-  - *Parte automática hecha (2026-11-25, worktree temporal `C:\Users\Jose\Development\barrendero-wip` con el cambio aplicado)*: `pnpm lint`, `pnpm test` y `pnpm test:e2e` (142) pasan; capturas `-win32` regeneradas (las del panel, el catálogo y los diálogos, que cambian porque el catálogo de fondo crece) y revisadas; las que solo variaban unos píxeles de antialiasing se dejaron como estaban. Falta la comprobación a mano en `pnpm tauri dev` (análisis de `C:` y Narrador).
-  - *Comprobado (2026-11-25)*: lo validó el usuario a mano en pc-juegos con `pnpm tauri dev`, en el worktree temporal.
+  - *Parte automática hecha (2026-11-25, worktree temporal `C:\Users\ana\Development\barrendero-wip` con el cambio aplicado)*: `pnpm lint`, `pnpm test` y `pnpm test:e2e` (142) pasan; capturas `-win32` regeneradas (las del panel, el catálogo y los diálogos, que cambian porque el catálogo de fondo crece) y revisadas; las que solo variaban unos píxeles de antialiasing se dejaron como estaban. Falta la comprobación a mano en `pnpm tauri dev` (análisis de `C:` y Narrador).
+  - *Comprobado (2026-11-25)*: lo validó el usuario a mano en el PC con Windows con `pnpm tauri dev`, en el worktree temporal.
 - [x] 6.6 Ejecutar `openspec validate update-panel-navigation --strict` y verificar que pasa
 
 ## Workflow follow-up

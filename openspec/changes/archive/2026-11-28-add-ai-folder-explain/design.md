@@ -295,7 +295,7 @@ Capturas que implementa: `docs/design-hifi/06.5`–`06.7`, `08`–`08.6` (nuevas
   - La UI no ofrece marcar desde el informe.
   - Borrar pasa siempre por la confirmación de RF-DEL-3.
   - Un texto fijo en el diálogo recuerda que es una opinión de Claude.
-- **[Matar el proceso en Windows]**: `claude.cmd` lanza `node` como nieto. Mitigación: cerrar el árbol del proceso, con una prueba manual de cancelar en pc-juegos.
+- **[Matar el proceso en Windows]**: `claude.cmd` lanza `node` como nieto. Mitigación: cerrar el árbol del proceso, con una prueba manual de cancelar en el PC con Windows.
 - **[La shell de inicio de sesión tarda o imprime basura]**: un `.zshrc` lento o con salida. Mitigación: plazo de 3 s, quedarse con la última línea que sea una ruta absoluta existente, y una sola vez por sesión.
 - **[Privacidad del historial]**: sin `--no-session-persistence` las rutas quedarían en `~/.claude/projects`. Mitigación: siempre se pasa, con la prueba manual de `claude --resume`.
 
@@ -313,7 +313,7 @@ Capturas que implementa: `docs/design-hifi/06.5`–`06.7`, `08`–`08.6` (nuevas
   - `ANTHROPIC_API_KEY` pasa por delante de la suscripción: se quitan también `ANTHROPIC_AUTH_TOKEN` (D1).
   - Salidas grabadas en `crates/barrendero-core/tests/fixtures/ai/` (con su `README.md`); el límite de uso y las respuestas que no cumplen el esquema son sintéticas, porque no se pueden provocar a voluntad. El informe real con el esquema de D5 tardó 6,9 s con Haiku y dio 5 recomendaciones bien formadas.
 
-- **Spike en pc-juegos (1.2, Claude Code 2.1.220)**:
+- **Spike en el PC con Windows (1.2, Claude Code 2.1.220)**:
   - Instalador nativo en `%USERPROFILE%\.local\bin\claude.exe`, y esa carpeta está en el `PATH` de usuario del registro (`HKCU\Environment`), que heredan las apps abiertas desde el menú Inicio. Con npm sería `%APPDATA%\npm\claude.cmd` (también en ese `PATH`).
   - Las opciones de D1 existen ya en 2.1.220: versión mínima documentada **2.1.220** (no 2.1.332).
   - **Sesión caducada**: `auth status` dice `loggedIn: true`, pero la consulta falla con `is_error`, `terminal_reason: "api_error"`, `api_error_status: null` y «Failed to authenticate: OAuth session expired and could not be refreshed». `auth status` no basta para distinguirlo, así que `classify` reconoce también los textos de autenticación de Claude Code (en inglés en todas sus versiones) como `notLoggedIn`, cuya instrucción dice «no ha iniciado sesión o la sesión ha caducado». Fixture `windows-oauth-expired.json`. En Ajustes el estado puede decir «sesión iniciada» con una sesión caducada: lo aclara el primer error.

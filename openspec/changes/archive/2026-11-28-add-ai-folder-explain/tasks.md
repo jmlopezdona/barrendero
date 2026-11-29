@@ -10,9 +10,9 @@
   - qué devuelve un límite de uso (`api_error_status`, `terminal_reason`) y una salida que no cumple el esquema.
 
   Grabar cada salida (sin correo ni organización) en `crates/barrendero-core/tests/fixtures/ai/` y anotar en el design lo que cambie de D1/D3.
-- [x] 1.2 El mismo spike en pc-juegos (Windows 11) por SSH: dónde deja Claude Code su instalador nativo y npm (`claude.exe` / `claude.cmd`), `claude auth status --json`, y que cerrar el árbol del proceso para la consulta. Completar las rutas de D2 y anotar las diferencias en el design.
+- [x] 1.2 El mismo spike en el PC con Windows (Windows 11) por SSH: dónde deja Claude Code su instalador nativo y npm (`claude.exe` / `claude.cmd`), `claude auth status --json`, y que cerrar el árbol del proceso para la consulta. Completar las rutas de D2 y anotar las diferencias en el design.
 
-  - *Hecho en parte (2026-11-28)*: Claude Code 2.1.220 nativo en `%USERPROFILE%\.local\bin\claude.exe`, en el `PATH` de usuario; las opciones de D1 existen; `auth status` sin coste. La sesión de pc-juegos está caducada («OAuth session expired»), lo que reveló que `auth status` puede decir `loggedIn: true` igualmente (anotado en D3 y en el design). **Falta** comprobar el cierre del árbol del proceso con una consulta real: necesita iniciar sesión de nuevo en pc-juegos (`claude`, luego `/login`).
+  - *Hecho en parte (2026-11-28)*: Claude Code 2.1.220 nativo en `%USERPROFILE%\.local\bin\claude.exe`, en el `PATH` de usuario; las opciones de D1 existen; `auth status` sin coste. La sesión del PC con Windows está caducada («OAuth session expired»), lo que reveló que `auth status` puede decir `loggedIn: true` igualmente (anotado en D3 y en el design). **Falta** comprobar el cierre del árbol del proceso con una consulta real: necesita iniciar sesión de nuevo en el PC con Windows (`claude`, luego `/login`).
   - *Hecho (2026-11-28)*: con la sesión iniciada de nuevo, Ctrl+C durante `ai-explain` (el mismo `run_claude` que la app) cerró `claude.exe` y su `conhost.exe` en 176 ms; a los 2 s no quedaba ninguno. Abrir `claude` en modo interactivo no avisa de una sesión caducada hasta enviar un mensaje.
 
 ## 2. Canvas
@@ -122,7 +122,7 @@
   - VoiceOver en Ajustes › Inteligencia Artificial y en el diálogo.
 
   - *Hecho (2026-11-28)*: validado por el usuario con el `.dmg` de `pnpm release` (`dist/release/0.1.0`, 7759035+dirty) abierto desde Finder.
-- [x] 8.3 Comprobación manual en Windows 11 (pc-juegos): `pnpm lint`, `pnpm test` y `pnpm test:e2e` con las capturas `-win32` regeneradas. Con la app de depuración:
+- [x] 8.3 Comprobación manual en Windows 11: `pnpm lint`, `pnpm test` y `pnpm test:e2e` con las capturas `-win32` regeneradas. Con la app de depuración:
   - Claude Code encontrado (instalador nativo y npm);
   - sin instalar (renombrado temporalmente) → instrucciones de Windows;
   - una consulta real;
@@ -130,6 +130,6 @@
   - informe guardado tras reiniciar;
   - escalado al 150 % y Narrador.
 
-  - *En parte (2026-11-28)*: `pnpm lint`, `pnpm test` y `pnpm test:e2e` pasan en pc-juegos con las 35 capturas `-win32` regeneradas (12 nuevas de la IA; las demás, las mismas que cambiaron en el Mac por el diálogo de Ajustes más ancho). Arreglados por el camino: `set_program` solo para las pruebas de Unix (clippy en Windows) y la CLI usa `std::path::absolute` en vez de `canonicalize`, que en Windows añadía `\\?\`. Desde el escritorio: Claude Code 2.1.332 nativo encontrado, estado `Ready` (Max), consulta real con Haiku en 10 s en español, sesión caducada → `notLoggedIn` con el mensaje de Claude Code, y cancelar sin procesos vivos (ver 1.2). **Falta**, con la app de depuración: instrucciones sin Claude Code, informe guardado tras reiniciar, escalado al 150 % y Narrador; y la instalación por npm (`claude.cmd`), que pc-juegos no tiene.
-  - *Hecho (2026-11-28)*: validado por el usuario con el instalador de `pnpm release` (`dist\release\0.1.0`, e758e49) en pc-juegos. La instalación por npm (`claude.cmd`) queda sin probar en Windows: pc-juegos solo tiene el instalador nativo.
+  - *En parte (2026-11-28)*: `pnpm lint`, `pnpm test` y `pnpm test:e2e` pasan en el PC con Windows con las 35 capturas `-win32` regeneradas (12 nuevas de la IA; las demás, las mismas que cambiaron en el Mac por el diálogo de Ajustes más ancho). Arreglados por el camino: `set_program` solo para las pruebas de Unix (clippy en Windows) y la CLI usa `std::path::absolute` en vez de `canonicalize`, que en Windows añadía `\\?\`. Desde el escritorio: Claude Code 2.1.332 nativo encontrado, estado `Ready` (Max), consulta real con Haiku en 10 s en español, sesión caducada → `notLoggedIn` con el mensaje de Claude Code, y cancelar sin procesos vivos (ver 1.2). **Falta**, con la app de depuración: instrucciones sin Claude Code, informe guardado tras reiniciar, escalado al 150 % y Narrador; y la instalación por npm (`claude.cmd`), que PC con Windows no tiene.
+  - *Hecho (2026-11-28)*: validado por el usuario con el instalador de `pnpm release` (`dist\release\0.1.0`, e758e49) en el PC con Windows. La instalación por npm (`claude.cmd`) queda sin probar en Windows: el PC con Windows solo tiene el instalador nativo.
 - [x] 8.4 `openspec validate add-ai-folder-explain --strict`.

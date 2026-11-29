@@ -133,7 +133,7 @@
   - *Hecho con el usuario*: «Cerrar» y «Reanalizar» del aviso de desfase funcionan.
   - *Hecho con el usuario*: con el aviso de «6,3 GB menos» a la vista, volver a crear el fichero con `dd` hace que el aviso desaparezca solo, sin tocar la app (el sondeo de unidades ve el cambio y el desfase vuelve a «al día»). El análisis guardado seguía siendo el anterior al `rm` (mismos nodos y ficheros, referencia 397,4 GB) aunque se había probado «Reanalizar»: lo más probable es que ese análisis no llegara a terminar. Repetida la prueba (borrar, «Reanalizar» desde el aviso hasta el Explorador nuevo), `saved` da un análisis de hace 0 min con 347,8 GB y «expects 391.1 GB in use · 391.1 GB now: current»: la referencia nueva se guarda. Al volver a crear el fichero, `saved` da «397.4 GB now: stale (+6.3 GB)» y la app muestra «Hay 6,3 GB más en uso…»: las dos direcciones funcionan.
   - *Validado por el usuario (2026-11-27)*: se da por buena la comprobación en macOS. Quedan sin probar a mano «Macintosh HD» sin «Acceso total al disco» y `~/Library/Mail` tras concederlo, VoiceOver y el `.dmg`.
-- [ ] 8.3 Comprobación manual en Windows 11 (pc-juegos):
+- [ ] 8.3 Comprobación manual en Windows 11:
   - `pnpm lint`, `pnpm test` y `pnpm test:e2e`, con las capturas `-win32` regeneradas y revisadas;
   - con el `.exe` instalado: reanalizar una carpeta de `C:\Users\<usuario>\tmp-barrendero` tras cambiarla en el Explorador de Windows;
   - desfase al volver a la ventana tras copiar 8 GB fuera;

@@ -16,11 +16,11 @@
 - [x] 2.2 Comando `get_unreadable_folders(scan_id, limit) -> Result<UnreadableList, TreeError>`. Pruebas sin Tauri:
   - un límite de 0 o de 1 001 da `invalidLimit`;
   - un análisis cerrado o en curso da `scanNotOpen`;
-  - en Windows (pc-juegos), las rutas con `\`;
+  - en Windows, las rutas con `\`;
   - un análisis reabierto desde el guardado da las mismas rutas.
 - [x] 2.3 Registrarlo en `specta_builder()`, ejecutar `pnpm bindings` y versionar `ui/src/lib/ipc/bindings.ts`. Pasa `bindings_are_up_to_date`.
 
-  - *Hecho (MacBook)*: las pruebas de 2.1 y 2.2 usan un árbol sintético cargado en `ScanState` y lo borran en memoria, sin tocar el disco. El motivo con `chmod 000` ya lo cubre `unreadable_folders_travel_with_their_reason`, y la ida y vuelta por la caché la cubre la prueba del núcleo de 1.1. La prueba de las rutas con `\` (`#[cfg(windows)]`) se ejecuta en pc-juegos en 7.3.
+  - *Hecho (MacBook)*: las pruebas de 2.1 y 2.2 usan un árbol sintético cargado en `ScanState` y lo borran en memoria, sin tocar el disco. El motivo con `chmod 000` ya lo cubre `unreadable_folders_travel_with_their_reason`, y la ida y vuelta por la caché la cubre la prueba del núcleo de 1.1. La prueba de las rutas con `\` (`#[cfg(windows)]`) se ejecuta en el PC con Windows en 7.3.
 
 ## 3. Canvas
 
@@ -91,7 +91,7 @@
   - cerrar la app y reabrir el análisis con «Ver último análisis»: mismo acceso y misma lista;
   - una unidad sin carpetas sin permiso no muestra el acceso;
   - VoiceOver en el acceso y el diálogo.
-- [ ] 7.3 Comprobación manual en Windows 11 (pc-juegos):
+- [ ] 7.3 Comprobación manual en Windows 11:
   - `pnpm lint`, `pnpm test` y `pnpm test:e2e`, con las capturas `-win32` regeneradas y revisadas;
   - con el `.exe` instalado: analizar `C:` sin elevar y ver el acceso; en el diálogo, «Ejecutar como administrador», cancelar la confirmación, rechazar la UAC (el Explorador sigue) y aceptarla (la app elevada abre en Unidades);
   - reabrir el análisis elevado: el aviso sugiere reanalizar;

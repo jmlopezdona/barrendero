@@ -123,7 +123,7 @@ Mesas de control, que deben salir idénticas píxel a píxel: `03-explorador.png
 
 ## Risks / Trade-offs
 
-- [Todas las capturas de Playwright del Explorador cambian por el selector] → se regeneran en un paso propio (tarea 4.x) y se revisan una a una que solo cambia la línea de la ruta. Las `-win32`, en pc-juegos.
+- [Todas las capturas de Playwright del Explorador cambian por el selector] → se regeneran en un paso propio (tarea 4.x) y se revisan una a una que solo cambia la línea de la ruta. Las `-win32`, en el PC con Windows.
 - [Una ruta larga y el selector en la misma línea] → la ruta ya pasa a varias líneas; el selector no se encoge y la prueba de «foco profundo» (13 niveles) lo cubre en las dos vistas.
 - [Con 4 niveles y cabeceras, los niveles 2 y 3 quedan diminutos en carpetas pequeñas] → `treemap.nest-min` pinta liso lo que no cabe; es lo esperado en un treemap y el usuario entra para ver más. Se valida con datos reales en las mesas y en la comprobación manual.
 - [El anillo del seleccionado en un rect diminuto no se ve] → un bloque no dibujado no se selecciona desde el mapa (D3); desde la lista, sin anillo, como el icicle.

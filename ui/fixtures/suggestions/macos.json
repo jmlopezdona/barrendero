@@ -1,25 +1,34 @@
 {
-	"description": "Sugerencias simuladas del árbol macos (add-suggestion-rules, D6; ampliadas en add-suggestions-screen, D9, con las de docs/design-hifi/04-sugerencias-macos.png): reglas de rules/suggestions.toml sobre carpetas del árbol, sin cambiar sus totales. Bytes, carpetas y carpeta común salen del árbol simulado.",
+	"description": "Sugerencias simuladas del árbol macos (add-suggestion-rules, D6; ampliadas en add-suggestions-screen, D9, con las de docs/design-hifi/04-sugerencias-macos.png): reglas de rules/suggestions.toml sobre carpetas del árbol, sin cambiar sus totales. Bytes, carpetas y carpeta común salen del árbol simulado. Las rutas de /Users/lucia son las del árbol demo (prepare-public-release): cada árbol solo encuentra las suyas.",
 	"suggestions": [
 		{
 			"rule": "xcode-derived-data",
 			"group": "dev",
 			"safety": "safe",
-			"paths": ["/Users/jomalopez/Library/Developer/DerivedData"],
+			"paths": [
+				"/Users/jomalopez/Library/Developer/DerivedData",
+				"/Users/lucia/Library/Developer/DerivedData"
+			],
 			"olderThanDays": null
 		},
 		{
 			"rule": "simulator-caches",
 			"group": "dev",
 			"safety": "safe",
-			"paths": ["/Users/jomalopez/Library/Developer/CoreSimulator/Caches"],
+			"paths": [
+				"/Users/jomalopez/Library/Developer/CoreSimulator/Caches",
+				"/Users/lucia/Library/Developer/CoreSimulator/Caches"
+			],
 			"olderThanDays": null
 		},
 		{
 			"rule": "xcode-archives",
 			"group": "dev",
 			"safety": "review",
-			"paths": ["/Users/jomalopez/Library/Developer/Archives"],
+			"paths": [
+				"/Users/jomalopez/Library/Developer/Archives",
+				"/Users/lucia/Library/Developer/Archives"
+			],
 			"olderThanDays": null
 		},
 		{
@@ -29,7 +38,10 @@
 			"paths": [
 				"/Users/jomalopez/Development/work/monorepo-api/node_modules",
 				"/Users/jomalopez/Development/work/mobile-app/node_modules",
-				"/Users/jomalopez/Development/personal/web-portfolio/node_modules"
+				"/Users/jomalopez/Development/personal/web-portfolio/node_modules",
+				"/Users/lucia/Proyectos/estudio/tienda-online/node_modules",
+				"/Users/lucia/Proyectos/estudio/app-reservas/node_modules",
+				"/Users/lucia/Proyectos/propio/blog/node_modules"
 			],
 			"olderThanDays": 60
 		},
@@ -37,7 +49,7 @@
 			"rule": "user-caches",
 			"group": "caches",
 			"safety": "safe",
-			"paths": ["/Users/jomalopez/Library/Caches"],
+			"paths": ["/Users/jomalopez/Library/Caches", "/Users/lucia/Library/Caches"],
 			"olderThanDays": null
 		}
 	]

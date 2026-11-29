@@ -2,7 +2,7 @@
 
 Grabadas con Claude Code 2.1.332 en macOS (2026-11-28), con
 `claude -p --model haiku --tools "" --safe-mode --setting-sources "" --no-session-persistence --output-format json`.
-Se les quitaron `session_id`, `uuid`, el correo, la organización y las carpetas de configuración.
+Se les quitaron `session_id`, `uuid`, el correo, la organización y las carpetas de configuración. Para publicar el repo (prepare-public-release) se anonimizaron además el plan y la caducidad de la sesión de `auth-status-logged-in.json` (`pro`, 2099) y, en `drive-success.json`, las rutas y los motivos que nombraban apps instaladas (`com.example.chat`, `ExampleDesign`, `ExampleEditor`, `com.example.Slides`), en `structured_output` y en `result` por igual: la forma de la salida es la real.
 
 | Fichero | Origen |
 |---|---|

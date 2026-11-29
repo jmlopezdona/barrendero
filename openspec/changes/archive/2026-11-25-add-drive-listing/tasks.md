@@ -9,10 +9,10 @@
 
 ## 2. Núcleo: enumeración de unidades
 
-- [x] 2.1 Spike (D2): implementar `drives/sys/macos.rs` y `drives/sys/windows.rs` que devuelven `Vec<RawVolume>` con la API nativa, y `barrendero-cli drives --raw` para volcarlos. Cambiar `unsafe_code` a `deny` en el workspace, `#![allow(unsafe_code)]` solo en `drives/sys/` y activar `clippy::undocumented_unsafe_blocks`. Ejecutarlo en el MacBook (con un disco externo y una unidad SMB si es posible) y en pc-juegos, comparar con Finder / `df -H` y el Explorador de archivos, y anotar en D2 lo que difiera de lo previsto. Verificar que `cargo clippy --workspace -- -D warnings` pasa en ambos SO
+- [x] 2.1 Spike (D2): implementar `drives/sys/macos.rs` y `drives/sys/windows.rs` que devuelven `Vec<RawVolume>` con la API nativa, y `barrendero-cli drives --raw` para volcarlos. Cambiar `unsafe_code` a `deny` en el workspace, `#![allow(unsafe_code)]` solo en `drives/sys/` y activar `clippy::undocumented_unsafe_blocks`. Ejecutarlo en el MacBook (con un disco externo y una unidad SMB si es posible) y en el PC con Windows, comparar con Finder / `df -H` y el Explorador de archivos, y anotar en D2 lo que difiera de lo previsto. Verificar que `cargo clippy --workspace -- -D warnings` pasa en ambos SO
 - [x] 2.2 Implementar `drives/model.rs` (D3): `Drive`, `DriveKind`, `DriveMedia`, `DriveSpace` con `specta::Type` bajo la *feature* y bytes como `f64` en TypeScript; filtrado de APFS y de unidades sin medio, nombres («Etiqueta (C:)», «Disco local (D:)»), clasificación, normalización del sistema de ficheros, `used = total − available` y orden. Verificar con `cargo test -p barrendero-core` con volúmenes sintéticos de macOS y Windows que cubren los escenarios de «Listar», «Ocultar volúmenes internos», «Clasificar», «Espacio del sistema» y «Orden» de la spec
 - [x] 2.3 Implementar `drives/probe.rs` (D5): consulta por unidad en paralelo con límite de 2 s, `space: None` al pasarse y sin segundo hilo para una unidad con consulta pendiente; `list_drives()` público. Verificar con `cargo test` usando un `VolumeSource` falso que tarda 5 s (la lista vuelve en ≈ 2 s con esa unidad sin espacio) y que se recupera cuando la fuente responde
-- [x] 2.4 Prueba de integración de `list_drives()` real (devuelve la unidad de arranque con `is_boot`, total > 0, `used + available ≤ total`, sin escribir nada) y subcomando `barrendero-cli drives` con su prueba en `crates/barrendero-cli/tests/`. Verificar que `cargo test --workspace` pasa en macOS y en pc-juegos
+- [x] 2.4 Prueba de integración de `list_drives()` real (devuelve la unidad de arranque con `is_boot`, total > 0, `used + available ≤ total`, sin escribir nada) y subcomando `barrendero-cli drives` con su prueba en `crates/barrendero-cli/tests/`. Verificar que `cargo test --workspace` pasa en macOS y en el PC con Windows
 - [x] 2.5 Actualizar `docs/02-arquitectura.md` §1/§3 (política de `unsafe`), §4.1 (API por SO, límite de 2 s, papel de `sysinfo`) y §7 (pruebas del núcleo), y `docs/01-funcional.md` §4.1 (libre como Finder / Explorador, unidad que no responde). Verificar que los nombres de módulos y APIs citados coinciden con el código
 
 ## 3. App: comando, evento y sondeo
@@ -58,7 +58,7 @@
   **Pendiente con hardware real** (se archiva sin ello por decisión del usuario el 2026-11-25; anotado en `docs/03-planificacion.md` §5):
   - Disco USB real (¿«SSD externo» o «Extraíble»?) y unidad SMB real (con el servidor apagado: «No responde»).
   - Tab y «Analizar» → ruta provisional → «Volver a Unidades» en la app (probado en Playwright y en Windows, no en WKWebView).
-- [x] 7.5 Comprobación manual en Windows 11 (pc-juegos):
+- [x] 7.5 Comprobación manual en Windows 11:
   - `pnpm lint`, `pnpm test` y `pnpm test:e2e` pasan y se generan las capturas de referencia `-win32`;
   - en `pnpm tauri dev`, las unidades coinciden con el Explorador de archivos (etiqueta y letra, «Disco local» sin etiqueta, sistema de ficheros, total y libre);
   - un lector de tarjetas sin tarjeta no aparece;

@@ -158,7 +158,7 @@ fn about_usage_limit(detail: &str) -> bool {
 
 /// The report, or why there is none. `auth` runs `claude auth status` (no usage) and is only
 /// called when the output does not say by itself whether Claude Code is signed in: `auth status`
-/// can say «signed in» with an expired session (pc-juegos, 1.2), so the message wins.
+/// can say «signed in» with an expired session (Windows PC, 1.2), so the message wins.
 ///
 /// # Errors
 ///
@@ -184,7 +184,7 @@ pub fn classify<T>(
     }
 }
 
-/// The oldest Claude Code with every option Barrendero uses (checked on pc-juegos, 1.2).
+/// The oldest Claude Code with every option Barrendero uses (checked on the Windows PC, 1.2).
 pub const MIN_VERSION: (u32, u32, u32) = (2, 1, 220);
 
 /// The version in the output of `claude --version` («2.1.332 (Claude Code)»).
@@ -252,7 +252,7 @@ mod tests {
         );
     }
 
-    /// pc-juegos (1.2): `auth status` says signed in, but the session expired.
+    /// Windows PC (1.2): `auth status` says signed in, but the session expired.
     #[test]
     fn an_expired_session_is_not_logged_in_even_if_auth_status_says_otherwise() {
         let error = classify(run("windows-oauth-expired.json"), signed_in).unwrap_err();
@@ -329,7 +329,7 @@ mod tests {
         let status = signed_in().unwrap();
         assert!(status.logged_in);
         assert_eq!(status.auth_method.as_deref(), Some("claude.ai"));
-        assert_eq!(status.subscription_type.as_deref(), Some("max"));
+        assert_eq!(status.subscription_type.as_deref(), Some("pro"));
         assert!(!signed_out().unwrap().logged_in);
         // The account's e-mail and organization never get into Barrendero.
         let with_account =

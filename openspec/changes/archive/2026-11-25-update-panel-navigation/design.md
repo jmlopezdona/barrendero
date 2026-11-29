@@ -86,7 +86,7 @@ El clic derecho no cambia: selecciona y abre el menú, también en carpetas que 
 
 - **[Riesgo] Seleccionar un hijo con algo dentro sin entrar en él ya no se puede hacer con el ratón.** → Al entrar, la tarjeta muestra la misma carpeta, y siguen ↑/↓ y el clic derecho. Es lo mismo que pasa en el icicle.
 - **[Riesgo] 2.2 pondrá una casilla en `leading`.** → Es hermana de la `option`, no hija, así que su clic no llega a `onopen`. Queda anotado para que 2.2 lo pruebe.
-- **[Riesgo] Las capturas `-win32` cambian y hay que regenerarlas en pc-juegos.** → Va en la tarea de Windows.
+- **[Riesgo] Las capturas `-win32` cambian y hay que regenerarlas en el PC con Windows.** → Va en la tarea de Windows.
 - **[Trade-off] Las carpetas vacías o sin permiso llevan el mismo icono que las que se abren**, aunque su clic solo selecciona. Se acepta: el icono dice qué es la fila y el icicle se comporta igual.
 
 ## Impacto en docs/

@@ -52,7 +52,7 @@
   - `BARRENDERO_LANG=en`: «Choose a drive…», «Internal SSD · APFS», «80%», «100 GB free», «Not scanned», «Scan Macintosh HD» y la barra «80% used: 394 GB of 494 GB, 100 GB free».
   - `(de-DE)` → inglés; `(en-GB)` → inglés; `(ca-ES, es-ES)` → español; `(es-MX)` → español.
   - `<html lang>` en WKWebView no se lee por accesibilidad; lo cubre `e2e/i18n.test.ts`.
-- [x] 6.3 Comprobación manual en Windows 11 (pc-juegos):
+- [x] 6.3 Comprobación manual en Windows 11:
   - `pnpm lint`, `pnpm test` y `pnpm test:e2e` pasan, y se generan las capturas de referencia `-win32` de `i18n.test.ts`.
   - En `pnpm tauri dev` con el idioma de la interfaz en español, la app sale en español y una unidad sin etiqueta se ve como «Disco local (X:)».
   - Con `BARRENDERO_LANG=en`, sale en inglés y se ve «Local Disk (X:)» y «Recycle Bin» donde corresponda.
@@ -63,7 +63,7 @@
   - Con `BARRENDERO_LANG=en`: «Choose a drive…», «Local Disk (C:)», «Internal SSD · NTFS», «80%», «1.6 TB / 2.0 TB», «411 GB free», «Not scanned», «Scan Local Disk (C:)».
   - «Recycle Bin» no aparece aún en ninguna pantalla (llega con el borrado); lo cubre `i18n.test.ts` (vitest).
 
-  **Pendiente** (se archiva sin ello por decisión del usuario el 2026-11-25; anotado en `docs/03-planificacion.md` §5): en pc-juegos el idioma de la interfaz, la lista de idiomas y el formato regional son todos `es-ES` (`Get-WinUserLanguageList`, `Get-Culture`, `Get-UICulture`), así que no se puede distinguir uno de otro sin cambiar la configuración de Windows. En el código de `sys-locale` 0.3.2 se ha comprobado que usa `GetUserPreferredUILanguages` (idioma de la interfaz), no el formato regional.
+  **Pendiente** (se archiva sin ello por decisión del usuario el 2026-11-25; anotado en `docs/03-planificacion.md` §5): en el PC con Windows el idioma de la interfaz, la lista de idiomas y el formato regional son todos `es-ES` (`Get-WinUserLanguageList`, `Get-Culture`, `Get-UICulture`), así que no se puede distinguir uno de otro sin cambiar la configuración de Windows. En el código de `sys-locale` 0.3.2 se ha comprobado que usa `GetUserPreferredUILanguages` (idioma de la interfaz), no el formato regional.
 - [x] 6.4 Ejecutar `openspec validate add-i18n-foundation --strict` y verificar que pasa
 
 ## Workflow follow-up

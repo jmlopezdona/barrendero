@@ -135,7 +135,7 @@ Los estados cubiertos son los de `docs/04-diseno-ui.md` §3 para Unidades y Anal
 
 - [Los textos en inglés son más largos en algunos sitios («Explore partial results») y pueden desbordar] → Comprobación de desborde y capturas en inglés en D9. Si algo no cabe, se acorta el texto antes de tocar el diseño.
 - [Traducciones poco naturales o incoherentes] → Glosario de D10; el usuario revisa `en.ts` antes de archivar (tarea propia).
-- [`sys-locale` en Windows podría devolver el formato regional en lugar del idioma de la interfaz] → Prueba manual en pc-juegos con la interfaz en inglés y el formato regional en español (y al revés). Si falla, se lee `GetUserPreferredUILanguages` en `src-tauri/src/sys/` y se documenta.
+- [`sys-locale` en Windows podría devolver el formato regional en lugar del idioma de la interfaz] → Prueba manual en el PC con Windows con la interfaz en inglés y el formato regional en español (y al revés). Si falla, se lee `GetUserPreferredUILanguages` en `src-tauri/src/sys/` y se documenta.
 - [Las ~210 comprobaciones de texto de e2e dependen del idioma del navegador] → `locale: 'es-ES'` fijo (D9). Las pruebas en inglés son aparte.
 - [1.4a `add-folder-views` está escrito pensando en textos literales] → Se actualiza con `/openspec-update-change` antes de implementarlo. Queda anotado en `03-planificacion.md`.
 - [Dos copias de la regla de elección (Rust y TS)] → Mismos casos de prueba en las dos; la de TS solo se usa en el backend simulado.

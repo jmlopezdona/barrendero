@@ -38,7 +38,7 @@ Ninguna.
   - `tokens.json` (y los generados), `/catalog`, diccionarios `es.ts` / `en.ts`, `ui/src/lib/ipc/mock` (`?viz=`).
 - **Rust, IPC y formato del análisis guardado**: no cambian.
 - **Dependencias nuevas**: ninguna (el *squarified* se escribe a mano, sin `d3-hierarchy`).
-- **Capturas**: todas las capturas de Playwright del Explorador cambian por el selector y se regeneran (`-darwin` en el MacBook; `-win32` en pc-juegos).
+- **Capturas**: todas las capturas de Playwright del Explorador cambian por el selector y se regeneran (`-darwin` en el MacBook; `-win32` en el PC con Windows).
 - **Docs**:
   - `01-funcional.md`: RF-EXP-8 detallado y decisión 22 de §7;
   - `02-arquitectura.md`: `lib/viz/treemap` en el árbol del repo y la entrada «Treemap» de §6;

@@ -11,6 +11,7 @@
 // `Tree::replace_contents`, with a `generation` that goes up. The 2-million-folder tree does not
 // delete: it only measures navigation.
 
+import demo from '../../../fixtures/trees/demo.json' with { type: 'json' };
 import edgeCases from '../../../fixtures/trees/edge-cases.json' with { type: 'json' };
 import macos from '../../../fixtures/trees/macos.json' with { type: 'json' };
 import windows from '../../../fixtures/trees/windows.json' with { type: 'json' };
@@ -75,6 +76,7 @@ export interface TreeFixture {
 export const TREE_FIXTURES = {
 	macos,
 	windows,
+	demo,
 	'edge-cases': edgeCases
 } as Record<string, TreeFixture>;
 

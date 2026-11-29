@@ -6,7 +6,8 @@ members = ["crates/*", "src-tauri"]
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.100"
-license = "UNLICENSED"
+license = "GPL-3.0-only"
+repository = "https://github.com/jmlopezdona/barrendero"
 publish = false
 
 [workspace.dependencies]
@@ -28,7 +29,7 @@ tauri-build = { version = "2.7", features = [] }
 debug = false
 
 [workspace.lints.rust]
-# `deny`, not `forbid`: only the OS bindings in barrendero-core/src/{drives,scanner,delete}/sys/
+# `deny`, not `forbid`: only the OS bindings in barrendero-core/src/{drives,scanner,delete,permissions}/sys/
 # may opt in with `#![allow(unsafe_code)]` (add-drive-listing, D2).
 unsafe_code = "deny"
 missing_debug_implementations = "warn"

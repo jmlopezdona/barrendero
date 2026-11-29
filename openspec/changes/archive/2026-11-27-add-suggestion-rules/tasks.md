@@ -96,21 +96,21 @@
 
   Verificar anotando lo comprobado en esta tarea.
   - *MacBook (2026-11-27)*: `suggest ~` (15,2 s de análisis) y `suggest /` (25,6 s) dan las mismas 8 sugerencias, 28,7 GB, en unos 500 ms con las comprobaciones en disco (detalle en 5.1). Todas bajo la carpeta personal, ninguna protegida; los `node_modules` de este repo, modificados hoy, no salen. `bench suggest`: 111 ms de mediana con 5 M de nodos (objetivo < 1 s).
-- [x] 7.4 Comprobación manual en Windows 11 (pc-juegos):
+- [x] 7.4 Comprobación manual en Windows 11:
   - `pnpm lint`, `pnpm test` y `pnpm test:e2e`;
   - `barrendero-cli suggest %USERPROFILE%` y `suggest C:\`: temporales, NuGet, `node_modules`, y nada de `C:\Windows` ni de `$Recycle.Bin`;
   - `bench suggest`.
 
   En solo lectura. Verificar anotando lo comprobado en esta tarea.
-  - *pc-juegos (2026-11-27, worktree temporal `C:\Users\Jose\Development\barrendero-wip-suggest` con el parche de este change sobre `a35a2ca`)*:
+  - *PC con Windows (2026-11-27, worktree temporal `C:\Users\ana\Development\barrendero-wip-suggest` con el parche de este change sobre `a35a2ca`)*:
     - `pnpm lint` pasa (`rustfmt`, `clippy -D warnings`, prettier, eslint, svelte-check).
     - Encontró un fallo de las pruebas nuevas, ya corregido: en Windows, `File::open` de una carpeta da «Acceso denegado», así que no se podía poner una fecha antigua a una carpeta. Ahora las pruebas usan `suggest::set_modified`, que en Windows abre con `FILE_FLAG_BACKUP_SEMANTICS` y `FILE_WRITE_ATTRIBUTES`. Con eso pasan las 39 pruebas de sugerencias del núcleo, la app y la CLI.
     - vitest (517) y las pruebas de `scripts/` (32) pasan.
     - **Fallos anteriores a este change, corregidos aquí por decisión del usuario** (no los causaba este change; en el Mac ya pasaba todo):
       - 4 pruebas de Rust de 3.3b (`08a66ef`): `scan::tests::the_summary_and_the_list_of_unreadable_folders_by_reason` y tres de `unreadable::tests`, que esperan rutas de macOS con `/` y en Windows las obtienen con `\`;
-      - 17 capturas `-win32` de e2e de 3.3b, 3.3c y el catálogo, que la planificación ya daba por pendientes de regenerar en pc-juegos. Las otras 243 pasaban.
-      - Corrección: las 4 pruebas comparan ahora con rutas construidas nombre a nombre, como `Tree::path` (`native` en las pruebas de `unreadable.rs` y `scan.rs`), y las capturas se regeneraron en pc-juegos con `--update-snapshots=changed`: 7 cambiadas y 14 que no existían (`splitter-*`, `unreadable-lists`, `explore-notices-*`, `panel-width-*`), revisadas a ojo frente a las de macOS.
-      - Después, en pc-juegos: `cargo test --workspace` y `pnpm test:e2e` (260) pasan.
+      - 17 capturas `-win32` de e2e de 3.3b, 3.3c y el catálogo, que la planificación ya daba por pendientes de regenerar en el PC con Windows. Las otras 243 pasaban.
+      - Corrección: las 4 pruebas comparan ahora con rutas construidas nombre a nombre, como `Tree::path` (`native` en las pruebas de `unreadable.rs` y `scan.rs`), y las capturas se regeneraron en el PC con Windows con `--update-snapshots=changed`: 7 cambiadas y 14 que no existían (`splitter-*`, `unreadable-lists`, `explore-notices-*`, `panel-width-*`), revisadas a ojo frente a las de macOS.
+      - Después, en el PC con Windows: `cargo test --workspace` y `pnpm test:e2e` (260) pasan.
     - `bench suggest`: 166 ms de mediana con 5 M de nodos.
     - `suggest %USERPROFILE%` y `suggest C:\` (25 s de análisis) dan las mismas 5 sugerencias, 31,4 GB, en 17 ms: temporales 29,5 GB (1.580 entradas), caché de npm 0,6 GB, NuGet 0,6 GB, Cargo 0,4 GB y 6 `node_modules` sin tocar en 60 días, 0,2 GB. Nada de `C:\Windows` ni de `$Recycle.Bin`; los `node_modules` del worktree, recién instalados, no salen.
 - [x] 7.5 Ejecutar `openspec validate add-suggestion-rules --strict` y verificar que pasa.

@@ -9,7 +9,7 @@ Estado actual:
 - `src-tauri/tauri.conf.json` tiene `bundle.active: true`, `targets: "all"` y los iconos, pero ningún metadato (editor, copyright, categoría, versión mínima de macOS) ni ajuste de instaladores. No lleva `version`, así que Tauri toma la de `src-tauri/Cargo.toml`, que hereda la del workspace (`0.0.1`). `ui/package.json` también dice `0.0.1`, sin nada que lo ate al workspace.
 - Solo se ha compilado sin paquetes (`pnpm tauri build --debug --no-bundle`); nunca se ha generado un `.dmg`, `.msi` ni `.exe`.
 - `.github/workflows/ci.yml` existe pero está desactivada (solo `workflow_dispatch`). El repositorio de GitHub es **privado**.
-- Máquinas disponibles: el MacBook (Apple Silicon) y pc-juegos (Windows 11 x64). No hay Mac Intel ni Windows ARM64.
+- Máquinas disponibles: el MacBook (Apple Silicon) y el PC con Windows (Windows 11 x64). No hay Mac Intel ni Windows ARM64.
 - RNF-8 pide macOS 13+ (Apple Silicon e Intel) y Windows 11 x64 y ARM64; RNF-10, `.dmg` firmado y notarizado y `.msi` / `.exe`.
 - La app en modo `release` ya se comporta como debe: `BARRENDERO_LANG` y las demás ayudas de depuración están tras `#[cfg(debug_assertions)]` y `main.rs` usa el subsistema `windows` (sin consola). El único riesgo es `VITE_BACKEND=mock`, que se lee al compilar la UI y metería el backend simulado en el instalador.
 - La carpeta desde la que se ejecuta la app está protegida (RF-PRT-1): en la app instalada, el `.app` o la carpeta de instalación.
@@ -46,7 +46,7 @@ Estado actual:
 | Windows | `x86_64-pc-windows-msvc` | `nsis` | |
 
 - **Sin ARM64 en Windows** (decisión del usuario durante la implementación, 2026-11-26): no se necesita. Se había previsto un `.exe` NSIS para `aarch64-pc-windows-msvc` (WiX 3 no genera MSI para ARM64), compilado de forma cruzada con el componente «MSVC ARM64 build tools»; añadirlo más adelante es una entrada más en `BUILDS` de `plan.mjs`.
-- **Sin `.msi`** (decisión del usuario durante la implementación, 2026-11-26): el `.exe` de NSIS basta. Instala para el usuario sin administrador y lleva los dos idiomas en un fichero; el `.msi` de WiX instalaba para todo el equipo con administrador y se generaba uno por idioma. Se construyó y se comprobó en pc-juegos antes de quitarlo; volver a añadirlo es `msi` en `bundles` y `bundle.windows.wix`.
+- **Sin `.msi`** (decisión del usuario durante la implementación, 2026-11-26): el `.exe` de NSIS basta. Instala para el usuario sin administrador y lleva los dos idiomas en un fichero; el `.msi` de WiX instalaba para todo el equipo con administrador y se generaba uno por idioma. Se construyó y se comprobó en el PC con Windows antes de quitarlo; volver a añadirlo es `msi` en `bundles` y `bundle.windows.wix`.
 - `bundle.targets` pasa de `"all"` a `["app", "dmg", "nsis"]`: Tauri ignora los que no son del SO actual, y el script pasa `--bundles` en cada compilación para no generar de más.
 - Si falta un target de Rust, el script se detiene antes de compilar y dice el comando exacto (`rustup target add …`). Con `--only <target>` se construye solo uno (con un solo target por SO apenas se usa, pero sirve si se añaden más).
 - Siempre `--release` y con `--ci` (sin preguntas interactivas).
@@ -99,7 +99,7 @@ En `tauri.conf.json`:
 En `README.md`, sección «Publicar una versión»:
 
 1. Subir la versión (D4), `pnpm lint`, `pnpm test`, `pnpm test:e2e` en las dos máquinas; commit y etiqueta `v<versión>`.
-2. `pnpm release` en el Mac y en pc-juegos sobre ese commit.
+2. `pnpm release` en el Mac y en el PC con Windows sobre ese commit.
 3. Reunir `dist/release/<versión>/` de las dos máquinas y, si se quiere, `gh release create v<versión> --draft dist/release/<versión>/*`.
 
 Y una sección «Instalar» para quien lo descarga: macOS (abrir el `.dmg`, arrastrar a Aplicaciones; al primer arranque, *Ajustes del Sistema → Privacidad y seguridad → Abrir igualmente*) y Windows (SmartScreen: *Más información → Ejecutar de todas formas*), con la explicación de por qué (sin firma).

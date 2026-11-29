@@ -19,7 +19,7 @@ Requisitos que cubre (`docs/01-funcional.md` §4.2 y §6):
 
 ## What Changes
 
-- **Spike de rendimiento primero** (riesgo de `docs/03-planificacion.md` §4): un recorrido mínimo en `barrendero-cli scan` sobre el disco de arranque del MacBook y de pc-juegos, comparando tiempo, ficheros/s y total con `df` / Explorador, antes de cerrar las decisiones abiertas del design (enlaces duros en Windows, exactitud del tamaño asignado, contención al construir el árbol).
+- **Spike de rendimiento primero** (riesgo de `docs/03-planificacion.md` §4): un recorrido mínimo en `barrendero-cli scan` sobre el disco de arranque del MacBook y del PC con Windows, comparando tiempo, ficheros/s y total con `df` / Explorador, antes de cerrar las decisiones abiertas del design (enlaces duros en Windows, exactitud del tamaño asignado, contención al construir el árbol).
 - **Núcleo** (`barrendero-core`):
   - Módulo `tree`: árbol en arena (índices `u32`, nombres en un buffer compartido) con carpetas y ficheros grandes, tamaños agregados, nº de ficheros y de carpetas, banderas (`FILE`, `UNREADABLE`) y ruta de cada nodo. Medida de su memoria.
   - Módulo `scanner`: recorrido paralelo y de solo lectura con tamaño en disco, sin cruzar volúmenes ni seguir enlaces simbólicos, uniones ni puntos de montaje; firmlinks de APFS una sola vez; enlaces duros una sola vez; carpetas sin permiso registradas; umbral de ficheros grandes configurable; avance y cancelación para 1.3.

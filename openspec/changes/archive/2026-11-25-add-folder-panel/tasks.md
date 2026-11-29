@@ -8,8 +8,8 @@
 ## 2. Núcleo: hijos por tamaño
 
 - [x] 2.1 `crates/barrendero-core/src/children.rs`: `children_by_size` (D2) con orden por tamaño y nombre, selección parcial de los `limit` mayores, `total`, `rest_count`, `rest_bytes`, `loose_bytes`, `kind` con el mismo contexto que la vista y `ChildrenError` (`NoSuchNode`, `NotAFolder`, `Limit`). Verificar con `cargo test`: el ejemplo de `Library` de la spec, 2.000 hijos con límite 200 (resto 1.800 y su suma), empates por nombre, carpeta vacía, fichero grande rechazado, límites 0 y 1.001 rechazados, y que el `kind` de cada hijo coincide con el de su bloque en `view`
-- [x] 2.2 `barrendero-cli bench view`: medir `children_by_size(limit = 200)` en la carpeta de 1 M de hijos. Verificar < 100 ms en el MacBook y en pc-juegos y anotar el resultado en D2 y en `docs/02-arquitectura.md` §7
-  - *Medido (2026-11-25)*: mediana de 0,008 ms con la carpeta de 1 M de hijos y 0,001 ms en la raíz y a media profundidad, igual en el MacBook y en pc-juegos (antes de guardar `child_count` en el nodo eran 61 ms en el MacBook).
+- [x] 2.2 `barrendero-cli bench view`: medir `children_by_size(limit = 200)` en la carpeta de 1 M de hijos. Verificar < 100 ms en el MacBook y en el PC con Windows y anotar el resultado en D2 y en `docs/02-arquitectura.md` §7
+  - *Medido (2026-11-25)*: mediana de 0,008 ms con la carpeta de 1 M de hijos y 0,001 ms en la raíz y a media profundidad, igual en el MacBook y en el PC con Windows (antes de guardar `child_count` en el nodo eran 61 ms en el MacBook).
 
 ## 3. Comandos IPC
 
@@ -51,9 +51,9 @@
 - [x] 7.3 Revisar `docs/` frente a lo implementado (`01-funcional`, `02-arquitectura`, `03-planificacion`, `04-diseno-ui`, `design-hifi/`) y confirmar que solo cambia lo previsto en «Impacto en docs/» del design, o actualizar lo que se haya desviado y anotarlo allí
 - [x] 7.4 Comprobación manual en macOS (MacBook), en `pnpm tauri dev`: analizar «Macintosh HD»; panel de la raíz y de una carpeta con miles de hijos (fila de resto); clic en fila y selección compartida; teclado de la lista con VoiceOver (anuncio de filas); menú con clic derecho y `Shift+F10`; «Mostrar en Finder» en una carpeta, un fichero grande, «Otros ficheros» y la raíz; «Copiar ruta» y pegarla en Terminal; una carpeta **creada para la prueba dentro de un directorio temporal**, analizada y borrada a mano desde Finder → aviso «Ya no está en el disco». Verificar anotando lo comprobado en esta tarea
   - *Comprobado (2026-11-25)*: lo validó el usuario a mano en el MacBook con `pnpm tauri dev`.
-- [x] 7.5 Comprobación manual en Windows 11 (pc-juegos): `pnpm lint`, `pnpm test` y `pnpm test:e2e` pasan con las capturas `-win32` regeneradas y `bench view` medido; en `pnpm tauri dev`, analizar `C:`, «Mostrar en el Explorador» (carpeta, fichero grande, «Otros ficheros», `C:\`), «Copiar ruta» con rutas `C:\…` pegadas en PowerShell, teclado de la lista y menú con Narrador, y el aviso de ruta que ya no existe con una carpeta temporal. Verificar anotando lo comprobado en esta tarea
-  - *Parte automática hecha (2026-11-25, worktree temporal `C:\Users\Jose\Development\barrendero-wip` con el cambio aplicado)*: `pnpm lint`, `pnpm test` (344 vitest y Rust) y `pnpm test:e2e` (130) pasan; capturas `-win32` del Explorador, del panel, del catálogo y en inglés regeneradas y revisadas; `bench view` medido. Falta la comprobación a mano en `pnpm tauri dev`.
-  - *Comprobado (2026-11-25)*: lo validó el usuario a mano en pc-juegos con `pnpm tauri dev`, en el worktree temporal.
+- [x] 7.5 Comprobación manual en Windows 11: `pnpm lint`, `pnpm test` y `pnpm test:e2e` pasan con las capturas `-win32` regeneradas y `bench view` medido; en `pnpm tauri dev`, analizar `C:`, «Mostrar en el Explorador» (carpeta, fichero grande, «Otros ficheros», `C:\`), «Copiar ruta» con rutas `C:\…` pegadas en PowerShell, teclado de la lista y menú con Narrador, y el aviso de ruta que ya no existe con una carpeta temporal. Verificar anotando lo comprobado en esta tarea
+  - *Parte automática hecha (2026-11-25, worktree temporal `C:\Users\ana\Development\barrendero-wip` con el cambio aplicado)*: `pnpm lint`, `pnpm test` (344 vitest y Rust) y `pnpm test:e2e` (130) pasan; capturas `-win32` del Explorador, del panel, del catálogo y en inglés regeneradas y revisadas; `bench view` medido. Falta la comprobación a mano en `pnpm tauri dev`.
+  - *Comprobado (2026-11-25)*: lo validó el usuario a mano en el PC con Windows con `pnpm tauri dev`, en el worktree temporal.
 - [x] 7.6 Ejecutar `openspec validate add-folder-panel --strict` y verificar que pasa
 
 ## Workflow follow-up

@@ -13,15 +13,15 @@
 - [x] 2.1 `Drive.volume_key` (`#[serde(skip)]`, fuera de los bindings) con `uuid:` / `mount:`; lógica de la clave en código puro probado
 - [x] 2.2 macOS: `NSURLVolumeUUIDStringKey` en la lectura de propiedades de `drives/sys/macos.rs`, dentro del límite de 2 s
 - [x] 2.3 Windows: `GetVolumeNameForVolumeMountPointW` en `drives/sys/windows.rs` (`unsafe` con `// SAFETY:`), `mount:` si falla (red); *feature* del crate `windows` si hace falta
-  - *Hecho*: compila y pasa `cargo clippy -D warnings` en pc-juegos (desde el Mac no se puede compilar para Windows: `zstd-sys` necesita las cabeceras de C de MSVC); comprobado con 2.4.
-- [x] 2.4 `barrendero-cli drives --raw` muestra la clave del volumen; comprobarla en el MacBook (Macintosh HD, una imagen de disco) y en pc-juegos (`C:`, una unidad `subst` o VHD)
-  - *Hecho*: `drives` añade la clave al final de cada línea y `--raw` el `volume_id` de cada volumen. MacBook: «Macintosh HD» da `uuid:1386ED78-…`, la del volumen Data (la de `/` cambia con cada actualización de macOS); una imagen APFS de prueba conserva su UUID al renombrarla y volver a montarla. pc-juegos: `C:` y `D:` dan `uuid:{…}`, el mismo GUID que `mountvol C:\ /L`, y una unidad `subst` da `mount:Q:\` (no hereda el análisis de `C:`).
+  - *Hecho*: compila y pasa `cargo clippy -D warnings` en el PC con Windows (desde el Mac no se puede compilar para Windows: `zstd-sys` necesita las cabeceras de C de MSVC); comprobado con 2.4.
+- [x] 2.4 `barrendero-cli drives --raw` muestra la clave del volumen; comprobarla en el MacBook (Macintosh HD, una imagen de disco) y en el PC con Windows (`C:`, una unidad `subst` o VHD)
+  - *Hecho*: `drives` añade la clave al final de cada línea y `--raw` el `volume_id` de cada volumen. MacBook: «Macintosh HD» da `uuid:1386ED78-…`, la del volumen Data (la de `/` cambia con cada actualización de macOS); una imagen APFS de prueba conserva su UUID al renombrarla y volver a montarla. PC con Windows: `C:` y `D:` dan `uuid:{…}`, el mismo GUID que `mountvol C:\ /L`, y una unidad `subst` da `mount:Q:\` (no hereda el análisis de `C:`).
 
 ## 3. CLI y rendimiento
 
 - [x] 3.1 `barrendero-cli saved [--dir]`: análisis guardados y su unidad, solo lectura (D7)
-- [x] 3.2 `barrendero-cli bench cache` con el árbol de 5 M nodos de `bench tree`: codificar, comprimir y escribir, leer y reconstruir; tiempos y tamaño. Ejecutarlo en `--release` en el MacBook y en pc-juegos y verificar codificar < 1 s y abrir < 3 s; si codificar no cumple, aplicar el plan B de «Risks»
-  - *MacBook (2026-11-26)*: 5 M de nodos codificados en 0,16 s, comprimidos y escritos en 0,20 s, 94,3 MB (18,9 bytes por nodo), abiertos en 0,48 s. pc-juegos: 0,21 s, 0,23 s, 94,3 MB y 0,58 s.
+- [x] 3.2 `barrendero-cli bench cache` con el árbol de 5 M nodos de `bench tree`: codificar, comprimir y escribir, leer y reconstruir; tiempos y tamaño. Ejecutarlo en `--release` en el MacBook y en el PC con Windows y verificar codificar < 1 s y abrir < 3 s; si codificar no cumple, aplicar el plan B de «Risks»
+  - *MacBook (2026-11-26)*: 5 M de nodos codificados en 0,16 s, comprimidos y escritos en 0,20 s, 94,3 MB (18,9 bytes por nodo), abiertos en 0,48 s. PC con Windows: 0,21 s, 0,23 s, 94,3 MB y 0,58 s.
 
 ## 4. App (`src-tauri`): guardar y abrir
 
@@ -57,8 +57,8 @@
 - [x] 6.8 Comprobación manual en macOS (MacBook) con `pnpm tauri dev`: analizar una imagen de disco de prueba (`hdiutil`) y «Macintosh HD», cerrar la app y reabrir con «Ver último análisis» (antigüedad correcta, protegidas con candado); cancelar un análisis y ver «(parcial)»; borrar a la Papelera **solo dentro de la imagen de prueba**, cerrar, reabrir y ver que no aparece; desmontar y volver a montar la imagen con otro nombre y que siga ofreciendo su análisis; truncar el fichero guardado y ver el aviso
   - *Primera prueba a mano del usuario (2026-11-26)*: «Ver último análisis» de Macintosh HD daba «estaba dañado». Causa: `\` en un nombre de `~/Library/Logs/OneDrive`, válido en macOS, rechazado por la validación al leer. Corregido (ver «Cambios al implementar» del design) y comprobado guardando y leyendo un análisis real de `/` y de `C:\`.
   - *Validado por el usuario en el MacBook (2026-11-26)* tras la corrección.
-- [x] 6.9 Comprobación manual en Windows 11 (pc-juegos): `pnpm lint`, `pnpm test` y `pnpm test:e2e` con las capturas `-win32` regeneradas y revisadas; en `pnpm tauri dev`, repetir 6.8 con un VHD de prueba (también con otra letra) y `C:`, y `bench cache` en `--release`
-  - *Parte automática hecha (2026-11-26, worktree `C:\Users\Jose\Development\barrendero-wip` con el cambio aplicado; lo que tenía de antes, en `git stash` «before-add-scan-cache»)*: `pnpm lint`, `pnpm test` (Rust y 453 de vitest) y `pnpm test:e2e` (208) pasan; capturas `-win32` nuevas (`saved-*` y `en-drives-saved`) generadas y revisadas; `bench cache` en 2.4 y 3.2. `pnpm tauri dev` en pc-juegos: *validado por el usuario (2026-11-26)*.
+- [x] 6.9 Comprobación manual en Windows 11: `pnpm lint`, `pnpm test` y `pnpm test:e2e` con las capturas `-win32` regeneradas y revisadas; en `pnpm tauri dev`, repetir 6.8 con un VHD de prueba (también con otra letra) y `C:`, y `bench cache` en `--release`
+  - *Parte automática hecha (2026-11-26, worktree `C:\Users\ana\Development\barrendero-wip` con el cambio aplicado; lo que tenía de antes, en `git stash` «before-add-scan-cache»)*: `pnpm lint`, `pnpm test` (Rust y 453 de vitest) y `pnpm test:e2e` (208) pasan; capturas `-win32` nuevas (`saved-*` y `en-drives-saved`) generadas y revisadas; `bench cache` en 2.4 y 3.2. `pnpm tauri dev` en el PC con Windows: *validado por el usuario (2026-11-26)*.
 - [x] 6.10 Ejecutar `openspec validate add-scan-cache --strict` y verificar que pasa
 
 ## Workflow follow-up

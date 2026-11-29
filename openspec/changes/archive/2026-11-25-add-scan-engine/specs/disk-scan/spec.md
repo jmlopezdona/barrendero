@@ -151,7 +151,7 @@ El análisis SHALL poder cancelarse en cualquier momento; al cancelarlo MUST ter
 El análisis SHALL recorrer 1 M de ficheros en un SSD en menos de 30 s, tanto en macOS como en Windows 11 sin lectura de la MFT (RNF-1), y el árbol en memoria MUST ocupar menos de 600 MB con 5 M de nodos (RNF-3).
 
 #### Scenario: Árbol sintético de 1 M de ficheros
-- **WHEN** se ejecuta el benchmark de análisis sobre un árbol temporal de 1 M de ficheros en el SSD interno del MacBook y de pc-juegos
+- **WHEN** se ejecuta el benchmark de análisis sobre un árbol temporal de 1 M de ficheros en el SSD interno del MacBook y del PC con Windows
 - **THEN** el análisis tarda menos de 30 s en cada máquina
 
 #### Scenario: Memoria con 5 M de nodos

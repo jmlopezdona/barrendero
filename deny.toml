@@ -1,0 +1,58 @@
+# cargo-deny (https://embarkstudios.github.io/cargo-deny/): `cargo deny check`, part of
+# `pnpm audit:deps` (prepare-public-release, D2). Barrendero is GPL-3.0-only, so every dependency
+# that ends up in the binaries must have a license compatible with it.
+
+[graph]
+# Only the systems Barrendero ships for (docs/02-arquitectura.md §8).
+targets = [
+    "aarch64-apple-darwin",
+    "x86_64-apple-darwin",
+    "x86_64-pc-windows-msvc",
+]
+all-features = false
+
+[advisories]
+# RustSec: vulnerabilities fail; unmaintained crates and yanked versions are reported.
+version = 2
+yanked = "warn"
+# An advisory without a fix can be ignored here, with the reason and a date to look at it again:
+# { id = "RUSTSEC-0000-0000", reason = "…, review 2027-01" }
+ignore = []
+
+[licenses]
+version = 2
+# Licenses compatible with distributing the result under GPL-3.0-only.
+allow = [
+    "MIT",
+    "MIT-0",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+    "MPL-2.0",
+    "CC0-1.0",
+    "BSL-1.0",
+    "GPL-3.0-only",
+    "GPL-3.0-or-later",
+]
+confidence-threshold = 0.9
+# The same list checks the npm packages of the UI (scripts/licenses/check.mjs), so some entries
+# are only used there.
+unused-allowed-license = "allow"
+
+# Our own crates are not published (`publish = false`): their license is the workspace's.
+[licenses.private]
+ignore = true
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

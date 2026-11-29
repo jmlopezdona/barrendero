@@ -57,7 +57,7 @@
   - «Reducir movimiento» no se pudo activar: macOS no deja escribir esa preferencia. Se emuló en Playwright WebKit: sin brillo y transición de 0 s.
 
   La comparación en WebKit llevó a aplicar el plan B de D3.
-- [x] 7.4 Comprobación manual en Windows 11 (pc-juegos):
+- [x] 7.4 Comprobación manual en Windows 11:
   - `pnpm lint`, `pnpm test` y `pnpm test:e2e` pasan y se generan las capturas de referencia `-win32`;
   - en `pnpm tauri dev` (WebView2), el mismo recorrido con Tab, el diálogo y Esc se comportan como en macOS;
   - con «Efectos de animación» desactivado, la barra de progreso no tiene brillo y las barras no se animan.

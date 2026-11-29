@@ -83,7 +83,7 @@ El mock guarda, en el árbol mutable, los nodos quitados por el último borrado 
 
 ### D8 · CLI
 
-`barrendero-cli delete-demo --mode trash --undo`: tras el borrado de demostración (en su carpeta temporal y con la Papelera real), deshace con el mismo código que la app e imprime el informe y el árbol antes y después; también provoca un «sitio ocupado» creando una carpeta con el mismo nombre antes de deshacer. Sirve para comprobar a mano en pc-juegos que la Papelera de reciclaje no muestra el elemento restaurado.
+`barrendero-cli delete-demo --mode trash --undo`: tras el borrado de demostración (en su carpeta temporal y con la Papelera real), deshace con el mismo código que la app e imprime el informe y el árbol antes y después; también provoca un «sitio ocupado» creando una carpeta con el mismo nombre antes de deshacer. Sirve para comprobar a mano en el PC con Windows que la Papelera de reciclaje no muestra el elemento restaurado.
 
 ### D9 · Canvas antes de maquetar
 
@@ -95,8 +95,8 @@ Explorador: «toast con Deshacer» (sin «Vaciar Papelera», que llega con 2.5),
 
 ## Risks / Trade-offs
 
-- [En Windows, `psiNewlyCreated` puede llegar vacío en algunas unidades o versiones] → el informe dice `undoId: null` y el aviso se muestra sin «Deshacer» (D2); se comprueba en pc-juegos con `delete-demo --undo` y en la app.
-- [Restaurar `$R` a mano deja la Papelera de reciclaje con un `$I` huérfano si no se puede borrar] → la Papelera lo ignora; se comprueba en pc-juegos que no aparece el elemento.
+- [En Windows, `psiNewlyCreated` puede llegar vacío en algunas unidades o versiones] → el informe dice `undoId: null` y el aviso se muestra sin «Deshacer» (D2); se comprueba en el PC con Windows con `delete-demo --undo` y en la app.
+- [Restaurar `$R` a mano deja la Papelera de reciclaje con un `$I` huérfano si no se puede borrar] → la Papelera lo ignora; se comprueba en el PC con Windows que no aparece el elemento.
 - [El usuario restaura desde Finder o el Explorador y después pulsa «Deshacer»] → `notInTrash` por elemento: no se toca nada y el árbol no lo vuelve a sumar (seguirá sin aparecer hasta reanalizar o `fs-sync`, 3.4). Se acepta.
 - [Un elemento restaurado puede haber cambiado en la Papelera (otra app lo tocó)] → se vuelve a sumar con el tamaño del análisis, como el resto del árbol, que ya es una foto del pasado.
 - [El aviso pegajoso tapa parte de la lista] → mismo sitio que el de 2.3b (encima de «Para borrar», abajo a la izquierda) y botón de cerrar; se comprueba en las capturas.

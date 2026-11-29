@@ -54,14 +54,19 @@ describe('suggestion fixtures', () => {
 	] as const) {
 		const fixtures = excluded ? EXCLUDED_SUGGESTION_FIXTURES : SUGGESTION_FIXTURES;
 		it(`every path of ${system}${excluded ? ' (excluded)' : ''} is a free folder of its tree`, () => {
-			const tree = treeFor(system, system === 'windows' ? 'C:\\' : '/');
+			// The macOS fixture also names the folders of the demo tree (prepare-public-release):
+			// each path belongs to one of the trees of its system.
+			const trees =
+				system === 'windows'
+					? [treeFor('windows', 'C:\\')]
+					: [treeFor('macos', '/'), treeFor('demo', '/')];
 			for (const entry of fixtures[system]) {
 				// A rule with nothing to delete names its folder and says what it left out.
 				expect(entry.paths === undefined, entry.rule).toBe(entry.folder !== undefined);
 				for (const path of entry.paths ?? []) {
-					const id = tree.find(path);
-					expect(id, path).not.toBeNull();
-					const detail = tree.detail(id!);
+					const tree = trees.find((t) => t.find(path) !== null);
+					expect(tree, path).toBeDefined();
+					const detail = tree!.detail(tree!.find(path)!);
 					expect(detail.protected, path).toBe(false);
 					expect(detail.isFile, path).toBe(false);
 				}

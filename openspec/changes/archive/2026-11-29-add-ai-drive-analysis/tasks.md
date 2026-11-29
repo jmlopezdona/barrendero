@@ -84,7 +84,7 @@
   Anotar en el design si los topes de `Budget::DRIVE` necesitan ajuste.
 
   - *Pendiente al archivar (2026-11-29, decisión del usuario)*: sin hacer. Instalador para hacerla: `dist/release/0.1.0/Barrendero_0.1.0_macos_universal.dmg` (generado con este código antes del commit f6f3fa6). Tras instalarlo hay que quitar y volver a añadir Barrendero en «Acceso total al disco».
-- [ ] 6.3 Comprobación manual en Windows 11 (pc-juegos): `pnpm lint`, `pnpm test` y `pnpm test:e2e` con las capturas `-win32` regeneradas. Con la app de depuración sobre `C:\`:
+- [ ] 6.3 Comprobación manual en Windows 11: `pnpm lint`, `pnpm test` y `pnpm test:e2e` con las capturas `-win32` regeneradas. Con la app de depuración sobre `C:\`:
   - análisis real;
   - recomendaciones con rutas `\` y `~`;
   - sin sesión → instrucciones de Windows;
@@ -92,7 +92,7 @@
   - informe guardado;
   - escalado al 150 % y Narrador.
 
-  - *En parte (2026-11-29)*: `pnpm lint`, `pnpm test` y `pnpm test:e2e` pasan en pc-juegos (f6f3fa6) con las 11 capturas `-win32` nuevas o cambiadas: 04-9 a 04-14, `claude-suggestions-en`, `theme-claude-suggestions`, `suggestion-claude-parts`, `catalog-dev` y `components-dev`. Arreglado por el camino: la prueba del mock que daba por hecho que Node corre en inglés (pc-juegos lo corre en español). Desde el escritorio, con la CLI y Claude Code 2.1.332 nativo (Max):
+  - *En parte (2026-11-29)*: `pnpm lint`, `pnpm test` y `pnpm test:e2e` pasan en el PC con Windows (f6f3fa6) con las 11 capturas `-win32` nuevas o cambiadas: 04-9 a 04-14, `claude-suggestions-en`, `theme-claude-suggestions`, `suggestion-claude-parts`, `catalog-dev` y `components-dev`. Arreglado por el camino: la prueba del mock que daba por hecho que Node corre en inglés (el PC con Windows lo corre en español). Desde el escritorio, con la CLI y Claude Code 2.1.332 nativo (Max):
     - `ai-digest C:\ --drive`: 800 entradas, 251 KB, con las 5 reglas que aplican;
     - `ai-explain C:\ --drive --model haiku`: 15 recomendaciones en 80 s, con rutas `~\…` y `C:\ps5\pkg`; ninguna repite una regla y `pagefile.sys` queda fuera;
     - con `CLAUDE_CONFIG_DIR` vacío: `NotLoggedIn`;

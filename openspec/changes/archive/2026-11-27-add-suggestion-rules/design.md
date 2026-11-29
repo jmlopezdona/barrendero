@@ -179,5 +179,5 @@ No hay datos que migrar: no cambia el formato del análisis guardado ni ningún 
   - `ui/fixtures/README.md`: sugerencias del mock, `?suggest=` y `&suggestFail`;
   - `AGENTS.md`: `barrendero-cli suggest` y `bench suggest` en los comandos, y la línea «Sugerencias» con los parámetros del mock;
   - `README.md`: los mismos comandos y una fila «Hito 4» en el estado del proyecto;
-  - **Fuera del alcance previsto, por decisión del usuario al comprobarlo en Windows**: 4 pruebas de 3.3b (`unreadable.rs`, `scan.rs`) que esperaban rutas con `/` también en Windows, y 21 capturas `-win32` de 3.3b, 3.3c y el catálogo que faltaban o estaban desfasadas en pc-juegos. Solo pruebas y capturas; ningún cambio de comportamiento. En `03-planificacion.md` §5 se quitan de los pendientes de 3.3b y 3.3c;
+  - **Fuera del alcance previsto, por decisión del usuario al comprobarlo en Windows**: 4 pruebas de 3.3b (`unreadable.rs`, `scan.rs`) que esperaban rutas con `/` también en Windows, y 21 capturas `-win32` de 3.3b, 3.3c y el catálogo que faltaban o estaban desfasadas en el PC con Windows. Solo pruebas y capturas; ningún cambio de comportamiento. En `03-planificacion.md` §5 se quitan de los pendientes de 3.3b y 3.3c;
   - `openspec/config.yaml` no cambia: la capacidad `cleanup-suggestions` ya está en su lista.

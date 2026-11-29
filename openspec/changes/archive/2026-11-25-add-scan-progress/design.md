@@ -6,7 +6,7 @@
 - **App**: `src-tauri/src/lib.rs` registra `app_info` y `list_drives` y el evento `drives://changed`, que emite un hilo que sondea `list_drives()` cada 5 s (con límite de 2 s por unidad). Tipos con `specta`, `bindings_are_up_to_date` protege `bindings.ts`.
 - **UI**: `/scan/[id]` es la pantalla provisional de 1.1 (`id` = punto de montaje codificado). `Backend` tiene `appInfo`, `listDrives` y `onDrivesChanged`; el mock elige escenario por `?drives=` y expone `window.__barrenderoMock.setDrives`. Componentes disponibles: `Breadcrumbs`, `Button` (con `loading`), `Card`, `ProgressBar` (con brillo), `StatTile`, `Dialog`, `Banner`, `Icon`. `format/size.ts` ya formatea tamaños.
 - **Diseño**: solo `docs/design-hifi/02-analizando.png` (fuente `sources/Scan.dc.html`, estado «en curso»). `docs/04-diseno-ui.md` §3 exige también inicio (0 %), con avisos de permisos, cancelando y error fatal (unidad desmontada). La lista «Lo más grande» de la mesa usa colores `kind.*`, que no existen hasta 1.4.
-- **Rendimiento medido** (1.2): `bench scan` 4,2 s en el MacBook y 0,55 s en pc-juegos para 1 M de ficheros.
+- **Rendimiento medido** (1.2): `bench scan` 4,2 s en el MacBook y 0,55 s en el PC con Windows para 1 M de ficheros.
 
 ## Goals / Non-Goals
 
@@ -72,8 +72,8 @@ Como los tamaños solo se agregan al final, el recorrido lleva **tamaños parcia
 - El hilo de avance selecciona cada 100 ms con el cerrojo del builder tomado brevemente: ordena parcialmente (`select_nth_unstable`) las ranuras, toma las K = 24 mayores y aplica la regla de la spec: si una carpeta y una subcarpeta suya están entre ellas, se quita la carpeta; se devuelven las 6 primeras que queden. Las rutas se construyen solo para esas 6.
 - La regla es pura (`largest::select(candidates, parent_of, n)`) y se prueba con árboles sintéticos, incluido el caso «carpeta sustituida por su subcarpeta» y el monótono entre avisos.
 - **Medición**: `bench scan` antes y después en ambas máquinas; si supera el +10 %, se baja la frecuencia de la selección a 500 ms o `LIVE_DEPTH` a 3 y se anota aquí.
-  - **Línea base** (2026-11-25, `--release`, mediana de 3, antes de este change): MacBook 4,85 s (4,50 – 5,44 s; 206 k ficheros/s); pc-juegos 0,54 s (1,85 M ficheros/s). En el MacBook la dispersión entre pasadas ya ronda el 20 %, así que la comparación se hace con varias ejecuciones.
-  - **Con el cálculo en vivo** (mismo día y método): MacBook 4,43 s (4,30 – 4,59 s), dentro del ruido de la línea base; pc-juegos 0,57 s (+5,6 %). Por debajo del +10 %: no hace falta el plan B.
+  - **Línea base** (2026-11-25, `--release`, mediana de 3, antes de este change): MacBook 4,85 s (4,50 – 5,44 s; 206 k ficheros/s); PC con Windows 0,54 s (1,85 M ficheros/s). En el MacBook la dispersión entre pasadas ya ronda el 20 %, así que la comparación se hace con varias ejecuciones.
+  - **Con el cálculo en vivo** (mismo día y método): MacBook 4,43 s (4,30 – 4,59 s), dentro del ruido de la línea base; PC con Windows 0,57 s (+5,6 %). Por debajo del +10 %: no hace falta el plan B.
 - **Alternativas descartadas**: sumar en todos los antepasados (O(profundidad) por carpeta y un árbol de contadores entero); agregar el builder parcial cada 100 ms (O(n) con el cerrojo tomado, inviable con millones de nodos); limitar la lista a los hijos directos de la raíz (dice poco: `/Users` siempre gana).
 
 ### D4 · Sesión de análisis en `src-tauri`

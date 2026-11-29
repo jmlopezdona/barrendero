@@ -1,6 +1,7 @@
 name: CI
 
-# Disabled for now: tests run locally in every change (pnpm lint / test / test:e2e).
+# Disabled for now: tests run locally in every change (pnpm lint / test / test:e2e / audit:deps).
+# Actions are pinned by commit SHA (the version in a comment); Dependabot keeps them up to date.
 # To re-enable, add back:
 #   push:
 #     branches: [main]
@@ -24,11 +25,11 @@ jobs:
         os: [macos-14, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # 1. pnpm (version read from packageManager in package.json) and Node with cache.
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
           cache: pnpm
@@ -36,7 +37,7 @@ jobs:
       # 2. Rust toolchain pinned in rust-toolchain.toml, plus build cache.
       - name: Install Rust toolchain
         run: rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       # 3. Dependencies.
       - run: pnpm install --frozen-lockfile
@@ -50,6 +51,12 @@ jobs:
       - run: pnpm lint
       - run: pnpm test
       - run: pnpm test:e2e
+
+      # 7b. Dependencies: RustSec advisories, licenses compatible with GPL-3.0-only (Rust and the
+      # UI's npm packages) and npm advisories (prepare-public-release).
+      - name: Install cargo-deny
+        run: cargo install --locked cargo-deny
+      - run: pnpm audit:deps
 
       # 8. Debug build of the desktop app, without installers.
       - run: pnpm tauri build --debug --no-bundle

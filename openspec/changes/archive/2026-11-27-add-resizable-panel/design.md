@@ -111,13 +111,13 @@ Mesas de control, que deben salir idénticas píxel a píxel: `03-explorador.png
 - [Doble clic en el divisor confundido con un clic del icicle] → el divisor captura sus propios eventos y no los propaga, y los clics del icicle salen de su Canvas.
 - [`localStorage` del webview borrado al reinstalar o con otro perfil] → se vuelve al automático, que es el comportamiento por defecto. No hay pérdida de datos.
 - [Arrastre a menos de 60 fps con árboles grandes] → D5.
-- [Windows: escalado de pantalla (125 %, 150 %)] → todo va en px CSS y Pointer Events. Se comprueba a mano en pc-juegos.
+- [Windows: escalado de pantalla (125 %, 150 %)] → todo va en px CSS y Pointer Events. Se comprueba a mano en el PC con Windows.
 
 ## Cambios al implementar
 
 - **D1**: el ancho se aplica como base del `flex` y se conserva el `flex-wrap` (ver D1). Por el reparto del sobrante 999 a 1, el panel puede medir hasta 1 px más que el valor calculado (625 px en vez de 624 a 2560 px); el divisor anuncia el calculado.
 - **D6**: la proporción se llama `ratio.panel` (un grupo `number` propio, como `opacity`), no `explorer.panel-share`, porque un grupo de tokens tiene un único `$type`. Los pasos son dimensiones (`16px`, `64px`).
-- **Catálogo**: los 7 tokens nuevos alargan la lista de tamaños y desplazan medio píxel lo que va debajo. Se regeneraron las capturas de `/catalog` que cambiaban por el suavizado del texto (`catalog`, `components`, `icon-buttons`, `scan-parts`, `delete-lists`, `unreadable-lists`; solo las `-darwin`; las `-win32`, en pc-juegos).
+- **Catálogo**: los 7 tokens nuevos alargan la lista de tamaños y desplazan medio píxel lo que va debajo. Se regeneraron las capturas de `/catalog` que cambiaban por el suavizado del texto (`catalog`, `components`, `icon-buttons`, `scan-parts`, `delete-lists`, `unreadable-lists`; solo las `-darwin`; las `-win32`, en el PC con Windows).
 - **D5**: no hace falta agrupar con `requestAnimationFrame`. Con el árbol de 2 M de carpetas, arrastrar da una mediana de 0,8 ms por fotograma (`e2e/perf.test.ts`).
 - **Pruebas e2e**: «reabrir la app» se simula abriendo otro análisis en la misma página. El backend simulado pierde el análisis al recargar, y el `localStorage` del contexto se conserva.
 - **Docs**: además de lo previsto, `02-arquitectura.md` §7 cita `e2e/panel-width.test.ts` y la medida del arrastre, y `04-diseno-ui.md` §2.6 añade la nota «Explorador en 3.3c».

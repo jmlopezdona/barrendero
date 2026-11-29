@@ -64,9 +64,9 @@
 - [x] 6.1 En el MacBook pasan `pnpm lint`, `pnpm test` y `pnpm test:e2e`.
 
   - *Hecho (2026-11-27)*: `lint` limpio; `test`: 385 pruebas de Rust y 632 de vitest; `test:e2e`: 328. En una primera pasada falló una vez ««Deshacer» puts everything back…» de `undo.test.ts` (el aviso seguía en «Movido a la Papelera»); pasa sola tres veces y en la segunda pasada completa, y no toca nada de este change.
-- [x] 6.2 En Windows 11 (pc-juegos) pasan `pnpm lint`, `pnpm test` y `pnpm test:e2e`, con las capturas `-win32` regeneradas (cabeceras con el engranaje y el diálogo) y revisadas una a una.
+- [x] 6.2 En Windows 11 pasan `pnpm lint`, `pnpm test` y `pnpm test:e2e`, con las capturas `-win32` regeneradas (cabeceras con el engranaje y el diálogo) y revisadas una a una.
 
-  - *Hecho (2026-11-27, pc-juegos)*: `pnpm lint` limpio, `pnpm test` pasa (Rust y vitest) y `pnpm test:e2e` pasa (328) con `--update-snapshots=all`: 123 capturas `-win32` regeneradas y 8 nuevas (Ajustes y el engranaje del catálogo), revisadas por muestreo y subidas en `5557058`.
+  - *Hecho (2026-11-27, PC con Windows)*: `pnpm lint` limpio, `pnpm test` pasa (Rust y vitest) y `pnpm test:e2e` pasa (328) con `--update-snapshots=all`: 123 capturas `-win32` regeneradas y 8 nuevas (Ajustes y el engranaje del catálogo), revisadas por muestreo y subidas en `5557058`.
 
 ## 7. Comprobación manual
 
@@ -77,7 +77,7 @@
   - volver a «Igual que el sistema»; dañar `settings.json` a mano y comprobar que arranca sin error; carpeta de configuración sin permiso de escritura (`chmod`) → aviso de no guardado;
   - VoiceOver: anuncia el diálogo «Ajustes», cada opción con su estado, y lee «English» con pronunciación inglesa.
   - *Parcial (2026-11-27, binario de `pnpm tauri build --debug --no-bundle`)*: sin `settings.json`, el menú arranca en español con los nombres de la tabla de D5 y «Ajustes…» con ⌘,, y «Salir de Barrendero» con ⌘Q (leído con System Events). Lo que añade AppKit sale en inglés («Close All», «Start Dictation…», «Writing Tools») porque un binario suelto no lleva el `Info.plist` con las localizaciones: comprobar con el `.dmg`. No se pudo comprobar desde aquí el cambio en caliente: System Events no expone la ventana de ese binario (CoreGraphics sí la ve). Queda todo lo demás de esta tarea.
-- [ ] 7.2 Windows 11 (pc-juegos), con el `.exe` de `pnpm release`:
+- [ ] 7.2 Windows 11, con el `.exe` de `pnpm release`:
   - sin barra de menú; el engranaje abre Ajustes en Unidades y en el Explorador;
   - cambiar a «English» y a «Español» en caliente, cerrar y abrir: se recuerda; `settings.json` en `%APPDATA%`;
   - escalado al 150 % y ventana a 960 px: el diálogo cabe;

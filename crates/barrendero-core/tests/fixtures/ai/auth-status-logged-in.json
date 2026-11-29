@@ -3,9 +3,9 @@
   "authMethod": "claude.ai",
   "apiProvider": "firstParty",
   "analyticsDisabled": false,
-  "loginExpiresAt": "2026-12-13T22:17:29.450Z",
+  "loginExpiresAt": "2099-01-01T00:00:00.000Z",
   "consoleProfileSignInOffered": true,
-  "subscriptionType": "max",
+  "subscriptionType": "pro",
   "storedClaudeAiLogin": true,
-  "planTier": "max_5x"
+  "planTier": "pro"
 }

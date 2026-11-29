@@ -1,0 +1,369 @@
+{
+	"description": "Macintosh HD (macOS) de demostración, con datos inventados (usuaria «lucia», proyectos y vídeos ficticios), para las capturas públicas como la del README (prepare-public-release). Misma forma que macos.json; se elige con ?tree=demo.",
+	"root": {
+		"name": "/",
+		"kind": "sys",
+		"children": [
+			{
+				"name": "Users",
+				"protected": "self",
+				"kind": "docs",
+				"children": [
+					{
+						"name": "lucia",
+						"protected": "self",
+						"children": [
+							{
+								"name": "Library",
+								"protected": "self",
+								"kind": "cache",
+								"children": [
+									{
+										"name": "Developer",
+										"kind": "dev",
+										"children": [
+											{
+												"name": "DerivedData",
+												"bytes": 34600000000,
+												"files": 98857,
+												"dirs": 10984
+											},
+											{
+												"name": "CoreSimulator",
+												"children": [
+													{
+														"name": "Caches",
+														"bytes": 5400000000,
+														"files": 18000,
+														"dirs": 2000
+													},
+													{
+														"loose": true,
+														"bytes": 18900000000,
+														"files": 47250
+													}
+												]
+											},
+											{
+												"name": "Archives",
+												"bytes": 2100000000,
+												"files": 1050,
+												"dirs": 116
+											},
+											{
+												"loose": true,
+												"bytes": 1000000000,
+												"files": 2500
+											}
+										]
+									},
+									{
+										"name": "Application Support",
+										"children": [
+											{
+												"name": "Docker",
+												"bytes": 19300000000,
+												"files": 3860,
+												"dirs": 428
+											},
+											{
+												"name": "Spotify",
+												"bytes": 9400000000,
+												"files": 15666,
+												"dirs": 1740
+											},
+											{
+												"name": "zoom.us",
+												"bytes": 2100000000,
+												"files": 2625,
+												"dirs": 291
+											},
+											{
+												"loose": true,
+												"bytes": 7200000000,
+												"files": 18000
+											}
+										]
+									},
+									{
+										"name": "Containers",
+										"bytes": 31400000000,
+										"files": 78500,
+										"dirs": 8722
+									},
+									{
+										"name": "Caches",
+										"bytes": 26800000000,
+										"files": 178666,
+										"dirs": 19851
+									},
+									{
+										"loose": true,
+										"bytes": 9900000000,
+										"files": 24750
+									}
+								]
+							},
+							{
+								"name": "Proyectos",
+								"kind": "dev",
+								"children": [
+									{
+										"name": "estudio",
+										"children": [
+											{
+												"name": "tienda-online",
+												"children": [
+													{
+														"name": "node_modules",
+														"bytes": 8700000000,
+														"files": 217500,
+														"dirs": 24166
+													},
+													{
+														"loose": true,
+														"bytes": 14600000000,
+														"files": 36500
+													}
+												]
+											},
+											{
+												"name": "app-reservas",
+												"children": [
+													{
+														"name": "node_modules",
+														"bytes": 5900000000,
+														"files": 147500,
+														"dirs": 16388
+													},
+													{
+														"loose": true,
+														"bytes": 17200000000,
+														"files": 43000
+													}
+												]
+											},
+											{
+												"name": "modelos-ia",
+												"bytes": 24600000000,
+												"files": 3075,
+												"dirs": 341
+											}
+										]
+									},
+									{
+										"name": "propio",
+										"children": [
+											{
+												"name": "juego-pixel",
+												"children": [
+													{
+														"name": "target",
+														"bytes": 9200000000,
+														"files": 13142,
+														"dirs": 1460
+													},
+													{
+														"loose": true,
+														"bytes": 6100000000,
+														"files": 15250
+													}
+												]
+											},
+											{
+												"name": "blog",
+												"children": [
+													{
+														"name": "node_modules",
+														"bytes": 1900000000,
+														"files": 47500,
+														"dirs": 5277
+													},
+													{
+														"loose": true,
+														"bytes": 4400000000,
+														"files": 11000
+													}
+												]
+											},
+											{
+												"name": "copias-2023",
+												"bytes": 18200000000,
+												"files": 6066,
+												"dirs": 674
+											},
+											{
+												"name": "scripts",
+												"bytes": 3700000000,
+												"files": 74000,
+												"dirs": 8222
+											}
+										]
+									}
+								]
+							},
+							{
+								"name": "Movies",
+								"protected": "self",
+								"kind": "media",
+								"children": [
+									{
+										"name": "Viaje a Islandia",
+										"bytes": 63500000000,
+										"files": 1587,
+										"dirs": 176
+									},
+									{
+										"name": "Clases de guitarra",
+										"bytes": 21800000000,
+										"files": 726,
+										"dirs": 80
+									},
+									{
+										"name": "montaje-final-4k.mov",
+										"bytes": 9600000000,
+										"files": 1,
+										"file": true
+									}
+								]
+							},
+							{
+								"name": "Downloads",
+								"protected": "self",
+								"children": [
+									{
+										"name": "Instaladores",
+										"bytes": 17400000000,
+										"files": 193,
+										"dirs": 21
+									},
+									{
+										"name": "Copias ZIP",
+										"bytes": 13900000000,
+										"files": 231,
+										"dirs": 25
+									},
+									{
+										"name": "concierto-completo.mov",
+										"bytes": 14600000000,
+										"files": 1,
+										"file": true,
+										"kind": "media"
+									},
+									{
+										"loose": true,
+										"bytes": 400000000,
+										"files": 1000
+									}
+								]
+							},
+							{
+								"name": "Pictures",
+								"protected": "self",
+								"kind": "media",
+								"children": [
+									{
+										"name": "Photos Library",
+										"bytes": 33700000000,
+										"files": 9628,
+										"dirs": 1069
+									},
+									{
+										"loose": true,
+										"bytes": 2600000000,
+										"files": 6500
+									}
+								]
+							},
+							{
+								"name": "Documents",
+								"bytes": 14200000000,
+								"files": 15777,
+								"dirs": 1753,
+								"protected": "self"
+							},
+							{
+								"name": "Music",
+								"bytes": 12400000000,
+								"files": 1550,
+								"dirs": 172,
+								"protected": "self",
+								"kind": "media"
+							}
+						]
+					},
+					{
+						"name": "Shared",
+						"bytes": 3100000000,
+						"files": 7750,
+						"dirs": 861,
+						"protected": "self"
+					}
+				]
+			},
+			{
+				"name": "Applications",
+				"protected": "self",
+				"kind": "apps",
+				"children": [
+					{
+						"name": "Xcode.app",
+						"bytes": 33800000000,
+						"files": 169000,
+						"dirs": 18777
+					},
+					{
+						"name": "Adobe",
+						"bytes": 19600000000,
+						"files": 65333,
+						"dirs": 7259
+					},
+					{
+						"name": "Logic Pro.app",
+						"bytes": 12800000000,
+						"files": 12800,
+						"dirs": 1422
+					},
+					{
+						"name": "Juegos",
+						"bytes": 14900000000,
+						"files": 745,
+						"dirs": 82
+					},
+					{
+						"name": "Otras 71 apps",
+						"bytes": 23500000000,
+						"files": 47000,
+						"dirs": 5222
+					}
+				]
+			},
+			{
+				"name": "System",
+				"bytes": 63800000000,
+				"files": 354444,
+				"dirs": 39382,
+				"protected": "tree"
+			},
+			{
+				"name": "Library",
+				"bytes": 48600000000,
+				"files": 194400,
+				"dirs": 21600,
+				"protected": "tree"
+			},
+			{
+				"name": "private",
+				"bytes": 29400000000,
+				"files": 98000,
+				"dirs": 10888,
+				"protected": "tree"
+			},
+			{
+				"loose": true,
+				"bytes": 800000000,
+				"files": 2000
+			}
+		]
+	}
+}

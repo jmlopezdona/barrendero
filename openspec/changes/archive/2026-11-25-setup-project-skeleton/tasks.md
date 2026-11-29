@@ -43,7 +43,7 @@
 - 3.1: verificado que `pnpm tauri dev` abre la ventana «Barrendero» de 1280×800 (comprobado con System Events) y que el webview carga la UI.
 - 3.3: comprobado por el usuario en macOS: `pnpm tauri dev` muestra `v0.0.1 · macos/aarch64` y `VITE_BACKEND=mock pnpm tauri dev` muestra `v0.0.0-mock · mock/web`. Se añadió `color-scheme: dark` a la pantalla provisional para que el texto se lea sobre el fondo oscuro.
 - 5.2: comprobado por el agente en un clon limpio de `f7577cb` en un directorio temporal. `pnpm install`, `pnpm lint`, `pnpm test` y `pnpm test:e2e` pasan y `git status` queda limpio. `pnpm tauri dev` abre la ventana «Barrendero» de 1280×800; su texto, leído por accesibilidad (System Events), es «Barrendero» y `v0.0.1 · macos/aarch64`.
-- 5.3: comprobado por el agente por SSH en Windows 11 x64 (pc-juegos), sobre un clon de GitHub con una deploy key de solo lectura.
+- 5.3: comprobado por el agente por SSH en Windows 11 x64, sobre un clon de GitHub con una deploy key de solo lectura.
   - Se instalaron con winget Rust (rustup) y pnpm; Node 24, Visual Studio con C++ y WebView2 ya estaban.
   - `pnpm install`, `pnpm lint`, `pnpm test`, `pnpm test:e2e` y `pnpm tauri build --debug --no-bundle` pasan.
   - `pnpm test` fallaba al principio con `STATUS_ENTRYPOINT_NOT_FOUND`; se corrigió incrustando el manifiesto de Windows en todos los binarios (ver design D7).

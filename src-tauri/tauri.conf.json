@@ -36,6 +36,7 @@
     "publisher": "Jose Manuel Lopez Doña",
     "copyright": "© 2026 Jose Manuel Lopez Doña",
     "category": "Utility",
+    "license": "GPL-3.0-only",
     "shortDescription": "See what fills each drive and clean it up safely.",
     "longDescription": "Barrendero shows which folders take up the space of each drive in an icicle chart and lets you delete them, moving them to the Trash by default, without rescanning the disk.",
     "icon": [
