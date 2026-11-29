@@ -56,7 +56,7 @@ jobs:
       # UI's npm packages), THIRD-PARTY-NOTICES.md up to date (add-third-party-notices) and npm
       # advisories (prepare-public-release).
       - name: Install cargo-deny and cargo-about
-        run: cargo install --locked cargo-deny cargo-about
+        run: cargo install --locked cargo-deny && cargo install --locked --features cli cargo-about
       - run: pnpm audit:deps
 
       # 8. Debug build of the desktop app, without installers.

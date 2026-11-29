@@ -32,7 +32,7 @@ barrendero/
 - [Node.js](https://nodejs.org) 22+ y [pnpm](https://pnpm.io) 12 (`corepack enable` o `npm i -g pnpm`). pnpm cambia solo a la versión de `packageManager`.
 - [OpenSpec](https://github.com/Fission-AI/OpenSpec) (`openspec` CLI)
 - [cargo-deny](https://github.com/EmbarkStudios/cargo-deny), para `pnpm audit:deps`: `cargo install --locked cargo-deny` (o `brew install cargo-deny` en macOS)
-- [cargo-about](https://github.com/EmbarkStudios/cargo-about), para `pnpm notices` y `pnpm audit:deps`: `cargo install --locked cargo-about` (o `brew install cargo-about` en macOS)
+- [cargo-about](https://github.com/EmbarkStudios/cargo-about), para `pnpm notices` y `pnpm audit:deps`: `cargo install --locked --features cli cargo-about` (o `brew install cargo-about` en macOS)
 - macOS: Xcode Command Line Tools · Windows: [requisitos de Tauri](https://tauri.app/start/prerequisites/) (WebView2, Build Tools de Visual Studio con «Desarrollo para el escritorio con C++»)
 
 ### Windows 11 desde cero

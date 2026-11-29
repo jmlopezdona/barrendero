@@ -15,7 +15,7 @@
 - [x] 3.1 `bundle.resources` en `src-tauri/tauri.conf.json` (D5). Verificar con `pnpm tauri build --debug` (con paquetes) que `Barrendero.app/Contents/Resources/THIRD-PARTY-NOTICES.md` existe y coincide con el del repo
 - [x] 3.2 `scripts/release/`: copiar `THIRD-PARTY-NOTICES.md` a `dist/release/<versión>/`, incluirlo en `SHA256SUMS-<so>.txt` y detenerse si falta, con la lógica en `plan.mjs` y sus pruebas en `plan.test.mjs` (D5). Verificar con `pnpm test:scripts`
 - [x] 3.3 Versión 0.9.0 en `[workspace.package]` de `Cargo.toml` y en `ui/package.json`, y `Cargo.lock` actualizado (D6). Verificar con `pnpm test:scripts` (las versiones coinciden) y `cargo metadata --no-deps` (los tres crates en 0.9.0)
-- [x] 3.4 `.github/workflows/ci.yml`: `cargo install --locked cargo-about` antes de `pnpm audit:deps` (D7). Verificar con prettier sobre `.github/`
+- [x] 3.4 `.github/workflows/ci.yml`: `cargo install --locked --features cli cargo-about` antes de `pnpm audit:deps` (D7). Verificar con prettier sobre `.github/`
 
 ## 4. Documentación
 
@@ -35,5 +35,5 @@
 ## 5. Comprobación manual y validación
 
 - [x] 5.1 Comprobación manual en macOS: `pnpm audit:deps` pasa; `pnpm release --allow-dirty` deja en `dist/release/0.9.0/` el `.dmg`, `THIRD-PARTY-NOTICES.md` y las sumas con los dos; al montar el `.dmg`, el fichero está dentro de la app y «Acerca de Barrendero» dice 0.9.0
-- [ ] 5.2 Comprobación manual en Windows 11 (el PC con Windows): `pnpm lint`, `pnpm test`, `pnpm audit:deps` (con `cargo install --locked cargo-about`; el `--check` debe dar el mismo fichero que en macOS) y `pnpm release --allow-dirty`; instalar el `.exe` y comprobar que `THIRD-PARTY-NOTICES.md` está en la carpeta de instalación y que la versión es 0.9.0
+- [x] 5.2 Comprobación manual en Windows 11 (el PC con Windows): `pnpm lint`, `pnpm test`, `pnpm audit:deps` (con `cargo install --locked --features cli cargo-about`; el `--check` debe dar el mismo fichero que en macOS) y `pnpm release --allow-dirty`; instalar el `.exe` y comprobar que `THIRD-PARTY-NOTICES.md` está en la carpeta de instalación y que la versión es 0.9.0. Hecho el 2026-11-29: `lint`, `test` y `audit:deps` pasan, `notices ok` (mismo SHA-256 que en macOS), y el `.exe` instala `THIRD-PARTY-NOTICES.md` junto a `barrendero.exe` 0.9.0. `cargo install` necesita `--features cli` para instalar el binario de `cargo-about` (corregido en docs y CI)
 - [x] 5.3 Ejecutar `openspec validate add-third-party-notices --strict` y verificar que pasa

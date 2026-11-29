@@ -78,7 +78,7 @@ No va en `pnpm lint` ni en `pnpm test`, que siguen sin necesitar red ni `cargo-a
 
 ### D7 · CI
 
-En `ci.yml`, `cargo install --locked cargo-about` junto a `cargo-deny`, antes de `pnpm audit:deps`. La CI sigue desactivada.
+En `ci.yml`, `cargo install --locked --features cli cargo-about` junto a `cargo-deny`, antes de `pnpm audit:deps`. La CI sigue desactivada.
 
 ## Risks / Trade-offs
 

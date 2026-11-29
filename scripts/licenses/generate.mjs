@@ -7,7 +7,7 @@
 //   pnpm notices            builds the UI and writes the file
 //   pnpm notices --check    builds the UI and fails if the file is not up to date (in audit:deps)
 //
-// Needs cargo-about (`cargo install --locked cargo-about` or `brew install cargo-about`) and the
+// Needs cargo-about (`cargo install --locked --features cli cargo-about` or `brew install cargo-about`) and the
 // network the first time cargo fetches the crates. The pure logic lives in notices.mjs.
 
 import { spawnSync } from 'node:child_process';
@@ -51,7 +51,7 @@ function run(command, commandArgs, cwd = ROOT) {
 	if (result.error || result.status !== 0) {
 		const hint =
 			command === 'cargo' && result.stderr?.includes('no such command')
-				? '\nInstall it once: cargo install --locked cargo-about'
+				? '\nInstall it once: cargo install --locked --features cli cargo-about'
 				: '';
 		console.error(
 			`${command} ${commandArgs.join(' ')} failed: ${result.error?.message ?? result.stderr}${hint}`

@@ -53,5 +53,5 @@ Ninguna.
   - `.github/workflows/ci.yml` (instalar `cargo-about`);
   - `README.md` (enlace a los avisos junto a la licencia), `AGENTS.md` y `docs/05-desarrollo.md`.
 - **Docs**: `docs/02-arquitectura.md` §8 (avisos de terceros y versión 0.9.0) y `docs/03-planificacion.md` (fila 3.11).
-- **Herramientas**: `cargo-about`, una vez por máquina (`cargo install --locked cargo-about` o `brew install cargo-about`).
+- **Herramientas**: `cargo-about`, una vez por máquina (`cargo install --locked --features cli cargo-about` o `brew install cargo-about`).
 - **Riesgo**: que el fichero generado se quede atrás cuando cambien las dependencias. Lo detecta `pnpm audit:deps`, que ya es obligatorio en los changes que tocan dependencias y antes de cada Release.
