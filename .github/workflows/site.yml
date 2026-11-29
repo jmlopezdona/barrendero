@@ -4,6 +4,8 @@ name: Site
 # It does not test the app nor build installers (that stays local, ci.yml is off): it builds a
 # static site on Linux and deploys it. It runs when the site changes, when a release is published,
 # edited or deleted (the download buttons are decided at build time, D5), and by hand.
+# A release event runs on its tag, and the github-pages environment only deploys from main: so a
+# release does not build here, it starts this same workflow on main (the "release" job).
 # Actions are pinned by commit SHA (the version in a comment); Dependabot keeps them up to date.
 on:
   push:
@@ -28,7 +30,20 @@ permissions:
   contents: read
 
 jobs:
+  # Published, edited or deleted release: run the workflow again on main, the branch github-pages
+  # accepts (a workflow_dispatch started with GITHUB_TOKEN does run, unlike other events).
+  release:
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - run: gh workflow run site.yml --repo "$GITHUB_REPOSITORY" --ref main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
   build:
+    if: github.event_name != 'release'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

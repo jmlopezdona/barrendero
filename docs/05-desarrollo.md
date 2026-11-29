@@ -152,4 +152,4 @@ Pasos para una versión:
 3. `pnpm lint`, `pnpm test` y `pnpm test:e2e` en las dos máquinas, y `pnpm audit:deps` en una (falla si los avisos no están al día); confirma y etiqueta: `git tag v<versión>`, `git push --tags`.
 4. `pnpm release` en el Mac y en el PC con Windows sobre ese commit.
 5. Reúne las dos carpetas `dist/release/<versión>/` en una (los dos `THIRD-PARTY-NOTICES.md` son iguales) y, si quieres publicarla: `gh release create v<versión> --draft --title "Barrendero <versión>" dist/release/<versión>/*`, con `--prerelease` mientras la versión sea 0.x (la 0.9.x es una beta hasta la 1.0). Revisa el borrador en GitHub antes de publicarlo.
-6. Al publicar el borrador, `site.yml` vuelve a publicar la web sola y sus botones de descarga pasan a la versión nueva (los instaladores deben conservar los nombres de `pnpm release`). Comprueba la web cuando termine el workflow.
+6. Al publicar el borrador, `site.yml` relanza el despliegue sobre `main` y vuelve a publicar la web sola y sus botones de descarga pasan a la versión nueva (los instaladores deben conservar los nombres de `pnpm release`). Comprueba la web cuando termine el workflow.

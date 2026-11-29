@@ -138,6 +138,8 @@
 - [x] 8b.3 El selector de idioma lleva a la sección visible, no al `#ancla` de la dirección (`sectionInView`, con pruebas unitarias y e2e).
 - [x] 8b.4 Interruptor de tema claro/oscuro (design D11): `toggleTheme` con pruebas, script en línea, botón en la cabecera, capturas por tema, spec, RF-WEB-5 y 6 y pruebas e2e.
 
+- [x] 8b.5 Una Release no podía desplegar desde su etiqueta (protección del entorno `github-pages`): `site.yml` relanza el despliegue sobre `main` con un trabajo `release`, comprobado editando la Release 0.9.0.
+
 ## 9. Integración y comprobación
 
 - [x] 9.1 Ejecutar `pnpm lint`, `pnpm test` y `pnpm test:e2e` en macOS y verificar que pasan.
