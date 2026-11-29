@@ -23,7 +23,9 @@ export const es = {
 		github: 'GitHub',
 		githubLabel: 'Código de Barrendero en GitHub',
 		language: 'Idioma',
-		otherLanguage: 'Read in English'
+		otherLanguage: 'Read in English',
+		themeToLight: 'Cambiar al tema claro',
+		themeToDark: 'Cambiar al tema oscuro'
 	},
 	hero: {
 		eyebrow: 'Gratis y de código abierto · macOS y Windows 11',

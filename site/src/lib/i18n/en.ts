@@ -23,7 +23,9 @@ export const en: Messages = {
 		github: 'GitHub',
 		githubLabel: 'Barrendero’s code on GitHub',
 		language: 'Language',
-		otherLanguage: 'Leer en español'
+		otherLanguage: 'Leer en español',
+		themeToLight: 'Switch to the light theme',
+		themeToDark: 'Switch to the dark theme'
 	},
 	hero: {
 		eyebrow: 'Free and open source · macOS and Windows 11',

@@ -1,7 +1,8 @@
 <!--
-  A screenshot of the app in a window frame drawn in CSS (D8): in the visitor's theme (the light
-  one with prefers-color-scheme: light, the dark one otherwise) and in the page's language.
-  The images are 2× of a 1440 px wide window.
+  A screenshot of the app in a window frame drawn in CSS (D8): in the theme on screen and in the
+  page's language. Two images, one per theme, and CSS shows the one of the theme on screen: the
+  system's, or the one chosen with the switch (data-theme, D11), which a <picture> could not follow.
+  Both are lazy, so the hidden one is not downloaded. The images are 2× of a 1440 px wide window.
 -->
 <script lang="ts">
 	import { asset } from '$app/paths';
@@ -36,18 +37,18 @@
 			<span class="controls"><i class="min"></i><i class="max"></i><i class="close"></i></span>
 		{/if}
 	</div>
-	<picture>
-		<source media="(prefers-color-scheme: light)" srcset={light} />
+	{#each [{ src: dark, theme: 'dark' }, { src: light, theme: 'light' }] as image (image.theme)}
 		<img
-			src={dark}
+			class="shot-{image.theme}"
+			src={image.src}
 			{alt}
 			width="1440"
 			{height}
-			loading={hero ? 'eager' : 'lazy'}
+			loading="lazy"
 			fetchpriority={hero ? 'high' : 'auto'}
 			decoding="async"
 		/>
-	</picture>
+	{/each}
 </figure>
 
 <style>
@@ -140,6 +141,28 @@
 	img {
 		width: 100%;
 		height: auto;
+	}
+
+	.shot-light {
+		display: none;
+	}
+
+	@media (prefers-color-scheme: light) {
+		:global(:root:not([data-theme='dark'])) .shot-light {
+			display: block;
+		}
+
+		:global(:root:not([data-theme='dark'])) .shot-dark {
+			display: none;
+		}
+	}
+
+	:global(:root[data-theme='light']) .shot-light {
+		display: block;
+	}
+
+	:global(:root[data-theme='light']) .shot-dark {
+		display: none;
 	}
 
 	/* The first screenshot leans back and straightens up as the page scrolls (D10). */

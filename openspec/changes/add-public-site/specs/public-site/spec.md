@@ -113,14 +113,14 @@ La web SHALL destacar el botón de descarga del SO del visitante cuando sea macO
 - **THEN** los dos botones se muestran con el mismo peso
 
 ### Requirement: Privacidad de la web
-La web SHALL funcionar sin analítica, sin cookies y sin peticiones a otros dominios. Las fuentes, las imágenes y los scripts MUST servirse desde la propia web (RF-WEB-5). Lo único que MUST guardar en el navegador es el idioma elegido con el selector.
+La web SHALL funcionar sin analítica, sin cookies y sin peticiones a otros dominios. Las fuentes, las imágenes y los scripts MUST servirse desde la propia web (RF-WEB-5). Lo único que MUST guardar en el navegador es el idioma y el tema elegidos con sus selectores.
 
 #### Scenario: Sin peticiones externas
 - **WHEN** se carga cualquier página de la web y se navega por ella
 - **THEN** todas las peticiones van al dominio de la web y no se crea ninguna cookie
 
 ### Requirement: Accesibilidad y tema de la web
-La web SHALL seguir la apariencia clara u oscura del sistema, con los colores de la app, y MUST cumplir contraste AA en los dos temas (RF-WEB-6). Todo MUST poder usarse con el teclado, con el foco visible. Las imágenes MUST tener texto alternativo y las animaciones MUST desactivarse cuando el sistema pide reducir el movimiento.
+Sin un tema elegido, la web SHALL seguir la apariencia clara u oscura del sistema, con los colores de la app, y MUST cumplir contraste AA en los dos temas (RF-WEB-6). Todo MUST poder usarse con el teclado, con el foco visible. Las imágenes MUST tener texto alternativo y las animaciones MUST desactivarse cuando el sistema pide reducir el movimiento.
 
 #### Scenario: Sistema en claro
 - **WHEN** el sistema del visitante está en modo claro
@@ -133,3 +133,18 @@ La web SHALL seguir la apariencia clara u oscura del sistema, con los colores de
 #### Scenario: Solo teclado
 - **WHEN** se recorre la página con Tab
 - **THEN** cada enlace, botón activo y el selector de idioma reciben el foco en orden y con el anillo de foco visible, y los botones desactivados no lo reciben
+
+### Requirement: Interruptor de tema
+Cada página SHALL tener, junto al selector de idioma, un interruptor para pasar del tema claro al oscuro y al revés sin cambiar el sistema ni el navegador (RF-WEB-6). La elección MUST recordarse en el navegador y aplicarse antes de pintar la página, también a las capturas. Si el tema elegido coincide con el del sistema, MUST dejar de recordarse y la web vuelve a seguir al sistema. Sin JavaScript, el interruptor MUST NOT mostrarse.
+
+#### Scenario: Pasar a claro
+- **WHEN** con el sistema en oscuro se pulsa el interruptor
+- **THEN** la web y sus capturas pasan al tema claro, y el interruptor ofrece volver al oscuro
+
+#### Scenario: Elección recordada
+- **WHEN** se eligió el tema claro con el sistema en oscuro y se vuelve a abrir la web
+- **THEN** la web se muestra en claro desde el primer momento
+
+#### Scenario: Volver al tema del sistema
+- **WHEN** con el sistema en oscuro y el tema claro elegido se pulsa el interruptor
+- **THEN** la web vuelve al oscuro, deja de recordar una elección y sigue al sistema si este cambia

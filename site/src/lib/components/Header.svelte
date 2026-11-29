@@ -1,10 +1,14 @@
 <!--
-  Top bar of a language page: logo, sections, GitHub and the ES | EN selector (D4). The selector is
-  a plain link to the other language; the inline script remembers the choice and keeps the section.
+  Top bar of a language page: logo, sections, GitHub, the ES | EN selector (D4) and the theme switch
+  (D11). The selector is a plain link to the other language; the inline script remembers the
+  choice and keeps the section. The switch only works with that script, so it is hidden without it;
+  its accessible name is set by the script to what it will do, and its icon to the theme on screen.
 -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import Code from '@lucide/svelte/icons/code';
+	import Moon from '@lucide/svelte/icons/moon';
+	import Sun from '@lucide/svelte/icons/sun';
 
 	import logo from '../../../../src-tauri/icons/source.svg';
 	import { type Lang, type Messages } from '../i18n/index.ts';
@@ -35,6 +39,17 @@
 				<Code size={16} strokeWidth={2} aria-hidden="true" />
 				<span>{t.nav.github}</span>
 			</a>
+			<button
+				type="button"
+				class="theme"
+				data-theme-toggle
+				data-to-light={t.nav.themeToLight}
+				data-to-dark={t.nav.themeToDark}
+				aria-label={t.nav.themeToLight}
+			>
+				<span class="sun"><Sun size={16} strokeWidth={2} aria-hidden="true" /></span>
+				<span class="moon"><Moon size={16} strokeWidth={2} aria-hidden="true" /></span>
+			</button>
 			<a
 				class="language"
 				href="{root}{other}/"
@@ -147,6 +162,56 @@
 		border-radius: var(--bz-radius-full);
 		font-family: var(--bz-type-family-mono);
 		font-size: var(--bz-type-size-12);
+	}
+
+	.theme {
+		display: inline-grid;
+		place-items: center;
+		width: var(--bz-space-32);
+		height: var(--bz-space-28);
+		padding: 0;
+		border: var(--bz-stroke-1) solid var(--bz-border);
+		border-radius: var(--bz-radius-full);
+		background: none;
+		color: var(--bz-text-secondary);
+		cursor: pointer;
+		transition: color var(--bz-motion-fast-duration) ease;
+	}
+
+	.theme:hover {
+		color: var(--bz-text-primary);
+	}
+
+	.theme span {
+		display: inline-flex;
+	}
+
+	/* The icon is the theme the switch goes to: the sun on dark, the moon on light. */
+	.moon {
+		display: none !important;
+	}
+
+	@media (prefers-color-scheme: light) {
+		:global(:root:not([data-theme='dark'])) .sun {
+			display: none !important;
+		}
+
+		:global(:root:not([data-theme='dark'])) .moon {
+			display: inline-flex !important;
+		}
+	}
+
+	:global(:root[data-theme='light']) .sun {
+		display: none !important;
+	}
+
+	:global(:root[data-theme='light']) .moon {
+		display: inline-flex !important;
+	}
+
+	/* Without the inline script the switch could not work (RF-WEB-6). */
+	:global(:root:not([data-js])) .theme {
+		display: none;
 	}
 
 	.language .current {

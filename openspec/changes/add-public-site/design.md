@@ -195,6 +195,18 @@ La portada:
 - titular grande y los botones de descarga;
 - la captura del Explorador con el marco de ventana y una ligera inclinación en perspectiva, que desaparece con «reducir movimiento».
 
+### D11 · Interruptor de tema (añadido al revisar la web publicada)
+
+El usuario pidió poder cambiar de tema sin tocar el sistema ni el navegador. Un botón junto al selector de idioma (sol en oscuro, luna en claro) pasa al otro tema:
+- pone `data-theme` en `<html>`, que `tokens.css` ya entiende (la app lo usa para «Ajustes › Apariencia»);
+- se recuerda en `localStorage['barrendero.site.theme']`, y el script en línea lo aplica en el `<head>` antes de pintar, así que no hay destello;
+- si el tema elegido es el del sistema, se olvida la elección y la web vuelve a seguir al sistema (`toggleTheme`, función pura probada y serializada como las demás);
+- su nombre accesible dice lo que hará («Cambiar al tema claro»), y sin JavaScript no se muestra (`data-js`).
+
+Las capturas dejan de ser un `<picture>` con `prefers-color-scheme`, que no puede seguir a `data-theme`: son dos `<img>` diferidas por estado, y el CSS muestra la del tema en pantalla (la oculta no se descarga). Se descarta un selector de tres estados (sistema, claro, oscuro), como el de la app: para una web basta con dos, y volver al del sistema ya devuelve el control al sistema.
+
+Al revisar la web también se vio que el selector de idioma reutilizaba el `#ancla` de la dirección, que se queda viejo en cuanto se desplaza la página (llevaba siempre a «Privacidad» tras pulsarla en el menú): ahora lleva a la sección visible (`sectionInView`, la del tercio superior de la ventana).
+
 ## Risks / Trade-offs
 
 - **[El repo sigue privado al terminar]** → la web se compila y se prueba en local con `SITE_RELEASES`. El workflow fallará en `configure-pages` o en la API hasta que el usuario lo haga público y elija «GitHub Actions» en Pages. Queda en la lista de comprobación de `tasks.md`.

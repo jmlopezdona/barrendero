@@ -146,12 +146,63 @@ test.describe('content (RF-WEB-2, RF-WEB-3)', () => {
 			const context = await browser.newContext({ colorScheme: theme });
 			const page = await context.newPage();
 			await page.goto(`${BETA}/en/`);
-			const src = await page
-				.locator('.hero img')
-				.evaluate((img: HTMLImageElement) => img.currentSrc);
-			expect(src).toContain(`/shots/explorer-${theme}-en.png`);
+			const shown = page.locator('.hero img:visible');
+			await expect(shown).toHaveCount(1);
+			await expect(shown).toHaveAttribute('src', `/barrendero/shots/explorer-${theme}-en.png`);
 			await context.close();
 		}
+	});
+});
+
+test.describe('theme switch (RF-WEB-6)', () => {
+	const toggle = (page: Page) => page.locator('[data-theme-toggle]');
+	const theme = (page: Page) => page.locator('html').getAttribute('data-theme');
+	const stored = (page: Page) => page.evaluate(() => localStorage.getItem('barrendero.site.theme'));
+
+	test('switches to light and back, the screenshots too, and remembers it', async ({ page }) => {
+		await page.goto(`${BETA}/es/`);
+		await expect(toggle(page)).toHaveAccessibleName(es.nav.themeToLight);
+		await toggle(page).click();
+		expect(await theme(page)).toBe('light');
+		expect(await stored(page)).toBe('light');
+		await expect(toggle(page)).toHaveAccessibleName(es.nav.themeToDark);
+		await expect(page.locator('.hero img:visible')).toHaveAttribute(
+			'src',
+			'/barrendero/shots/explorer-light-es.png'
+		);
+		const background = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+		// Remembered, and applied before the page is painted.
+		await page.reload();
+		expect(await theme(page)).toBe('light');
+		expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe(
+			background
+		);
+		// Back to the system's theme (dark): the choice is forgotten.
+		await toggle(page).click();
+		expect(await theme(page)).toBeNull();
+		expect(await stored(page)).toBeNull();
+		await expect(page.locator('.hero img:visible')).toHaveAttribute(
+			'src',
+			'/barrendero/shots/explorer-dark-es.png'
+		);
+	});
+
+	test('with the system in light, it offers the dark theme', async ({ browser }) => {
+		const context = await browser.newContext({ colorScheme: 'light' });
+		const page = await context.newPage();
+		await page.goto(`${BETA}/en/`);
+		await expect(toggle(page)).toHaveAccessibleName(en.nav.themeToDark);
+		await toggle(page).click();
+		expect(await theme(page)).toBe('dark');
+		await context.close();
+	});
+
+	test('without JavaScript there is no switch', async ({ browser }) => {
+		const context = await browser.newContext({ javaScriptEnabled: false });
+		const page = await context.newPage();
+		await page.goto(`${BETA}/es/`);
+		await expect(toggle(page)).toBeHidden();
+		await context.close();
 	});
 });
 
@@ -247,7 +298,7 @@ test.describe('accessibility and theme (RF-WEB-6)', () => {
 		await context.close();
 	});
 
-	test('Tab reaches the links in order, never a disabled button', async ({ page }) => {
+	test('Tab reaches the links and the theme switch, never a disabled button', async ({ page }) => {
 		await page.goto(`${NONE}/es/`);
 		const seen: string[] = [];
 		for (let i = 0; i < 12; i += 1) {
@@ -262,7 +313,9 @@ test.describe('accessibility and theme (RF-WEB-6)', () => {
 		expect(seen[0]).toContain(es.nav.skip);
 		expect(seen.some((s) => s.includes('ES | EN') || s.includes('ES|EN'))).toBe(true);
 		expect(seen.some((s) => s.includes(es.downloads.allReleases))).toBe(true);
-		expect(seen.every((s) => s.startsWith('A:'))).toBe(true);
+		// Links, and the theme switch as the only button.
+		expect(seen.filter((s) => s.startsWith('BUTTON:'))).toHaveLength(1);
+		expect(seen.every((s) => s.startsWith('A:') || s.startsWith('BUTTON:'))).toBe(true);
 		expect(seen.some((s) => s.includes(':true:'))).toBe(false);
 	});
 
@@ -286,7 +339,7 @@ test.describe('reference screenshots', () => {
 			const page = await context.newPage();
 			await page.goto(`${BETA}/es/`);
 			await page.evaluate(() => document.fonts.ready);
-			await page.locator('.hero img').evaluate((img: HTMLImageElement) => img.decode());
+			await page.locator('.hero img:visible').evaluate((img: HTMLImageElement) => img.decode());
 			await expect(page).toHaveScreenshot(`portada-${theme}.png`, { animations: 'disabled' });
 			await context.close();
 		});

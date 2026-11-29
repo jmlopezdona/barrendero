@@ -3,7 +3,6 @@
   dictionary of `lang` (D3); the only script is the inline one of src/lib/inline.ts (D1, D4, D6).
 -->
 <script lang="ts">
-	import { asset } from '$app/paths';
 	import Apple from '@lucide/svelte/icons/apple';
 	import Coffee from '@lucide/svelte/icons/coffee';
 	import Monitor from '@lucide/svelte/icons/monitor';
@@ -48,12 +47,6 @@
 	<meta property="og:image:height" content="630" />
 	<meta property="og:image:alt" content={t.meta.ogAlt} />
 	<meta name="twitter:card" content="summary_large_image" />
-	<link
-		rel="preload"
-		as="image"
-		href={asset(`shots/explorer-dark-${lang}.png`)}
-		media="(prefers-color-scheme: dark)"
-	/>
 	<!-- eslint-disable-next-line svelte/no-at-html-tags -- built from tested pure functions -->
 	{@html script}
 </svelte:head>
