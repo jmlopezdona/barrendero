@@ -63,7 +63,7 @@ windows = { version = "0.62", features = [
 ] }
 # The `#[implement]` macro of the Recycle Bin's progress sink (delete/sys/windows.rs) names
 # `windows_core` directly.
-windows-core = "0.62"
+windows-core = "0.100"
 
 [dev-dependencies]
 proptest = "1"
