@@ -17,6 +17,15 @@ const LINUX_UA =
 const downloads = (page: Page) => page.locator('.hero .downloads');
 const item = (page: Page, os: 'mac' | 'windows') => downloads(page).locator(`.os-${os}`);
 
+/**
+ * Clicks the ES | EN selector where it is, as a person would: `locator.click()` scrolls the page
+ * first, even though the selector is in the sticky header, and that changes the section in view.
+ */
+async function clickLanguage(page: Page) {
+	const box = (await page.locator('a[data-lang]').boundingBox())!;
+	await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+}
+
 /** Scrolls the whole page, so that lazy images and scroll animations are reached. */
 async function scrollAll(page: Page) {
 	await page.evaluate(async () => {
@@ -46,11 +55,31 @@ test.describe('language (RF-WEB-1)', () => {
 	}
 
 	test('the root keeps the section and remembers the language chosen', async ({ page }) => {
+		// Without smooth scrolling, so that the section in view is the one the page jumped to.
+		await page.emulateMedia({ reducedMotion: 'reduce' });
 		await page.goto(`${BETA}/es/#privacy`);
-		await page.locator('a[data-lang]').click();
+		await clickLanguage(page);
 		await expect(page).toHaveURL(`${BETA}/en/#privacy`);
 		await page.goto(`${BETA}/#install`);
 		await expect(page).toHaveURL(`${BETA}/en/#install`);
+	});
+
+	test('the selector keeps the section in view, not a stale #section of the address', async ({
+		page
+	}) => {
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await page.goto(`${BETA}/es/`);
+		await page
+			.getByRole('navigation', { name: es.nav.label })
+			.getByRole('link', { name: es.nav.privacy })
+			.click();
+		await expect(page).toHaveURL(`${BETA}/es/#privacy`);
+		await page.evaluate(() => document.getElementById('suggestions')!.scrollIntoView());
+		await clickLanguage(page);
+		await expect(page).toHaveURL(`${BETA}/en/#suggestions`);
+		await page.evaluate(() => window.scrollTo(0, 0));
+		await clickLanguage(page);
+		await expect(page).toHaveURL(`${BETA}/es/`);
 	});
 
 	test('without JavaScript the root offers both languages', async ({ browser }) => {
