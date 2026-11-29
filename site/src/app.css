@@ -1,0 +1,8 @@
+/*
+ * Global styles of the public website (add-public-site, D2). The colors, type, radii, shadows and
+ * motion are the app's own tokens: the site imports the generated tokens.css of ui/, which already
+ * follows the system's light or dark appearance. The values only a landing page needs live in
+ * src/lib/site.css as --site-* variables.
+ */
+@import '../../ui/src/lib/design/tokens.css';
+@import './lib/site.css';

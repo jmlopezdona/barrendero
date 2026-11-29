@@ -116,3 +116,13 @@ Desde `add-suggestion-exclusions` (D5), `macos-excluded.json` y `windows-exclude
 | `&suggestFail=once`  | `getSuggestions` falla la primera vez («Reintentar»)          |
 | `&suggestDelay=<ms>` | `getSuggestions` tarda eso (Sugerencias cargando)             |
 | `&suggestFail`       | `getSuggestions` se rechaza con `{ code: "failed", detail }`  |
+
+## IA (`ai/`)
+
+Respuestas de Claude de ejemplo para el backend simulado (`src/lib/ipc/mock-ai.ts`), comprobadas contra el árbol abierto como hace el backend: una ruta que no está se descarta, una protegida nunca sale como «borrar» y «Seguro» solo se queda con el aval de una caché o de una regla.
+
+| Fichero                                  | Qué es                                                                                                                                                                   |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `macos.json`, `windows.json`             | Informe de «¿Qué es esto?» de la carpeta personal de los árboles `macos` y `windows` (add-ai-folder-explain)                                                             |
+| `drive-macos.json`, `drive-windows.json` | «Analizar la unidad con Claude» de esos árboles (add-ai-drive-analysis)                                                                                                  |
+| `demo.json`                              | Informe de `~/Library` del árbol `demo`, con datos inventados, para las capturas públicas de la web (`/scan/%2F?scan=instant&tree=demo&aiOn&aiDelay=0`, add-public-site) |

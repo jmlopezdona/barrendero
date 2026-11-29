@@ -10,7 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/jmlopezdona/barrendero/releases/latest"><b>Descargar</b></a> ·
+  <a href="https://jmlopezdona.github.io/barrendero/"><b>Web</b></a> ·
+  <a href="https://github.com/jmlopezdona/barrendero/releases"><b>Descargar</b></a> ·
   <a href="#instalar">Instalar</a> ·
   <a href="docs/05-desarrollo.md">Desarrollo</a> ·
   <a href="LICENSE">Licencia GPL-3.0</a> ·
@@ -41,7 +42,7 @@ Barrendero analiza una unidad y muestra **qué carpetas ocupan el espacio**, com
 
 ## Instalar
 
-Descarga el instalador de la [última versión](https://github.com/jmlopezdona/barrendero/releases/latest): `Barrendero_<versión>_macos_universal.dmg` o `Barrendero_<versión>_windows_x64-setup.exe`. Las sumas SHA-256 están en `SHA256SUMS-macos.txt` y `SHA256SUMS-windows.txt`. Los instaladores **todavía no están firmados**, así que el sistema avisa la primera vez:
+Descarga el instalador de la última versión en [Releases](https://github.com/jmlopezdona/barrendero/releases) (la primera de la lista; mientras sea una beta, GitHub la marca como *pre-release*) o desde la [web de Barrendero](https://jmlopezdona.github.io/barrendero/): `Barrendero_<versión>_macos_universal.dmg` o `Barrendero_<versión>_windows_x64-setup.exe`. Las sumas SHA-256 están en `SHA256SUMS-macos.txt` y `SHA256SUMS-windows.txt`. Los instaladores **todavía no están firmados**, así que el sistema avisa la primera vez:
 
 - **macOS 13 o posterior** (Apple Silicon o Intel):
   1. Abre el `.dmg` y arrastra Barrendero a Aplicaciones.

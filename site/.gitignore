@@ -1,0 +1,4 @@
+build/
+build-*/
+.svelte-kit/
+src/lib/generated/

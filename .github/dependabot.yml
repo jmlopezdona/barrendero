@@ -18,7 +18,7 @@ updates:
       - dependency-name: tauri-specta
 
   - package-ecosystem: npm
-    directories: [/, /ui]
+    directories: [/, /ui, /site]
     schedule:
       interval: monthly
     groups:

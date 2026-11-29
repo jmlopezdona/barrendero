@@ -19,6 +19,7 @@ barrendero/
 │   └── barrendero-cli/    # CLI de depuración y benchmarks
 ├── src-tauri/             # app Tauri: comandos, permisos, empaquetado
 ├── ui/                    # interfaz Svelte
+├── site/                  # web pública en GitHub Pages (SvelteKit estático)
 ├── scripts/release/       # `pnpm release`: instaladores de la versión actual
 ├── scripts/licenses/      # licencias de los paquetes npm de la UI (`pnpm audit:deps`) y avisos de terceros (`pnpm notices`)
 ├── rules/                 # reglas de sugerencias (TOML)
@@ -73,14 +74,17 @@ Todos desde la raíz del repo:
 
 ```bash
 pnpm install                         # dependencias (UI + CLI de Tauri)
-pnpm --filter ui exec playwright install chromium   # una vez, para las pruebas e2e
+pnpm --filter ui exec playwright install chromium   # una vez, para las pruebas e2e (sirve también para las de la web)
 
 pnpm dev                             # UI en el navegador con backend simulado → http://localhost:5173
 pnpm tauri dev                       # app de escritorio real
 BARRENDERO_LANG=en pnpm tauri dev    # app real con el sistema en inglés (solo depuración; es|en; Ajustes manda sobre ella)
-pnpm lint                            # formato y lint de Rust, de la UI y de scripts/
-pnpm test                            # pruebas de Rust, de la UI (vitest) y de scripts/ (node --test)
-pnpm test:e2e                        # pruebas e2e con Playwright contra el backend simulado
+pnpm lint                            # formato y lint de Rust, de la UI, de la web y de scripts/
+pnpm test                            # pruebas de Rust, de la UI y de la web (vitest) y de scripts/ (node --test)
+pnpm test:e2e                        # pruebas e2e con Playwright: la UI contra el backend simulado y la web
+pnpm site:dev                        # web pública en el navegador → http://localhost:5180 (pide las Releases a GitHub; SITE_RELEASES=<fichero> para una respuesta guardada)
+pnpm site:build                      # web pública en site/build/ (BASE_PATH=/barrendero para probarla como en Pages)
+pnpm site:shots                      # regenera las capturas de la web (site/static/shots/) desde la UI con el árbol demo (--skip-build, --only <nombre>)
 pnpm bindings                        # regenera los tipos IPC (ui/src/lib/ipc/bindings.ts)
 pnpm tokens                          # regenera tokens.css y tokens.ts desde ui/src/lib/design/tokens.json
 pnpm release                         # instaladores de este SO en dist/release/<versión>/ (ver «Publicar una versión»)
@@ -122,6 +126,7 @@ BARRENDERO_FAT_DIR=<carpeta en FAT32/exFAT> cargo test -p barrendero-core --lib 
 - Escenarios del backend simulado en `pnpm dev`: `?drives=` para las unidades y, en la pantalla Analizando, `?scan=` (`normal`, `warnings`, `windows`, `unmounted`, `error`, `running`, `instant`), `&at=<porcentaje>` para congelarlo y `&stop=<ms>` para el tiempo que tarda «Cancelar», `?tree=` (`macos`, `windows`, `edge-cases`, `huge` con 2 M de carpetas, `demo` con datos inventados para capturas públicas) para el árbol del análisis terminado, `&load=<ms>` para ver el Explorador cargando y `&gone=<nombre>` para que «Mostrar en Finder» y «Copiar ruta» digan que ese elemento ya no está en el disco; `&trashBefore` para que la Papelera ya tenga algo y `&trash=noAccess|noTrash|fail|partial` para sus estados; `?saved=some|damaged|slow` para los análisis guardados de Unidades (como las mesas 1.6–1.9); `?suggest=none`, `?suggest=excluded` (lo que las reglas dejaron fuera, como las mesas 04.7 y 04.8; p. ej. `/scan/%2F?scan=no-access&instant&perm=missing&trash=noAccess&suggest=excluded`), `&suggestFail` (o `=once`) y `&suggestDelay=<ms>` para la pantalla Sugerencias (se abre con «Sugerencias» en la cabecera del Explorador, o `?view=suggestions` en la ruta del Explorador); `?perm=granted|missing|unknown` para los permisos (banner de Unidades, avisos de Analizando) y `&permFail=settings|cancelled|failed` para que fallen sus acciones; `?scan=no-access` para un análisis de macOS sin «Acceso total al disco»; `&viz=treemap|icicle` para abrir el Explorador en esa vista sin tocar la que se recuerda (p. ej. `/scan/%2F?scan=instant&viz=treemap`). Por ejemplo, http://localhost:5173/scan/%2F?scan=warnings&at=62, o el Explorador al momento con http://localhost:5173/scan/%2F?scan=instant. Detalle en `ui/fixtures/README.md`.
 - Rutas protegidas en desarrollo: la carpeta desde la que se ejecuta la app está protegida con todo su contenido, y también las carpetas que la contienen. Con `pnpm tauri dev` es `target/debug`, así que el repo y sus carpetas superiores (`~/Development`…) salen con candado. En la app instalada es el `.app` o la carpeta de instalación.
 - Para usar el backend simulado dentro de la app: `VITE_BACKEND=mock pnpm tauri dev` (PowerShell: `$env:VITE_BACKEND="mock"; pnpm tauri dev`).
+- Web pública (3.13): `site/`, publicada en https://jmlopezdona.github.io/barrendero/ por `.github/workflows/site.yml`, el **único workflow activo**: se lanza al hacer push a `main` de lo que afecta a la web, al publicar, cambiar o borrar una Release, y a mano; solo prueba y compila la web. Los botones de descarga se deciden al compilar, con la API de Releases de GitHub: en local, sin red o con el repo privado, salen desactivados («Próximamente»), y `SITE_RELEASES=fixtures/releases/beta.json pnpm site:build` (ruta relativa a `site/`) usa una respuesta guardada. Las capturas (`pnpm site:shots`) se revisan a ojo antes de confirmarlas; las pruebas e2e de la web compilan dos veces (sin Releases y con la beta) y las sirven bajo `/barrendero` en los puertos 4281 y 4282.
 - Cada change ejecuta en local `pnpm lint`, `pnpm test` y `pnpm test:e2e` en macOS y Windows. La CI de GitHub Actions (`.github/workflows/ci.yml`) está definida pero **desactivada**: solo se lanza a mano, y no construye instaladores.
 
 ## Publicar una versión
@@ -147,3 +152,4 @@ Pasos para una versión:
 3. `pnpm lint`, `pnpm test` y `pnpm test:e2e` en las dos máquinas, y `pnpm audit:deps` en una (falla si los avisos no están al día); confirma y etiqueta: `git tag v<versión>`, `git push --tags`.
 4. `pnpm release` en el Mac y en el PC con Windows sobre ese commit.
 5. Reúne las dos carpetas `dist/release/<versión>/` en una (los dos `THIRD-PARTY-NOTICES.md` son iguales) y, si quieres publicarla: `gh release create v<versión> --draft --title "Barrendero <versión>" dist/release/<versión>/*`, con `--prerelease` mientras la versión sea 0.x (la 0.9.x es una beta hasta la 1.0). Revisa el borrador en GitHub antes de publicarlo.
+6. Al publicar el borrador, `site.yml` vuelve a publicar la web sola y sus botones de descarga pasan a la versión nueva (los instaladores deben conservar los nombres de `pnpm release`). Comprueba la web cuando termine el workflow.

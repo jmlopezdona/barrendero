@@ -39,6 +39,7 @@ Las reglas por artefacto de `openspec/config.yaml` son obligatorias: citar `RF-*
 - Si implementar un change cambia un requisito, un comando IPC, el modelo de datos, la planificación o un estado de UI, **actualiza el documento en ese mismo momento** y anótalo en «Impacto en docs/» del `design.md`.
 - Si cambia el diseño visual, actualiza también el canvas y vuelve a exportar las capturas afectadas a `docs/design-hifi/`.
 - Al archivar, marca el change como hecho en la tabla de hitos de `docs/03-planificacion.md`.
+- La web pública (`site/`, 3.13) cuenta lo que hace la app: si un change cambia una función, la instalación, la privacidad o lo que se ve en sus capturas, actualiza en el mismo change los textos de `site/src/lib/i18n/es.ts` y `en.ts` y vuelve a ejecutar `pnpm site:shots` (revisa las capturas antes de confirmarlas). Las capturas usan solo el árbol de datos inventados `demo`.
 - Mantén al día `README.md` (para quien usa la app: qué hace, instalar, estado) y `docs/05-desarrollo.md` (requisitos, comandos y publicar una versión) cuando cambien. El README es corto a propósito: el detalle va a `docs/05-desarrollo.md` o a este fichero.
 
 ## Idioma y nombres
@@ -90,11 +91,14 @@ Desde la raíz del repo (todo con pnpm; la CLI de Tauri busca `src-tauri/` desde
 pnpm install                      # dependencias de la UI y CLI de Tauri
 pnpm dev                          # UI en el navegador con el backend simulado (http://localhost:5173)
 pnpm tauri dev                    # app real (compila Rust y regenera bindings.ts)
-pnpm lint                         # rustfmt + clippy -D warnings + prettier + eslint + svelte-check (también sobre scripts/)
-pnpm test                         # cargo test --workspace + vitest + pruebas de scripts/ (node --test)
-pnpm test:e2e                     # Playwright (Chromium) contra vite preview con el mock (+ vite dev para /catalog)
+pnpm lint                         # rustfmt + clippy -D warnings + prettier + eslint + svelte-check (también sobre site/ y scripts/)
+pnpm test                         # cargo test --workspace + vitest (ui/ y site/) + pruebas de scripts/ (node --test)
+pnpm test:e2e                     # Playwright (Chromium) contra vite preview con el mock (+ vite dev para /catalog) y la web (site/e2e)
 pnpm bindings                     # regenera ui/src/lib/ipc/bindings.ts sin abrir la app
 pnpm tokens                       # regenera tokens.css y tokens.ts desde ui/src/lib/design/tokens.json
+pnpm site:dev                     # web pública (site/) en http://localhost:5180; SITE_RELEASES=fixtures/releases/beta.json para una respuesta guardada de las Releases
+pnpm site:build                   # web pública en site/build/ (BASE_PATH=/barrendero para probarla como en GitHub Pages)
+pnpm site:shots                   # capturas de la web desde la UI con el árbol demo, en dos temas y dos idiomas (--skip-build, --only <nombre>)
 pnpm tauri build --debug --no-bundle   # compilación de depuración sin instaladores
 pnpm release                      # instaladores de este SO para la versión actual en dist/release/<versión>/ (árbol limpio; --only <target>, --allow-dirty)
 pnpm audit:deps                   # dependencias: avisos de RustSec y npm, licencias compatibles con la GPL-3.0 (deny.toml) y THIRD-PARTY-NOTICES.md al día (necesita red, cargo-deny y cargo-about)
@@ -149,7 +153,8 @@ openspec view                     # panel interactivo
 - **Backend simulado**: fuera de Tauri se usa siempre el mock. Para forzarlo dentro de la app: `VITE_BACKEND=mock pnpm tauri dev` (en PowerShell, `$env:VITE_BACKEND="mock"; pnpm tauri dev`).
 - `pnpm lint` y `pnpm test` compilan antes la UI (`pnpm build:ui`), porque `src-tauri` necesita `ui/build/` para compilar.
 - **SvelteKit 3**: la configuración de Kit va en `ui/vite.config.ts` (no hay `svelte.config.js`), `src/lib` se importa como `#lib/...` y los imports llevan extensión (`#lib/ipc/index.ts`, `./mock.ts`).
-- **CI desactivada**: `.github/workflows/ci.yml` solo se ejecuta a mano (`workflow_dispatch`). Las pruebas se ejecutan en local en cada change, en macOS y en Windows.
+- **CI desactivada**: `.github/workflows/ci.yml` solo se ejecuta a mano (`workflow_dispatch`). Las pruebas se ejecutan en local en cada change, en macOS y en Windows. La única excepción es `.github/workflows/site.yml` (3.13): publica la web en GitHub Pages al hacer push de lo que la afecta, con cada Release y a mano, y solo prueba y compila la web.
+- **Web pública** (3.13): SvelteKit estático en `site/`, sin JavaScript de framework (`csr = false`); textos en `site/src/lib/i18n/` (es y en, las mismas claves), colores solo de `tokens.css` (lo comprueba `no-hardcoded-colors.test.ts`), sin analítica ni peticiones a otros dominios. Los botones de descarga se deciden al compilar con la API de Releases (`site/scripts/releases.mjs`).
 - Playwright necesita Chromium una vez por máquina: `pnpm --filter ui exec playwright install chromium`.
 
 ## Al terminar una tarea

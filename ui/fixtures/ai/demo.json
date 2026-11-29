@@ -1,0 +1,56 @@
+{
+	"description": "Informe de Claude de ejemplo para ~/Library del árbol de demostración (`?tree=demo`, datos inventados), para las capturas públicas de la web (add-public-site). Se comprueba contra el árbol como los demás.",
+	"folder": "/Users/lucia/Library",
+	"model": "claude-opus-5-5",
+	"summary": {
+		"es": "Es la Biblioteca de tu carpeta personal: aquí guardan las apps sus datos, cachés y ajustes. Lo que más ocupa son las cachés de desarrollo de Xcode, los datos de las apps de la App Store (Containers) y las cachés de las apps. Unos 60 GB son cachés que se regeneran solas.",
+		"en": "This is the Library of your home folder: where apps keep their data, caches and settings. Xcode’s development caches, the data of App Store apps (Containers) and the apps’ caches take the most space. About 60 GB are caches that come back on their own."
+	},
+	"recommendations": [
+		{
+			"path": "/Users/lucia/Library/Developer/DerivedData",
+			"action": "deleteContents",
+			"safety": "safe",
+			"reason": {
+				"es": "Caché de compilación de Xcode. Se regenera en el siguiente build, que tardará algo más.",
+				"en": "Xcode’s build cache. It comes back on the next build, which takes a little longer."
+			}
+		},
+		{
+			"path": "/Users/lucia/Library/Caches",
+			"action": "deleteContents",
+			"safety": "safe",
+			"reason": {
+				"es": "Cachés de las apps; se vuelven a crear solas. Cierra las apps antes de vaciarla.",
+				"en": "The apps’ caches; they are created again on their own. Quit the apps before emptying it."
+			}
+		},
+		{
+			"path": "/Users/lucia/Library/Developer/CoreSimulator",
+			"action": "review",
+			"safety": "review",
+			"reason": {
+				"es": "Simuladores de iOS y sus datos. Borra desde Xcode los que ya no uses.",
+				"en": "iOS simulators and their data. Delete the ones you no longer use from Xcode."
+			}
+		},
+		{
+			"path": "/Users/lucia/Library/Containers",
+			"action": "keep",
+			"safety": "review",
+			"reason": {
+				"es": "Datos de las apps de la App Store. Bórralos desinstalando la app, no a mano.",
+				"en": "Data of the App Store apps. Remove it by uninstalling the app, not by hand."
+			}
+		},
+		{
+			"path": "/Users/lucia/Library/Developer/Archives",
+			"action": "review",
+			"safety": "review",
+			"reason": {
+				"es": "Versiones archivadas de tus apps. Conserva las que hayas publicado.",
+				"en": "Archived builds of your apps. Keep the ones you have shipped."
+			}
+		}
+	]
+}

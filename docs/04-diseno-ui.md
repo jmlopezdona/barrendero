@@ -35,6 +35,8 @@ Grupos de `tokens.json`:
 
 Pruebas que protegen los tokens: sincronía de los generados, mismas claves en los dos temas, cobertura del diseño validado (todo color y sombra de `docs/design-hifi/sources/` tiene token), contraste AA de los pares texto/fondo en los dos temas, «reducir movimiento» y `backgroundColor` de `tauri.conf.json` = `bg.canvas`.
 
+**Web pública** (3.13 `add-public-site`): `site/` importa el `tokens.css` generado (`site/src/app.css`), así que usa los mismos colores, tipografías, radios, sombras y movimiento, y sigue los dos temas igual que la app. Lo que solo necesita una portada (tamaños de titular con `clamp()`, ancho del contenido, separación entre secciones, inclinación de la captura) son variables `--site-*` en un único fichero, `site/src/lib/site.css`, apoyadas en `--bz-*`; ningún color propio: solo `var(--bz-*)` o `color-mix()` sobre ellos, y `site/src/lib/no-hardcoded-colors.test.ts` lo comprueba. La web no es una pantalla de la app: no tiene mesa en el canvas ni capturas en `docs/design-hifi/`, y su diseño se valida con las capturas de referencia de `site/e2e/`.
+
 ### 2.2 Color (tema oscuro)
 
 | Token semántico | Valor | Uso |

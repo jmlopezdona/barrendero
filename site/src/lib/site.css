@@ -1,0 +1,133 @@
+/*
+ * The only place for the website's own values (add-public-site, D2): sizes a desktop app does not
+ * need (headline sizes, content width, section spacing). They lean on the app's --bz-* tokens
+ * wherever they can, and no color is written here: only var(--bz-*) and color-mix() over them
+ * (src/lib/no-hardcoded-colors.test.ts).
+ */
+:root {
+	--site-content-width: 1180px;
+	--site-text-width: 62ch;
+	--site-gutter: clamp(var(--bz-space-16), 4vw, var(--bz-space-40));
+	--site-section-gap: clamp(var(--bz-space-56), 9vw, calc(var(--bz-space-56) * 2.5));
+	--site-header-height: var(--bz-space-56);
+
+	--site-type-hero: clamp(var(--bz-type-size-40), 6.4vw, calc(var(--bz-type-size-40) * 1.9));
+	--site-type-h2: clamp(var(--bz-type-size-28), 3.8vw, calc(var(--bz-type-size-22) * 2));
+	--site-type-h3: var(--bz-type-size-18);
+	--site-type-lead: clamp(var(--bz-type-size-16), 1.7vw, var(--bz-type-size-20));
+	--site-type-body: var(--bz-type-size-16);
+
+	--site-radius-card: var(--bz-radius-16);
+	--site-radius-window: var(--bz-radius-12);
+	--site-shot-shadow: var(--bz-shadow-dialog);
+	--site-glow-a: color-mix(in oklab, var(--bz-kind-dev) 28%, transparent);
+	--site-glow-b: color-mix(in oklab, var(--bz-kind-media) 22%, transparent);
+	--site-glow-c: color-mix(in oklab, var(--bz-accent) 20%, transparent);
+	--site-reveal-distance: var(--bz-space-24);
+	--site-perspective: 2400px;
+	--site-tilt: 14deg;
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html {
+	background: var(--bz-bg-canvas);
+	color: var(--bz-text-primary);
+	font-family: var(--bz-type-family-sans);
+	font-size: var(--site-type-body);
+	line-height: var(--bz-type-line-height-normal);
+	-webkit-font-smoothing: antialiased;
+	text-rendering: optimizeLegibility;
+	scroll-behavior: smooth;
+	scroll-padding-top: calc(var(--site-header-height) + var(--bz-space-16));
+}
+
+body {
+	margin: 0;
+	min-height: 100vh;
+}
+
+h1,
+h2,
+h3 {
+	margin: 0;
+	line-height: var(--bz-type-line-height-tight);
+	text-wrap: balance;
+}
+
+p {
+	margin: 0;
+	text-wrap: pretty;
+}
+
+a {
+	color: inherit;
+}
+
+img {
+	display: block;
+	max-width: 100%;
+	height: auto;
+}
+
+code {
+	font-family: var(--bz-type-family-mono);
+	font-size: 0.92em;
+	padding: 0 var(--bz-space-4);
+	border-radius: var(--bz-radius-4);
+	background: var(--bz-bg-code);
+	border: var(--bz-stroke-1) solid var(--bz-border);
+}
+
+:focus-visible {
+	outline: var(--bz-stroke-2) solid var(--bz-focus-ring);
+	outline-offset: var(--bz-stroke-2);
+	border-radius: var(--bz-radius-4);
+}
+
+.site-container {
+	width: min(100% - 2 * var(--site-gutter), var(--site-content-width));
+	margin-inline: auto;
+}
+
+.site-visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+/* Sections and screenshots fade in while they scroll into view (D10): CSS only, never with
+   «reduce motion», and without support everything is simply shown. */
+@supports (animation-timeline: view()) {
+	@media (prefers-reduced-motion: no-preference) {
+		.site-reveal {
+			animation: site-reveal linear both;
+			animation-timeline: view();
+			animation-range: entry 0% cover 28%;
+		}
+	}
+}
+
+@keyframes site-reveal {
+	from {
+		opacity: 0;
+		translate: 0 var(--site-reveal-distance);
+	}
+	to {
+		opacity: 1;
+		translate: 0 0;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	html {
+		scroll-behavior: auto;
+	}
+}

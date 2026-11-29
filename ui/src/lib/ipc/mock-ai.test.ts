@@ -259,6 +259,25 @@ describe('explainFolder in the mock', () => {
 		expect(report.bytesAtAsk).toBeGreaterThan(report.bytesNow);
 	});
 
+	it('answers the report of ~/Library in the made-up tree of the screenshots (add-public-site)', async () => {
+		const { backend, id } = await opened({ tree: 'demo' });
+		await backend.setLanguageChoice('es');
+		const library = await nodeOf(backend, id, 'Users', 'lucia', 'Library');
+		const report = await backend.explainFolder(id, library, () => {});
+		expect(report.summary).toContain('Biblioteca');
+		expect(report.dropped).toBe(0);
+		expect(report.recommendations.map((r) => r.path)).toEqual([
+			'/Users/lucia/Library/Developer/DerivedData',
+			'/Users/lucia/Library/Caches',
+			'/Users/lucia/Library/Developer/CoreSimulator',
+			'/Users/lucia/Library/Containers',
+			'/Users/lucia/Library/Developer/Archives'
+		]);
+		// Caches is a cache: «safe» stays. DerivedData is vouched for by the rule of the demo tree.
+		expect(report.recommendations.slice(0, 2).every((r) => r.safety === 'safe')).toBe(true);
+		expect(report.recommendations.slice(2).every((r) => r.safety === 'review')).toBe(true);
+	});
+
 	it('on Windows: AppData\\Local with backslashes and ~', async () => {
 		const { backend, id } = await opened({}, 'windows', 'C:\\');
 		const local = await nodeOf(backend, id, ...HOME, 'AppData', 'Local');

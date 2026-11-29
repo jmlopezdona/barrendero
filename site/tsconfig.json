@@ -1,0 +1,11 @@
+{
+	"extends": "$app/tsconfig",
+	"include": ["src", "e2e", "scripts", "*"],
+	"compilerOptions": {
+		"allowJs": true,
+		"checkJs": true,
+		"strict": true,
+		"resolveJsonModule": true,
+		"types": ["$app/types", "node"]
+	}
+}

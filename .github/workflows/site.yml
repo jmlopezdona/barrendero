@@ -1,0 +1,75 @@
+name: Site
+
+# The public website on GitHub Pages (add-public-site, D7): the only workflow that runs on its own.
+# It does not test the app nor build installers (that stays local, ci.yml is off): it builds a
+# static site on Linux and deploys it. It runs when the site changes, when a release is published,
+# edited or deleted (the download buttons are decided at build time, D5), and by hand.
+# Actions are pinned by commit SHA (the version in a comment); Dependabot keeps them up to date.
+on:
+  push:
+    branches: [main]
+    paths:
+      - site/**
+      - ui/src/lib/design/tokens.css
+      - src-tauri/icons/source.svg
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - .github/workflows/site.yml
+  release:
+    types: [published, edited, deleted, unpublished]
+  workflow_dispatch:
+
+# One deployment at a time, and a running one is never cancelled halfway.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # pnpm (version read from packageManager in package.json) and Node with cache.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile --filter ./site...
+
+      # The base path of the site on Pages (/barrendero).
+      - id: pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+
+      # Unit tests of the site: downloads, language, dictionaries and colors.
+      - run: pnpm --filter site test
+
+      # With SITE_RELEASES_STRICT, a failing GitHub API stops here: the site already published
+      # stays, rather than one whose download buttons are disabled by a passing error.
+      - run: pnpm site:build
+        env:
+          BASE_PATH: ${{ steps.pages.outputs.base_path }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SITE_RELEASES_STRICT: "1"
+
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site/build
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

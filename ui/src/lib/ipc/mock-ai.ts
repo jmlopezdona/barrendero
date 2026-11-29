@@ -1,5 +1,6 @@
 import macos from '../../../fixtures/ai/macos.json' with { type: 'json' };
 import windows from '../../../fixtures/ai/windows.json' with { type: 'json' };
+import demo from '../../../fixtures/ai/demo.json' with { type: 'json' };
 import driveMacos from '../../../fixtures/ai/drive-macos.json' with { type: 'json' };
 import driveWindows from '../../../fixtures/ai/drive-windows.json' with { type: 'json' };
 import { driveDrift, dropRuleOverlaps } from '#lib/ai/drive-checks.ts';
@@ -96,7 +97,9 @@ interface AiFixture {
 	recommendations: FixtureRecommendation[];
 }
 
-const FIXTURES: AiFixture[] = [macos, windows];
+// `demo` is the report of ~/Library in the made-up tree of the public screenshots (`?tree=demo`,
+// add-public-site): the tree decides which one applies, since each folder is in only one.
+const FIXTURES: AiFixture[] = [macos, windows, demo];
 
 interface DriveFixture {
 	model: string;

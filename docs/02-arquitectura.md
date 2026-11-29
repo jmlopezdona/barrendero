@@ -67,8 +67,9 @@ barrendero/
 ├── THIRD-PARTY-NOTICES.md     # avisos de terceros, generado con `pnpm notices` (3.11); va dentro de los instaladores
 ├── about.toml, about.hbs      # configuración y plantilla de `cargo about` (sección «Rust» de los avisos)
 ├── dist/release/<versión>/    # instaladores, THIRD-PARTY-NOTICES.md y SHA256SUMS-<so>.txt que deja `pnpm release` (ignorada por git)
-├── pnpm-workspace.yaml        # paquete ui
+├── pnpm-workspace.yaml        # paquetes ui y site
 ├── .github/workflows/ci.yml   # CI macos-14 + windows-latest (desactivada: solo manual)
+├── .github/workflows/site.yml # web pública en GitHub Pages (3.13): el único workflow activo
 ├── crates/
 │   ├── barrendero-core/       # lógica: drives, scanner, tree, view, children, kind, language, settings, protected, delete, cache, permissions, ai, rules… (unsafe solo en drives/sys/, scanner/sys/, delete/sys/ y permissions/sys/)
 │   └── barrendero-cli/        # CLI de depuración y benchmarks (drives, scan, protected, bench, delete-demo, trash, saved, permissions; más adelante dump)
@@ -102,7 +103,15 @@ barrendero/
 │   │   └── bindings.ts        # GENERADO por tauri-specta (se versiona; no editar a mano)
 │   ├── src/routes/            # pantallas (/ = Unidades, scan/[id] = Analizando, explore/[scanId] = Explorador y, con ?view=suggestions, Sugerencias); catalog/ = catálogo (solo dev); SettingsDialog.svelte = Ajustes, montado en +layout.svelte
 │   ├── e2e/                   # pruebas de Playwright (contra el mock; *.dev.test.ts contra vite dev)
-│   └── fixtures/              # datos de ejemplo del mock (drives/: unidades, ?drives=; scan/: análisis, ?scan=, &at=; trees/: árboles, ?tree=; saved/: análisis guardados, ?saved=)
+│   └── fixtures/              # datos de ejemplo del mock (drives/: unidades, ?drives=; scan/: análisis, ?scan=, &at=; trees/: árboles, ?tree=; saved/: análisis guardados, ?saved=; ai/: respuestas de Claude, con demo.json para las capturas de la web)
+├── site/                      # web pública (3.13 add-public-site): SvelteKit estático, sin JavaScript de framework
+│   ├── src/app.css            # importa ui/src/lib/design/tokens.css y src/lib/site.css (valores --site-* de la portada)
+│   ├── src/lib/               # Landing.svelte, componentes (Header, Downloads, Shot, Showcase, Footer), i18n/es.ts y en.ts, lógica pura con pruebas (downloads.ts, language.ts, os.ts) y los scripts en línea (inline.ts)
+│   ├── src/routes/            # / (elige idioma), es/, en/ y 404.html
+│   ├── scripts/               # releases.mjs (Releases de GitHub antes de compilar) y shots.mjs (`pnpm site:shots`)
+│   ├── static/shots/          # capturas de la app (oscuro/claro, es/en) y og-<idioma>.png, generadas y versionadas
+│   ├── fixtures/releases/     # respuestas guardadas de la API de Releases (pruebas y SITE_RELEASES)
+│   └── e2e/                   # Playwright: dos compilaciones servidas bajo /barrendero (serve.mjs)
 ├── rules/                     # reglas de sugerencias (*.toml)
 ├── docs/
 └── openspec/                  # specs y changes
@@ -640,7 +649,12 @@ Memoria tras volver a analizar una carpeta (add-folder-rescan, riesgo de D1): `T
   - `pnpm audit --prod`.
 
   Se ejecuta en los changes que tocan dependencias y antes de `pnpm release`. Medido el 2026-11-29: sin avisos, todas las licencias de Rust permitidas, 181 paquetes de la UI.
-- **Dependabot** (`.github/dependabot.yml`): Cargo, npm (raíz y `ui/`) y GitHub Actions, mensual y con las actualizaciones menores y de parches agrupadas en un PR por ecosistema. `specta`, `specta-typescript` y `tauri-specta` (candidatas fijadas) se actualizan a mano. Las alertas y las actualizaciones de seguridad son un ajuste del repo.
+- **Dependabot** (`.github/dependabot.yml`): Cargo, npm (raíz, `ui/` y `site/`) y GitHub Actions, mensual y con las actualizaciones menores y de parches agrupadas en un PR por ecosistema. `specta`, `specta-typescript` y `tauri-specta` (candidatas fijadas) se actualizan a mano. Las alertas y las actualizaciones de seguridad son un ajuste del repo.
+- **Web pública** (3.13 `add-public-site`, RF-WEB-1..6, decisión 27 de 01-funcional): `site/`, un paquete SvelteKit aparte de `ui/` con `adapter-static`, todas las páginas prerenderizadas y `csr = false` (no envía el *runtime* de Svelte). Solo lleva dos scripts en línea, generados con `toString()` de funciones puras probadas: la raíz elige el idioma (`pickLanguage`) y cada página marca el SO del visitante (`detectOs`) y recuerda el idioma del selector.
+  - **Identidad**: importa `ui/src/lib/design/tokens.css`, así que sigue los dos temas de la app; lo propio de la portada son variables `--site-*` en `site/src/lib/site.css`, y una prueba impide colores escritos a mano. Logo: `src-tauri/icons/source.svg`.
+  - **Descargas**: `site/scripts/releases.mjs` pide las Releases a la API de GitHub antes de compilar y `pickDownloads` elige la más reciente publicada (con *pre-releases*, sin borradores) y sus dos instaladores por nombre. Sin API (en local, o con el repo privado), botones desactivados; con `SITE_RELEASES_STRICT=1` (el workflow), un fallo detiene la compilación; `SITE_RELEASES=<fichero>` usa una respuesta guardada.
+  - **Publicación**: `.github/workflows/site.yml`, en `ubuntu-latest`, con `push` a `main` de lo que afecta a la web, los eventos `release` (`published`, `edited`, `deleted`, `unpublished`) y a mano: instala solo `site/`, ejecuta sus pruebas unitarias, compila con `BASE_PATH` de `configure-pages` (`/barrendero`) y despliega con `deploy-pages` (permisos `pages: write` e `id-token: write` solo en ese trabajo). *Actions* fijadas por SHA. Es el único workflow activo; no prueba la app ni construye instaladores.
+  - **Capturas**: `pnpm site:shots` compila `ui/`, la sirve y captura con Playwright seis estados sobre el árbol `demo` (datos inventados), en los dos temas y los dos idiomas, más `og-<idioma>.png`; se revisan a ojo y se versionan, no se regeneran en el workflow.
 - La CI de `.github/workflows/ci.yml` (matriz `macos-14` y `windows-latest`: lint, pruebas, `pnpm audit:deps` con `cargo-deny` y `cargo-about` y compilación de depuración sin paquetes) sigue desactivada y no construye instaladores. Sus *actions* están fijadas por el SHA del commit, con la versión en un comentario, y Dependabot las mantiene al día.
 
 ## 9. Riesgos técnicos
