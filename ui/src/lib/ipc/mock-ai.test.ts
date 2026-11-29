@@ -278,7 +278,8 @@ describe('the analysis of the drive in the mock (add-ai-drive-analysis)', () => 
 		const report = await backend.analyzeDrive(id, (p) => progress.push(p));
 		expect(progress[0]).toEqual({ kind: 'started', model: 'opus' });
 		expect(report.model).toBe('claude-opus-5-5');
-		expect(report.overview).toMatch(/^Macintosh HD has 776 GB/);
+		// The language of the system running the tests: English or Spanish.
+		expect(report.overview).toMatch(/^Macintosh HD (has|tiene) 776 GB/);
 		// DerivedData repeats a rule; ~/Parallels is not in the tree.
 		expect(report.droppedRuleOverlap).toBe(1);
 		expect(report.droppedNotInScan).toBe(1);
