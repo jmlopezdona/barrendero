@@ -11,6 +11,8 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 
 use super::{DeleteMode, DeletedItem, Outcome, TrashBin, TreeChange};
+use crate::kind::Os;
+use crate::protected::normalize;
 use crate::tree::{NodeId, Tree};
 
 /// What the Trash of the system said when moving an item back.
@@ -79,6 +81,9 @@ pub struct UndoItem {
     pub name: String,
     /// Where it was.
     pub path: PathBuf,
+    /// The real path of the folder it was in, as checked when it was moved: undoing never puts
+    /// it back anywhere else (harden-permanent-delete, D5).
+    pub real_parent: PathBuf,
     /// Where it is in the Trash.
     pub trashed_at: PathBuf,
     /// Its size in the tree.
@@ -107,11 +112,18 @@ pub fn undo_record(
     let mut items = Vec::new();
     for (item, change) in results {
         match (&item.outcome, change) {
-            (Outcome::Deleted { bytes }, TreeChange::Remove { trashed_at }) => {
+            (
+                Outcome::Deleted { bytes },
+                TreeChange::Remove {
+                    trashed_at,
+                    real_path,
+                },
+            ) => {
                 items.push(UndoItem {
                     node: item.node,
                     name: item.name.clone(),
                     path: PathBuf::from(&item.path),
+                    real_parent: real_path.as_deref().and_then(Path::parent)?.to_path_buf(),
                     trashed_at: trashed_at.clone()?,
                     bytes: *bytes,
                 });
@@ -160,14 +172,14 @@ fn restore_item(item: &UndoItem, trash: &dyn TrashBin) -> Result<(), UndoFailure
     if !exists(&item.trashed_at) {
         return Err(UndoFailure::NotInTrash);
     }
-    if !item.path.parent().is_some_and(Path::is_dir) {
+    let Some(target) = checked_target(item) else {
         return Err(UndoFailure::ParentGone);
-    }
-    if exists(&item.path) {
+    };
+    if exists(&target) {
         return Err(UndoFailure::Occupied);
     }
     trash
-        .restore(&item.trashed_at, &item.path)
+        .restore(&item.trashed_at, &target)
         .map_err(|error| match error {
             RestoreError::Occupied => UndoFailure::Occupied,
             RestoreError::NotInTrash => UndoFailure::NotInTrash,
@@ -176,13 +188,28 @@ fn restore_item(item: &UndoItem, trash: &dyn TrashBin) -> Result<(), UndoFailure
             RestoreError::PermissionDenied => UndoFailure::PermissionDenied,
             RestoreError::Other(detail) => UndoFailure::Failed { detail },
         })?;
-    if exists(&item.path) {
+    if exists(&target) {
         Ok(())
     } else {
         Err(UndoFailure::Failed {
             detail: "not back in its place".to_owned(),
         })
     }
+}
+
+/// Where to put the item back: its folder must still be a real folder (not a link nor a
+/// junction) whose real path is the one it was moved from (D5). For the user, a folder that leads
+/// somewhere else is a folder that no longer exists.
+fn checked_target(item: &UndoItem) -> Option<PathBuf> {
+    let parent = item.path.parent()?;
+    let name = item.path.file_name()?;
+    let meta = std::fs::symlink_metadata(parent).ok()?;
+    if meta.file_type().is_symlink() || !meta.is_dir() {
+        return None;
+    }
+    let real = std::fs::canonicalize(parent).ok()?;
+    let os = Os::current();
+    (normalize(os, &real) == normalize(os, &item.real_parent)).then(|| real.join(name))
 }
 
 /// Whether something is at `path`, without following a final link.

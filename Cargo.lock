@@ -339,6 +339,7 @@ dependencies = [
  "postcard",
  "proptest",
  "rayon",
+ "rustix",
  "serde",
  "serde_json",
  "specta",

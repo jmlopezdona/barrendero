@@ -5,10 +5,12 @@
 //! 1. [`plan`] checks the whole request before touching anything (D6): every node exists, none
 //!    is protected (by the tree's marks and by the guard on its real path), none has a name
 //!    that could not be read. One failure refuses the whole request.
-//! 2. [`execute`] deletes item by item (D5): the guard again right before each one, then the
-//!    Trash ([`TrashBin`], never a permanent deletion) or the permanent walk
-//!    ([`remove_permanently`]); after an error the path is looked at again and, if part of it
-//!    is still there, only that is scanned again.
+//! 2. [`execute`] deletes item by item (D5): the guard again right before each one; then the
+//!    folder that holds the item is opened ([`DeleteFs`]) and its real location, according to
+//!    the handle, must be the one checked in the plan (harden-permanent-delete, D4); then the
+//!    Trash ([`TrashBin`], never a permanent deletion) with that real path, or the permanent walk
+//!    from that handle ([`remove_permanently`], which never follows links). After an error, if
+//!    part of the item is still there, only that is scanned again.
 //! 3. [`apply`] brings the tree up to date without scanning the disk ([`Tree::remove`] or
 //!    [`Tree::replace_contents`]).
 //!
@@ -18,6 +20,8 @@
 //!
 //! The Trash of a whole drive is measured and emptied in [`trash_bin`] (add-empty-trash).
 
+#[cfg(test)]
+mod fake_fs;
 mod permanent;
 mod sys;
 #[cfg(test)]
@@ -26,14 +30,17 @@ mod trash_bin;
 mod undo;
 
 use std::collections::HashSet;
+use std::ffi::OsStr;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 
 use serde::{Deserialize, Serialize};
 
-pub use permanent::{Removal, remove_permanently};
-pub use sys::SystemTrash;
+pub use permanent::{
+    AtEntry, AtKind, DeleteFs, NoFollowFs, OpenParent, Opened, Removal, remove_permanently,
+};
+pub use sys::{OsDeleteFs, SystemTrash};
 pub use trash_bin::{
     DriveTrashes, EmptyError, EmptyOutcome, FolderCheck, SystemTrashes, TrashDirFacts, TrashEnv,
     TrashLocation, TrashState, check_folder, empty_folder, judge_trash_dir, measure_folder,
@@ -44,7 +51,8 @@ pub use undo::{
     undo_record,
 };
 
-use crate::protected::{ProtectedNodes, Protection, Protector};
+use crate::kind::Os;
+use crate::protected::{ProtectedNodes, Protection, Protector, normalize};
 use crate::scanner::{self, DirSource, NoProgress, ScanOptions};
 use crate::tree::{Flags, NodeId, Tree};
 
@@ -173,6 +181,9 @@ pub struct PlanItem {
     pub node: NodeId,
     pub name: String,
     pub path: PathBuf,
+    /// Where it really is: the real path of its folder (links resolved) and its name, as checked
+    /// by the plan. Right before deleting, the folder opened must still be there (D4).
+    pub real_path: PathBuf,
     pub is_file: bool,
     /// Size on disk according to the tree.
     pub bytes: u64,
@@ -223,15 +234,26 @@ pub fn plan(
             });
         }
         let info = tree.node(node);
+        let real_path = real_location(&path);
         items.push(PlanItem {
             node,
             name: info.name.to_owned(),
             path,
+            real_path,
             is_file: info.flags.contains(Flags::FILE),
             bytes: info.total_bytes,
         });
     }
     Ok(items)
+}
+
+/// `path` with the links of its folder resolved on disk, or `path` itself if they cannot be.
+fn real_location(path: &Path) -> PathBuf {
+    match (path.parent(), path.file_name()) {
+        (Some(parent), Some(name)) => std::fs::canonicalize(parent)
+            .map_or_else(|_| path.to_path_buf(), |real| real.join(name)),
+        _ => path.to_path_buf(),
+    }
 }
 
 /// What the Trash of the system said (only the codes the UI tells apart).
@@ -271,8 +293,12 @@ pub enum TreeChange {
     /// Nothing changed for this item.
     None,
     /// The item is gone: [`Tree::remove`]. `trashed_at`: where it is now in the Trash, when it
-    /// went there whole and the system said where (to undo it).
-    Remove { trashed_at: Option<PathBuf> },
+    /// went there whole and the system said where (to undo it). `real_path`: where it really
+    /// was, as checked right before moving it (undoing never goes through a link, D5).
+    Remove {
+        trashed_at: Option<PathBuf>,
+        real_path: Option<PathBuf>,
+    },
     /// Part of it is left: [`Tree::replace_contents`] with a new scan of its path.
     Replace(Box<Tree>),
 }
@@ -283,6 +309,9 @@ pub struct Context<'a> {
     pub mode: DeleteMode,
     pub protector: &'a Protector,
     pub trash: &'a dyn TrashBin,
+    /// Folders opened without following links, for the check of each item and the permanent
+    /// walk ([`OsDeleteFs`] in the app).
+    pub fs: &'a dyn DeleteFs,
     pub source: &'a dyn DirSource,
     /// The options of the scan, to scan again what is left after a partial deletion.
     pub options: &'a ScanOptions,
@@ -343,42 +372,54 @@ pub fn apply(tree: &mut Tree, results: &[(DeletedItem, TreeChange)]) -> Vec<Node
         .collect()
 }
 
-/// Deletes one item (D5, D6).
+/// An item checked right before deleting it: the folder that holds it, open, and what it is.
+struct Checked<'a> {
+    parent: Box<dyn OpenParent + 'a>,
+    name: &'a OsStr,
+    /// Where it really is, according to the handle of its folder.
+    real_path: PathBuf,
+    kind: AtKind,
+}
+
+/// Deletes one item (D5, D6 of add-folder-deletion; D4 of harden-permanent-delete).
 fn delete_item(item: &PlanItem, ctx: Context<'_>) -> (Outcome, TreeChange) {
     let failed = |reason| (Outcome::Failed { reason }, TreeChange::None);
-    if let Err(error) = ctx.protector.guard(&item.path) {
-        return failed(DeleteFailure::Protected {
-            protection: error.protection,
-        });
-    }
-    match std::fs::symlink_metadata(&item.path) {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => {
-            return (
-                Outcome::Gone { bytes: item.bytes },
-                TreeChange::Remove { trashed_at: None },
-            );
-        }
-        Ok(meta) if meta.file_type().is_symlink() || meta.is_dir() == item.is_file => {
-            return failed(DeleteFailure::Changed);
-        }
-        _ => {}
-    }
+    let Checked {
+        parent,
+        name,
+        real_path,
+        kind,
+    } = match open_checked(item, ctx) {
+        Ok(checked) => checked,
+        Err(result) => return result,
+    };
+    let os = ctx.protector.os();
     let mut trashed_at = None;
     let errors = match ctx.mode {
-        DeleteMode::Trash => match ctx.trash.trash(&item.path) {
-            Ok(at) => {
-                trashed_at = at;
-                Removal::default()
+        DeleteMode::Trash => {
+            if trash_mangles_name(os, name) {
+                return failed(DeleteFailure::NoTrash);
             }
-            Err(TrashError::NoTrash) => return failed(DeleteFailure::NoTrash),
-            Err(error) => Removal::one(&item.path, trash_failure(error)),
-        },
-        DeleteMode::Permanent => remove_permanently(ctx.source, &item.path, item.is_file),
+            match ctx.trash.trash(&real_path) {
+                Ok(at) => {
+                    trashed_at = at;
+                    Removal::default()
+                }
+                Err(TrashError::NoTrash) => return failed(DeleteFailure::NoTrash),
+                Err(error) => Removal::one(&item.path, trash_failure(error)),
+            }
+        }
+        DeleteMode::Permanent => parent.remove(name, kind, &item.path),
     };
-    if !exists(&item.path) {
+    let still_there = !matches!(parent.kind(name), Err(e) if e.kind() == io::ErrorKind::NotFound);
+    drop(parent);
+    if !still_there {
         return (
             Outcome::Deleted { bytes: item.bytes },
-            TreeChange::Remove { trashed_at },
+            TreeChange::Remove {
+                trashed_at,
+                real_path: Some(real_path),
+            },
         );
     }
     let reason = errors.errors.first().map_or_else(
@@ -413,9 +454,76 @@ fn delete_item(item: &PlanItem, ctx: Context<'_>) -> (Outcome, TreeChange) {
     }
 }
 
-/// Whether something is at `path`, without following a final link.
-fn exists(path: &Path) -> bool {
-    !matches!(std::fs::symlink_metadata(path), Err(e) if e.kind() == io::ErrorKind::NotFound)
+/// The guard, then the folder that holds the item opened and checked (D4): its real location,
+/// according to the handle, must not be protected and must be the one of the plan, and the item
+/// must still be the same kind of thing, not a link. `Err` is the result of the item then.
+fn open_checked<'a>(
+    item: &'a PlanItem,
+    ctx: Context<'a>,
+) -> Result<Checked<'a>, (Outcome, TreeChange)> {
+    let failed = |reason| (Outcome::Failed { reason }, TreeChange::None);
+    let gone = (
+        Outcome::Gone { bytes: item.bytes },
+        TreeChange::Remove {
+            trashed_at: None,
+            real_path: None,
+        },
+    );
+    if let Err(error) = ctx.protector.guard(&item.path) {
+        return Err(failed(DeleteFailure::Protected {
+            protection: error.protection,
+        }));
+    }
+    let (Some(parent_path), Some(name)) = (item.path.parent(), item.path.file_name()) else {
+        return Err(failed(DeleteFailure::Changed));
+    };
+    // From here on, everything goes through the handle of the folder, not the path.
+    let parent = match ctx.fs.open_parent(parent_path) {
+        Ok(parent) => parent,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Err(gone),
+        Err(error) => return Err(failed(io_failure(&error))),
+    };
+    let real_path = match parent.real_path() {
+        Ok(real) => real.join(name),
+        Err(error) => return Err(failed(io_failure(&error))),
+    };
+    // The guard again, on where the opened folder really is.
+    if let Err(error) = ctx.protector.guard(&real_path) {
+        return Err(failed(DeleteFailure::Protected {
+            protection: error.protection,
+        }));
+    }
+    // A folder above it became a link: the path leads somewhere else now.
+    let os = ctx.protector.os();
+    if normalize(os, &real_path) != normalize(os, &item.real_path) {
+        return Err(failed(DeleteFailure::Changed));
+    }
+    let kind = match parent.kind(name) {
+        Ok(kind) => kind,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Err(gone),
+        Err(error) => return Err(failed(io_failure(&error))),
+    };
+    let expected = if item.is_file {
+        AtKind::File
+    } else {
+        AtKind::Dir
+    };
+    if kind != expected {
+        return Err(failed(DeleteFailure::Changed));
+    }
+    Ok(Checked {
+        parent,
+        name,
+        real_path,
+        kind,
+    })
+}
+
+/// Windows: the Recycle Bin goes through Win32 paths, which drop a final dot or space, so
+/// `cache.` could act on `cache` (D4). Those names never go to the Recycle Bin; deleting them
+/// for good works, because the permanent walk does not go through Win32 paths.
+pub(crate) fn trash_mangles_name(os: Os, name: &OsStr) -> bool {
+    os == Os::Windows && name.to_string_lossy().ends_with(['.', ' '])
 }
 
 fn trash_failure(error: TrashError) -> DeleteFailure {

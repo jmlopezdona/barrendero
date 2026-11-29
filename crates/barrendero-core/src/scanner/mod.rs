@@ -5,7 +5,7 @@
 //! - `walk`: the parallel walk, pure and tested with synthetic directories of both OSes.
 
 pub mod largest;
-mod sys;
+pub(crate) mod sys;
 mod walk;
 
 use std::ffi::OsString;

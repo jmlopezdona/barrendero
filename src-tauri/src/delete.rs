@@ -286,6 +286,7 @@ pub fn delete(
         mode,
         protector: &protector,
         trash,
+        fs: &delete::OsDeleteFs,
         source: &source,
         options: &options,
     };

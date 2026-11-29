@@ -82,6 +82,10 @@ enum Command {
         /// Then undo it, as the app does (only with --mode trash).
         #[arg(long)]
         undo: bool,
+        /// Also create `barrendero-demo-many/` with this many small files (100 per folder) and
+        /// print how long the deletion took: to measure the permanent walk.
+        #[arg(long, default_value_t = 0)]
+        files: usize,
     },
     /// List the saved scans (add-scan-cache) and the mounted drive each belongs to. Read-only.
     Saved {
@@ -158,7 +162,7 @@ fn main() -> ExitCode {
         } => suggest::run(path.as_deref(), list_rules, home),
         Command::Bench(bench) => bench::run(&bench),
         Command::Protected { paths } => protected::run(&paths),
-        Command::DeleteDemo { mode, undo } => delete_demo::run(mode, undo),
+        Command::DeleteDemo { mode, undo, files } => delete_demo::run(mode, undo, files),
         Command::Trash { drive } => trash::run(&drive),
         Command::AiDigest { path, json, drive } => ai::digest(&path, json, drive),
         Command::AiStatus => ai::status(),

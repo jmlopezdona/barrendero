@@ -106,7 +106,9 @@ cargo run --release -p barrendero-cli -- bench tree   # RNF-3: memoria del árbo
 cargo run --release -p barrendero-cli -- bench view   # RNF-2: vistas del árbol (5 M de nodos + carpeta de 1 M de hijos) y borrar nodos
 cargo run -p barrendero-cli -- delete-demo --mode trash|permanent  # borrado de demostración, solo en su carpeta temporal (la Papelera real en modo trash)
 cargo run -p barrendero-cli -- delete-demo --mode trash --undo     # y deshacerlo (un elemento con el sitio ocupado se queda en la Papelera)
+cargo run --release -p barrendero-cli -- delete-demo --mode permanent --files 100000  # medir el borrado definitivo (100.000 ficheros pequeños en la carpeta temporal)
 cargo test -p barrendero-core --lib -- --ignored trash  # Papelera real (a mano), también restaurar; BARRENDERO_NO_TRASH_DIR=<unidad sin Papelera> para la que nunca debe borrar
+BARRENDERO_FAT_DIR=<carpeta en FAT32/exFAT> cargo test -p barrendero-core --lib -- --ignored permanent_deletion_on_fat  # Windows: borrado definitivo en FAT32 (p. ej. un VHD de prueba), solo en una carpeta temporal
 cargo run -p barrendero-cli -- trash <unidad>      # Papelera de una unidad: dónde está, si se fía de ella y su tamaño (solo lectura)
 cargo run -p barrendero-cli -- saved              # análisis guardados y su unidad (--dir <carpeta>; solo lectura)
 cargo run -p barrendero-cli -- permissions        # «Acceso total al disco» (macOS, con cada sondeo) o administrador (Windows); solo lectura

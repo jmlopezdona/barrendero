@@ -8,9 +8,10 @@
 //! - **Is it really the Trash?** ([`judge_trash_dir`], D4): a real folder, not a link, on the
 //!   same volume as the drive and owned by the user. Pure, tested with synthetic facts.
 //! - **How big** ([`measure_folder`], D2) with the scanner (size on disk, hard links once,
-//!   never crossing volumes), and **emptying** ([`empty_folder`], D3) with the permanent walk of
-//!   [`remove_permanently`] on each entry: a link is deleted as a link, another volume is never
-//!   entered, and the Trash folder itself stays.
+//!   never crossing volumes), and **emptying** ([`empty_folder`], D3) with the permanent walk on
+//!   each entry, relative to the open Trash folder and never following links (also those that
+//!   appear while it is emptied; harden-permanent-delete): a link is deleted as a link, another
+//!   volume is never entered, and the Trash folder itself stays.
 //!
 //! The protected-path guard is not used here: it refuses everything inside `.Trashes` and
 //! `$Recycle.Bin`, which is exactly what is emptied. Safety comes from the location being
@@ -22,12 +23,12 @@ use std::sync::atomic::AtomicBool;
 
 use serde::Serialize;
 
-use super::{FailedEntry, MAX_ERRORS, Removal, io_failure, remove_permanently};
+use super::{DeleteFs, FailedEntry, MAX_ERRORS, OsDeleteFs, Removal, io_failure};
 use crate::drives::{Drive, DriveKind};
 use crate::kind::Os;
+use crate::protected::normalize;
 use crate::scanner::{
-    DirSource, EntryKind, NoProgress, OsDirSource, RawEntry, ScanError, ScanOptions, Scanner,
-    WalkScanner,
+    DirSource, NoProgress, OsDirSource, RawEntry, ScanError, ScanOptions, Scanner, WalkScanner,
 };
 
 /// What [`trash_location`] needs to know about the user.
@@ -255,7 +256,7 @@ fn folder_bytes(source: &dyn DirSource, path: &Path) -> Result<u64, ScanError> {
     Ok(tree.total_bytes(tree.root()))
 }
 
-/// Entries at the top of the Trash. Finder's `.DS_Store` is not an item.
+/// Entries at the top of the Trash, to count them. Finder's `.DS_Store` is not an item.
 fn top_entries(source: &dyn DirSource, path: &Path) -> io::Result<Vec<RawEntry>> {
     let mut entries = Vec::new();
     source.read_dir(path, &mut entries)?;
@@ -319,17 +320,42 @@ pub fn empty_folder(
         FolderCheck::NotATrash => return Err(EmptyError::NotATrash),
         FolderCheck::Trusted => {}
     }
-    let entries = top_entries(source, path).map_err(|error| match error.kind() {
+    // Where the trusted folder really is, to check that the one opened is the same.
+    let real = std::fs::canonicalize(path).map_err(|error| match error.kind() {
         io::ErrorKind::PermissionDenied => EmptyError::NoAccess,
         _ => EmptyError::Failed(error.to_string()),
     })?;
+    empty_trusted(source, &OsDeleteFs, path, &real)
+}
+
+/// Empties the Trash folder at `path`, already trusted and whose real path is `real`: it is
+/// opened once, and everything inside is deleted relative to that handle without following
+/// links (harden-permanent-delete).
+fn empty_trusted(
+    source: &dyn DirSource,
+    fs: &dyn DeleteFs,
+    path: &Path,
+    real: &Path,
+) -> Result<EmptyOutcome, EmptyError> {
+    let access = |error: io::Error| match error.kind() {
+        io::ErrorKind::PermissionDenied => EmptyError::NoAccess,
+        _ => EmptyError::Failed(error.to_string()),
+    };
+    let dir = fs.open_parent(path).map_err(access)?;
+    // Replaced by a link since it was checked: not the Trash any more.
+    let opened = dir.real_path().map_err(access)?;
+    let os = Os::current();
+    if normalize(os, &opened) != normalize(os, real) {
+        return Err(EmptyError::NotATrash);
+    }
+    let entries = dir.list().map_err(access)?;
     let before = folder_bytes(source, path).unwrap_or(0);
     let mut outcome = EmptyOutcome::default();
     for entry in entries {
-        let item = path.join(&entry.name);
-        let removal = remove_permanently(source, &item, entry.kind != EntryKind::Dir);
+        let removal = dir.remove(&entry.name, entry.kind, &path.join(&entry.name));
         merge(&mut outcome, removal);
     }
+    drop(dir);
     let after = match folder_bytes(source, path) {
         Ok(bytes) => bytes,
         Err(error) => {
@@ -783,6 +809,40 @@ mod tests {
         assert!(outcome.remaining_bytes >= 64 * 1024);
         assert!(outcome.freed_bytes >= 128 * 1024);
     }
+    #[test]
+    fn a_folder_of_the_trash_that_becomes_a_link_while_emptying_keeps_its_target() {
+        use super::super::fake_fs::FakeFs;
+        let fs = FakeFs::new();
+        fs.file("/v/.Trashes/501/Old/pkg/a.bin", 100)
+            .file("/v/.Trashes/501/movie.mov", 200)
+            .file("/v/Precious/photo.jpg", 50)
+            .file("/v/Precious/sub/b.jpg", 50)
+            // Right after `Old` is listed, `pkg` becomes a link to the user's photos.
+            .swap_after_listing("/v/.Trashes/501/Old", "pkg", "/v/Precious");
+        let trash = Path::new("/v/.Trashes/501");
+        let outcome = empty_trusted(&fs, &fs, trash, trash).unwrap();
+        assert_eq!(fs.files_under("/v/Precious"), 2, "the target is intact");
+        assert_eq!((outcome.error_count, outcome.remaining_bytes), (0, 0));
+        assert_eq!(outcome.freed_bytes, 300);
+        assert!(fs.exists("/v/.Trashes/501"), "the Trash itself stays");
+        assert_eq!(fs.files_under("/v/.Trashes/501"), 0);
+    }
+
+    #[test]
+    fn a_trash_replaced_by_a_link_after_the_check_is_refused() {
+        use super::super::fake_fs::FakeFs;
+        let fs = FakeFs::new();
+        fs.file("/v/.Trashes/501/movie.mov", 200)
+            .file("/v/Precious/photo.jpg", 50);
+        fs.swap_now("/v/.Trashes/501", "/v/Precious");
+        let trash = Path::new("/v/.Trashes/501");
+        assert_eq!(
+            empty_trusted(&fs, &fs, trash, trash),
+            Err(EmptyError::NotATrash)
+        );
+        assert_eq!(fs.files_under("/v/Precious"), 1);
+    }
+
     /// The real Trash of a drive made for the test, never one of the user's: the drive in
     /// `BARRENDERO_EMPTY_TRASH_DRIVE` (a disk image mounted with `hdiutil` on macOS, a VHD on
     /// Windows), refusing the boot drive. Without it, it does nothing.

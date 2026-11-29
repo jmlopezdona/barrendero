@@ -11,15 +11,19 @@
 //! the same code as the app, after putting a new folder where `<prefix>-cache` was, so that one
 //! item has its place taken and must stay in the Trash, untouched. No item is locked then: an item
 //! moved only in part cannot be undone.
+//!
+//! With `--files <n>` it also creates `<prefix>-many/` with `n` files of one byte, 100 per folder,
+//! and prints how long the deletion took (to measure the permanent walk; harden-permanent-delete).
 
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::atomic::AtomicBool;
+use std::time::Instant;
 
 use barrendero_core::delete::{
-    self, Context, DeleteFailure, DeleteMode, Outcome, PlanError, SystemTrash, UndoFailure,
-    UndoOutcome,
+    self, Context, DeleteFailure, DeleteMode, OsDeleteFs, Outcome, PlanError, SystemTrash,
+    UndoFailure, UndoOutcome, UndoRecord,
 };
 use barrendero_core::protected::{ProtectedNodes, Protector};
 use barrendero_core::scanner::{self, NoProgress, OsDirSource, ScanOptions};
@@ -36,12 +40,12 @@ pub enum Mode {
 const PREFIX: &str = "barrendero-demo";
 const KB: usize = 1024;
 
-pub fn run(mode: Mode, undo: bool) -> ExitCode {
+pub fn run(mode: Mode, undo: bool, files: usize) -> ExitCode {
     if undo && mode != Mode::Trash {
         eprintln!("error: --undo solo vale con --mode trash");
         return ExitCode::FAILURE;
     }
-    match demo(mode, undo) {
+    match demo(mode, undo, files) {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
             eprintln!("error: {error}");
@@ -50,7 +54,7 @@ pub fn run(mode: Mode, undo: bool) -> ExitCode {
     }
 }
 
-fn demo(mode: Mode, undo: bool) -> Result<(), String> {
+fn demo(mode: Mode, undo: bool, files: usize) -> Result<(), String> {
     let mode = match mode {
         Mode::Trash => DeleteMode::Trash,
         Mode::Permanent => DeleteMode::Permanent,
@@ -77,6 +81,9 @@ fn demo(mode: Mode, undo: bool) -> Result<(), String> {
     println!("Carpeta de la demostración: {}", root.display());
     let layout =
         create(&root, mode, !undo).map_err(|e| format!("no se puede crear el árbol: {e}"))?;
+    if files > 0 {
+        create_many(&root, files).map_err(|e| format!("no se puede crear el árbol: {e}"))?;
+    }
 
     let options = ScanOptions {
         large_file_threshold: 1_000_000,
@@ -102,13 +109,18 @@ fn demo(mode: Mode, undo: bool) -> Result<(), String> {
         mode,
         protector: &protector,
         trash: &SystemTrash,
+        fs: &OsDeleteFs,
         source: &source,
         options: &options,
     };
     println!("\nBorrando {} elementos ({mode:?}):", items.len());
+    let started = Instant::now();
     let results = delete::execute(&items, ctx, |done, total, bytes| {
         println!("  {done}/{total} · {} tratados", kib(bytes));
     });
+    if files > 0 {
+        println!("  Tiempo del borrado: {} ms", started.elapsed().as_millis());
+    }
     drop(layout);
     for (item, _) in &results {
         println!("  {} → {}", item.name, describe(&item.outcome));
@@ -119,37 +131,42 @@ fn demo(mode: Mode, undo: bool) -> Result<(), String> {
     if undo {
         let record = delete::undo_record(mode, &results, forgotten)
             .ok_or("el sistema no dijo dónde quedó algún elemento: no se puede deshacer")?;
-        // Something takes the place of the cache: it must stay in the Trash.
-        let taken = root.join(format!("{PREFIX}-cache"));
-        fs::create_dir(&taken).map_err(|e| e.to_string())?;
-        fs::write(taken.join("nuevo.txt"), b"nuevo").map_err(|e| e.to_string())?;
-        println!(
-            "\nDeshaciendo (con {} ocupado por una carpeta nueva):",
-            taken.display()
-        );
-        let undone = delete::undo(&record, &SystemTrash);
-        for item in &undone {
-            println!("  {} → {}", item.name, describe_undo(&item.outcome));
-        }
-        let back = delete::apply_undo(&mut tree, &record, &undone);
-        println!(
-            "\nTras deshacer (sin reanalizar, versión {}, {} de vuelta):",
-            tree.generation(),
-            kib(back)
-        );
-        print(&tree);
-        if undone
-            .iter()
-            .any(|i| matches!(i.outcome, UndoOutcome::Failed { .. }))
-        {
-            println!(
-                "\nLo que no volvió sigue en la Papelera con nombres que empiezan por «{PREFIX}»."
-            );
-        }
-        return Ok(());
+        return undo_demo(&root, &mut tree, &record);
     }
     if mode == DeleteMode::Trash {
         println!("\nLo movido está en la Papelera con nombres que empiezan por «{PREFIX}».");
+    }
+    Ok(())
+}
+
+/// Undoes the deletion of `record` after putting a new folder where `<prefix>-cache` was.
+fn undo_demo(root: &Path, tree: &mut Tree, record: &UndoRecord) -> Result<(), String> {
+    // Something takes the place of the cache: it must stay in the Trash.
+    let taken = root.join(format!("{PREFIX}-cache"));
+    fs::create_dir(&taken).map_err(|e| e.to_string())?;
+    fs::write(taken.join("nuevo.txt"), b"nuevo").map_err(|e| e.to_string())?;
+    println!(
+        "\nDeshaciendo (con {} ocupado por una carpeta nueva):",
+        taken.display()
+    );
+    let undone = delete::undo(record, &SystemTrash);
+    for item in &undone {
+        println!("  {} → {}", item.name, describe_undo(&item.outcome));
+    }
+    let back = delete::apply_undo(tree, record, &undone);
+    println!(
+        "\nTras deshacer (sin reanalizar, versión {}, {} de vuelta):",
+        tree.generation(),
+        kib(back)
+    );
+    print(tree);
+    if undone
+        .iter()
+        .any(|i| matches!(i.outcome, UndoOutcome::Failed { .. }))
+    {
+        println!(
+            "\nLo que no volvió sigue en la Papelera con nombres que empiezan por «{PREFIX}»."
+        );
     }
     Ok(())
 }
@@ -185,6 +202,19 @@ fn create(root: &Path, mode: DeleteMode, lock: bool) -> std::io::Result<Option<L
         return Ok(None);
     }
     Locked::new(&locked.join("dentro")).map(Some)
+}
+
+/// `<prefix>-many/` with `files` files of one byte, 100 per folder.
+fn create_many(root: &Path, files: usize) -> std::io::Result<()> {
+    let many = root.join(format!("{PREFIX}-many"));
+    for index in 0..files {
+        let folder = many.join(format!("d{:05}", index / 100));
+        if index % 100 == 0 {
+            fs::create_dir_all(&folder)?;
+        }
+        fs::write(folder.join(format!("f{index}")), b"x")?;
+    }
+    Ok(())
 }
 
 /// Keeps a file from being deleted until dropped.

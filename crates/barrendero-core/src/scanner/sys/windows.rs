@@ -2,6 +2,9 @@
 //! `GetFileInformationByHandleEx(FileIdExtdDirectoryInfo)`, which returns, for every entry, the
 //! allocated size, the attributes, the reparse tag and the 128-bit `FileId` without opening the
 //! files. File systems without file ids (FAT32, exFAT) fall back to `FileFullDirectoryInfo`.
+//!
+//! The batch reading ([`read_handle`]) is apart from opening the folder, so that the permanent
+//! deletion reads folders it opened itself without following links (harden-permanent-delete).
 #![allow(unsafe_code)]
 
 use std::ffi::OsString;
@@ -26,7 +29,7 @@ use crate::scanner::{DirSource, EntryKind, RawEntry};
 
 // Reparse tags (winnt.h). Cloud files (OneDrive and other sync providers) use
 // `IO_REPARSE_TAG_CLOUD` with a provider number in bits 12..15.
-const IO_REPARSE_TAG_MOUNT_POINT: u32 = 0xA000_0003;
+pub(crate) const IO_REPARSE_TAG_MOUNT_POINT: u32 = 0xA000_0003;
 const IO_REPARSE_TAG_SYMLINK: u32 = 0xA000_000C;
 const IO_REPARSE_TAG_CLOUD: u32 = 0x9000_001A;
 const IO_REPARSE_TAG_CLOUD_MASK: u32 = 0x0000_F000;
@@ -41,7 +44,7 @@ pub struct OsDirSource {
     no_file_ids: AtomicBool,
 }
 
-fn wide_path(path: &Path) -> Vec<u16> {
+pub(crate) fn wide_path(path: &Path) -> Vec<u16> {
     // `\\?\` lifts the 260-character limit; it needs an absolute path with backslashes.
     let mut wide: Vec<u16> = Vec::new();
     let raw: Vec<u16> = path.as_os_str().encode_wide().collect();
@@ -89,20 +92,20 @@ fn open_dir(path: &Path) -> io::Result<DirHandle> {
     Ok(DirHandle(handle))
 }
 
-fn to_io(error: &windows::core::Error) -> io::Error {
+pub(crate) fn to_io(error: &windows::core::Error) -> io::Error {
     // `HRESULT_FROM_WIN32` keeps the Win32 code in the low 16 bits.
     let code = (error.code().0.cast_unsigned() & 0xFFFF).cast_signed();
     io::Error::from_raw_os_error(code)
 }
 
 /// The fields both information classes share, read from one entry of the batch.
-struct Fields {
+pub(crate) struct Fields {
     next: u32,
     allocation: i64,
-    attributes: u32,
-    reparse_tag: u32,
+    pub(crate) attributes: u32,
+    pub(crate) reparse_tag: u32,
     file_id: Option<u128>,
-    name: OsString,
+    pub(crate) name: OsString,
 }
 
 /// Reads one entry of a `FILE_ID_EXTD_DIR_INFO` batch.
@@ -159,16 +162,14 @@ unsafe fn read_full(entry: *const u8) -> Fields {
     }
 }
 
-fn to_entry(fields: Fields) -> Option<RawEntry> {
-    if fields.name == "." || fields.name == ".." {
-        return None;
-    }
-    let is_dir = fields.attributes & FILE_ATTRIBUTE_DIRECTORY.0 != 0;
-    let reparse = fields.attributes & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0;
-    let cloud = fields.reparse_tag & !IO_REPARSE_TAG_CLOUD_MASK == IO_REPARSE_TAG_CLOUD;
-    let kind = if reparse
-        && (fields.reparse_tag == IO_REPARSE_TAG_SYMLINK
-            || fields.reparse_tag == IO_REPARSE_TAG_MOUNT_POINT
+/// What an entry with these attributes and reparse tag is.
+pub(crate) fn kind_of(attributes: u32, reparse_tag: u32) -> EntryKind {
+    let is_dir = attributes & FILE_ATTRIBUTE_DIRECTORY.0 != 0;
+    let reparse = attributes & FILE_ATTRIBUTE_REPARSE_POINT.0 != 0;
+    let cloud = reparse_tag & !IO_REPARSE_TAG_CLOUD_MASK == IO_REPARSE_TAG_CLOUD;
+    if reparse
+        && (reparse_tag == IO_REPARSE_TAG_SYMLINK
+            || reparse_tag == IO_REPARSE_TAG_MOUNT_POINT
             || (is_dir && !cloud))
     {
         // Symbolic links, junctions, volume mount points and other directory reparse points
@@ -178,7 +179,14 @@ fn to_entry(fields: Fields) -> Option<RawEntry> {
         EntryKind::Dir
     } else {
         EntryKind::File
-    };
+    }
+}
+
+fn to_entry(fields: Fields) -> Option<RawEntry> {
+    if fields.name == "." || fields.name == ".." {
+        return None;
+    }
+    let kind = kind_of(fields.attributes, fields.reparse_tag);
     let disk_bytes = if kind == EntryKind::File {
         u64::try_from(fields.allocation).unwrap_or(0)
     } else {
@@ -206,8 +214,9 @@ impl OsDirSource {
 
 impl DirSource for OsDirSource {
     fn dir_volume(&self, path: &Path) -> io::Result<u64> {
-        let metadata = std::fs::metadata(path)?;
-        if metadata.is_dir() {
+        // A junction is not a folder for the scanner (it is never followed).
+        let metadata = std::fs::symlink_metadata(path)?;
+        if metadata.is_dir() && !metadata.file_type().is_symlink() {
             Ok(0)
         } else {
             Err(io::Error::new(
@@ -219,58 +228,71 @@ impl DirSource for OsDirSource {
 
     fn read_dir(&self, path: &Path, entries: &mut Vec<RawEntry>) -> io::Result<()> {
         let handle = open_dir(path)?;
-        let mut buffer = vec![0u64; BUFFER_WORDS];
-        let mut class: FILE_INFO_BY_HANDLE_CLASS = if self.no_file_ids.load(Ordering::Relaxed) {
-            FileFullDirectoryInfo
-        } else {
-            FileIdExtdDirectoryInfo
+        read_handle(handle.0, &self.no_file_ids, |fields| {
+            entries.extend(to_entry(fields));
+        })
+    }
+}
+
+/// Reads the open folder `handle` in batches and gives each entry (with `.` and `..`) to `each`.
+/// `no_file_ids` is set once the volume rejects `FileIdExtdDirectoryInfo`; set it beforehand to
+/// read only `FileFullDirectoryInfo`.
+pub(crate) fn read_handle(
+    handle: HANDLE,
+    no_file_ids: &AtomicBool,
+    mut each: impl FnMut(Fields),
+) -> io::Result<()> {
+    let mut buffer = vec![0u64; BUFFER_WORDS];
+    let mut class: FILE_INFO_BY_HANDLE_CLASS = if no_file_ids.load(Ordering::Relaxed) {
+        FileFullDirectoryInfo
+    } else {
+        FileIdExtdDirectoryInfo
+    };
+    loop {
+        // SAFETY: the handle is an open directory and the buffer is valid and writable for
+        // the byte length passed.
+        let result = unsafe {
+            GetFileInformationByHandleEx(
+                handle,
+                class,
+                buffer.as_mut_ptr().cast(),
+                u32::try_from(BUFFER_WORDS * 8).unwrap_or(u32::MAX),
+            )
         };
+        if let Err(error) = result {
+            let error = to_io(&error);
+            if error.raw_os_error() == Some(ERROR_NO_MORE_FILES.0.cast_signed()) {
+                return Ok(());
+            }
+            if class == FileIdExtdDirectoryInfo
+                && error.raw_os_error() == Some(ERROR_INVALID_PARAMETER.0.cast_signed())
+            {
+                // FAT32 / exFAT: no file ids (and no hard links).
+                no_file_ids.store(true, Ordering::Relaxed);
+                class = FileFullDirectoryInfo;
+                continue;
+            }
+            return Err(error);
+        }
+        let base = buffer.as_ptr().cast::<u8>();
+        let mut offset = 0usize;
         loop {
-            // SAFETY: the handle is an open directory and the buffer is valid and writable for
-            // the byte length passed.
-            let result = unsafe {
-                GetFileInformationByHandleEx(
-                    handle.0,
-                    class,
-                    buffer.as_mut_ptr().cast(),
-                    u32::try_from(BUFFER_WORDS * 8).unwrap_or(u32::MAX),
-                )
+            // SAFETY: `offset` is 0 or the sum of `NextEntryOffset`s the API wrote, so it
+            // points to the start of a complete entry inside the filled buffer.
+            let fields = unsafe {
+                let entry = base.add(offset);
+                if class == FileIdExtdDirectoryInfo {
+                    read_extd(entry)
+                } else {
+                    read_full(entry)
+                }
             };
-            if let Err(error) = result {
-                let error = to_io(&error);
-                if error.raw_os_error() == Some(ERROR_NO_MORE_FILES.0.cast_signed()) {
-                    return Ok(());
-                }
-                if class == FileIdExtdDirectoryInfo
-                    && error.raw_os_error() == Some(ERROR_INVALID_PARAMETER.0.cast_signed())
-                {
-                    // FAT32 / exFAT: no file ids (and no hard links).
-                    self.no_file_ids.store(true, Ordering::Relaxed);
-                    class = FileFullDirectoryInfo;
-                    continue;
-                }
-                return Err(error);
+            let next = fields.next as usize;
+            each(fields);
+            if next == 0 {
+                break;
             }
-            let base = buffer.as_ptr().cast::<u8>();
-            let mut offset = 0usize;
-            loop {
-                // SAFETY: `offset` is 0 or the sum of `NextEntryOffset`s the API wrote, so it
-                // points to the start of a complete entry inside the filled buffer.
-                let fields = unsafe {
-                    let entry = base.add(offset);
-                    if class == FileIdExtdDirectoryInfo {
-                        read_extd(entry)
-                    } else {
-                        read_full(entry)
-                    }
-                };
-                let next = fields.next as usize;
-                entries.extend(to_entry(fields));
-                if next == 0 {
-                    break;
-                }
-                offset += next;
-            }
+            offset += next;
         }
     }
 }
