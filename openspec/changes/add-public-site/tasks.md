@@ -138,7 +138,7 @@
 - [x] 8b.3 El selector de idioma lleva a la sección visible, no al `#ancla` de la dirección (`sectionInView`, con pruebas unitarias y e2e).
 - [x] 8b.4 Interruptor de tema claro/oscuro (design D11): `toggleTheme` con pruebas, script en línea, botón en la cabecera, capturas por tema, spec, RF-WEB-5 y 6 y pruebas e2e.
 
-- [x] 8b.5 Una Release no podía desplegar desde su etiqueta (protección del entorno `github-pages`): `site.yml` relanza el despliegue sobre `main` con un trabajo `release`, comprobado editando la Release 0.9.0.
+- [x] 8b.5 Una Release no podía desplegar desde su etiqueta (protección del entorno `github-pages`): `site.yml` relanza el despliegue sobre `main` con un trabajo `release`. No se puede comprobar con la 0.9.0: GitHub ejecuta los eventos de Release con el `site.yml` de la etiqueta, anterior al arreglo (editarla volvió a fallar igual). La web de la 0.9.0 se desplegó lanzando el workflow a mano; queda por comprobar con la próxima Release.
 
 ## 9. Integración y comprobación
 
