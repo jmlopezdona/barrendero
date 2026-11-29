@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -7,7 +8,8 @@ import { describe, expect, it } from 'vitest';
  * app's tokens (`var(--bz-*)`), or from color-mix() over them. Checked in the CSS files and in
  * the <style> blocks and style="" attributes of the Svelte components under src/.
  */
-const SRC = new URL('..', import.meta.url).pathname;
+// fileURLToPath and not URL.pathname, which gives `/C:/…` on Windows.
+const SRC = fileURLToPath(new URL('..', import.meta.url));
 const COLOR =
 	/#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(/i;
 
