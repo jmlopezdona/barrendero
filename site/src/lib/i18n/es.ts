@@ -7,7 +7,7 @@ export const es = {
 	lang: 'es',
 	locale: 'es_ES',
 	meta: {
-		title: 'Barrendero · Mira qué ocupa cada disco y límpialo sin miedo',
+		title: 'Barrendero · Descubre qué se come el espacio de tu disco y límpialo sin miedo',
 		description:
 			'App de escritorio gratuita y libre para macOS y Windows 11 que muestra qué carpetas ocupan cada disco, como un treemap o un icicle, y te deja borrarlas con seguridad.',
 		ogAlt:
@@ -27,8 +27,8 @@ export const es = {
 	},
 	hero: {
 		eyebrow: 'Gratis y de código abierto · macOS y Windows 11',
-		title: 'Mira qué ocupa cada disco y límpialo sin miedo.',
-		lead: 'Barrendero analiza una unidad en segundos y te enseña qué carpetas se comen el espacio. Marcas lo que sobra, ves cuánto liberarías y lo borras desde la propia vista, sin volver a analizar el disco.',
+		title: 'Descubre qué se come el espacio de tu disco y límpialo sin miedo.',
+		lead: 'Barrendero analiza una unidad en segundos y te enseña, carpeta a carpeta, dónde está cada gigabyte. Marcas lo que sobra, ves cuánto liberarías y lo borras desde la propia vista, sin volver a analizar el disco.',
 		coffee: 'Es gratis. Si te resulta útil, invítame a un café'
 	},
 	downloads: {
@@ -214,7 +214,7 @@ export const es = {
 		text: 'Barrendero es software libre: el código está en GitHub, cada cambio pasa sus pruebas en macOS y en Windows 11, y puedes ver exactamente qué hace con tus ficheros.'
 	},
 	footer: {
-		tagline: 'Mira qué ocupa cada disco y límpialo sin miedo.',
+		tagline: 'Descubre qué se come el espacio de tu disco y límpialo sin miedo.',
 		license: 'Software libre bajo la licencia GPL-3.0, sin ninguna garantía.',
 		linksLabel: 'Enlaces del proyecto',
 		code: 'Código',

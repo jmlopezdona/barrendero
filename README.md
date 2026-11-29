@@ -5,7 +5,7 @@
 <h1 align="center">Barrendero</h1>
 
 <p align="center">
-  Mira qué ocupa cada disco y límpialo sin miedo.<br>
+  Descubre qué se come el espacio de tu disco y límpialo sin miedo.<br>
   App de escritorio para <b>macOS</b> y <b>Windows 11</b>.
 </p>
 
