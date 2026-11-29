@@ -106,6 +106,13 @@ Antes de usar un análisis guardado, el sistema SHALL comprobar que su formato e
 - **WHEN** el usuario abre un análisis de «Macintosh HD» guardado con la versión anterior del formato
 - **THEN** se abre con su árbol y su fecha, sin aviso de desfase, y el siguiente guardado lo escribe con la versión actual
 
+### Requirement: Tamaño declarado de un análisis guardado
+Un análisis guardado que declara un tamaño descomprimido mayor que el que puede ocupar su número de nodos MUST tratarse como dañado antes de descomprimirlo, sin reservar esa memoria.
+
+#### Scenario: Tamaño declarado desproporcionado
+- **WHEN** un análisis guardado de 10 nodos declara un cuerpo descomprimido de 8 GB
+- **THEN** se rechaza como dañado sin descomprimirlo, la unidad pasa a «Sin analizar» y el uso de memoria de la app no crece
+
 ### Requirement: Abrir al instante
 Abrir un análisis guardado de 5 millones de nodos SHALL tardar menos de 3 s en el MacBook y en el PC con Windows 11 de referencia, mucho menos que volver a analizar la unidad (RF-CCH-1).
 

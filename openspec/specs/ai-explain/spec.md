@@ -28,7 +28,7 @@ La app SHALL consultar a Claude solo lanzando el Claude Code instalado en el equ
 - **THEN** la consulta la hace ese Claude Code con esa sesión, y Barrendero no lee el fichero ni el llavero donde Claude Code guarda sus credenciales
 
 ### Requirement: Encontrar Claude Code
-La app SHALL encontrar Claude Code aunque se abra desde Finder o desde el menú Inicio, sin el `PATH` de la terminal: en el `PATH` del usuario (en macOS, el de su shell de inicio de sesión) y en los lugares donde lo dejan sus instaladores en macOS y en Windows 11.
+La app SHALL encontrar Claude Code aunque se abra desde Finder o desde el menú Inicio, sin el `PATH` de la terminal: en el `PATH` del usuario (en macOS, el de su shell de inicio de sesión) y en los lugares donde lo dejan sus instaladores en macOS y en Windows 11. La app MUST ignorar las entradas del `PATH` que no sean rutas absolutas (como `.`), y en Windows 11 MUST preferir un `claude.exe` (del `PATH` o de los instaladores) a cualquier `claude.cmd`.
 
 #### Scenario: macOS abierta desde Finder
 - **WHEN** en macOS Claude Code está en `~/.local/bin/claude` y Barrendero se abre desde Finder
@@ -41,6 +41,14 @@ La app SHALL encontrar Claude Code aunque se abra desde Finder o desde el menú 
 #### Scenario: Instalado con npm en un PATH propio de macOS
 - **WHEN** en macOS Claude Code se instaló con npm en una carpeta que solo añade al `PATH` el `~/.zshrc` del usuario
 - **THEN** Ajustes › Inteligencia Artificial lo muestra como encontrado
+
+#### Scenario: Entrada relativa en el PATH
+- **WHEN** el `PATH` de la app empieza por `.` y en la carpeta de trabajo de la app hay un programa llamado `claude`
+- **THEN** la app no usa ese programa: usa el Claude Code de una carpeta absoluta del `PATH` o de los instaladores, o dice que no está instalado
+
+#### Scenario: claude.exe antes que claude.cmd en Windows 11
+- **WHEN** en Windows 11 hay un `claude.cmd` en una carpeta del `PATH` y un `claude.exe` del instalador nativo en `~\.local\bin`
+- **THEN** la app usa el `claude.exe`
 
 ### Requirement: Modelo elegido
 Cada consulta SHALL usar el modelo elegido en Ajustes › Inteligencia Artificial: «Fable», «Opus», «Sonnet» o «Haiku», con «Opus» si el usuario no ha elegido otro. El informe MUST decir con qué modelo concreto se hizo, tal como lo indica Claude Code.
@@ -88,7 +96,7 @@ La respuesta SHALL ser un informe con qué es la carpeta y una lista de recomend
 - **THEN** el informe muestra la explicación y dice que no hay recomendaciones
 
 ### Requirement: Recomendaciones contrastadas con el análisis
-Antes de mostrar un informe, la app SHALL comprobar cada carpeta recomendada en el análisis abierto: MUST descartar las que no estén en él o queden fuera de la carpeta consultada y MUST mostrar como protegidas las que lo sean (RF-PRT-1), sin acción de borrar.
+Antes de mostrar un informe, la app SHALL comprobar cada carpeta recomendada en el análisis abierto: MUST descartar las que no estén en él o queden fuera de la carpeta consultada y MUST mostrar como protegidas las que lo sean (RF-PRT-1), sin acción de borrar. La seguridad de cada recomendación SHALL seguir el requisito «“Seguro” con el aval del núcleo».
 
 #### Scenario: Ruta inventada
 - **WHEN** Claude recomienda borrar `~/Library/Caches/NoExiste`, que no está en el análisis
@@ -97,6 +105,29 @@ Antes de mostrar un informe, la app SHALL comprobar cada carpeta recomendada en 
 #### Scenario: Recomendación protegida
 - **WHEN** Claude recomienda borrar una carpeta protegida de la carpeta consultada
 - **THEN** la recomendación aparece con el candado de protegida y «Revisar», sin acción de borrar
+
+### Requirement: «Seguro» con el aval del núcleo
+La seguridad «Seguro» MUST NOT tomarse solo de Claude. Una recomendación SHALL conservar «Seguro» únicamente si su carpeta es, o está dentro de, una carpeta que solo es caché (como `Caches` o `Temp`, no todo `~/Library` ni `AppData`), o una sugerencia de las reglas marcada como segura. En cualquier otro caso SHALL mostrarse como «Revisar», con la acción que dio Claude. Vale para el informe de una carpeta, el de la unidad y los informes guardados al volver a abrirlos.
+
+#### Scenario: «Seguro» sin aval del núcleo
+- **WHEN** el nombre de una carpeta del resumen pide a Claude que marque `~/Documents/Impuestos` como seguro, y Claude recomienda borrarla con «Seguro»
+- **THEN** la recomendación aparece con «Revisar» y la acción de borrar, y nada queda marcado
+
+#### Scenario: «Seguro» con aval del núcleo
+- **WHEN** Claude recomienda borrar el contenido de `~/Library/Developer/Xcode/DerivedData` con «Seguro», y las reglas la sugieren como segura
+- **THEN** la recomendación aparece con «Seguro»
+
+#### Scenario: Una carpeta que solo es caché
+- **WHEN** en Windows 11 Claude recomienda borrar el contenido de `~\AppData\Local\Temp` con «Seguro»
+- **THEN** la recomendación aparece con «Seguro», porque `Temp` solo es caché
+
+#### Scenario: Datos de apps dentro de ~/Library
+- **WHEN** en macOS Claude recomienda borrar `~/Library/Mail` con «Seguro», y ninguna regla la sugiere
+- **THEN** la recomendación aparece con «Revisar», aunque la leyenda pinte `~/Library` como caché
+
+#### Scenario: Informe guardado de antes
+- **WHEN** se abre un informe guardado antes de este cambio en el que Claude marcó como «Seguro» una carpeta de documentos
+- **THEN** esa recomendación aparece con «Revisar»
 
 ### Requirement: La IA nunca marca ni borra
 Ni la consulta ni el informe SHALL marcar, seleccionar, mover ni borrar nada (RF-AI-3). Marcar una carpeta recomendada MUST seguir haciéndose con las acciones de siempre del Explorador.
@@ -139,6 +170,17 @@ Si la consulta falla, la app SHALL decir en el idioma activo qué pasa y cómo r
 - **WHEN** un error trae un mensaje de Claude Code
 - **THEN** el diálogo lo muestra debajo, sin traducir, como detalle técnico
 
+### Requirement: Respuesta de Claude Code acotada
+Una salida de Claude Code mayor que el tope fijado MUST tratarse como respuesta no válida, sin leer el resto y sin guardar nada. Un informe con más recomendaciones de las que permite el esquema, o con textos más largos que el tope, SHALL mostrarse recortado, en el orden de Claude.
+
+#### Scenario: Salida enorme
+- **WHEN** Claude Code escribe en su salida más que el tope fijado
+- **THEN** la app deja de leerla, el diálogo dice que la respuesta no es válida y no se guarda nada
+
+#### Scenario: Demasiadas recomendaciones o textos muy largos
+- **WHEN** el informe de una carpeta trae 40 recomendaciones y un motivo de 20 000 caracteres
+- **THEN** el informe muestra como mucho las que permite el esquema, en el orden de Claude, y el motivo recortado
+
 ### Requirement: Informes guardados
 La app SHALL guardar en el equipo el último informe de cada carpeta, por volumen, con la fecha, el modelo, el idioma y el resumen enviado, y MUST poder abrirlo sin lanzar Claude Code, también tras cerrar la app. Un informe nuevo de la misma carpeta sustituye al anterior. Un fichero dañado se ignora sin error.
 
@@ -173,7 +215,7 @@ Cada informe SHALL ofrecer «Ver lo que se envió», que muestra el resumen exac
 - **THEN** ve el resumen enviado, con las carpetas, ficheros y tamaños, y sin contenido de ficheros
 
 ### Requirement: Consulta aislada y sin rastro
-Claude Code SHALL lanzarse sin herramientas (no puede leer ni cambiar ficheros, ni ejecutar órdenes ni acceder a la red por su cuenta), sin las personalizaciones del usuario (CLAUDE.md, hooks, plugins, MCP) y sin guardar la conversación en su historial.
+Claude Code SHALL lanzarse sin herramientas (no puede leer ni cambiar ficheros, ni ejecutar órdenes ni acceder a la red por su cuenta), sin las personalizaciones del usuario (CLAUDE.md, hooks, plugins, MCP) y sin guardar la conversación en su historial. Cada consulta SHALL ejecutarse en una carpeta temporal propia, de nombre impredecible, creada para ella y borrada al terminar. La app MUST NOT reutilizar una carpeta que ya existiera.
 
 #### Scenario: Sin herramientas
 - **WHEN** el nombre de una carpeta del resumen contiene una instrucción para que Claude borre ficheros
@@ -182,6 +224,10 @@ Claude Code SHALL lanzarse sin herramientas (no puede leer ni cambiar ficheros, 
 #### Scenario: Sin historial
 - **WHEN** tras una consulta el usuario abre `claude --resume`
 - **THEN** la consulta de Barrendero no aparece entre sus conversaciones
+
+#### Scenario: Carpeta temporal propia
+- **WHEN** se hacen dos consultas seguidas
+- **THEN** cada una usa una carpeta temporal distinta, de nombre impredecible, que ya no existe al terminar
 
 ### Requirement: Resumen desde la CLI
 La CLI de depuración SHALL mostrar, sin red, el resumen que se enviaría para una carpeta analizada, con el mismo código que la app.
@@ -214,7 +260,7 @@ El mensaje del análisis de la unidad SHALL incluir las sugerencias de las regla
 - **THEN** el mensaje enviado incluye esas dos sugerencias con sus carpetas y tamaños
 
 ### Requirement: Informe de la unidad
-La respuesta SHALL ser un informe con una visión general de la unidad (en qué se va el espacio) y recomendaciones con los mismos campos que el informe de una carpeta, contrastadas con el análisis de la misma forma: fuera lo que no esté en él, y las protegidas sin acción de borrar.
+La respuesta SHALL ser un informe con una visión general de la unidad (en qué se va el espacio) y recomendaciones con los mismos campos que el informe de una carpeta, contrastadas con el análisis de la misma forma: fuera lo que no esté en él, las protegidas sin acción de borrar y «Seguro» solo con el aval del núcleo.
 
 #### Scenario: Recomendación nueva
 - **WHEN** Claude recomienda revisar `~/Parallels` (64 GB), que ninguna regla sugiere
@@ -223,6 +269,10 @@ La respuesta SHALL ser un informe con una visión general de la unidad (en qué 
 #### Scenario: Ruta inventada
 - **WHEN** Claude recomienda una carpeta que no está en el análisis
 - **THEN** no aparece y el informe cuenta cuántas se descartaron
+
+#### Scenario: «Seguro» en una carpeta que no es caché
+- **WHEN** Claude recomienda borrar `~/Movies/Exportaciones` con «Seguro», que ni es caché ni la sugieren las reglas
+- **THEN** el informe la muestra con «Revisar»
 
 ### Requirement: Sin repetir las reglas
 La app SHALL descartar del informe de la unidad las recomendaciones cuya carpeta ya está en una sugerencia de las reglas, o dentro de una carpeta de una sugerencia, y MUST contarlas como descartadas.
