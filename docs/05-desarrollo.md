@@ -20,7 +20,7 @@ barrendero/
 ├── src-tauri/             # app Tauri: comandos, permisos, empaquetado
 ├── ui/                    # interfaz Svelte
 ├── scripts/release/       # `pnpm release`: instaladores de la versión actual
-├── scripts/licenses/      # licencias de los paquetes npm de la UI (`pnpm audit:deps`)
+├── scripts/licenses/      # licencias de los paquetes npm de la UI (`pnpm audit:deps`) y avisos de terceros (`pnpm notices`)
 ├── rules/                 # reglas de sugerencias (TOML)
 ├── docs/                  # requisitos, arquitectura, planificación, diseño
 └── openspec/              # specs y changes (desarrollo guiado por specs)
@@ -32,6 +32,7 @@ barrendero/
 - [Node.js](https://nodejs.org) 22+ y [pnpm](https://pnpm.io) 12 (`corepack enable` o `npm i -g pnpm`). pnpm cambia solo a la versión de `packageManager`.
 - [OpenSpec](https://github.com/Fission-AI/OpenSpec) (`openspec` CLI)
 - [cargo-deny](https://github.com/EmbarkStudios/cargo-deny), para `pnpm audit:deps`: `cargo install --locked cargo-deny` (o `brew install cargo-deny` en macOS)
+- [cargo-about](https://github.com/EmbarkStudios/cargo-about), para `pnpm notices` y `pnpm audit:deps`: `cargo install --locked cargo-about` (o `brew install cargo-about` en macOS)
 - macOS: Xcode Command Line Tools · Windows: [requisitos de Tauri](https://tauri.app/start/prerequisites/) (WebView2, Build Tools de Visual Studio con «Desarrollo para el escritorio con C++»)
 
 ### Windows 11 desde cero
@@ -83,7 +84,8 @@ pnpm test:e2e                        # pruebas e2e con Playwright contra el back
 pnpm bindings                        # regenera los tipos IPC (ui/src/lib/ipc/bindings.ts)
 pnpm tokens                          # regenera tokens.css y tokens.ts desde ui/src/lib/design/tokens.json
 pnpm release                         # instaladores de este SO en dist/release/<versión>/ (ver «Publicar una versión»)
-pnpm audit:deps                      # dependencias: avisos de seguridad (RustSec, npm) y licencias compatibles con la GPL-3.0 (necesita red y cargo-deny)
+pnpm notices                         # regenera THIRD-PARTY-NOTICES.md, los avisos de terceros que van en los instaladores (compila la UI; necesita cargo-about)
+pnpm audit:deps                      # dependencias: avisos de seguridad (RustSec, npm), licencias compatibles con la GPL-3.0 y THIRD-PARTY-NOTICES.md al día (necesita red, cargo-deny y cargo-about)
 cargo run -p barrendero-cli -- version   # CLI de depuración
 cargo run -p barrendero-cli -- drives    # unidades con su espacio y la clave de su volumen para los análisis guardados (--raw: tabla de montaje completa)
 cargo run --release -p barrendero-cli -- scan <ruta>   # analiza una carpeta (solo lectura): total, carpetas y ficheros más grandes con su tipo, sin permiso; Ctrl+C cancela
@@ -133,14 +135,15 @@ pnpm release --allow-dirty                     # con cambios sin confirmar, para
 
 | SO | Qué deja en `dist/release/<versión>/` | Requisitos además de los de desarrollo |
 |---|---|---|
-| macOS | `Barrendero_<versión>_macos_universal.dmg` (Apple Silicon + Intel, firma *ad hoc*) y `SHA256SUMS-macos.txt` | `rustup target add aarch64-apple-darwin x86_64-apple-darwin` |
-| Windows | `Barrendero_<versión>_windows_x64-setup.exe` y `SHA256SUMS-windows.txt` | Ninguno (el target `x86_64-pc-windows-msvc` ya viene con Rust en Windows x64) |
+| macOS | `Barrendero_<versión>_macos_universal.dmg` (Apple Silicon + Intel, firma *ad hoc*), `THIRD-PARTY-NOTICES.md` y `SHA256SUMS-macos.txt` | `rustup target add aarch64-apple-darwin x86_64-apple-darwin` |
+| Windows | `Barrendero_<versión>_windows_x64-setup.exe`, `THIRD-PARTY-NOTICES.md` y `SHA256SUMS-windows.txt` | Ninguno (el target `x86_64-pc-windows-msvc` ya viene con Rust en Windows x64) |
 
-El script se niega a construir con cambios sin confirmar, si la versión de `Cargo.toml` y `ui/package.json` no coincide, si falta un target de Rust (dice cómo instalarlo) o si `VITE_BACKEND` está definida (la app instalada usaría el backend simulado). La primera vez, la CLI de Tauri descarga NSIS en Windows. Una compilación universal en `--release` ocupa varios GB más en `target/` (`cargo clean` si crece demasiado).
+El script se niega a construir con cambios sin confirmar, si la versión de `Cargo.toml` y `ui/package.json` no coincide, si falta `THIRD-PARTY-NOTICES.md`, si falta un target de Rust (dice cómo instalarlo) o si `VITE_BACKEND` está definida (la app instalada usaría el backend simulado). `THIRD-PARTY-NOTICES.md` (los avisos de copyright y las licencias de las dependencias, que exigen distribuirse con el binario) va dentro de la app, en `Barrendero.app/Contents/Resources/` en macOS y en la carpeta de instalación en Windows, y también junto a los instaladores para adjuntarlo a la Release. La primera vez, la CLI de Tauri descarga NSIS en Windows. Una compilación universal en `--release` ocupa varios GB más en `target/` (`cargo clean` si crece demasiado).
 
 Pasos para una versión:
 
 1. Sube la versión en `[workspace.package]` de `Cargo.toml` y en `ui/package.json` (las dos iguales, `MAJOR.MINOR.PATCH` sin sufijos).
-2. `pnpm lint`, `pnpm test` y `pnpm test:e2e` en las dos máquinas, y `pnpm audit:deps` en una; confirma y etiqueta: `git tag v<versión>`, `git push --tags`.
-3. `pnpm release` en el Mac y en el PC con Windows sobre ese commit.
-4. Reúne las dos carpetas `dist/release/<versión>/` en una y, si quieres publicarla: `gh release create v<versión> --draft --title "Barrendero <versión>" dist/release/<versión>/*`. Revisa el borrador en GitHub antes de publicarlo.
+2. Si cambiaron dependencias, `pnpm notices` y confirma el `THIRD-PARTY-NOTICES.md` resultante.
+3. `pnpm lint`, `pnpm test` y `pnpm test:e2e` en las dos máquinas, y `pnpm audit:deps` en una (falla si los avisos no están al día); confirma y etiqueta: `git tag v<versión>`, `git push --tags`.
+4. `pnpm release` en el Mac y en el PC con Windows sobre ese commit.
+5. Reúne las dos carpetas `dist/release/<versión>/` en una (los dos `THIRD-PARTY-NOTICES.md` son iguales) y, si quieres publicarla: `gh release create v<versión> --draft --title "Barrendero <versión>" dist/release/<versión>/*`, con `--prerelease` mientras la versión sea 0.x (la 0.9.x es una beta hasta la 1.0). Revisa el borrador en GitHub antes de publicarlo.

@@ -192,6 +192,26 @@ export function belongsTo(name, os) {
 }
 
 /**
+ * The license notices of third-party components (add-third-party-notices, D5): inside each
+ * installer and published next to them, in the checksums of each OS. The same file on both
+ * machines, so it does not belong to either (`belongsTo`) and a run on the other OS overwrites it
+ * with the same bytes.
+ */
+export const NOTICES = 'THIRD-PARTY-NOTICES.md';
+
+/**
+ * Throws unless THIRD-PARTY-NOTICES.md exists: `tauri build` would fail on the missing resource,
+ * and the release would have nothing to attach. Whether it is up to date is checked by
+ * `pnpm audit:deps`, which needs the network.
+ * @param {boolean} exists
+ */
+export function checkNotices(exists) {
+	if (!exists) {
+		throw new Error(`${NOTICES} is missing: run pnpm notices (and commit it) before building.`);
+	}
+}
+
+/**
  * Arguments of `release.mjs`.
  * @param {string[]} argv
  * @returns {{ only?: string, allowDirty: boolean }}

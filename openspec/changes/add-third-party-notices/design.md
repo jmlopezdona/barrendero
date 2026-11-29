@@ -41,6 +41,8 @@ Encabeza el fichero una nota: Barrendero es GPL-3.0-only (`LICENSE`) y estos son
 - `ignore-build-dependencies = true` e `ignore-dev-dependencies = true`, porque lo que no se enlaza en el binario no se distribuye;
 - los crates propios (`publish = false`) fuera.
 
+Se ejecuta sobre el manifiesto de la app (`-m src-tauri/Cargo.toml`), no sobre todo el *workspace*: `barrendero-cli` no se distribuye y sus dependencias (`clap`…) no van en los instaladores. `tempfile` sí aparece: desde 3.9 es una dependencia normal de `barrendero-core`, no solo de las pruebas.
+
 La plantilla `about.hbs` produce la sección «Rust» en Markdown. `cargo about generate about.hbs` escribe a la salida estándar, y `scripts/licenses/notices.mjs` lo une con la sección de la interfaz.
 
 *Alternativa:* leer las licencias del registro de cargo a mano. Sería reimplementar `cargo about`, que es el estándar y ya resuelve las licencias dobles y las aclaraciones de crates conocidos como `ring`.
@@ -58,7 +60,8 @@ Para saber qué acaba en la app de verdad:
 
 - `pnpm notices` hace `pnpm build:ui` (para tener la lista de D3 al día), ejecuta `cargo about` y escribe `THIRD-PARTY-NOTICES.md`.
 - `pnpm notices --check` genera el texto en memoria y falla si difiere del fichero versionado.
-- `audit:deps` pasa a `cargo deny check && node scripts/licenses/check.mjs && node scripts/licenses/notices.mjs --check && pnpm audit --prod`.
+- Como en `check.mjs` / `licenses.mjs`, la lógica pura está en `scripts/licenses/notices.mjs` y lo que ejecuta comandos y escribe, en `scripts/licenses/generate.mjs` (`pnpm notices`). Un paquete sin fichero de licencia toma el texto estándar de `scripts/licenses/texts/<SPDX>.txt`; si falta, el script se detiene y dice qué añadir (hoy ninguno lo necesita).
+- `audit:deps` pasa a `cargo deny check && node scripts/licenses/check.mjs && node scripts/licenses/generate.mjs --check && pnpm audit --prod`.
 
 No va en `pnpm lint` ni en `pnpm test`, que siguen sin necesitar red ni `cargo-about`.
 
@@ -96,4 +99,5 @@ En `ci.yml`, `cargo install --locked cargo-about` junto a `cargo-deny`, antes de
   - `pnpm notices` en los comandos;
   - en «Publicar una versión», `pnpm notices` y `audit:deps` antes de construir, `THIRD-PARTY-NOTICES.md` entre los adjuntos y `--prerelease`.
 - `docs/01-funcional.md`, `docs/04-diseno-ui.md` y `docs/design-hifi/`: ninguno. No cambian requisitos, pantallas ni textos; RNF-10 ya habla de la distribución sin firma.
-- `README.md`, en «Licencia»: el enlace a `THIRD-PARTY-NOTICES.md`. `AGENTS.md`: `pnpm notices` en «Comandos» y en la regla de dependencias.
+- `docs/02-arquitectura.md` §3 (estructura del repositorio: `THIRD-PARTY-NOTICES.md`, `about.toml`, `about.hbs`, `scripts/licenses/`) y §7 (pruebas de `scripts/`: las de los avisos y las nuevas del script de release).
+- `README.md`, en «Licencia»: el enlace a `THIRD-PARTY-NOTICES.md`; en «Estado», versión 0.9 (beta) en lugar de 0.1. `AGENTS.md`: `pnpm notices` en «Comandos» y en la regla de dependencias.

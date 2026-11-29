@@ -27,9 +27,11 @@ import { fileURLToPath } from 'node:url';
 
 import {
 	INSTALLER_DIRS,
+	NOTICES,
 	appVersion,
 	belongsTo,
 	bundleDir,
+	checkNotices,
 	checksumFileName,
 	checksumText,
 	missingRustTargets,
@@ -96,6 +98,9 @@ function main() {
 		);
 	}
 
+	// add-third-party-notices, D5: the notices go inside the app (bundle.resources) and next to it.
+	checkNotices(existsSync(join(ROOT, NOTICES)));
+
 	// D3: every installer comes from a commit.
 	const dirty = run('git', ['status', '--porcelain']).trim() !== '';
 	if (dirty && !args.allowDirty) {
@@ -161,6 +166,15 @@ function main() {
 			throw new Error(`No installer of version ${version} in ${relative(ROOT, bundles)}.`);
 		}
 	}
+
+	// add-third-party-notices, D5: the notices next to the installers, in the checksums too.
+	const notices = join(out, NOTICES);
+	copyFileSync(join(ROOT, NOTICES), notices);
+	published.push({
+		name: NOTICES,
+		sha256: createHash('sha256').update(readFileSync(notices)).digest('hex'),
+		size: statSync(notices).size
+	});
 
 	const sums = checksumFileName(os);
 	writeFileSync(join(out, sums), checksumText(published));

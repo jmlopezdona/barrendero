@@ -1,0 +1,16 @@
+{{!-- The Rust section of THIRD-PARTY-NOTICES.md (add-third-party-notices, D2): each license text
+once, with the crates that use it. scripts/licenses/notices.mjs adds the header and the UI. --}}
+## Rust
+
+{{#each licenses}}
+### {{name}}
+
+{{#each used_by}}
+- `{{crate.name}}` {{crate.version}}
+{{/each}}
+
+````text
+{{{text}}}
+````
+
+{{/each}}

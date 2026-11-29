@@ -23,7 +23,8 @@
     "test:scripts": "node --test \"scripts/**/*.test.mjs\"",
     "test:e2e": "pnpm --filter ui test:e2e",
     "release": "node scripts/release/release.mjs",
-    "audit:deps": "cargo deny check && node scripts/licenses/check.mjs && pnpm audit --prod"
+    "notices": "node scripts/licenses/generate.mjs",
+    "audit:deps": "cargo deny check && node scripts/licenses/check.mjs && node scripts/licenses/generate.mjs --check && pnpm audit --prod"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.12.6"

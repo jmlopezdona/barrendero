@@ -3,16 +3,18 @@
 // `node --test scripts/` (part of `pnpm test`).
 
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import {
+	NOTICES,
 	appVersion,
 	belongsTo,
 	bundleDir,
 	cargoWorkspaceVersion,
+	checkNotices,
 	checkVersion,
 	checksumFileName,
 	checksumText,
@@ -167,6 +169,31 @@ describe('checksums', () => {
 		assert.ok(belongsTo('SHA256SUMS-windows.txt', 'windows'));
 		assert.ok(!belongsTo('Barrendero_0.1.0_macos_universal.dmg', 'windows'));
 		assert.ok(!belongsTo('SHA256SUMS-macos.txt', 'windows'));
+	});
+});
+
+describe('third-party notices', () => {
+	it('publishes the notices of the repo root, shared by both OS', () => {
+		assert.equal(NOTICES, 'THIRD-PARTY-NOTICES.md');
+		assert.ok(existsSync(resolve(ROOT, NOTICES)));
+		assert.ok(!belongsTo(NOTICES, 'macos'));
+		assert.ok(!belongsTo(NOTICES, 'windows'));
+	});
+
+	it('lists them in the checksums next to the installers', () => {
+		const text = checksumText([
+			{ name: 'Barrendero_0.9.0_macos_universal.dmg', sha256: 'aa' },
+			{ name: NOTICES, sha256: 'bb' }
+		]);
+		assert.equal(text, `aa  Barrendero_0.9.0_macos_universal.dmg\nbb  ${NOTICES}\n`);
+	});
+
+	it('stops before building when the file is missing', () => {
+		assert.throws(
+			() => checkNotices(false),
+			/THIRD-PARTY-NOTICES\.md is missing: run pnpm notices/
+		);
+		assert.doesNotThrow(() => checkNotices(true));
 	});
 });
 

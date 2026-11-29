@@ -53,9 +53,10 @@ jobs:
       - run: pnpm test:e2e
 
       # 7b. Dependencies: RustSec advisories, licenses compatible with GPL-3.0-only (Rust and the
-      # UI's npm packages) and npm advisories (prepare-public-release).
-      - name: Install cargo-deny
-        run: cargo install --locked cargo-deny
+      # UI's npm packages), THIRD-PARTY-NOTICES.md up to date (add-third-party-notices) and npm
+      # advisories (prepare-public-release).
+      - name: Install cargo-deny and cargo-about
+        run: cargo install --locked cargo-deny cargo-about
       - run: pnpm audit:deps
 
       # 8. Debug build of the desktop app, without installers.

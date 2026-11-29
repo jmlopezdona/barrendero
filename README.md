@@ -55,7 +55,7 @@ Para comprobar la descarga: `shasum -a 256 -c SHA256SUMS-macos.txt` en macOS, o 
 
 ## Estado
 
-Versión **0.1**: análisis, Explorador, borrado seguro con Papelera y *Deshacer*, análisis guardados, sugerencias e IA opcional, en macOS y Windows 11. La planificación completa está en [docs/03-planificacion.md](docs/03-planificacion.md).
+Versión **0.9** (beta): análisis, Explorador, borrado seguro con Papelera y *Deshacer*, análisis guardados, sugerencias e IA opcional, en macOS y Windows 11. La planificación completa está en [docs/03-planificacion.md](docs/03-planificacion.md).
 
 ## Contribuir
 
@@ -89,3 +89,5 @@ Si Barrendero te resulta útil o te gusta el proyecto, puedes [invitarme a un ca
 Copyright © 2026 Jose Manuel Lopez Doña.
 
 Barrendero es software libre: puedes redistribuirlo y modificarlo bajo los términos de la [Licencia Pública General de GNU, versión 3](LICENSE) (`GPL-3.0-only`). Se distribuye con la esperanza de que sea útil, pero **sin ninguna garantía**, ni siquiera la implícita de comerciabilidad o idoneidad para un propósito particular.
+
+Los componentes de terceros que incluye la app, con sus licencias, están en [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md), que también va dentro de los instaladores.
