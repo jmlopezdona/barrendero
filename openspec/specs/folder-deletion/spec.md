@@ -169,7 +169,7 @@ Dado un análisis abierto, una lista de nodos y un modo, el sistema SHALL borrar
 - **THEN** la petición se rechaza sin tocar el disco
 
 ### Requirement: La Papelera nunca borra definitivamente
-En el modo «mover a la Papelera», el sistema MUST NOT borrar definitivamente ningún fichero. Si el volumen de un elemento no tiene Papelera (o el sistema la tiene desactivada para esa unidad), ese elemento SHALL fallar con el motivo «sin Papelera» sin tocarlo, y los demás elementos de la petición siguen su curso.
+En el modo «mover a la Papelera», el sistema MUST NOT borrar definitivamente ningún fichero. Si el volumen de un elemento no tiene Papelera (o la tiene desactivada), ese elemento SHALL fallar con el motivo «sin Papelera» sin tocarlo, y los demás elementos de la petición siguen su curso. En Windows 11, un elemento cuyo nombre termina en punto o en espacio SHALL fallar también con el motivo «sin Papelera» sin tocar nada.
 
 #### Scenario: Unidad sin Papelera
 - **WHEN** se pide mover a la Papelera un elemento de una unidad que no tiene Papelera (por ejemplo, un USB en Windows 11)
@@ -178,6 +178,10 @@ En el modo «mover a la Papelera», el sistema MUST NOT borrar definitivamente n
 #### Scenario: El resto sigue
 - **WHEN** en la misma petición hay un elemento sin Papelera y otro que sí la tiene
 - **THEN** el segundo se mueve a la Papelera y el primero queda intacto
+
+#### Scenario: Nombre acabado en punto en Windows 11
+- **WHEN** en una carpeta temporal hay `cache.` y `cache` y se pide mover a la Papelera `cache.`
+- **THEN** las dos siguen en el disco sin cambios y el informe da `cache.` como fallido con el motivo «sin Papelera»
 
 ### Requirement: Comprobación de toda la petición antes de borrar
 Antes de tocar el disco, el sistema SHALL comprobar todos los elementos de la petición y MUST rechazarla entera, sin borrar nada, si alguno no existe en el árbol, es la raíz analizada, está protegido (según la marca del árbol o la guarda del backend sobre su ruta real, RF-PRT-2) o tiene un nombre que no se pudo leer sin pérdida. El rechazo indica el código del motivo y el nodo.
@@ -203,11 +207,23 @@ Antes de tocar el disco, el sistema SHALL comprobar todos los elementos de la pe
 - **THEN** la petición se rechaza con su código propio y nada se toca
 
 ### Requirement: Guarda justo antes de cada elemento
-Además de la comprobación previa, el sistema SHALL volver a pasar la guarda de rutas protegidas sobre cada elemento inmediatamente antes de borrarlo, y MUST NOT borrar un elemento que la guarda rechace.
+Además de la comprobación previa, el sistema SHALL volver a pasar la guarda de rutas protegidas sobre cada elemento justo antes de borrarlo y MUST NOT borrar uno que la guarda rechace. El sistema MUST comprobar, abriéndolo sin seguir enlaces, que el objeto está en la ubicación real que se comprobó en el plan; si no (una carpeta de encima es ahora un enlace o una *junction*), MUST NOT tocarlo y SHALL fallar con «ha cambiado». En el modo Papelera SHALL pasar a la Papelera esa ubicación real.
 
 #### Scenario: Ruta convertida en enlace tras comprobar
 - **WHEN** entre la comprobación previa y el borrado, la carpeta de un elemento se sustituye por un enlace a una carpeta protegida (simulado en una prueba)
 - **THEN** ese elemento no se borra y el informe lo da como fallido por protegido
+
+#### Scenario: Carpeta de encima convertida en enlace tras comprobar
+- **WHEN** entre la comprobación previa y el borrado definitivo de `a/b/cache`, la carpeta `a/b` se sustituye por un enlace a otra carpeta temporal que también contiene `cache` (simulado en una prueba)
+- **THEN** no se borra nada en ninguna de las dos carpetas y el informe da el elemento como fallido con el motivo «ha cambiado»
+
+#### Scenario: Lo mismo en modo Papelera
+- **WHEN** entre la comprobación previa y el movimiento a la Papelera, una carpeta de encima del elemento se sustituye por un enlace a otra carpeta temporal (simulado en una prueba)
+- **THEN** nada se mueve a la Papelera y el informe da el elemento como fallido con el motivo «ha cambiado»
+
+#### Scenario: Ruta protegida rechazada por el backend
+- **WHEN** se pide borrar definitivamente un nodo cuya ruta real, una vez abierto, es una carpeta que las reglas de prueba protegen
+- **THEN** el elemento no se borra y el informe lo da como fallido por protegido
 
 ### Requirement: Peticiones que se solapan
 Si un elemento de la petición está dentro de otro de la misma petición, el sistema SHALL borrar solo el de fuera y MUST NOT contar dos veces lo de dentro ni en el disco ni en el informe.
@@ -217,7 +233,7 @@ Si un elemento de la petición está dentro de otro de la misma petición, el si
 - **THEN** solo se borra `Developer` y el informe suma 78,7 GB
 
 ### Requirement: Borrado definitivo sin salirse del elemento
-Al eliminar definitivamente una carpeta, el sistema MUST NOT seguir enlaces simbólicos ni *junctions* (borra el enlace, no su destino) y MUST NOT entrar en otro volumen montado dentro de ella: lo deja intacto y lo informa como no borrado. En Windows 11, un fichero de solo lectura dentro de lo confirmado SHALL borrarse igualmente.
+Al eliminar definitivamente una carpeta, el sistema MUST NOT seguir enlaces simbólicos ni *junctions* (borra el enlace, no su destino), tampoco los que aparezcan mientras borra, y MUST NOT entrar en otro volumen montado dentro: lo deja intacto y lo informa como no borrado. En Windows 11, un fichero de solo lectura dentro de lo confirmado SHALL borrarse igualmente, y un nombre acabado en punto o en espacio SHALL borrarse sin confundirlo con otro parecido.
 
 #### Scenario: Enlace a una carpeta de fuera
 - **WHEN** se elimina definitivamente una carpeta temporal que contiene un enlace simbólico a otra carpeta temporal con ficheros
@@ -227,9 +243,21 @@ Al eliminar definitivamente una carpeta, el sistema MUST NOT seguir enlaces simb
 - **WHEN** se elimina definitivamente una carpeta temporal que contiene una *junction* a otra carpeta temporal
 - **THEN** desaparece la *junction* y el destino queda intacto
 
+#### Scenario: Subcarpeta convertida en enlace durante el borrado en macOS
+- **WHEN** se elimina definitivamente una carpeta temporal y, después de listarla y antes de entrar en su subcarpeta `pkg`, `pkg` se sustituye por un enlace simbólico a otra carpeta temporal con ficheros (simulado en una prueba)
+- **THEN** la carpeta de destino conserva todos sus ficheros, y el enlace se borra o queda informado como no borrado
+
+#### Scenario: Subcarpeta convertida en junction durante el borrado en Windows 11
+- **WHEN** se elimina definitivamente una carpeta temporal y, después de listarla y antes de entrar en su subcarpeta `pkg`, `pkg` se sustituye por una *junction* a otra carpeta temporal con ficheros (simulado en una prueba)
+- **THEN** la carpeta de destino conserva todos sus ficheros, y la *junction* se borra o queda informada como no borrada
+
 #### Scenario: Fichero de solo lectura en Windows 11
 - **WHEN** se elimina definitivamente una carpeta temporal que contiene un fichero con el atributo de solo lectura (como los de `.git/objects`)
 - **THEN** la carpeta desaparece entera
+
+#### Scenario: Nombre acabado en punto en Windows 11
+- **WHEN** en una carpeta temporal hay `cache.` y `cache` y se elimina definitivamente `cache.`
+- **THEN** desaparece `cache.` y `cache` sigue intacta
 
 ### Requirement: Restar sin reanalizar
 Tras borrar un elemento, el sistema SHALL quitarlo del árbol y restar su tamaño, sus ficheros y sus carpetas a todos sus antepasados sin volver a analizar el disco (RF-DEL-4), y MUST mantener los hijos de cada carpeta ordenados de mayor a menor. La versión del árbol MUST subir, y el informe indica la nueva.
@@ -529,7 +557,7 @@ El sistema SHALL deshacer a partir del identificador del análisis y del identif
 - **THEN** la segunda petición se rechaza con «nada que deshacer»
 
 ### Requirement: Restaurar sin sobrescribir
-Al deshacer, el sistema SHALL devolver cada elemento desde la Papelera a su ruta original y MUST NOT sobrescribir ni mezclar nada que exista ya en esa ruta. Un elemento que no se puede restaurar SHALL quedarse en la Papelera, intacto, con su motivo en el informe: el sitio está ocupado, ya no está en la Papelera, su carpeta ya no existe u otro fallo con el mensaje del sistema. Los demás elementos siguen su curso.
+Al deshacer, el sistema SHALL devolver cada elemento desde la Papelera a su ruta original y MUST NOT sobrescribir ni mezclar nada que exista ya en ella, ni restaurar a través de un enlace (si la ruta lleva ahora a otro sitio, su carpeta cuenta como inexistente). Un elemento que no se puede restaurar SHALL quedarse en la Papelera, intacto, con su motivo: sitio ocupado, ya no está en la Papelera, su carpeta ya no existe u otro fallo con el mensaje del sistema. Los demás siguen su curso.
 
 #### Scenario: Restaurar en macOS
 - **WHEN** se deshace un borrado que movió `~/Library/Developer` a la Papelera
@@ -550,6 +578,10 @@ Al deshacer, el sistema SHALL devolver cada elemento desde la Papelera a su ruta
 #### Scenario: Restauración parcial
 - **WHEN** de dos elementos movidos uno se puede restaurar y el otro tiene el sitio ocupado
 - **THEN** el primero se restaura y el informe indica el resultado de cada uno
+
+#### Scenario: Carpeta de destino convertida en enlace
+- **WHEN** tras mover `a/Caches` a la Papelera, la carpeta `a` se sustituye por un enlace a otra carpeta temporal y se deshace
+- **THEN** no se escribe nada en la carpeta a la que apunta el enlace, `Caches` sigue en la Papelera y el informe dice «su carpeta ya no existe» para ese elemento
 
 ### Requirement: Volver a sumar sin reanalizar
 Tras restaurar un elemento, el sistema SHALL volver a ponerlo en el árbol con el contenido que tenía al borrarlo y sumar su tamaño, sus ficheros y sus carpetas a todos sus antepasados sin volver a analizar el disco (RF-DEL-4), manteniendo los hijos de cada carpeta ordenados de mayor a menor. La versión del árbol MUST subir, y el informe indica la nueva. Lo que no se restaura MUST NOT volver al árbol.
@@ -662,7 +694,7 @@ Si la unidad no tiene Papelera (o la tiene desactivada), el backend SHALL indica
 - **THEN** la respuesta es «sin Papelera» y pedir vaciarla se rechaza con ese código
 
 ### Requirement: Vaciar solo dentro de la Papelera de la unidad
-El sistema SHALL vaciar a partir del identificador de la unidad, nunca de una ruta enviada por la interfaz, y MUST borrar solo lo que hay dentro de la Papelera de esa unidad, sin borrar la propia Papelera, sin seguir enlaces y sin cruzar a otro volumen. Si la ubicación de la Papelera no es una carpeta real de esa unidad, la petición MUST rechazarse sin tocar nada. Lo vaciado no se puede deshacer.
+El sistema SHALL vaciar a partir del identificador de la unidad, nunca de una ruta enviada por la interfaz, y MUST borrar solo lo que hay dentro de la Papelera de esa unidad, sin borrar la propia Papelera, sin seguir enlaces (tampoco los que aparezcan mientras se vacía) y sin cruzar a otro volumen. Si la ubicación de la Papelera no es una carpeta real de esa unidad, la petición MUST rechazarse sin tocar nada. Lo vaciado no se puede deshacer.
 
 #### Scenario: Vaciar la Papelera de un disco externo en macOS
 - **WHEN** se vacía la Papelera de `/Volumes/T7`, que contiene una carpeta y un fichero
@@ -675,6 +707,10 @@ El sistema SHALL vaciar a partir del identificador de la unidad, nunca de una ru
 #### Scenario: Enlace dentro de la Papelera
 - **WHEN** la Papelera contiene un enlace simbólico a una carpeta del usuario y se vacía
 - **THEN** se borra el enlace y la carpeta a la que apuntaba sigue intacta
+
+#### Scenario: Carpeta de la Papelera convertida en enlace mientras se vacía
+- **WHEN** mientras se vacía una Papelera de prueba, una carpeta de dentro se sustituye por un enlace a una carpeta temporal con ficheros (simulado en una prueba)
+- **THEN** la carpeta temporal conserva todos sus ficheros
 
 #### Scenario: Unidad que no está en la lista
 - **WHEN** se pide vaciar la Papelera de un identificador que no es una unidad de la lista del sistema
