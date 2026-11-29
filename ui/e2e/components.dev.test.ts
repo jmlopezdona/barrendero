@@ -484,35 +484,38 @@ test.describe('ViewToggle (add-treemap-view)', () => {
 	const option = (page: Page, name: string) => group(page).getByRole('radio', { name });
 	const value = (page: Page) => page.getByTestId('view-toggle-value');
 
-	test('is a radio group with one chosen option and a single Tab stop', async ({ page }) => {
-		await expect(option(page, 'Icicle')).toHaveAttribute('aria-checked', 'true');
-		await expect(option(page, 'Treemap')).toHaveAttribute('aria-checked', 'false');
-		await expect(option(page, 'Icicle')).toHaveAttribute('tabindex', '0');
-		await expect(option(page, 'Treemap')).toHaveAttribute('tabindex', '-1');
+	test('is a radio group with the treemap first and chosen, and a single Tab stop', async ({
+		page
+	}) => {
+		await expect(group(page).getByRole('radio')).toHaveText(['Treemap', 'Icicle']);
+		await expect(option(page, 'Treemap')).toHaveAttribute('aria-checked', 'true');
+		await expect(option(page, 'Icicle')).toHaveAttribute('aria-checked', 'false');
+		await expect(option(page, 'Treemap')).toHaveAttribute('tabindex', '0');
+		await expect(option(page, 'Icicle')).toHaveAttribute('tabindex', '-1');
 	});
 
 	test('a click chooses an option and reports it', async ({ page }) => {
-		await option(page, 'Treemap').click();
-		await expect(value(page)).toHaveText('Vista elegida: treemap');
-		await expect(lastAction(page)).toHaveText('Vista: treemap');
-		await expect(option(page, 'Treemap')).toHaveAttribute('aria-checked', 'true');
-		await expect(option(page, 'Treemap')).toHaveAttribute('tabindex', '0');
+		await option(page, 'Icicle').click();
+		await expect(value(page)).toHaveText('Vista elegida: icicle');
+		await expect(lastAction(page)).toHaveText('Vista: icicle');
+		await expect(option(page, 'Icicle')).toHaveAttribute('aria-checked', 'true');
+		await expect(option(page, 'Icicle')).toHaveAttribute('tabindex', '0');
 	});
 
 	test('keyboard: arrows choose and move the focus, Home and End, wrapping', async ({ page }) => {
-		await option(page, 'Icicle').focus();
-		await page.keyboard.press('ArrowRight');
-		await expect(value(page)).toHaveText('Vista elegida: treemap');
-		await expect(option(page, 'Treemap')).toBeFocused();
+		await option(page, 'Treemap').focus();
 		await page.keyboard.press('ArrowRight');
 		await expect(value(page)).toHaveText('Vista elegida: icicle');
 		await expect(option(page, 'Icicle')).toBeFocused();
+		await page.keyboard.press('ArrowRight');
+		await expect(value(page)).toHaveText('Vista elegida: treemap');
+		await expect(option(page, 'Treemap')).toBeFocused();
 		await page.keyboard.press('ArrowLeft');
-		await expect(value(page)).toHaveText('Vista elegida: treemap');
-		await page.keyboard.press('Home');
 		await expect(value(page)).toHaveText('Vista elegida: icicle');
-		await page.keyboard.press('End');
+		await page.keyboard.press('Home');
 		await expect(value(page)).toHaveText('Vista elegida: treemap');
+		await page.keyboard.press('End');
+		await expect(value(page)).toHaveText('Vista elegida: icicle');
 		// One Tab stop: Tab leaves the group.
 		await page.keyboard.press('Tab');
 		await expect(group(page).locator(':focus')).toHaveCount(0);
@@ -522,12 +525,12 @@ test.describe('ViewToggle (add-treemap-view)', () => {
 		const demo = page.getByTestId('view-toggles');
 		await demo.scrollIntoViewIfNeeded();
 		await expect(demo).toHaveScreenshot('view-toggle.png', { animations: 'disabled' });
-		await option(page, 'Treemap').hover();
+		await option(page, 'Icicle').hover();
 		await expect(demo).toHaveScreenshot('view-toggle-hover.png', { animations: 'disabled' });
-		await option(page, 'Icicle').focus();
+		await option(page, 'Treemap').focus();
 		await page.keyboard.press('ArrowRight');
 		await page.mouse.move(0, 0);
-		await expect(option(page, 'Treemap')).toHaveCSS('outline-color', 'rgb(255, 255, 255)');
+		await expect(option(page, 'Icicle')).toHaveCSS('outline-color', 'rgb(255, 255, 255)');
 		await expect(demo).toHaveScreenshot('view-toggle-focus.png', { animations: 'disabled' });
 	});
 });

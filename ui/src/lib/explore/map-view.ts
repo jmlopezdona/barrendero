@@ -1,22 +1,25 @@
 // Map view of the Explorer, icicle or treemap (add-treemap-view, D9; RF-EXP-8). Pure, with the
 // storage injected: the view chosen with the selector is remembered between launches in the
 // webview's `localStorage`, like the panel's width (`panel-width.ts`). It is a preference of the
-// UI: it does not go through Rust or IPC.
+// UI: it does not go through Rust or IPC. Without a preference, the treemap (make-treemap-default-view).
 
 export type MapView = 'icicle' | 'treemap';
 
 /** Key of the remembered view. */
 export const MAP_VIEW_KEY = 'barrendero.explorer.mapView';
 
+/** The view the Explorer opens with when the user never chose one. */
+export const DEFAULT_MAP_VIEW: MapView = 'treemap';
+
 const isMapView = (value: unknown): value is MapView => value === 'icicle' || value === 'treemap';
 
-/** The view the user chose, or the icicle if there is none or it does not make sense. */
+/** The view the user chose, or the treemap if there is none or it does not make sense. */
 export function savedMapView(storage: Pick<Storage, 'getItem'> | null = safeStorage()): MapView {
 	try {
 		const raw = storage?.getItem(MAP_VIEW_KEY);
-		return isMapView(raw) ? raw : 'icicle';
+		return isMapView(raw) ? raw : DEFAULT_MAP_VIEW;
 	} catch {
-		return 'icicle';
+		return DEFAULT_MAP_VIEW;
 	}
 }
 

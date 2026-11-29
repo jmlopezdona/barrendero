@@ -1,8 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// The treemap and the Icicle / Treemap selector (add-treemap-view) against the production build
-// with the simulated backend. `&viz=treemap` opens the Explorer in the treemap without touching
-// what is remembered. References: docs/design-hifi/03.74–03.80, at the size of the canvas boards.
+// The treemap and the Treemap / Icicle selector (add-treemap-view, make-treemap-default-view)
+// against the production build with the simulated backend. Each test starts with the icicle chosen
+// (playwright.config.ts) except those «without a preference», where the Explorer opens with the
+// treemap. `&viz=treemap` opens the Explorer in the treemap without touching what is remembered.
+// References: docs/design-hifi/03.74–03.80, at the size of the canvas boards.
 
 const MAC = '/scan/%2F?scan=instant';
 const EDGE = '/scan/%2FVolumes%2FCasos%20extremos?scan=instant&drives=edge-cases&tree=edge-cases';
@@ -77,17 +79,61 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.describe('selector', () => {
-	test('opens with the icicle and the selector next to the breadcrumbs (03.74)', async ({
-		page
-	}) => {
+	test.describe('without a preference', () => {
+		test.use({ storageState: { cookies: [], origins: [] } });
+
+		test('opens with the treemap, first in the selector next to the breadcrumbs (03.74)', async ({
+			page
+		}) => {
+			await open(page, MAC);
+			await expect(toggle(page).getByRole('radio')).toHaveText(['Treemap', 'Icicle']);
+			await expect(option(page, 'Treemap')).toHaveAttribute('aria-checked', 'true');
+			await expect(page.getByTestId('treemap-announcer')).toHaveCount(1);
+			const nav = (await crumbs(page).boundingBox())!;
+			const sel = (await toggle(page).boundingBox())!;
+			expect(sel.x).toBeGreaterThan(nav.x);
+			expect(Math.abs(sel.y - nav.y)).toBeLessThan(8);
+			const treemapBox = (await option(page, 'Treemap').boundingBox())!;
+			const icicleBox = (await option(page, 'Icicle').boundingBox())!;
+			expect(treemapBox.x).toBeLessThan(icicleBox.x);
+			// The board 03.74 is the selector with the icicle chosen.
+			await option(page, 'Icicle').click();
+			await expect(map(page).locator('canvas')).toHaveCount(1);
+			await screenshot(page, 'treemap-selector.png');
+		});
+
+		test('the view chosen is remembered for the next scan; the treemap without a preference', async ({
+			page
+		}) => {
+			await open(page, MAC);
+			await expect(option(page, 'Treemap')).toHaveAttribute('aria-checked', 'true');
+			await option(page, 'Icicle').click();
+			// Another scan in the same page: the simulated backend loses its scans on a reload, the
+			// webview's storage stays.
+			await page.goto('/scan/%2F?scan=instant');
+			await expect(page).toHaveURL(/\/explore\/\d+$/);
+			await expect(option(page, 'Icicle')).toHaveAttribute('aria-checked', 'true');
+			await expect(page.getByTestId('treemap-announcer')).toHaveCount(0);
+			await option(page, 'Treemap').click();
+			await page.goto('/scan/%2F?scan=instant');
+			await expect(page).toHaveURL(/\/explore\/\d+$/);
+			await expect(option(page, 'Treemap')).toHaveAttribute('aria-checked', 'true');
+			await expect(page.getByTestId('treemap-announcer')).toHaveCount(1);
+		});
+
+		test('an unreadable preference opens with the treemap', async ({ page }) => {
+			await page.addInitScript(() =>
+				localStorage.setItem('barrendero.explorer.mapView', 'sunburst')
+			);
+			await open(page, MAC);
+			await expect(option(page, 'Treemap')).toHaveAttribute('aria-checked', 'true');
+		});
+	});
+
+	test('with the icicle chosen, it opens with the icicle', async ({ page }) => {
 		await open(page, MAC);
 		await expect(option(page, 'Icicle')).toHaveAttribute('aria-checked', 'true');
-		await expect(map(page).locator('canvas')).toHaveCount(1);
-		const nav = (await crumbs(page).boundingBox())!;
-		const sel = (await toggle(page).boundingBox())!;
-		expect(sel.x).toBeGreaterThan(nav.x);
-		expect(Math.abs(sel.y - nav.y)).toBeLessThan(8);
-		await screenshot(page, 'treemap-selector.png');
+		await expect(page.getByTestId('treemap-announcer')).toHaveCount(0);
 	});
 
 	test('switching keeps focus, selection, marks, card, list and cart, without navigating', async ({
@@ -117,30 +163,18 @@ test.describe('selector', () => {
 		expect(await viewsAsked(page)).toBe(asked);
 	});
 
-	test('the view chosen is remembered for the next scan; the icicle without a preference', async ({
-		page
-	}) => {
-		await open(page, MAC);
-		await expect(option(page, 'Icicle')).toHaveAttribute('aria-checked', 'true');
-		await option(page, 'Treemap').click();
-		// Another scan in the same page: the simulated backend loses its scans on a reload, the
-		// webview's storage stays.
-		await page.goto('/scan/%2F?scan=instant');
-		await expect(page).toHaveURL(/\/explore\/\d+$/);
-		await expect(option(page, 'Treemap')).toHaveAttribute('aria-checked', 'true');
-		await expect(page.getByTestId('treemap-announcer')).toHaveCount(1);
-		await option(page, 'Icicle').click();
-		await page.goto('/scan/%2F?scan=instant');
-		await expect(page).toHaveURL(/\/explore\/\d+$/);
-		await expect(option(page, 'Icicle')).toHaveAttribute('aria-checked', 'true');
-	});
-
-	test('keyboard: the selector is one Tab stop and the arrows switch the view', async ({
+	test('keyboard: the selector is one Tab stop; Home, End and the arrows switch the view', async ({
 		page
 	}) => {
 		await open(page, MAC);
 		await option(page, 'Icicle').focus();
-		await page.keyboard.press('ArrowRight');
+		await page.keyboard.press('Home');
+		await expect(option(page, 'Treemap')).toBeFocused();
+		await expect(option(page, 'Treemap')).toHaveAttribute('aria-checked', 'true');
+		await page.keyboard.press('End');
+		await expect(option(page, 'Icicle')).toBeFocused();
+		await expect(option(page, 'Icicle')).toHaveAttribute('aria-checked', 'true');
+		await page.keyboard.press('ArrowLeft');
 		await expect(option(page, 'Treemap')).toBeFocused();
 		await expect(page.getByTestId('treemap-announcer')).toHaveCount(1);
 		await screenshot(page, 'treemap-selector-focus.png');

@@ -20,14 +20,18 @@ describe('map view preference', () => {
 		expect(savedMapView(storage)).toBe('icicle');
 	});
 
-	it('opens with the icicle without a preference or with an unreadable one', () => {
-		expect(savedMapView(memory())).toBe('icicle');
-		expect(savedMapView(memory({ [MAP_VIEW_KEY]: 'sunburst' }))).toBe('icicle');
-		expect(savedMapView(memory({ [MAP_VIEW_KEY]: '' }))).toBe('icicle');
+	it('opens with the treemap without a preference or with an unreadable one', () => {
+		expect(savedMapView(memory())).toBe('treemap');
+		expect(savedMapView(memory({ [MAP_VIEW_KEY]: 'sunburst' }))).toBe('treemap');
+		expect(savedMapView(memory({ [MAP_VIEW_KEY]: '' }))).toBe('treemap');
+	});
+
+	it('keeps the icicle of someone who chose it', () => {
+		expect(savedMapView(memory({ [MAP_VIEW_KEY]: 'icicle' }))).toBe('icicle');
 	});
 
 	it('does not fail without a storage or with one that throws', () => {
-		expect(savedMapView(null)).toBe('icicle');
+		expect(savedMapView(null)).toBe('treemap');
 		expect(() => saveMapView('treemap', null)).not.toThrow();
 		const broken = {
 			getItem: () => {
@@ -37,7 +41,7 @@ describe('map view preference', () => {
 				throw new Error('full');
 			}
 		};
-		expect(savedMapView(broken)).toBe('icicle');
+		expect(savedMapView(broken)).toBe('treemap');
 		expect(() => saveMapView('treemap', broken)).not.toThrow();
 	});
 });
@@ -47,7 +51,8 @@ describe('initialMapView', () => {
 
 	it('uses what is remembered', () => {
 		expect(initialMapView('', true, saved)).toBe('treemap');
-		expect(initialMapView('', false, memory())).toBe('icicle');
+		expect(initialMapView('', false, memory())).toBe('treemap');
+		expect(initialMapView('', false, memory({ [MAP_VIEW_KEY]: 'icicle' }))).toBe('icicle');
 	});
 
 	it('with the simulated backend, ?viz= wins and nothing is saved', () => {
@@ -58,7 +63,7 @@ describe('initialMapView', () => {
 	});
 
 	it('ignores ?viz= in the real app and an unknown value', () => {
-		expect(initialMapView('?viz=treemap', false, memory())).toBe('icicle');
+		expect(initialMapView('?viz=icicle', false, memory())).toBe('treemap');
 		expect(initialMapView('?viz=pie', true, saved)).toBe('treemap');
 	});
 });

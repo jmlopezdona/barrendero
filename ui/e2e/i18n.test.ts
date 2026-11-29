@@ -307,7 +307,7 @@ test.describe('Scanning in English', () => {
 		await page.emulateMedia({ reducedMotion: 'reduce' });
 		await page.goto(`${MAC}?scan=instant&lang=en`);
 		const selector = page.getByRole('radiogroup', { name: 'Map view' });
-		await expect(selector.getByRole('radio')).toHaveText(['Icicle', 'Treemap']);
+		await expect(selector.getByRole('radio')).toHaveText(['Treemap', 'Icicle']);
 		await selector.getByRole('radio', { name: 'Treemap' }).click();
 		const map = page.getByRole('group', { name: 'Folder map' });
 		await expect(page.getByTestId('treemap-announcer')).toHaveCount(1);

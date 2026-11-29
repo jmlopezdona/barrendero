@@ -15,6 +15,13 @@ const LOCALE = 'es-ES';
 // by default: the references are of the dark theme, so the system is dark unless a test says
 // otherwise (`test.use({ colorScheme: 'light' })` or `?theme=light`, e2e/theme.test.ts).
 const COLOR_SCHEME = 'dark';
+// Without a preference the Explorer opens with the treemap (make-treemap-default-view, D3), but most
+// tests and their references are of the icicle: each test starts with the icicle chosen. The tests
+// of the default view (e2e/treemap.test.ts) start with an empty storage; `&viz=` still wins.
+const ICICLE_CHOSEN = (origin: string) => ({
+	cookies: [],
+	origins: [{ origin, localStorage: [{ name: 'barrendero.explorer.mapView', value: 'icicle' }] }]
+});
 
 export default defineConfig({
 	testDir: 'e2e',
@@ -31,7 +38,8 @@ export default defineConfig({
 				...devices['Desktop Chrome'],
 				baseURL: PREVIEW,
 				locale: LOCALE,
-				colorScheme: COLOR_SCHEME
+				colorScheme: COLOR_SCHEME,
+				storageState: ICICLE_CHOSEN(PREVIEW)
 			}
 		},
 		{
@@ -41,7 +49,8 @@ export default defineConfig({
 				...devices['Desktop Chrome'],
 				baseURL: DEV,
 				locale: LOCALE,
-				colorScheme: COLOR_SCHEME
+				colorScheme: COLOR_SCHEME,
+				storageState: ICICLE_CHOSEN(DEV)
 			}
 		}
 	],

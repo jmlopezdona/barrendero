@@ -1320,8 +1320,8 @@
 							label={t.explore.mapView.label}
 							value={mapView}
 							options={[
-								{ value: 'icicle', label: t.explore.mapView.icicle, icon: Rows3 },
-								{ value: 'treemap', label: t.explore.mapView.treemap, icon: LayoutDashboard }
+								{ value: 'treemap', label: t.explore.mapView.treemap, icon: LayoutDashboard },
+								{ value: 'icicle', label: t.explore.mapView.icicle, icon: Rows3 }
 							]}
 							onchange={chooseMapView}
 						/>
@@ -2129,7 +2129,7 @@
 		min-height: var(--bz-target-min);
 	}
 
-	/* The breadcrumbs and the Icicle / Treemap selector (add-treemap-view): the path wraps to
+	/* The breadcrumbs and the Treemap / Icicle selector (add-treemap-view): the path wraps to
 	   more lines before it pushes the selector, which does not shrink. */
 	.map-head {
 		display: flex;

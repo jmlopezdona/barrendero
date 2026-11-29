@@ -182,13 +182,13 @@ a{color:var(--c-accent)}a:hover{color:var(--c-accent-hover)}
       </nav>
       <sc-if value="{{toggleOn}}" hint-placeholder-val="{{ false }}">
         <div role="radiogroup" aria-label="Vista del mapa" style="flex: 0 0 auto; display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--c-bg-sunken); border: 1px solid var(--c-border);">
-          <button type="button" role="radio" class="bz-vt" aria-checked="{{vt.icicle.checked}}" tabindex="{{vt.icicle.tab}}" onClick="{{vt.icicle.pick}}" style="display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: none; border-radius: 8px; background: {{vt.icicle.bg}}; color: {{vt.icicle.color}}; font: {{vt.icicle.weight}} 13px Inter, sans-serif; cursor: pointer; outline: {{vt.icicle.outline}}; outline-offset: -2px;">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M21 9H3"></path><path d="M21 15H3"></path></svg>
-            {{vt.icicle.label}}
-          </button>
           <button type="button" role="radio" class="bz-vt" aria-checked="{{vt.treemap.checked}}" tabindex="{{vt.treemap.tab}}" onClick="{{vt.treemap.pick}}" style="display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: none; border-radius: 8px; background: {{vt.treemap.bg}}; color: {{vt.treemap.color}}; font: {{vt.treemap.weight}} 13px Inter, sans-serif; cursor: pointer; outline: {{vt.treemap.outline}}; outline-offset: -2px;">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1"></rect><rect width="7" height="5" x="14" y="3" rx="1"></rect><rect width="7" height="9" x="14" y="12" rx="1"></rect><rect width="7" height="5" x="3" y="16" rx="1"></rect></svg>
             {{vt.treemap.label}}
+          </button>
+          <button type="button" role="radio" class="bz-vt" aria-checked="{{vt.icicle.checked}}" tabindex="{{vt.icicle.tab}}" onClick="{{vt.icicle.pick}}" style="display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: none; border-radius: 8px; background: {{vt.icicle.bg}}; color: {{vt.icicle.color}}; font: {{vt.icicle.weight}} 13px Inter, sans-serif; cursor: pointer; outline: {{vt.icicle.outline}}; outline-offset: -2px;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M21 9H3"></path><path d="M21 15H3"></path></svg>
+            {{vt.icicle.label}}
           </button>
         </div>
       </sc-if>
@@ -1624,7 +1624,7 @@ class Component extends DCLogic {
         pick: () => this.setState({ vista: id, menu: null, tip: null })
       };
     };
-    return { icicle: opt('icicle', 'Icicle'), treemap: opt('treemap', 'Treemap') };
+    return { treemap: opt('treemap', 'Treemap'), icicle: opt('icicle', 'Icicle') };
   }
   renderScreen() {
     const st = this.state;
@@ -1645,7 +1645,8 @@ class Component extends DCLogic {
     // 3.3c (add-resizable-panel) is 3.3b plus the panel's automatic width and its splitter.
     // 4.1b (add-suggestions-screen) is 3.3c plus «Sugerencias · <total>» in the header, with the
     // total of the suggestions of the simulated backend.
-    // 4.2 (add-treemap-view) is 4.1b plus the Icicle / Treemap selector next to the breadcrumbs.
+    // 4.2 (add-treemap-view) is 4.1b plus the Treemap / Icicle selector next to the breadcrumbs
+    // (treemap first since make-treemap-default-view).
     // add-language-setting (3.5): 4.2 plus the Settings gear in the header.
     // add-folder-rescan (3.4): 3.5 plus «Volver a analizar esta carpeta» in the menu and the card,
     // its dialog and notices, and the drift banner below the header.

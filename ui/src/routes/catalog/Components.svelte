@@ -317,11 +317,12 @@
 	let splitWidth = $state(SPLIT_AUTO);
 	let splitCommits = $state(0);
 	let splitResets = $state(0);
-	// ViewToggle (add-treemap-view): the Explorer's Icicle / Treemap selector.
-	let mapView = $state<'icicle' | 'treemap'>('icicle');
+	// ViewToggle (add-treemap-view): the Explorer's Treemap / Icicle selector, with the treemap first
+	// and chosen, as the Explorer opens without a preference (make-treemap-default-view).
+	let mapView = $state<'icicle' | 'treemap'>('treemap');
 	const mapViews = [
-		{ value: 'icicle' as const, label: 'Icicle', icon: Rows3 },
-		{ value: 'treemap' as const, label: 'Treemap', icon: LayoutDashboard }
+		{ value: 'treemap' as const, label: 'Treemap', icon: LayoutDashboard },
+		{ value: 'icicle' as const, label: 'Icicle', icon: Rows3 }
 	];
 
 	const unreadableOne = [

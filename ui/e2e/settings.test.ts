@@ -2,7 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 
 // Settings and the language setting (add-language-setting; specs app-settings and localization)
 // against the production build with the simulated backend. `?lang=` plays the language of the
-// system; the choice is remembered in `localStorage`, which each test starts empty. References:
+// system; the choice is remembered in `localStorage`, which each test starts without any setting
+// (only the map view, chosen in playwright.config.ts). References:
 // docs/design-hifi/06-ajustes-macos.png … 06.4-foco.png, 01.12 and 3.81.
 
 const MAC = '/scan/%2F?scan=instant';
