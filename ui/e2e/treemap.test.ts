@@ -245,8 +245,8 @@ test.describe('treemap', () => {
 		await expect(tip).toContainText('/Users');
 		await expect(tip).toHaveAttribute('data-side-y', 'below');
 		let box = (await tip.boundingBox())!;
-		expect(box.y).toBeGreaterThan(high.y);
-		expect(box.y - high.y).toBeLessThanOrEqual(GAP + 1);
+		// The gap counts the tooltip's border: it is measured whole (offset*, not client*).
+		expect(Math.abs(box.y - high.y - GAP)).toBeLessThanOrEqual(1);
 
 		// On its bottom edge, with no room below the pointer: just above it, inside the map.
 		const low = { x: users.x + 120, y: users.y + users.height - 2 };
@@ -254,8 +254,7 @@ test.describe('treemap', () => {
 		await expect(tip).toHaveAttribute('data-side-y', 'above');
 		await expect(tip).toContainText('/Users');
 		box = (await tip.boundingBox())!;
-		expect(box.y + box.height).toBeLessThan(low.y);
-		expect(low.y - (box.y + box.height)).toBeLessThanOrEqual(GAP + 1);
+		expect(Math.abs(low.y - (box.y + box.height) - GAP)).toBeLessThanOrEqual(1);
 		expect(box.y).toBeGreaterThanOrEqual(frame.y - 1);
 	});
 

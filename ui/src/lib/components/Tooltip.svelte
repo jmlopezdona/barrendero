@@ -37,8 +37,8 @@
 <div
 	class="tooltip"
 	role="tooltip"
-	bind:clientWidth={width}
-	bind:clientHeight={height}
+	bind:offsetWidth={width}
+	bind:offsetHeight={height}
 	style:left={`${place.x}px`}
 	style:top={`${place.y}px`}
 	data-side-x={place.side.x}
