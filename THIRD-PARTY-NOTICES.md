@@ -221,7 +221,7 @@ Fichero generado con `pnpm notices`: no lo edites a mano.
 ### Apache License 2.0
 
 - `dpi` 0.1.2
-- `tao` 0.37.3
+- `tao` 0.38.0
 
 ````text
 Apache License
@@ -811,7 +811,7 @@ DEALINGS IN THE SOFTWARE.
 - `core-foundation` 0.10.1
 - `core-graphics-types` 0.2.0
 - `core-graphics` 0.25.0
-- `string_cache` 0.9.0
+- `string_cache` 0.11.0
 
 ````text
 Copyright (c) 2012-2013 Mozilla Foundation
@@ -1079,9 +1079,9 @@ DEALINGS IN THE SOFTWARE.
 
 ### MIT License
 
-- `html5ever` 0.39.0
-- `markup5ever` 0.39.0
-- `web_atoms` 0.2.6
+- `html5ever` 0.40.1
+- `markup5ever` 0.40.0
+- `web_atoms` 0.3.0
 
 ````text
 Copyright (c) 2014 The html5ever Project Developers
@@ -1182,7 +1182,7 @@ DEALINGS IN THE SOFTWARE.
 
 ### MIT License
 
-- `plist` 1.10.4
+- `plist` 1.10.5
 
 ````text
 Copyright (c) 2015 Edward Barnard
@@ -1596,7 +1596,7 @@ DEALINGS IN THE SOFTWARE.
 
 ### MIT License
 
-- `sha2` 0.11.1
+- `sha2` 0.11.2
 
 ````text
 Copyright (c) 2016-2026 The RustCrypto Project Developers
@@ -2308,8 +2308,8 @@ SOFTWARE.
 
 ### MIT License
 
-- `bit-set` 0.8.0
-- `bit-vec` 0.8.0
+- `bit-set` 0.11.1
+- `bit-vec` 0.10.2
 
 ````text
 Copyright (c) 2023 The Rust Project Developers
@@ -2592,8 +2592,8 @@ SOFTWARE.
 
 ### MIT License
 
-- `zerocopy-derive` 0.8.65
-- `zerocopy` 0.8.65
+- `zerocopy-derive` 0.8.66
+- `zerocopy` 0.8.66
 
 ````text
 Copyright 2023 The Fuchsia Authors
@@ -2676,12 +2676,12 @@ THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR I
 
 ### MIT License
 
-- `tauri-codegen` 2.7.6
-- `tauri-macros` 2.7.6
-- `tauri-runtime-wry` 2.12.5
-- `tauri-runtime` 2.12.4
-- `tauri-utils` 2.10.4
-- `tauri` 2.12.7
+- `tauri-codegen` 2.8.0
+- `tauri-macros` 2.8.0
+- `tauri-runtime-wry` 2.13.0
+- `tauri-runtime` 2.13.0
+- `tauri-utils` 2.11.0
+- `tauri` 2.13.0
 
 ````text
 MIT License
@@ -2739,7 +2739,7 @@ SOFTWARE.
 
 ### MIT License
 
-- `json-patch` 4.2.0
+- `json-patch` 5.0.0
 
 ````text
 MIT License
@@ -3078,7 +3078,7 @@ SOFTWARE.
 
 ### MIT License
 
-- `wry` 0.57.3
+- `wry` 0.58.2
 
 ````text
 MIT License
@@ -3195,7 +3195,7 @@ SOFTWARE.
 
 ### MIT License
 
-- `jsonptr` 0.7.1
+- `jsonptr` 0.8.2
 
 ````text
 MIT License
@@ -3282,7 +3282,7 @@ SOFTWARE.
 
 ### MIT License
 
-- `muda` 0.20.0
+- `muda` 0.22.0
 
 ````text
 MIT License
@@ -3311,7 +3311,7 @@ SOFTWARE.
 
 ### MIT License
 
-- `dom_query` 0.28.0
+- `dom_query` 0.30.0
 
 ````text
 MIT License
@@ -3375,7 +3375,7 @@ SOFTWARE.
 ### MIT License
 
 - `block2` 0.6.2
-- `brotli-decompressor` 6.4.0
+- `brotli-decompressor` 6.4.1
 - `dispatch2` 0.3.1
 - `dpi` 0.1.2
 - `objc2-app-kit` 0.3.2
@@ -3495,7 +3495,7 @@ SOFTWARE.
 
 ### MIT License
 
-- `zune-core` 0.5.3
+- `zune-core` 0.5.4
 - `zune-jpeg` 0.5.15
 
 ````text
@@ -3687,8 +3687,8 @@ DEALINGS IN THE SOFTWARE.
 - `adler2` 2.0.1
 - `anyhow` 1.0.105
 - `camino` 1.2.6
-- `cargo-platform` 0.1.9
-- `cargo_metadata` 0.19.2
+- `cargo-platform` 0.3.3
+- `cargo_metadata` 0.23.1
 - `displaydoc` 0.2.7
 - `dtoa` 1.0.11
 - `dyn-clone` 1.0.20
@@ -3709,7 +3709,7 @@ DEALINGS IN THE SOFTWARE.
 - `serde_derive_internals` 0.29.1
 - `serde_json` 1.0.154
 - `serde_repr` 0.1.21
-- `servo_arc` 0.4.3
+- `servo_arc` 0.5.0
 - `syn` 2.0.119
 - `syn` 3.0.10
 - `thiserror-impl` 2.0.21
@@ -3909,10 +3909,10 @@ SOFTWARE.
 
 ### MIT License
 
-- `phf` 0.13.1
-- `phf_generator` 0.13.1
-- `phf_macros` 0.13.1
-- `phf_shared` 0.13.1
+- `phf` 0.14.0
+- `phf_generator` 0.14.0
+- `phf_macros` 0.14.0
+- `phf_shared` 0.14.0
 
 ````text
 The MIT License (MIT)
@@ -4690,7 +4690,7 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
 ### Mozilla Public License 2.0
 
 - `cssparser-macros` 0.7.1
-- `cssparser` 0.37.0
+- `cssparser` 0.38.0
 
 ````text
 Mozilla Public License Version 2.0
@@ -5072,7 +5072,7 @@ Exhibit B - "Incompatible With Secondary Licenses" Notice
 ### Mozilla Public License 2.0
 
 - `option-ext` 0.2.0
-- `selectors` 0.38.0
+- `selectors` 0.41.0
 
 ````text
 Mozilla Public License Version 2.0
@@ -5798,7 +5798,7 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 ````
 
-### @lucide/svelte 1.79.0
+### @lucide/svelte 1.84.0
 
 Licencia: ISC.
 
@@ -5848,7 +5848,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ````
 
-### @sveltejs/kit 3.4.0
+### @sveltejs/kit 3.4.1
 
 Licencia: MIT.
 
@@ -5862,7 +5862,7 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ````
 
-### @tauri-apps/api 2.12.5
+### @tauri-apps/api 2.13.0
 
 Licencia: Apache-2.0 OR MIT.
 
@@ -5920,12 +5920,12 @@ The above copyright notice and this permission notice shall be included in all c
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ````
 
-### svelte 5.59.1
+### svelte 5.59.2
 
 Licencia: MIT.
 
 ````text
-Copyright (c) 2016-2025 [Svelte Contributors](https://github.com/sveltejs/svelte/graphs/contributors)
+Copyright (c) 2016-2026 [Svelte Contributors](https://github.com/sveltejs/svelte/graphs/contributors)
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 
