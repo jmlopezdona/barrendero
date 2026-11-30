@@ -13,7 +13,18 @@
 	import { drawIcicle, Measurer, type DrawTexts } from './draw.ts';
 	import { blockAt, hitIndex } from './hit.ts';
 	import { canEnter, keyAction } from './keys.ts';
-	import { geosOf, icicleHeight, keysOf, toPx, type Geo, type Rows } from './layout.ts';
+	import {
+		geosOf,
+		icicleRows,
+		keysOf,
+		lerpRows,
+		shownAncestor,
+		toPx,
+		trimView,
+		type Geo,
+		type RowMetrics,
+		type Rows
+	} from './layout.ts';
 	import { cubicBezier, frameAt, transition } from './tween.ts';
 	import { EMPTY_BOX, watchBox, type CanvasBox } from '../pixels.ts';
 
@@ -27,8 +38,6 @@
 		 * goes to the focus.
 		 */
 		selected: number | undefined;
-		/** Rows shown: the depth the view was asked with (2–5). */
-		depth: number;
 		/** The focus is not the root: a click on the top row goes up. */
 		canGoUp: boolean;
 		texts: DrawTexts;
@@ -59,7 +68,6 @@
 	let {
 		view,
 		selected,
-		depth,
 		canGoUp,
 		texts,
 		label,
@@ -94,15 +102,18 @@
 		oncontextmenu?.(index, event.clientX, event.clientY, event.currentTarget as HTMLElement);
 	}
 
-	const ROWS: Rows = {
-		heights: [
-			tokens.icicle['row-0'],
+	/** The rows shown come from the view, the size and the selection (adapt-icicle-depth, D2). */
+	const METRICS: RowMetrics = {
+		top: tokens.icicle['row-0'],
+		weights: [
 			tokens.icicle['row-1'],
 			tokens.icicle['row-2'],
 			tokens.icicle['row-3'],
 			tokens.icicle['row-4']
 		],
-		gap: tokens.icicle.gap
+		min: tokens.icicle['row-min'],
+		gap: tokens.icicle.gap,
+		labelMin: tokens.icicle['label-min']
 	};
 	const LABEL_MIN = tokens.icicle['label-min'];
 	const PAD_MIN = tokens.icicle['pad-min'];
@@ -111,7 +122,7 @@
 	/** The stage measured with fractions and where the canvas goes (fix-crisp-map-edges, D1). */
 	let box = $state<CanvasBox>(EMPTY_BOX);
 	const width = $derived(box.width);
-	const height = $derived(icicleHeight(depth, ROWS));
+	const height = $derived(box.height);
 	let canvas = $state<HTMLCanvasElement>();
 	let stage = $state<HTMLDivElement>();
 	/** Canvas, buttons and tooltip, on a physical pixel: what the layout's coordinates are from. */
@@ -120,17 +131,30 @@
 	let hovered = $state<{ index: number; x: number } | undefined>();
 	let fontsReady = $state(false);
 
+	/** How many rows are shown and how tall they are, once nothing moves. */
+	const rows = $derived(icicleRows(view, width, height, selected, METRICS));
+	const count = $derived(rows.heights.length);
+	/** The view with only the rows shown: its indices are the same as the view's. */
+	const trimmed = $derived(trimView(view, count));
 	/** Where the blocks end up: buttons, hit testing and the tooltip use it, never the tween. */
 	const keys = $derived(keysOf(view));
-	const blocks = $derived(toPx(geosOf(view), width, ROWS, LABEL_MIN, PAD_MIN));
+	const blocks = $derived(toPx(geosOf(trimmed), width, rows, LABEL_MIN, PAD_MIN));
 	const hits = $derived(hitIndex(blocks));
-	const active = $derived(Math.min(Math.max(selected ?? 0, 0), view.nodes.length - 1));
+	/** The selection if it is in a row shown; otherwise the focus gets the Tab and there is no ring. */
+	const shownSelection = $derived(
+		selected !== undefined && selected < trimmed.nodes.length ? selected : undefined
+	);
+	const active = $derived(Math.min(Math.max(shownSelection ?? 0, 0), trimmed.nodes.length - 1));
 	/** Keys of the marked blocks: they stay right while the view animates towards the next one. */
 	const markedKeys = $derived(new Set([...(marked ?? [])].map((i) => keys[i])));
 
 	// What is on screen: the target view's blocks, or a frame of the animation towards it.
 	let shown: View | undefined;
 	let frame: Geo[] = [];
+	/** The rows of the frame drawn: `rows`, or a step of the animation towards it. */
+	let frameRows: Rows | undefined;
+	/** Whether `shown` was drawn with a size: before the first one there is nothing to animate from. */
+	let shownSized = false;
 	let raf = 0;
 	let animating = false;
 	let ctx: CanvasRenderingContext2D | null = null;
@@ -151,13 +175,13 @@
 		const started = performance.now();
 		drawIcicle(
 			ctx,
-			toPx(frame, width, ROWS, LABEL_MIN, PAD_MIN),
+			toPx(frame, width, frameRows ?? rows, LABEL_MIN, PAD_MIN),
 			width,
 			height,
 			texts,
 			{
 				palette: palette(),
-				selected: selected === undefined ? undefined : keys[active],
+				selected: shownSelection === undefined ? undefined : keys[active],
 				hovered: hovered && keys[hovered.index],
 				canGoUp,
 				marked: markedKeys,
@@ -168,14 +192,22 @@
 		onframe?.(performance.now() - started);
 	}
 
+	/**
+	 * Animates towards `next`, a new view or the same one with other rows (adapt-icicle-depth,
+	 * D6): the rows change height together with the blocks, from what is on screen to `rows`, which
+	 * is read on every step so that a resize during the animation is followed.
+	 */
 	function show(next: View) {
 		cancelAnimationFrame(raf);
-		const prev = shown;
+		const prev = shownSized ? shown : undefined;
+		const fromRows = frameRows ?? rows;
 		shown = next;
+		shownSized = width > 0 && height > 0;
 		const duration = resizeDuration();
-		if (!prev || prev === next || duration <= 0) {
+		if (!prev || prev === next || duration <= 0 || !shownSized) {
 			animating = false;
 			frame = geosOf(next);
+			frameRows = undefined;
 			draw();
 			return;
 		}
@@ -185,6 +217,7 @@
 		const step = (now: number) => {
 			const t = Math.min((now - start) / duration, 1);
 			frame = t < 1 ? frameAt(tr, ease(t)) : geosOf(next);
+			frameRows = t < 1 ? lerpRows(fromRows, rows, ease(t)) : undefined;
 			draw();
 			if (t < 1) raf = requestAnimationFrame(step);
 			else animating = false;
@@ -192,9 +225,19 @@
 		raf = requestAnimationFrame(step);
 	}
 
-	// A new view: animate towards it; keep the keyboard focus inside the icicle if it was there.
+	// A selection in a row that is not shown (the window got shorter) goes to its ancestor in the
+	// last row shown (adapt-icicle-depth, D5).
 	$effect(() => {
-		const next = view;
+		if (width <= 0 || height <= 0) return;
+		if (selected === undefined || selected < trimmed.nodes.length) return;
+		const ancestor = shownAncestor(view, selected, count);
+		if (ancestor !== selected) untrack(() => onselect(ancestor));
+	});
+
+	// A new view, or other rows: animate towards it; keep the keyboard focus inside the icicle if
+	// it was there.
+	$effect(() => {
+		const next = trimmed;
 		untrack(() => {
 			const hadFocus = !!stage && stage.contains(document.activeElement);
 			hovered = undefined;
@@ -208,7 +251,7 @@
 		// The theme too (add-light-theme, D7): the same view in the colours of the other palette.
 		void [
 			box,
-			height,
+			rows,
 			selected,
 			hovered,
 			canGoUp,
@@ -221,6 +264,7 @@
 		untrack(() => {
 			if (!animating) {
 				if (shown) frame = geosOf(shown);
+				frameRows = undefined;
 				draw();
 			}
 		});
@@ -267,7 +311,7 @@
 			menuFromKeyboard(event, index);
 			return;
 		}
-		const action = keyAction(view, index, event.key, event.metaKey);
+		const action = keyAction(trimmed, index, event.key, event.metaKey);
 		if (!action) return;
 		event.preventDefault();
 		hovered = undefined;
@@ -300,10 +344,11 @@
 	class="icicle"
 	role="group"
 	aria-label={label}
+	data-rows={count}
 	{onpointermove}
 	onpointerleave={() => (hovered = undefined)}
 >
-	<div class="stage" bind:this={stage} style:height={`${height}px`}>
+	<div class="stage" bind:this={stage}>
 		<div
 			class="frame"
 			bind:this={frameEl}
@@ -325,7 +370,9 @@
 						data-index={block.index}
 						data-key={keys[block.index]}
 						tabindex={block.index === active ? 0 : -1}
-						aria-current={selected !== undefined && block.index === active ? 'true' : undefined}
+						aria-current={shownSelection !== undefined && block.index === active
+							? 'true'
+							: undefined}
 						aria-label={blockLabel(block.index)}
 						style:left={`${block.px}px`}
 						style:top={`${block.py}px`}
@@ -355,7 +402,13 @@
 </div>
 
 <style>
+	/* Fills the height its container gives it, like the treemap (adapt-icicle-depth, D3). */
 	.icicle {
+		display: flex;
+		flex: 1 1 auto;
+		flex-direction: column;
+		min-height: var(--bz-treemap-min-height);
+		box-sizing: border-box;
 		padding: var(--bz-icicle-gap);
 		border-radius: var(--bz-radius-12);
 		background: var(--bz-bg-sunken);
@@ -363,6 +416,8 @@
 
 	.stage {
 		position: relative;
+		flex: 1 1 auto;
+		min-height: 0;
 	}
 
 	.frame {

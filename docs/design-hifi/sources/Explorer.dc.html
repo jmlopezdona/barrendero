@@ -229,7 +229,7 @@ a{color:var(--c-accent)}a:hover{color:var(--c-accent-hover)}
       </sc-if>
 
       <sc-if value="{{icicleOn}}" hint-placeholder-val="{{ true }}">
-      <div style="position: relative; display: flex; flex-direction: column; gap: 3px; padding: 3px; border-radius: 12px; background: var(--c-bg-sunken);">
+      <div style="position: relative; display: flex; flex-direction: column; gap: 3px; padding: 3px; min-height: 580px; border-radius: 12px; background: var(--c-bg-sunken);">
         <sc-if value="{{tip.show}}" hint-placeholder-val="{{ false }}">
           <div role="tooltip" style="position: absolute; z-index: 5; top: {{tip.top}}px; right: {{tip.right}}%; max-width: 360px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border-radius: 10px; background: var(--c-bg-raised); border: 1px solid var(--c-border-strong); box-shadow: var(--c-shadow-menu); pointer-events: none;">
             <span style="display: flex; justify-content: space-between; gap: 16px; font-size: 14px; font-weight: 600; color: var(--c-text-primary);"><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{tip.name}}</span><span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 500; flex: 0 0 auto;">{{tip.size}}</span></span>
@@ -864,7 +864,7 @@ a{color:var(--c-accent)}a:hover{color:var(--c-accent-hover)}
   </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"tema":{"editor":"enum","options":["oscuro","claro"],"default":"oscuro"},"platform":{"editor":"enum","options":["macOS","Windows"],"default":"macOS","section":"Vista"},"scenario":{"editor":"enum","options":["inicial","marcadas","menu","confirmar","papelera","vaciar","definitivo","ficheros","nombres","profundo","un-hijo","miles","tooltip","cargando","parcial","sin-analisis","menu-fila","miles-fila","copiada","ya-no-esta","vacia","protegida","personal","menu-protegida","dentro","muchas","muchas-abierta","confirmar-definitivo","borrando","borrado-parcial","sin-papelera","oferta","rechazada","foco-borrado","deshacer","deshaciendo","restaurado","deshacer-fallos","vaciando","vaciada","vaciar-fallos","vaciar-sin-acceso","avisos","avisos-lista","avisos-concedido","avisos-relanzar","usuarios","ficheros-tip","reanalizar-tarjeta","reanalizando","reanalizada","reanalizada-ya-no","desfase","ia-menu","ia-preguntando","ia-informe","ia-guardado","ia-enviado","ia-sin-sesion","ia-no-instalado"],"default":"inicial","section":"Vista"},"alcance":{"editor":"enum","options":["completo","1.4b","1.5","2.1","2.2","2.3b","2.4","2.5","3.3b","3.3c","4.1b","4.2","3.5","3.4","4.4a"],"default":"completo","section":"Vista"},"vista":{"editor":"enum","options":["icicle","treemap"],"default":"icicle","section":"Vista"},"selector":{"editor":"enum","options":["reposo","foco"],"default":"reposo","section":"Vista"},"divisor":{"editor":"enum","options":["reposo","encima","arrastrando","foco"],"default":"reposo","section":"Vista"},"depth":{"editor":"range","min":2,"max":5,"step":1,"default":4,"section":"Icicle"},"ai":{"editor":"boolean","default":false,"section":"Vista"},"$preview":{"width":1440,"height":1060}}'>
+<script type="text/x-dc" data-dc-script data-props='{"tema":{"editor":"enum","options":["oscuro","claro"],"default":"oscuro"},"platform":{"editor":"enum","options":["macOS","Windows"],"default":"macOS","section":"Vista"},"scenario":{"editor":"enum","options":["inicial","marcadas","menu","confirmar","papelera","vaciar","definitivo","ficheros","nombres","profundo","un-hijo","miles","tooltip","cargando","parcial","sin-analisis","menu-fila","miles-fila","copiada","ya-no-esta","vacia","protegida","personal","menu-protegida","dentro","muchas","muchas-abierta","confirmar-definitivo","borrando","borrado-parcial","sin-papelera","oferta","rechazada","foco-borrado","deshacer","deshaciendo","restaurado","deshacer-fallos","vaciando","vaciada","vaciar-fallos","vaciar-sin-acceso","avisos","avisos-lista","avisos-concedido","avisos-relanzar","usuarios","ficheros-tip","reanalizar-tarjeta","reanalizando","reanalizada","reanalizada-ya-no","desfase","ia-menu","ia-preguntando","ia-informe","ia-guardado","ia-enviado","ia-sin-sesion","ia-no-instalado"],"default":"inicial","section":"Vista"},"alcance":{"editor":"enum","options":["completo","1.4b","1.5","2.1","2.2","2.3b","2.4","2.5","3.3b","3.3c","4.1b","4.2","3.5","3.4","4.4a"],"default":"completo","section":"Vista"},"vista":{"editor":"enum","options":["icicle","treemap"],"default":"icicle","section":"Vista"},"selector":{"editor":"enum","options":["reposo","foco"],"default":"reposo","section":"Vista"},"divisor":{"editor":"enum","options":["reposo","encima","arrastrando","foco"],"default":"reposo","section":"Vista"},"ai":{"editor":"boolean","default":false,"section":"Vista"},"$preview":{"width":1440,"height":1060}}'>
 // add-light-theme (3.6): every colour comes from the palette of the «tema» prop, by token name.
 const PALETTES = {
   oscuro: {
@@ -1696,7 +1696,8 @@ class Component extends DCLogic {
     const { map, parent } = this.index(tree);
     const focus = map[st.focus] || tree;
     const sel = map[st.sel] || focus;
-    const depth = Math.max(2, Math.min(5, this.props.depth ?? 4));
+    // The icicle asks for 8 levels and shows the rows that make sense (adapt-icicle-depth, 4.2f).
+    const depth = 8;
     const isMarked = (id) => !!st.marked[id] || this.ancestorMarked(id, parent, st.marked);
     const openMenu = (n) => (e) => {
       if (e && e.preventDefault) e.preventDefault();
@@ -1710,9 +1711,8 @@ class Component extends DCLogic {
       this.setState({ menu: { id: n.id, x, y }, sel: n.id });
     };
 
-    const heights = [48, 76, 66, 58, 52, 48];
     const rows = [];
-    for (let i = 0; i < depth; i++) rows.push({ h: heights[i], segs: [] });
+    for (let i = 0; i < depth; i++) rows.push({ h: 0, segs: [] });
     const walk = (n, d, left, w) => {
       if (d >= depth) return;
       const color = KC[n._k];
@@ -1754,6 +1754,37 @@ class Component extends DCLogic {
       }
     };
     walk(focus, 0, 0, 100);
+    // Rows shown (adapt-icicle-depth, D2): down to the deepest one with a block wide enough for its
+    // name (icicle.label-min, 64 px of the 990 px of the map), or the selected block's; never one
+    // under icicle.row-min (44 px). The focus row is 48 px and the others share the rest of the
+    // treemap's height (580 px) by the weights 76 : 66 : 58 : 52 (52 from the fifth row on).
+    {
+      const MAP_W = 990, MAP_H = 580, GAP = 3, TOP = 48, MIN = 44, LABEL = 64;
+      const WEIGHTS = [76, 66, 58, 52];
+      let useful = 1, selRow = 0, levels = 1;
+      rows.forEach((r, d) => r.segs.forEach((sg) => {
+        levels = Math.max(levels, d + 1);
+        if (d > 0 && (sg.width / 100) * MAP_W - GAP >= LABEL) useful = Math.max(useful, d + 1);
+        if (sg.id === st.sel) selRow = d;
+      }));
+      const fit = 1 + Math.floor((MAP_H - TOP) / (MIN + GAP));
+      const count = Math.max(1, Math.min(Math.max(useful, selRow + 1), fit, levels));
+      rows.length = count;
+      const room = MAP_H - TOP - (count - 1) * GAP;
+      const w = rows.slice(1).map((_, i) => WEIGHTS[Math.min(i, WEIGHTS.length - 1)]);
+      const fixed = w.map(() => false);
+      let share = [];
+      for (;;) {
+        let left = room, total = 0;
+        w.forEach((x, i) => (fixed[i] ? (left -= MIN) : (total += x)));
+        share = w.map((x, i) => (fixed[i] ? MIN : (left * x) / total));
+        const under = share.findIndex((h, i) => !fixed[i] && h < MIN);
+        if (under < 0 || total === 0) break;
+        fixed[under] = true;
+      }
+      rows[0].h = TOP;
+      share.forEach((h, i) => (rows[i + 1].h = +h.toFixed(2)));
+    }
 
     const toggleOn = t42;
     const vista = toggleOn ? st.vista : 'icicle';
@@ -1762,6 +1793,13 @@ class Component extends DCLogic {
       ? this.treemapVals({ st, focus, map, parent, isMarked, KC, openMenu, cartOn, win, depth })
       : { h: 0, blocks: [], tip: { show: false }, at: () => null };
     // The block's menu in the treemap opens over the block (the scenarios give icicle coordinates).
+    // The block's menu in the icicle opens over the block too: its rows change height with the
+    // rows shown (adapt-icicle-depth).
+    if (!tmOn && st.menu && !st.menu.kb && st.menu.scenario) {
+      let top = 0, at = null;
+      rows.forEach((r) => { r.segs.forEach((x) => { if (x.id === st.menu.id) at = { x, top, h: r.h }; }); top += r.h + 3; });
+      if (at) st.menu = { ...st.menu, x: 35 + (+at.x.left + +at.x.width * 0.45) * (1376 - 380) / 100, y: 306 + at.top + at.h * 0.5 };
+    }
     if (tmOn && st.menu && !st.menu.kb && st.menu.scenario) {
       const r = tm.at(st.menu.id);
       if (r) st.menu = { ...st.menu, x: 35 + (r.x + r.w * 0.45) * (1376 - 380) / 990, y: 306 + r.y + r.h * 0.5 };

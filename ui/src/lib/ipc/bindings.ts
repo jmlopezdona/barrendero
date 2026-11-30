@@ -109,7 +109,7 @@ export const commands = {
 	 */
 	getTreeSummary: (scanId: number, options?: InvokeOptions) => __TAURI_INVOKE<TreeSummary>("get_tree_summary", { scanId }, options),
 	/**
-	 *  The visible blocks from `focus` down, `depth` levels (2 to 5), leaving out the ones narrower
+	 *  The visible blocks from `focus` down, `depth` levels (2 to 8), leaving out the ones narrower
 	 *  than `min_fraction` of the focus (at least 0.003) (RF-EXP-1, 3, 10). Rejects with a
 	 *  [`TreeError`] code.
 	 */
@@ -1116,7 +1116,7 @@ export type TreeError =
 { code: "scanNotOpen" } | 
 /**  The node is not in the scan's tree. */
 { code: "noSuchNode" } | 
-/**  The view depth is not 2 to 5. */
+/**  The view depth is not 2 to 8. */
 { code: "invalidDepth" } | 
 /**  The view's narrowest block is not 0.003 to 1 of the focus. */
 { code: "invalidFraction" } | 

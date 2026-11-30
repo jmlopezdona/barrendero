@@ -148,7 +148,7 @@ pub enum TreeError {
     ScanNotOpen,
     /// The node is not in the scan's tree.
     NoSuchNode,
-    /// The view depth is not 2 to 5.
+    /// The view depth is not 2 to 8.
     InvalidDepth,
     /// The view's narrowest block is not 0.003 to 1 of the focus.
     InvalidFraction,
@@ -1489,7 +1489,7 @@ mod tests {
             Err(TreeError::InvalidDepth)
         );
         assert_eq!(
-            view(&state, begun.id, root, 6, 0.003),
+            view(&state, begun.id, root, 9, 0.003),
             Err(TreeError::InvalidDepth)
         );
         assert_eq!(

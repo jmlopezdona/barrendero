@@ -3,10 +3,24 @@ import { MIN_FRACTION, MockTree, TREE_FIXTURES } from '#lib/ipc/mock-tree.ts';
 import type { View } from '#lib/ipc/types.ts';
 import { blockAt, hitIndex } from './hit.ts';
 import { canEnter, keyAction } from './keys.ts';
-import { geosOf, icicleHeight, keysOf, rowRanges, toPx, type Rows } from './layout.ts';
+import {
+	geosOf,
+	icicleRows,
+	keysOf,
+	lerpRows,
+	rowRanges,
+	rowTop,
+	shownAncestor,
+	toPx,
+	trimView,
+	type RowMetrics,
+	type Rows
+} from './layout.ts';
 import { cubicBezier, frameAt, transition } from './tween.ts';
 
 const ROWS: Rows = { heights: [48, 76, 66, 58, 52], gap: 3 };
+/** Height of the first 4 rows of `ROWS`. */
+const HEIGHT_4 = 48 + 76 + 66 + 58 + 3 * 3;
 const WIDTH = 1000;
 const mac = new MockTree(TREE_FIXTURES.macos);
 const edge = new MockTree(TREE_FIXTURES['edge-cases']);
@@ -44,7 +58,7 @@ describe('layout', () => {
 	});
 
 	it('has the height of its rows', () => {
-		expect(icicleHeight(4, ROWS)).toBe(48 + 76 + 66 + 58 + 3 * 3);
+		expect(rowTop(4, ROWS) - 3).toBe(HEIGHT_4);
 	});
 
 	it('a folder with one child gives it the whole second row', () => {
@@ -90,7 +104,7 @@ describe('hit', () => {
 			const all = px(v);
 			const idx = hitIndex(all);
 			for (let x = 0; x < WIDTH; x += 7) {
-				for (let y = 0; y < icicleHeight(4, ROWS); y += 5) {
+				for (let y = 0; y < HEIGHT_4; y += 5) {
 					const linear = all.find(
 						(b) => x >= b.px && x < b.px + b.fw && y >= b.py && y < b.py + b.ph
 					);
@@ -102,7 +116,7 @@ describe('hit', () => {
 
 	it('finds the same blocks in the root view', () => {
 		for (let x = 0; x < WIDTH; x += 7) {
-			for (let y = 0; y < icicleHeight(4, ROWS); y += 5) {
+			for (let y = 0; y < HEIGHT_4; y += 5) {
 				const linear = blocks.find(
 					(b) => x >= b.px && x < b.px + b.fw && y >= b.py && y < b.py + b.ph
 				);
@@ -241,5 +255,121 @@ describe('keys', () => {
 
 	it('other keys do nothing', () => {
 		expect(keyAction(view, users, 'a')).toBeNull();
+	});
+});
+
+describe('rows (adapt-icicle-depth)', () => {
+	const M: RowMetrics = { top: 48, weights: [76, 66, 58, 52], min: 44, gap: 3, labelMin: 64 };
+	const sum = (r: Rows) => r.heights.reduce((a, h) => a + h, 0) + (r.heights.length - 1) * r.gap;
+	const deep = viewOf(mac, mac.root, 8);
+	/** A chain of `levels` folders, each one the whole width of the one above. */
+	const chain = (levels: number): View => {
+		const base = deep.nodes[0];
+		return {
+			...deep,
+			nodes: Array.from({ length: levels }, (_, level) => ({
+				...base,
+				id: level + 1,
+				name: `n${level}`,
+				level,
+				parent: level === 0 ? null : level - 1,
+				offset: 0,
+				width: 1
+			}))
+		};
+	};
+
+	it('shows more than 4 rows of the root when there is room and names fit', () => {
+		const rows = icicleRows(deep, WIDTH, 600, undefined, M);
+		expect(rows.heights.length).toBeGreaterThan(4);
+		expect(sum(rows)).toBeCloseTo(600);
+	});
+
+	it('keeps the focus row and shares the rest by the weights', () => {
+		const rows = icicleRows(chain(5), WIDTH, 600, undefined, M);
+		expect(rows.heights[0]).toBe(48);
+		expect(rows.heights.length).toBe(5);
+		expect(rows.heights[1] / rows.heights[2]).toBeCloseTo(76 / 66);
+		expect(rows.heights[3] / rows.heights[4]).toBeCloseTo(58 / 52);
+		expect(sum(rows)).toBeCloseTo(600);
+	});
+
+	it('repeats the last weight below the fifth row', () => {
+		const rows = icicleRows(chain(8), WIDTH, 900, undefined, M);
+		expect(rows.heights.length).toBe(8);
+		expect(rows.heights[5]).toBeCloseTo(rows.heights[7]);
+		expect(rows.heights[4]).toBeCloseTo(rows.heights[7]);
+	});
+
+	it('leaves out the rows whose blocks are all too narrow for a name', () => {
+		const narrow = chain(6);
+		const nodes = narrow.nodes.map((n) => (n.level >= 3 ? { ...n, width: 0.05 } : n));
+		const rows = icicleRows({ ...narrow, nodes }, WIDTH, 600, undefined, M);
+		expect(rows.heights.length).toBe(3);
+		expect(sum(rows)).toBeCloseTo(600);
+	});
+
+	it('keeps the row of the selected block even without names', () => {
+		const narrow = chain(6);
+		const nodes = narrow.nodes.map((n) => (n.level >= 3 ? { ...n, width: 0.05 } : n));
+		const rows = icicleRows({ ...narrow, nodes }, WIDTH, 600, 4, M);
+		expect(rows.heights.length).toBe(5);
+	});
+
+	it('a folder with 2,000 small children has only the focus row', () => {
+		const many = viewOf(
+			edge,
+			edge.view(edge.root, 2, MIN_FRACTION).nodes.find((n) => n.name === 'Miles de carpetas')!.id!,
+			8
+		);
+		expect(many.nodes).toHaveLength(1);
+		expect(icicleRows(many, WIDTH, 600, undefined, M).heights).toEqual([48]);
+	});
+
+	it('a folder with one child gives it the rest of the height', () => {
+		const rows = icicleRows(chain(2), WIDTH, 400, undefined, M);
+		expect(rows.heights).toEqual([48, 400 - 48 - 3]);
+	});
+
+	it('shows fewer rows when the height is short, never one under the minimum', () => {
+		for (const height of [0, 60, 140, 240, 320, 480]) {
+			const rows = icicleRows(chain(8), WIDTH, height, 7, M);
+			const fit = 1 + Math.max(0, Math.floor((height - 48) / 47));
+			expect(rows.heights.length).toBe(Math.min(8, fit));
+			for (const h of rows.heights.slice(1)) expect(h).toBeGreaterThanOrEqual(44);
+		}
+		expect(icicleRows(chain(8), WIDTH, 320, undefined, M).heights.length).toBe(6);
+	});
+
+	it('trims a view to its first rows, keeping the indices', () => {
+		const trimmed = trimView(deep, 3);
+		expect(trimmed.nodes.every((n) => n.level < 3)).toBe(true);
+		expect(trimmed.nodes).toEqual(deep.nodes.slice(0, trimmed.nodes.length));
+		expect(deep.nodes.slice(trimmed.nodes.length).every((n) => n.level >= 3)).toBe(true);
+		expect(trimView(deep, 8)).toBe(deep);
+	});
+
+	it('takes a block out of hidden rows to its ancestor in the last shown row', () => {
+		const c = chain(8);
+		expect(shownAncestor(c, 7, 6)).toBe(5);
+		expect(shownAncestor(c, 3, 6)).toBe(3);
+		expect(shownAncestor(c, 7, 1)).toBe(0);
+	});
+
+	it('animates between two tables of rows without changing the height', () => {
+		const from = icicleRows(chain(5), WIDTH, 600, undefined, M);
+		const to = icicleRows(chain(3), WIDTH, 600, undefined, M);
+		const total = (r: Rows) => rowTop(r.heights.length, r) - (r.gaps?.[r.heights.length] ?? r.gap);
+		expect(lerpRows(from, to, 0).heights).toEqual(from.heights);
+		expect(lerpRows(from, to, 1).heights.slice(0, 3)).toEqual(to.heights);
+		expect(lerpRows(from, to, 1).heights.slice(3)).toEqual([0, 0]);
+		for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+			const r = lerpRows(from, to, t);
+			for (const h of r.heights) expect(h).toBeGreaterThanOrEqual(0);
+			for (let row = 1; row < r.heights.length; row++) {
+				expect(rowTop(row, r)).toBeGreaterThanOrEqual(rowTop(row - 1, r) + r.heights[row - 1]);
+			}
+			expect(total(r)).toBeCloseTo(600);
+		}
 	});
 });

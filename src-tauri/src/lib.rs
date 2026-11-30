@@ -252,7 +252,7 @@ fn get_tree_summary(
     scan::tree_summary(&scan::lock(&state), scan_id, &delete::lock(&deletions))
 }
 
-/// The visible blocks from `focus` down, `depth` levels (2 to 5), leaving out the ones narrower
+/// The visible blocks from `focus` down, `depth` levels (2 to 8), leaving out the ones narrower
 /// than `min_fraction` of the focus (at least 0.003) (RF-EXP-1, 3, 10). Rejects with a
 /// [`TreeError`] code.
 #[tauri::command]

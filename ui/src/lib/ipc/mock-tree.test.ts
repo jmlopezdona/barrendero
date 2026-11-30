@@ -291,7 +291,7 @@ describe('simulated tree commands', () => {
 		await expect(backend.getView(id, 0, 1, MIN_FRACTION)).rejects.toEqual({
 			code: 'invalidDepth'
 		});
-		await expect(backend.getView(id, 0, 6, MIN_FRACTION)).rejects.toEqual({
+		await expect(backend.getView(id, 0, 9, MIN_FRACTION)).rejects.toEqual({
 			code: 'invalidDepth'
 		});
 		await expect(backend.getView(id, 0, 4, 0.001)).rejects.toEqual({ code: 'invalidFraction' });

@@ -162,7 +162,7 @@ export function drawIcicle(
 	ctx.clip();
 	ctx.textBaseline = 'top';
 	for (const b of blocks) {
-		if (b.pw <= 0 || b.alpha <= 0) continue;
+		if (b.pw <= 0 || b.ph <= 0 || b.alpha <= 0) continue;
 		if (b.px + b.pw < 0 || b.px > width || b.py + b.ph < 0 || b.py > height) continue;
 		drawBlock(ctx, b, texts, state, measurer);
 	}

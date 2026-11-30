@@ -88,10 +88,13 @@ import type {
 	View
 } from '#lib/ipc/types.ts';
 
-/** The icicle shows 4 levels until there is a Settings screen (RF-EXP-1). */
-export const DEPTH = 4;
 /**
- * The treemap asks for the most levels the backend gives, 5 (add-treemap-view): its big blocks
+ * The icicle asks for the most levels the backend gives, 8, and shows the rows that make sense
+ * for its size (adapt-icicle-depth, D1; RF-EXP-1).
+ */
+export const DEPTH = 8;
+/**
+ * The treemap asks for 5 levels (add-treemap-view): its big blocks
  * have room for what is inside, and a folder without room is drawn flat (`treemap.nest-min`).
  */
 export const TREEMAP_DEPTH = 5;

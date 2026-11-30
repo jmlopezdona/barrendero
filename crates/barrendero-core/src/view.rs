@@ -3,8 +3,8 @@
 //! relative to the focus. The UI never receives the whole tree (ADR-4).
 //!
 //! Blocks narrower than `min_fraction` of the focus are left out with everything below them.
-//! With `min_fraction ≥ 0.003` a level holds at most 333 blocks, so a view of 5 levels has at
-//! most 1 + 4 × 333 = 1 333 blocks, however big the tree.
+//! With `min_fraction ≥ 0.003` a level holds at most 333 blocks, so a view of 8 levels has at
+//! most 1 + 7 × 333 = 2 332 blocks, however big the tree.
 
 use serde::Serialize;
 
@@ -14,11 +14,11 @@ use crate::tree::{Flags, NodeId, Tree};
 
 /// Fewest and most levels of a view, the focus included.
 pub const MIN_DEPTH: u8 = 2;
-pub const MAX_DEPTH: u8 = 5;
+pub const MAX_DEPTH: u8 = 8;
 /// Narrowest block that may be asked for, as a fraction of the focus.
 pub const MIN_FRACTION: f64 = 0.003;
-/// Most blocks a view can hold (1 333 by construction, rounded up).
-pub const MAX_BLOCKS: usize = 1_400;
+/// Most blocks a view can hold (2 332 by construction, rounded up).
+pub const MAX_BLOCKS: usize = 2_400;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ViewRequest {
@@ -478,12 +478,41 @@ mod tests {
             )
         };
         assert_eq!(ask(1, 0.003), Err(ViewError::Depth));
-        assert_eq!(ask(6, 0.003), Err(ViewError::Depth));
+        assert_eq!(ask(9, 0.003), Err(ViewError::Depth));
         assert_eq!(ask(4, 0.001), Err(ViewError::Fraction));
         assert_eq!(ask(4, f64::NAN), Err(ViewError::Fraction));
         assert_eq!(ask(4, 1.5), Err(ViewError::Fraction));
         assert!(ask(2, 0.003).is_ok());
         assert!(ask(5, 1.0).is_ok());
+        assert!(ask(8, 0.003).is_ok());
+    }
+
+    #[test]
+    fn eight_levels_reach_deep_folders() {
+        // A chain as deep as `Users › ana › Library › Developer › Xcode › DerivedData › App`.
+        let mut b = TreeBuilder::new(Path::new("/"));
+        let mut parent = b.root();
+        let mut chain = Vec::new();
+        for name in [
+            "Users",
+            "ana",
+            "Library",
+            "Developer",
+            "Xcode",
+            "DerivedData",
+            "App",
+        ] {
+            parent = b.add_dir(parent, OsStr::new(name));
+            chain.push(parent);
+        }
+        b.add_loose(parent, 10 * GB, 10);
+        let tree = b.finish(true);
+        let deep = request(tree.root(), MAX_DEPTH);
+        let v = view(&tree, &mac(), &ProtectedNodes::default(), &deep).unwrap();
+        assert_eq!(v.nodes.iter().map(|n| n.level).max(), Some(7));
+        let app = v.nodes.iter().find(|n| n.id == Some(chain[6])).unwrap();
+        assert_eq!(app.level, 7);
+        check(&tree, &v, &deep);
     }
 
     #[test]

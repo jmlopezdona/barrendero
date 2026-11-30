@@ -82,9 +82,9 @@ export const TREE_FIXTURES = {
 
 /** Same limits as the core (`view.rs`). */
 export const MIN_DEPTH = 2;
-export const MAX_DEPTH = 5;
+export const MAX_DEPTH = 8;
 export const MIN_FRACTION = 0.003;
-export const MAX_BLOCKS = 1400;
+export const MAX_BLOCKS = 2400;
 /** Same limit as the core (`children.rs`). */
 export const MAX_CHILDREN = 1000;
 

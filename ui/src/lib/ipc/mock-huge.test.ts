@@ -15,7 +15,7 @@ describe('huge tree (?tree=huge)', () => {
 	});
 
 	it('keeps the view contract: focus first, children largest first, bounded', () => {
-		for (const depth of [2, 4, 5]) {
+		for (const depth of [2, 4, 5, 8]) {
 			const view = tree.view(tree.root, depth, MIN_FRACTION);
 			expect(view.nodes[0]).toMatchObject({ level: 0, offset: 0, width: 1 });
 			expect(view.nodes.length).toBeLessThanOrEqual(MAX_BLOCKS);

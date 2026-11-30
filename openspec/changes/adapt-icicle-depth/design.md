@@ -64,7 +64,9 @@ El alto mínimo de una fila: lo justo para nombre y tamaño en dos líneas con s
 
 ### D5. Selección en una fila que no se muestra
 
-El icicle es presentacional: avisa con un callback nuevo (`onrows(count)`) cuando cambia el número de filas. La pantalla, si el nivel de la selección es `>= count`, selecciona su antepasado en el nivel `count - 1`, usando la cadena `parent` de la vista (igual que `selectionAcross`). La regla de D2 ya conserva la fila de la selección siempre que quepa, así que esto solo ocurre al encoger la ventana. Las marcadas no cambian: una marcada en una fila oculta sigue en «Para borrar» y en el panel.
+El icicle compara la selección con las filas que muestra. Si queda en una fila oculta, selecciona con `onselect` su antepasado de la última fila visible (`shownAncestor`, pura, en `layout.ts`), como si lo hubiera elegido el usuario, y la pantalla actualiza la tarjeta y la lista. No lo hace antes de haber medido su tamaño: al montarse (por ejemplo, al cambiar del treemap) todavía no sabe cuántas filas caben. La regla de D2 ya conserva la fila de la selección siempre que quepa, así que esto solo ocurre al encoger la ventana. Las marcadas no cambian: una marcada en una fila oculta sigue en «Para borrar» y en el panel. El número de filas mostradas queda en `data-rows` del grupo del mapa, para las pruebas.
+
+*Desviación durante la implementación*: el plan era avisar a la pantalla con un callback `onrows(count)` para que ella moviera la selección. Hacerlo dentro del icicle con el `onselect` que ya existe evita una propiedad y un estado nuevos, y el resultado es el mismo.
 
 Al cambiar del treemap al icicle, la selección del quinto nivel se queda, porque la vista de 8 niveles tiene su bloque. Al cambiar del icicle al treemap, `selectionAcross` hace lo de siempre.
 
@@ -79,6 +81,7 @@ Solo tienen botón accesible los bloques de las filas dibujadas, así que ↓ en
 ## Risks / Trade-offs
 
 - [Más bloques por vista: hasta 2.400 en lugar de 1.400] → La vista es O(bloques) en el núcleo; se mide con `bench view` a 8 niveles en las dos máquinas (RNF-2). En la UI, los bloques de filas no dibujadas no se pintan ni tienen botón. `perf.test.ts` (`?tree=huge`) vigila el tiempo por fotograma.
+- [La raíz no pierde filas al estrechar el mapa con el divisor: el mapa no baja de `explorer.map-min` (640 px) y a ese ancho la raíz del mock sigue con 5 filas] → Es lo esperado; las filas se recortan en focos con bloques más estrechos (en el mock, `Users`).
 - [El número de filas cambia al redimensionar, lo que puede distraer] → Solo cambia al cruzar un umbral (un nombre que deja de caber), y se anima.
 - [Filas muy altas cuando hay pocas útiles (p. ej. 2 filas en 600 px)] → Aceptado por el usuario: mismo espacio que el treemap. El nombre y el tamaño se siguen dibujando arriba, como ahora.
 - [Muchas capturas de referencia cambian: todas las e2e con el icicle en macOS y Windows] → Se regeneran y se revisan una a una. Las pruebas de geometría de `layout.test.ts` (4.2c) se ajustan al alto nuevo.
@@ -96,3 +99,13 @@ Sin datos guardados que migrar: los análisis guardados no tienen profundidad, y
 - `docs/design-hifi/`: la mesa base del Explorador (`Explorer.dc.html`) y las mesas `03-*` que muestran el icicle, con el icicle llenando la columna. Se vuelven a exportar las capturas afectadas (al menos `03-explorador.png`, `03.11-foco-profundo.png`, `03.12-un-hijo.png`, `03.13-miles-de-hijos.png`, `03.18-windows.png`).
 - `site/`: la captura `icicle` de la web (`pnpm site:shots --only icicle`); los textos no cambian («cada fila es un nivel de carpetas» sigue siendo cierto).
 - `README.md`: no cambia (su captura es del treemap).
+
+Hecho durante la implementación:
+
+- `docs/01-funcional.md`: RF-EXP-1 reescrito, decisión 28 en §7 y la decisión 23 sin la profundidad entre las secciones futuras de Ajustes.
+- `docs/02-arquitectura.md`: `ViewRequest`, cota y rechazos de `get_view`, tabla de comandos IPC, pantalla Explorador, Treemap, la sección del icicle (`icicleRows`, `trimView`, `shownAncestor`, `lerpRows`, `data-rows`) y las pruebas (cadena de 8 niveles, proptest 2–8, `bench view` a profundidad 8). `bench view` en el MacBook con 8 niveles: 0,003 · 0,006 · < 0,001 ms, como con 5.
+- `docs/03-planificacion.md`: fila **4.2f** (la 4.2e la ocupó `improve-dialog-close-and-focus`) y el punto 26.
+- `docs/04-diseno-ui.md`: tokens, componente `Icicle`, nota «Explorador en 4.2f», nota de 1.4b y fila de Ajustes.
+- `docs/design-hifi/`: canvas versión 55 (`Explorer.dc.html`, publicado en claude.ai) y 92 mesas reexportadas (todas las del Explorador con el icicle; «Cargando» y «Sin análisis» salieron idénticas). `README.md` del canvas con la nota de la versión 55.
+- `site/static/shots/icicle-*.png`: regeneradas con el árbol `demo`; los textos de la web no cambian.
+- Pruebas: `ui/e2e/icicle-rows.test.ts` nuevo; `explore.test.ts` (vitest) adaptado a que el icicle tiene ahora más niveles que el treemap; 82 capturas `-darwin` regeneradas (66 de pantallas, revisadas en hojas de contactos, y 16 de `/catalog`, que se desplazan por la fila nueva `icicle.row-min`).

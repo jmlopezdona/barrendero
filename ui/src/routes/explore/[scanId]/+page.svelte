@@ -482,17 +482,14 @@
 
 	/*
 	 * The natural height of the map (fix-short-window-layout, D1): the body never gets lower, so
-	 * that in a short window the page scrolls and «Para borrar» stays below the map. The icicle
-	 * keeps its own height, so the map is measured; the treemap stretches to the row, so its
-	 * floor is the head, the foot, the two gaps and its minimum height.
+	 * that in a short window the page scrolls and «Para borrar» stays below the map. Both maps
+	 * stretch to the row (the icicle since adapt-icicle-depth, D3), so the floor is the head, the
+	 * foot, the two gaps and their minimum height.
 	 */
-	let mapHeight = $state(0);
 	let mapHeadHeight = $state(0);
 	let mapFootHeight = $state(0);
 	const mapMin = $derived(
-		mapView === 'treemap'
-			? `calc(${mapHeadHeight}px + ${mapFootHeight}px + 2 * var(--bz-space-12) + var(--bz-treemap-min-height))`
-			: `${mapHeight}px`
+		`calc(${mapHeadHeight}px + ${mapFootHeight}px + 2 * var(--bz-space-12) + var(--bz-treemap-min-height))`
 	);
 
 	/** What the icicle and the treemap get: the same view, selection, texts and callbacks. */
@@ -1328,13 +1325,7 @@
 				style:--map-min={mapMin}
 				data-testid="explore-body"
 			>
-				<section
-					class="map"
-					class:fill={mapView === 'treemap'}
-					aria-label={t.explore.map}
-					data-testid="explore-map"
-					bind:clientHeight={mapHeight}
-				>
+				<section class="map" aria-label={t.explore.map} data-testid="explore-map">
 					<div class="map-head" bind:clientHeight={mapHeadHeight}>
 						<Breadcrumbs
 							label={t.common.breadcrumbs}
@@ -1355,7 +1346,7 @@
 					{#if mapView === 'treemap'}
 						<Treemap {...mapProps(view, summary.rootPath)} />
 					{:else}
-						<Icicle {...mapProps(view, summary.rootPath)} depth={DEPTH} />
+						<Icicle {...mapProps(view, summary.rootPath)} />
 					{/if}
 					<div class="foot" bind:clientHeight={mapFootHeight}>
 						<Legend
@@ -2186,8 +2177,9 @@
 		min-width: 0;
 	}
 
-	/* The treemap fills the height of the body's row (D8); the icicle keeps its own. */
-	.map.fill {
+	/* The map fills the height of the body's row: the treemap since add-treemap-view (D8), the
+	   icicle since adapt-icicle-depth (D3). */
+	.map {
 		align-self: stretch;
 	}
 
