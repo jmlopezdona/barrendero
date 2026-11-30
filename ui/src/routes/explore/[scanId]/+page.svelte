@@ -439,7 +439,6 @@
 	/** The screen, for the menu's coordinates and bounds. */
 	let screen: HTMLElement | undefined = $state();
 	let screenWidth = $state(0);
-	let screenHeight = $state(0);
 	/**
 	 * The panel's width (add-resizable-panel): the share of the body the user chose with the
 	 * splitter (remembered between launches), or `null` for the automatic width.
@@ -480,6 +479,21 @@
 		await explorer?.setDepth(depthOf(next));
 		mapView = next;
 	}
+
+	/*
+	 * The natural height of the map (fix-short-window-layout, D1): the body never gets lower, so
+	 * that in a short window the page scrolls and «Para borrar» stays below the map. The icicle
+	 * keeps its own height, so the map is measured; the treemap stretches to the row, so its
+	 * floor is the head, the foot, the two gaps and its minimum height.
+	 */
+	let mapHeight = $state(0);
+	let mapHeadHeight = $state(0);
+	let mapFootHeight = $state(0);
+	const mapMin = $derived(
+		mapView === 'treemap'
+			? `calc(${mapHeadHeight}px + ${mapFootHeight}px + 2 * var(--bz-space-12) + var(--bz-treemap-min-height))`
+			: `${mapHeight}px`
+	);
 
 	/** What the icicle and the treemap get: the same view, selection, texts and callbacks. */
 	function mapProps(view: View, rootPath: string) {
@@ -530,6 +544,9 @@
 		| {
 				x: number;
 				y: number;
+				/** The bottom of the window in the screen's coordinates: with a page scroll, the
+				    menu stays in what is visible (fix-short-window-layout). */
+				bottom: number;
 				target: MenuTarget;
 				origin: HTMLElement;
 				/** What «Marcar para borrar» marks; its id is `undefined` for the loose files. */
@@ -785,7 +802,14 @@
 	) {
 		const rect = screen?.getBoundingClientRect();
 		if (!rect) return;
-		menu = { x: clientX - rect.left, y: clientY - rect.top, target, origin, mark };
+		menu = {
+			x: clientX - rect.left,
+			y: clientY - rect.top,
+			bottom: window.innerHeight - rect.top,
+			target,
+			origin,
+			mark
+		};
 	}
 
 	/**
@@ -1107,10 +1131,9 @@
 
 <main
 	class="screen"
-	class:scrolls={showSuggestions}
+	class:scrolls={showSuggestions || panelLayout.mode === 'column'}
 	bind:this={screen}
 	bind:clientWidth={screenWidth}
-	bind:clientHeight={screenHeight}
 >
 	{#if !showSuggestions}
 		<header class="header">
@@ -1300,7 +1323,9 @@
 			<div
 				class="body"
 				bind:clientWidth={bodyWidth}
+				class:column={panelLayout.mode === 'column'}
 				style:--panel-width={`${panelLayout.panel}px`}
+				style:--map-min={mapMin}
 				data-testid="explore-body"
 			>
 				<section
@@ -1308,8 +1333,9 @@
 					class:fill={mapView === 'treemap'}
 					aria-label={t.explore.map}
 					data-testid="explore-map"
+					bind:clientHeight={mapHeight}
 				>
-					<div class="map-head">
+					<div class="map-head" bind:clientHeight={mapHeadHeight}>
 						<Breadcrumbs
 							label={t.common.breadcrumbs}
 							items={crumbs(view, rootName).map((c) => ({ id: String(c.id), label: c.label }))}
@@ -1331,7 +1357,7 @@
 					{:else}
 						<Icicle {...mapProps(view, summary.rootPath)} depth={DEPTH} />
 					{/if}
-					<div class="foot">
+					<div class="foot" bind:clientHeight={mapFootHeight}>
 						<Legend
 							label={t.explore.legend}
 							items={legendItems(t)}
@@ -1750,7 +1776,7 @@
 				data-testid="context-menu"
 				x={menu.x}
 				y={menu.y}
-				bounds={{ width: screenWidth, height: screenHeight }}
+				bounds={{ width: screenWidth, height: menu.bottom }}
 				header={menu.target.header}
 				items={menuItems}
 				label={t.explore.menu.label(menu.target.header.name)}
@@ -1833,7 +1859,9 @@
 	/*
 	 * The screen is as tall as the window (add-folder-panel): the right column never goes past
 	 * it and the list of children scrolls inside the panel, so a maximized window has no page
-	 * scroll. Only a window too low for the icicle scrolls.
+	 * scroll. Only a window too low for the map scrolls: the body never gets lower than the map
+	 * (`--map-min`), so the content goes past the screen and «Para borrar» stays below it
+	 * (fix-short-window-layout).
 	 */
 	.screen {
 		position: relative;
@@ -1842,10 +1870,20 @@
 		gap: var(--bz-space-20);
 		box-sizing: border-box;
 		height: 100dvh;
-		padding: var(--bz-space-24) var(--bz-space-32) var(--bz-space-40);
+		padding: var(--bz-space-24) var(--bz-space-32) 0;
 	}
 
-	/* Sugerencias is a page that scrolls (add-suggestions-screen). */
+	/* The bottom margin is the last item instead of padding, so that it also counts when the content
+	   goes past the screen and the page scrolls (fix-short-window-layout): the gap before it plus
+	   its height are the 40 px of before. */
+	.screen::after {
+		content: '';
+		flex: none;
+		height: calc(var(--bz-space-40) - var(--bz-space-20));
+	}
+
+	/* Sugerencias is a page that scrolls (add-suggestions-screen), and so is the Explorer with the
+	   panel below the map (fix-short-window-layout). */
 	.screen.scrolls {
 		height: auto;
 		min-height: 100dvh;
@@ -2114,7 +2152,13 @@
 		flex-wrap: wrap;
 		align-items: flex-start;
 		gap: var(--bz-space-20);
-		min-height: 0;
+		min-height: var(--map-min, 0);
+	}
+
+	/* With the panel below the map, the screen grows with both and the page scrolls; the panel is
+	   never taller than the window, so that its list keeps scrolling inside (fix-short-window-layout). */
+	.body.column .side {
+		max-height: 100dvh;
 	}
 
 	.map {
