@@ -109,3 +109,4 @@ Hecho durante la implementación:
 - `docs/design-hifi/`: canvas versión 55 (`Explorer.dc.html`, publicado en claude.ai) y 92 mesas reexportadas (todas las del Explorador con el icicle; «Cargando» y «Sin análisis» salieron idénticas). `README.md` del canvas con la nota de la versión 55.
 - `site/static/shots/icicle-*.png`: regeneradas con el árbol `demo`; los textos de la web no cambian.
 - Pruebas: `ui/e2e/icicle-rows.test.ts` nuevo; `explore.test.ts` (vitest) adaptado a que el icicle tiene ahora más niveles que el treemap; 82 capturas `-darwin` regeneradas (66 de pantallas, revisadas en hojas de contactos, y 16 de `/catalog`, que se desplazan por la fila nueva `icicle.row-min`).
+- Windows 11: 93 capturas `-win32` regeneradas (todas las e2e pasan en pc-juegos); `bench view` a 8 niveles: 0,003 · 0,013 · < 0,001 ms.
