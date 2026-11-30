@@ -64,7 +64,7 @@
   - se recuerda al cerrar y reabrir la app;
   - VoiceOver lo anuncia con su nombre y si está pulsado;
   - en los dos temas.
-- [ ] 6.6 Comprobación manual en Windows 11 (pc-juegos, `pnpm tauri dev`):
+- [x] 6.6 Comprobación manual en Windows 11 (pc-juegos, `pnpm tauri dev`):
   - lo mismo que en la 6.5, con Narrador o UI Automation;
   - `pnpm test:e2e` regenerando solo las capturas `-win32` que fallen por la cabecera y revisándolas.
 - [x] 6.7 `openspec validate add-tooltip-toggle --strict` sin errores.

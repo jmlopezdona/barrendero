@@ -1,7 +1,7 @@
 ## MODIFIED Requirements
 
 ### Requirement: Botones de icono con nombre accesible
-Los botones que solo muestran un icono SHALL tener siempre un nombre accesible, en variantes con borde, fantasma y en pista. La variante con borde MUST usar el mismo relleno y el mismo borde que el botón secundario neutro. La variante en pista MUST tener el mismo aspecto que la pista del selector de opciones. Un botón de icono MAY ser de dos estados: entonces MUST anunciar si está pulsado (`aria-pressed`) y distinguir los dos estados por su aspecto con colores de los tokens, sin cambiar su nombre accesible.
+Los botones que solo muestran un icono SHALL tener siempre un nombre accesible, en variantes con borde, fantasma y en pista. La variante con borde MUST usar el mismo relleno y el mismo borde que el botón secundario neutro. La variante en pista MUST verse como la pista del selector de opciones. Un botón de icono MAY ser de dos estados: entonces MUST anunciar si está pulsado (`aria-pressed`) y distinguir los estados con colores de los tokens, sin cambiar su nombre accesible.
 
 #### Scenario: Nombre accesible obligatorio
 - **WHEN** se usa un botón de icono sin nombre accesible

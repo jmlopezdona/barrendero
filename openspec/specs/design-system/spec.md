@@ -169,7 +169,7 @@ La UI SHALL ofrecer botones de acción en las variantes principal, secundaria, f
 - **WHEN** se muestra «Deshacer» (secundario con tono) en un aviso de color
 - **THEN** conserva el borde y el texto de su tono, sin el relleno del secundario neutro
 ### Requirement: Botones de icono con nombre accesible
-Los botones que solo muestran un icono SHALL tener siempre un nombre accesible, en variantes con borde y fantasma. La variante con borde MUST usar el mismo relleno y el mismo borde que el botón secundario neutro.
+Los botones que solo muestran un icono SHALL tener siempre un nombre accesible, en variantes con borde, fantasma y en pista. La variante con borde MUST usar el mismo relleno y el mismo borde que el botón secundario neutro. La variante en pista MUST verse como la pista del selector de opciones. Un botón de icono MAY ser de dos estados: entonces MUST anunciar si está pulsado (`aria-pressed`) y distinguir los estados con colores de los tokens, sin cambiar su nombre accesible.
 
 #### Scenario: Nombre accesible obligatorio
 - **WHEN** se usa un botón de icono sin nombre accesible
@@ -182,6 +182,19 @@ Los botones que solo muestran un icono SHALL tener siempre un nombre accesible, 
 #### Scenario: Con borde
 - **WHEN** se muestra un botón de icono con borde junto a un botón secundario
 - **THEN** los dos tienen el mismo relleno y el mismo borde
+
+#### Scenario: En pista
+- **WHEN** se muestra un botón de icono en pista junto al selector de opciones
+- **THEN** los dos tienen el mismo alto, el mismo fondo y el mismo borde de pista, y pulsado el botón tiene el fondo de la opción elegida
+
+#### Scenario: Dos estados
+- **WHEN** un botón de icono de dos estados pasa de pulsado a no pulsado
+- **THEN** el lector de pantalla lo anuncia con el mismo nombre y su nuevo estado, y el icono y su color cambian
+
+#### Scenario: Dos estados en el catálogo
+- **WHEN** se abre `/catalog` en desarrollo
+- **THEN** la sección «Componentes» muestra el botón de icono de dos estados en pista, pulsado y sin pulsar, y se puede cambiar con el ratón y con el teclado
+
 ### Requirement: Casillas de verificación
 La UI SHALL ofrecer casillas con los estados sin marcar, marcada, indeterminada y deshabilitada, usando `accent` para lo marcado, y operables con Espacio.
 
