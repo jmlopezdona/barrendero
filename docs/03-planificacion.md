@@ -140,7 +140,7 @@ Los identificadores de change siguen la convención `verbo-objeto` en kebab-case
 | 3.10 ✅ | `prepare-public-release` | — (`--skip-specs`) | RNF-6, RNF-8, RNF-10 · intercalado por decisión del usuario el 2026-11-29 tras la misma revisión de seguridad, para publicar el repo: licencia `GPL-3.0-only` (`LICENSE` y metadatos de Cargo, npm y Tauri), `SECURITY.md` con el aviso privado de GitHub, README de repo público (descargar de las Releases, aviso de que borra ficheros, licencia, contribuir), anonimización del nombre del PC con Windows, del usuario de Windows y de los datos de cuenta y apps de los fixtures grabados de Claude, `pnpm audit:deps` (`cargo deny` con `deny.toml`, licencias de todos los paquetes de la UI con `scripts/licenses/`, `pnpm audit --prod`), Dependabot mensual y *actions* de la CI fijadas por SHA; README rehecho para quien usa la app (icono, captura del treemap con datos inventados del árbol `demo`, «Invitar a un café» con Ko-fi y `.github/FUNDING.yml`) con el detalle de desarrollo en `docs/05-desarrollo.md`. Depende de 3.1, 3.8 y 3.9 | S |
 | 3.11 ✅ | `add-third-party-notices` | — (`--skip-specs`) | RNF-10 · decidido por el usuario el 2026-11-29 (plan 0.9 → 1.0): `THIRD-PARTY-NOTICES.md` generado y versionado (`pnpm notices`: los crates de la app con `cargo about` y los paquetes npm que entran en la compilación de la UI, recogidos por un plugin de Vite), comprobado por `pnpm audit:deps`, dentro de los instaladores (`bundle.resources`) y junto a ellos en `dist/release/<versión>/`, con sus sumas; versión **0.9.0** para la primera Release pública, que se publica como *pre-release* (`gh release create … --prerelease`). Verlo desde la app queda fuera. Depende de 3.10 | S |
 | 3.12 | `prepare-v1` | por decidir | Plan 0.9 → 1.0: criterios de la 1.0 (las comprobaciones a mano pendientes de los changes archivados, en una pasada por SO; qué hacer con la firma de 3.7) y la versión **1.0.0** al cumplirlos. Depende de 3.11. Por proponer | M |
-| 3.13 | `add-public-site` | `public-site` (nueva) | RF-WEB-1..6 · decidido por el usuario el 2026-11-29: web pública en GitHub Pages (`site/`, SvelteKit estático sin JavaScript de framework, es/en, tokens de la app), con botones de descarga decididos al compilar a partir de las Releases (las *pre-releases* cuentan; «Próximamente» si no hay), capturas con datos inventados (`pnpm site:shots`, árbol `demo`) y el workflow `site.yml`, el único activo (push, eventos de Release y a mano). El README deja de enlazar `/releases/latest`. La demo en vivo, en un change posterior. Depende de 3.10 y 3.11; en paralelo con 3.12 | M |
+| 3.13 ✅ | `add-public-site` | `public-site` (nueva) | RF-WEB-1..6 · decidido por el usuario el 2026-11-29: web pública en GitHub Pages (`site/`, SvelteKit estático sin JavaScript de framework, es/en, tokens de la app), con botones de descarga decididos al compilar a partir de las Releases (las *pre-releases* cuentan; «Próximamente» si no hay), capturas con datos inventados (`pnpm site:shots`, árbol `demo`) y el workflow `site.yml`, el único activo (push, eventos de Release y a mano). El README deja de enlazar `/releases/latest`. La demo en vivo, en un change posterior. Depende de 3.10 y 3.11; en paralelo con 3.12 | M |
 
 ### Hito 4 · Valor añadido
 
@@ -220,7 +220,8 @@ openspec/specs/
 ├── fs-sync/
 ├── cleanup-suggestions/
 ├── ai-explain/
-└── localization/
+├── localization/
+└── public-site/
 ```
 
 ## 4. Riesgos de planificación
@@ -346,3 +347,14 @@ openspec/specs/
 40. ~~3.11 `add-third-party-notices`~~ → hecho y archivado el 2026-11-29 (detalle en la fila 3.11). `THIRD-PARTY-NOTICES.md` con 277 crates de la app (133 textos de licencia) y los 8 paquetes npm que entran en la interfaz; versión 0.9.0. Comprobado en el Mac (`lint`, `test`, `test:e2e`, `audit:deps` y `release`: el fichero dentro del `.app` del `.dmg` y «Acerca de Barrendero» con 0.9.0) y en el PC con Windows (`lint`, `test`, `audit:deps` y `release`; el `.exe` instala el fichero junto a `barrendero.exe` 0.9.0). Los dos sistemas generan el mismo fichero, byte a byte. La implementación vio que `cargo install` necesita `--features cli` para instalar el binario de `cargo-about`, y que `tempfile` es una dependencia normal de `barrendero-core` desde 3.9. **Lo que hace el usuario**: publicar la Release 0.9.0 como *pre-release* con `gh release create v0.9.0 --draft --prerelease …`, como dice «Publicar una versión» de `docs/05-desarrollo.md`.
 
    **Siguiente**: 3.12 `prepare-v1`, con los criterios de la 1.0.
+41. ~~3.13 `add-public-site`~~ → hecho y archivado el 2026-11-30 (detalle en la fila 3.13). La web está publicada en `https://jmlopezdona.github.io/barrendero/`, con el repo ya público, y ofrece la 0.9.0 (*pre-release*) para los dos SO. Comprobado en el Mac (`lint`, `test` y `test:e2e`) y en el PC con Windows (`lint`, `test` y `test:e2e`, con las capturas de referencia `-win32` de la web). Al revisar la web publicada, el usuario pidió:
+   - un enlace a Ko-fi más visible;
+   - un lema más claro en español;
+   - que el selector de idioma mantenga la sección que se ve;
+   - un interruptor de tema claro / oscuro.
+
+   La publicación de la 0.9.0 destapó que una Release no puede desplegar desde su etiqueta en el entorno `github-pages`: `site.yml` relanza ahora el despliegue sobre `main`, lo que se comprobará con la próxima Release. **Quedan por hacer a mano**, para 3.12 `prepare-v1`:
+   - la 9.3 en el Mac: Safari y Chrome, VoiceOver en un botón desactivado, «Reducir movimiento» y 375 px de ancho;
+   - la parte manual de la 9.4 en Windows: Edge, los dos temas y Narrador.
+
+   **Siguiente**: 3.12 `prepare-v1`.
