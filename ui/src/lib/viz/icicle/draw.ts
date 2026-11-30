@@ -5,6 +5,7 @@
 import type { Kind } from '#lib/ipc/types.ts';
 import { tokens, type Palette } from '#lib/design/tokens.ts';
 import type { PxBlock } from './layout.ts';
+import { lineWidth, snapRect } from '../pixels.ts';
 
 export type DrawTexts = {
 	/** Name of the loose files block («Otros ficheros»). */
@@ -32,6 +33,11 @@ export type DrawState = {
 	 * striped with `usage.marked`.
 	 */
 	marked?: ReadonlySet<string>;
+	/**
+	 * Physical pixels per CSS px (fix-crisp-map-edges, D2): the edges of the blocks are snapped to
+	 * them. Without it, 1 (whole CSS px).
+	 */
+	dpr?: number;
 };
 
 /** The canvas calls the drawing uses: a real context or a recording one in the tests. */
@@ -161,34 +167,38 @@ export function drawIcicle(
 }
 
 function drawBlock(ctx: Ctx, b: PxBlock, texts: DrawTexts, state: DrawState, m: Measurer) {
-	const radius = Math.min(RADIUS, b.pw / 2, b.ph / 2);
+	// Both ends on physical pixels, so that edges are lines and not blurred bands
+	// (fix-crisp-map-edges, D2). The layout keeps its fractions: only the drawing moves.
+	const dpr = state.dpr ?? 1;
+	const s = snapRect(b.px, b.py, b.pw, b.ph, dpr);
+	const radius = Math.min(RADIUS, s.w / 2, s.h / 2);
 	ctx.save();
 	ctx.globalAlpha = b.alpha * (b.node.other ? tokens.opacity.other : 1);
 	if (state.hovered === b.key && 'filter' in ctx) ctx.filter = 'brightness(1.12)';
 	ctx.fillStyle = tokens.kind[b.node.kind as Kind];
 	ctx.beginPath();
-	ctx.roundRect(b.px, b.py, b.pw, b.ph, radius);
+	ctx.roundRect(s.x, s.y, s.w, s.h, radius);
 	ctx.fill();
-	if (state.marked?.has(b.key)) drawStripes(ctx, b.px, b.py, b.pw, b.ph, radius);
+	if (state.marked?.has(b.key)) drawStripes(ctx, s.x, s.y, s.w, s.h, radius);
 	if ('filter' in ctx) ctx.filter = 'none';
 
 	if (state.selected === b.key || b.node.isFile) {
-		const width = state.selected === b.key ? RING : EDGE;
+		const width = lineWidth(state.selected === b.key ? RING : EDGE, dpr);
 		ctx.strokeStyle =
 			state.selected === b.key ? state.palette.focus.ring : state.palette.overlay['block-edge'];
 		ctx.lineWidth = width;
 		ctx.beginPath();
 		ctx.roundRect(
-			b.px + width / 2,
-			b.py + width / 2,
-			Math.max(b.pw - width, 0),
-			Math.max(b.ph - width, 0),
+			s.x + width / 2,
+			s.y + width / 2,
+			Math.max(s.w - width, 0),
+			Math.max(s.h - width, 0),
 			Math.max(radius - width / 2, 0)
 		);
 		ctx.stroke();
 	}
 
-	if (b.showLabel) drawLabel(ctx, b, texts, state, m);
+	if (b.showLabel) drawLabel(ctx, b, s, texts, state, m);
 	ctx.restore();
 }
 
@@ -223,12 +233,19 @@ export function drawStripes(
 	ctx.restore();
 }
 
-function drawLabel(ctx: Ctx, b: PxBlock, texts: DrawTexts, state: DrawState, m: Measurer) {
+function drawLabel(
+	ctx: Ctx,
+	b: PxBlock,
+	clip: { x: number; y: number; w: number; h: number },
+	texts: DrawTexts,
+	state: DrawState,
+	m: Measurer
+) {
 	const pad = b.padded ? PAD_X : 0;
 	const room = b.pw - pad * 2;
 	if (room <= 0) return;
 	ctx.beginPath();
-	ctx.rect(b.px, b.py, b.pw, b.ph);
+	ctx.rect(clip.x, clip.y, clip.w, clip.h);
 	ctx.clip();
 	ctx.fillStyle = state.palette.text['on-kind'];
 	let x = b.px + pad;

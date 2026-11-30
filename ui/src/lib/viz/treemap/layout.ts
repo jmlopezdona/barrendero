@@ -174,15 +174,27 @@ export function layoutTreemap(view: View, width: number, height: number, m: Metr
 		// strip without a name says nothing (the tooltip names a flat folder).
 		if (index !== 0 && (inside.w < m.nestMin || inside.h < m.nestMin || r.w < m.labelMin)) return;
 		r.nested = true;
-		const area = inside.w * inside.h;
-		if (area <= 0) return;
+		if (inside.w <= 0 || inside.h <= 0) return;
+		// A dark `gap` around the children on the four sides, as between siblings: each box gives
+		// up `gap` on its right and bottom, so they are laid out from one `gap` in, and the last
+		// one ends one `gap` before the edge of the inside. Every edge is then a block's colour
+		// against the dark inside, with no band of the folder's colour touching its children
+		// (fix-crisp-map-edges, D5).
+		const room = {
+			x: inside.x + m.gap,
+			y: inside.y + m.gap,
+			w: inside.w - m.gap,
+			h: inside.h - m.gap
+		};
+		if (room.w <= 0 || room.h <= 0) return;
+		const area = room.w * room.h;
 		const values = children.map((c) => (Math.max(rects[c].node.bytes, 0) / r.node.bytes) * area);
 		// What the view left out of this folder: an empty gap in the last place.
 		const rest = area - values.reduce((a, v) => a + v, 0);
 		if (rest > area * 1e-3) values.push(rest);
 		const boxes = squarify(
 			values.map((v) => Math.max(v, 0)),
-			inside
+			room
 		);
 		children.forEach((c, i) => {
 			const b = boxes[i];

@@ -173,3 +173,40 @@ describe('drawIcicle', () => {
 		expect(strokes.length).toBeGreaterThan(plain.filter((c) => c.op === 'stroke').length);
 	});
 });
+
+describe('drawIcicle on physical pixels (fix-crisp-map-edges)', () => {
+	const whole = (v: number, dpr: number) => Math.abs(v * dpr - Math.round(v * dpr)) < 1e-6;
+
+	for (const dpr of [2, 1.5]) {
+		it(`puts the blocks on physical pixels with even gaps at ${dpr}×`, () => {
+			const { ctx, calls } = recorder();
+			const width = 989.64;
+			const blocks = toPx(geosOf(view), width, ROWS, 64, 40);
+			expect(blocks.some((b) => b.pw > 0 && !whole(b.px, dpr))).toBe(true);
+			drawIcicle(
+				ctx,
+				blocks,
+				width,
+				300,
+				texts,
+				{ palette: palettes.dark, canGoUp: false, dpr },
+				new Measurer(ctx)
+			);
+			const fills = calls.filter((c, i) => c.op === 'roundRect' && calls[i + 1]?.op === 'fill');
+			expect(fills).toHaveLength(blocks.filter((b) => b.pw > 0).length);
+			for (const c of fills) {
+				const [x, y, w, h] = c.args as number[];
+				expect([x, y, x + w, y + h].every((v) => whole(v, dpr))).toBe(true);
+			}
+			// Second row: the gaps between neighbours are the layout's, give or take a physical pixel.
+			const row = fills
+				.map((c) => c.args as number[])
+				.filter(([, y]) => Math.abs(y - (fills[1].args[1] as number)) < 1e-6)
+				.sort((a, b) => a[0] - b[0]);
+			for (let i = 1; i < row.length; i++) {
+				const gap = row[i][0] - (row[i - 1][0] + row[i - 1][2]);
+				expect(Math.abs(gap - ROWS.gap)).toBeLessThanOrEqual(1 / dpr + 1e-9);
+			}
+		});
+	}
+});

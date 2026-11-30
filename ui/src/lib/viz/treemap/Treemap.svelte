@@ -18,6 +18,7 @@
 	import { hitAt } from './hit.ts';
 	import { treemapKeyAction } from './keys.ts';
 	import { layoutTreemap, METRICS, type Rect } from './layout.ts';
+	import { EMPTY_BOX, watchBox, type CanvasBox } from '../pixels.ts';
 	import { frameAt, transition } from './tween.ts';
 
 	type Tip = { name: string; size: string; path: string };
@@ -76,10 +77,15 @@
 
 	const ease = cubicBezier(...tokens.motion.resize.easing);
 
-	let width = $state(0);
-	let height = $state(0);
+	/** The stage measured with fractions and where the canvas goes (fix-crisp-map-edges, D1). */
+	let box = $state<CanvasBox>(EMPTY_BOX);
+	const width = $derived(box.width);
+	const height = $derived(box.height);
 	let canvas = $state<HTMLCanvasElement>();
 	let stage = $state<HTMLDivElement>();
+	/** Canvas, buttons and tooltip, on a physical pixel: what the layout's coordinates are from. */
+	let frameEl = $state<HTMLDivElement>();
+	let measure = () => {};
 	let hovered = $state<{ index: number; x: number } | undefined>();
 	let fontsReady = $state(false);
 
@@ -102,9 +108,9 @@
 		hovered = undefined;
 		const button = event.currentTarget as HTMLElement;
 		const r = rects[index];
-		const box = stage?.getBoundingClientRect();
-		const left = box ? box.left + r.x : button.getBoundingClientRect().left;
-		const bottom = box ? box.top + r.y + r.h : button.getBoundingClientRect().bottom;
+		const origin = frameEl?.getBoundingClientRect();
+		const left = origin ? origin.left + r.x : button.getBoundingClientRect().left;
+		const bottom = origin ? origin.top + r.y + r.h : button.getBoundingClientRect().bottom;
 		oncontextmenu?.(index, left, bottom, button);
 	}
 
@@ -125,10 +131,9 @@
 	let measurer: Measurer | undefined;
 
 	function draw() {
+		measure();
 		if (!canvas || width <= 0 || height <= 0) return;
-		const dpr = window.devicePixelRatio || 1;
-		const w = Math.round(width * dpr);
-		const h = Math.round(height * dpr);
+		const { dpr, pixelWidth: w, pixelHeight: h } = box;
 		if (canvas.width !== w || canvas.height !== h) {
 			canvas.width = w;
 			canvas.height = h;
@@ -149,7 +154,8 @@
 				selected: shownSelection === undefined ? undefined : rects[shownSelection].key,
 				hovered: hovered && rects[hovered.index]?.key,
 				canGoUp,
-				marked: markedKeys
+				marked: markedKeys,
+				dpr
 			},
 			METRICS,
 			measurer
@@ -197,7 +203,20 @@
 	// new size lays the same view out again, without animating.
 	$effect(() => {
 		// The theme too (add-light-theme, D7): the same view in the colours of the other palette.
-		void [rects, selected, hovered, canGoUp, texts, fontsReady, canvas, markedKeys, theme.current];
+		void [
+			rects,
+			box.dpr,
+			box.pixelWidth,
+			box.pixelHeight,
+			selected,
+			hovered,
+			canGoUp,
+			texts,
+			fontsReady,
+			canvas,
+			markedKeys,
+			theme.current
+		];
 		untrack(() => {
 			if (animating) return;
 			// A new view is the other effect's: it animates from what is shown now.
@@ -207,6 +226,17 @@
 			frame = rects;
 			draw();
 		});
+	});
+
+	// The stage's size, its place on the physical pixels and the pixel ratio (D1).
+	$effect(() => {
+		if (!stage) return;
+		const watch = watchBox(stage, (next) => (box = next));
+		measure = watch.measure;
+		return () => {
+			measure = () => {};
+			watch.stop();
+		};
 	});
 
 	$effect(() => {
@@ -256,10 +286,10 @@
 	}
 
 	function onpointermove(event: PointerEvent) {
-		if (!stage) return;
-		const box = stage.getBoundingClientRect();
-		const x = event.clientX - box.left;
-		const hit = hitAt(rects, METRICS, x, event.clientY - box.top);
+		if (!frameEl) return;
+		const origin = frameEl.getBoundingClientRect();
+		const x = event.clientX - origin.left;
+		const hit = hitAt(rects, METRICS, x, event.clientY - origin.top);
 		hovered = hit?.type === 'block' ? { index: hit.index, x } : hit ? { index: 0, x } : undefined;
 	}
 
@@ -277,58 +307,71 @@
 	{onpointermove}
 	onpointerleave={() => (hovered = undefined)}
 >
-	<div class="stage" bind:this={stage} bind:clientWidth={width} bind:clientHeight={height}>
-		<canvas bind:this={canvas} aria-hidden="true"></canvas>
-		<div class="layer">
-			{#if rects[0]?.drawn}
-				<!-- The focus's gap: selects it without going up (D5). Not a Tab stop: the keyboard
+	<div class="stage" bind:this={stage}>
+		<div
+			class="frame"
+			bind:this={frameEl}
+			style:transform={`translate(${box.left}px, ${box.top}px)`}
+			style:width={`${width}px`}
+			style:height={`${height}px`}
+		>
+			<canvas
+				bind:this={canvas}
+				aria-hidden="true"
+				style:width={`${box.cssWidth}px`}
+				style:height={`${box.cssHeight}px`}
+			></canvas>
+			<div class="layer">
+				{#if rects[0]?.drawn}
+					<!-- The focus's gap: selects it without going up (D5). Not a Tab stop: the keyboard
 				     reaches the focus through its header's button. -->
-				<div
-					class="gap"
-					aria-hidden="true"
-					data-testid="treemap-gap"
-					style:top={`${header}px`}
-					onclick={() => {
-						hovered = undefined;
-						onselect(0);
-					}}
-					oncontextmenu={(event) => menuFromPointer(event, 0)}
-				></div>
-			{/if}
-			{#each rects as r (r.key)}
-				{#if r.drawn}
-					<button
-						type="button"
-						class="block"
-						data-index={r.index}
-						data-key={r.key}
-						tabindex={r.index === active ? 0 : -1}
-						aria-current={shownSelection !== undefined && r.index === active ? 'true' : undefined}
-						aria-label={blockLabel(r.index)}
-						style:left={`${r.x}px`}
-						style:top={`${r.y}px`}
-						style:width={`${r.w}px`}
-						style:height={`${r.index === 0 ? Math.min(header, r.h) : r.h}px`}
-						onclick={() => activate(r.index)}
-						onkeydown={(event) => onkeydown(event, r.index)}
-						oncontextmenu={(event) => menuFromPointer(event, r.index)}
-					></button>
+					<div
+						class="gap"
+						aria-hidden="true"
+						data-testid="treemap-gap"
+						style:top={`${header}px`}
+						onclick={() => {
+							hovered = undefined;
+							onselect(0);
+						}}
+						oncontextmenu={(event) => menuFromPointer(event, 0)}
+					></div>
 				{/if}
-			{/each}
+				{#each rects as r (r.key)}
+					{#if r.drawn}
+						<button
+							type="button"
+							class="block"
+							data-index={r.index}
+							data-key={r.key}
+							tabindex={r.index === active ? 0 : -1}
+							aria-current={shownSelection !== undefined && r.index === active ? 'true' : undefined}
+							aria-label={blockLabel(r.index)}
+							style:left={`${r.x}px`}
+							style:top={`${r.y}px`}
+							style:width={`${r.w}px`}
+							style:height={`${r.index === 0 ? Math.min(header, r.h) : r.h}px`}
+							onclick={() => activate(r.index)}
+							onkeydown={(event) => onkeydown(event, r.index)}
+							oncontextmenu={(event) => menuFromPointer(event, r.index)}
+						></button>
+					{/if}
+				{/each}
+			</div>
+			{#if tip && hovered}
+				{@const b = rects[hovered.index]}
+				{@const bottom = hovered.index === 0 ? b.y + Math.min(header, b.h) : b.y + b.h}
+				<Tooltip
+					data-testid="treemap-tooltip"
+					name={tip.name}
+					size={tip.size}
+					path={tip.path}
+					anchor={{ left: b.x, top: b.y, right: b.x + b.w, bottom }}
+					pointerX={hovered.x}
+					bounds={{ width, height }}
+				/>
+			{/if}
 		</div>
-		{#if tip && hovered}
-			{@const b = rects[hovered.index]}
-			{@const bottom = hovered.index === 0 ? b.y + Math.min(header, b.h) : b.y + b.h}
-			<Tooltip
-				data-testid="treemap-tooltip"
-				name={tip.name}
-				size={tip.size}
-				path={tip.path}
-				anchor={{ left: b.x, top: b.y, right: b.x + b.w, bottom }}
-				pointerX={hovered.x}
-				bounds={{ width, height }}
-			/>
-		{/if}
 	</div>
 	<p class="visually-hidden" aria-live="polite" data-testid="treemap-announcer">{announcement}</p>
 </div>
@@ -351,12 +394,19 @@
 		min-height: 0;
 	}
 
+	.frame {
+		/* Moved onto a physical pixel with a transform: `left` / `top` are rounded to 1/64 px,
+		   which at 150 % puts the canvas between two physical pixels (fix-crisp-map-edges, D1). */
+		position: absolute;
+		top: 0;
+		left: 0;
+	}
+
 	canvas {
 		position: absolute;
-		inset: 0;
+		top: 0;
+		left: 0;
 		display: block;
-		width: 100%;
-		height: 100%;
 	}
 
 	.layer {

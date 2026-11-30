@@ -19,6 +19,7 @@ import {
 	type DrawTexts
 } from '../icicle/draw.ts';
 import { insideOf, labelOf, type Metrics, type Rect } from './layout.ts';
+import { lineWidth, snapRect } from '../pixels.ts';
 
 const UP = '↑ ';
 const HEADER_NAME_FONT = `${tokens.type.weight.semibold} ${tokens.type.size['12']}px ${tokens.type.family.sans}`;
@@ -38,7 +39,6 @@ const ICON_GAP = tokens.space['4'];
 const RADIUS = tokens.treemap.radius;
 const RING = tokens.stroke['3'];
 const EDGE = tokens.stroke['2'];
-const FOLDER_EDGE = tokens.stroke['1'];
 /** Levels below the focus that are lifted once more; deeper ones keep the third lift. */
 const MAX_LIFTS = 3;
 
@@ -86,24 +86,29 @@ function drawRect(
 	metrics: Metrics,
 	m: Measurer
 ) {
-	const radius = Math.min(RADIUS, r.w / 2, r.h / 2);
+	// Both ends on physical pixels, so that edges are lines and not blurred bands
+	// (fix-crisp-map-edges, D2). The layout keeps its fractions: only the drawing moves.
+	const dpr = state.dpr ?? 1;
+	const s = snapRect(r.x, r.y, r.w, r.h, dpr);
+	const radius = Math.min(RADIUS, s.w / 2, s.h / 2);
 	ctx.save();
 	ctx.globalAlpha = r.alpha * (r.node.other ? tokens.opacity.other : 1);
 	if (state.hovered === r.key && 'filter' in ctx) ctx.filter = 'brightness(1.12)';
 	ctx.fillStyle = tokens.kind[r.node.kind as Kind];
 	ctx.beginPath();
-	ctx.roundRect(r.x, r.y, r.w, r.h, radius);
+	ctx.roundRect(s.x, s.y, s.w, s.h, radius);
 	ctx.fill();
 	// One lift per level below the focus, up to `MAX_LIFTS`: deeper, the colours would wash out,
 	// and the edges and headers already tell those levels apart.
 	ctx.fillStyle = state.palette.overlay.depth;
 	for (let level = 0; level < Math.min(r.node.level, MAX_LIFTS); level++) ctx.fill();
-	if (state.marked?.has(r.key)) drawStripes(ctx, r.x, r.y, r.w, r.h, radius);
+	if (state.marked?.has(r.key)) drawStripes(ctx, s.x, s.y, s.w, s.h, radius);
 	if ('filter' in ctx) ctx.filter = 'none';
 
 	if (r.nested) {
-		const inside = insideOf(r, metrics);
-		if (inside.w > 0 && inside.h > 0) {
+		const box = insideOf(r, metrics);
+		if (box.w > 0 && box.h > 0) {
+			const inside = snapRect(box.x, box.y, box.w, box.h, dpr);
 			ctx.fillStyle = state.palette.overlay.scrim;
 			ctx.beginPath();
 			ctx.rect(inside.x, inside.y, inside.w, inside.h);
@@ -111,25 +116,29 @@ function drawRect(
 		}
 	}
 
-	// The inner edge: the white ring when selected, thicker on files, thin on folders.
+	// The inner edge, as in the icicle: the white ring when selected and the edge of a file. Not
+	// on folders: a darker band between a block's colour and the dark gap around it reads as a
+	// blurred edge (fix-crisp-map-edges, D6); the dark gaps already tell the blocks apart.
 	const selected = state.selected === r.key;
-	const edge = selected ? RING : r.node.isFile ? EDGE : FOLDER_EDGE;
-	ctx.strokeStyle = selected ? state.palette.focus.ring : state.palette.overlay['block-edge'];
-	ctx.lineWidth = edge;
-	ctx.beginPath();
-	ctx.roundRect(
-		r.x + edge / 2,
-		r.y + edge / 2,
-		Math.max(r.w - edge, 0),
-		Math.max(r.h - edge, 0),
-		Math.max(radius - edge / 2, 0)
-	);
-	ctx.stroke();
+	if (selected || r.node.isFile) {
+		const edge = lineWidth(selected ? RING : EDGE, dpr);
+		ctx.strokeStyle = selected ? state.palette.focus.ring : state.palette.overlay['block-edge'];
+		ctx.lineWidth = edge;
+		ctx.beginPath();
+		ctx.roundRect(
+			s.x + edge / 2,
+			s.y + edge / 2,
+			Math.max(s.w - edge, 0),
+			Math.max(s.h - edge, 0),
+			Math.max(radius - edge / 2, 0)
+		);
+		ctx.stroke();
+	}
 
 	const label = labelOf(r, metrics);
 	if (label !== 'none') {
 		ctx.beginPath();
-		ctx.rect(r.x, r.y, r.w, r.h);
+		ctx.rect(s.x, s.y, s.w, s.h);
 		ctx.clip();
 		ctx.fillStyle = state.palette.text['on-kind'];
 		if (label === 'header') drawHeader(ctx, r, texts, state, metrics, m);

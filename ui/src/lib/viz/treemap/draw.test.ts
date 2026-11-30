@@ -116,7 +116,11 @@ describe('drawTreemap', () => {
 		const t = texts_(calls);
 		const small = rects.filter((r) => r.drawn && r.w < METRICS.labelMin);
 		expect(small.length).toBeGreaterThan(0);
-		for (const r of small) expect(t).not.toContain(r.node.name);
+		// Names that only small rectangles have (the tree has two «Library»).
+		const big = new Set(
+			rects.filter((r) => r.drawn && r.w >= METRICS.labelMin).map((r) => r.node.name)
+		);
+		for (const r of small) if (!big.has(r.node.name)) expect(t).not.toContain(r.node.name);
 	});
 
 	it('rings the selected block, dims loose files and edges large files', () => {
@@ -128,7 +132,7 @@ describe('drawTreemap', () => {
 		expect(calls.some((c) => c.op === 'fill' && c.alpha === tokens.opacity.other)).toBe(true);
 	});
 
-	it('lifts each level below the focus once more and edges every block', () => {
+	it('lifts each level below the focus once more and edges only the files, as the icicle', () => {
 		const { rects, calls } = draw(root, { palette: palettes.dark, canGoUp: false });
 		const lifts = calls.filter((c) => c.op === 'fill' && c.fill === palettes.dark.overlay.depth);
 		const drawn = rects.filter((r) => r.drawn);
@@ -137,7 +141,8 @@ describe('drawTreemap', () => {
 		const edges = calls.filter(
 			(c) => c.op === 'stroke' && c.stroke === palettes.dark.overlay['block-edge']
 		);
-		expect(edges).toHaveLength(drawn.length);
+		// No edge on folders (fix-crisp-map-edges, D6): a darker band read as a blurred edge.
+		expect(edges).toHaveLength(drawn.filter((r) => r.node.isFile).length);
 	});
 
 	it('stripes what is marked', () => {
@@ -194,5 +199,78 @@ describe('rectName', () => {
 		expect(rectName(other, texts, { palette: palettes.dark, canGoUp: false })).toBe(
 			'Otros ficheros'
 		);
+	});
+});
+
+describe('drawTreemap on physical pixels (fix-crisp-map-edges)', () => {
+	const whole = (v: unknown, dpr: number) => {
+		const p = (v as number) * dpr;
+		return Math.abs(p - Math.round(p)) < 1e-6;
+	};
+
+	for (const dpr of [2, 1.5]) {
+		it(`puts the fills, the scrim and the edges of the blocks on physical pixels at ${dpr}×`, () => {
+			// A fractional width, as the map column has with the panel beside it.
+			const { rects, calls } = draw(
+				root,
+				{ palette: palettes.dark, canGoUp: false, selected: undefined, dpr },
+				989.64,
+				518.5
+			);
+			expect(rects.some((r) => r.drawn && !whole(r.x, dpr))).toBe(true);
+			// Every shape but the first, which clips the whole (fractional) map.
+			const shapes = calls.filter((c) => c.op === 'roundRect' || c.op === 'rect').slice(1);
+			expect(shapes.length).toBeGreaterThan(rects.filter((r) => r.drawn).length);
+			for (const c of shapes) {
+				const [x, y, w, h] = c.args as number[];
+				// The edge is inside the snapped rectangle, half its (whole) width in.
+				expect([x, y, x + w, y + h].every((v) => whole(v, dpr) || whole(v + 0.5 / dpr, dpr))).toBe(
+					true
+				);
+			}
+		});
+
+		it(`keeps the gaps between siblings even at ${dpr}×`, () => {
+			const { rects } = draw(root, { palette: palettes.dark, canGoUp: false, dpr }, 989.64);
+			// The focus's children are side by side: the gaps between their fills differ by at most
+			// one physical pixel from the layout's gap.
+			const kids = rects
+				.filter((r) => r.drawn && r.node.parent === 0)
+				.sort((a, b) => a.y - b.y || a.x - b.x);
+			const rows = kids.filter((r) => Math.abs(r.y - kids[0].y) < 1e-6);
+			const snapped = rows.map((r) => ({
+				x0: Math.round(r.x * dpr) / dpr,
+				x1: Math.round((r.x + r.w) * dpr) / dpr
+			}));
+			for (let i = 1; i < snapped.length; i++) {
+				const gap = snapped[i].x0 - snapped[i - 1].x1;
+				expect(Math.abs(gap - METRICS.gap)).toBeLessThanOrEqual(1 / dpr + 1e-9);
+			}
+		});
+	}
+
+	it('draws the edges and the ring as whole physical pixels', () => {
+		for (const dpr of [1, 1.5, 2]) {
+			const { ctx } = recorder();
+			const rects = layoutTreemap(root, 989.64, 518.5, METRICS);
+			const widths: number[] = [];
+			const stroke = ctx.stroke;
+			(ctx as Record<string, unknown>).stroke = (...args: unknown[]) => {
+				if (args.length === 0) widths.push(ctx.lineWidth);
+				(stroke as (...a: unknown[]) => void)(...args);
+			};
+			drawTreemap(
+				ctx,
+				rects,
+				989.64,
+				518.5,
+				texts,
+				{ palette: palettes.dark, canGoUp: false, selected: rects[1].key, dpr },
+				METRICS,
+				new Measurer(ctx)
+			);
+			expect(widths.length).toBeGreaterThan(0);
+			expect(widths.every((w) => whole(w, dpr) && w * dpr >= 1)).toBe(true);
+		}
 	});
 });

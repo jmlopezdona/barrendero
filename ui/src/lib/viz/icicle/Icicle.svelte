@@ -15,6 +15,7 @@
 	import { canEnter, keyAction } from './keys.ts';
 	import { geosOf, icicleHeight, keysOf, toPx, type Geo, type Rows } from './layout.ts';
 	import { cubicBezier, frameAt, transition } from './tween.ts';
+	import { EMPTY_BOX, watchBox, type CanvasBox } from '../pixels.ts';
 
 	type Tip = { name: string; size: string; path: string };
 
@@ -107,10 +108,15 @@
 	const PAD_MIN = tokens.icicle['pad-min'];
 	const ease = cubicBezier(...tokens.motion.resize.easing);
 
-	let width = $state(0);
+	/** The stage measured with fractions and where the canvas goes (fix-crisp-map-edges, D1). */
+	let box = $state<CanvasBox>(EMPTY_BOX);
+	const width = $derived(box.width);
 	const height = $derived(icicleHeight(depth, ROWS));
 	let canvas = $state<HTMLCanvasElement>();
 	let stage = $state<HTMLDivElement>();
+	/** Canvas, buttons and tooltip, on a physical pixel: what the layout's coordinates are from. */
+	let frameEl = $state<HTMLDivElement>();
+	let measure = () => {};
 	let hovered = $state<{ index: number; x: number } | undefined>();
 	let fontsReady = $state(false);
 
@@ -131,10 +137,9 @@
 	let measurer: Measurer | undefined;
 
 	function draw() {
+		measure();
 		if (!canvas || width <= 0) return;
-		const dpr = window.devicePixelRatio || 1;
-		const w = Math.round(width * dpr);
-		const h = Math.round(height * dpr);
+		const { dpr, pixelWidth: w, pixelHeight: h } = box;
 		if (canvas.width !== w || canvas.height !== h) {
 			canvas.width = w;
 			canvas.height = h;
@@ -155,7 +160,8 @@
 				selected: selected === undefined ? undefined : keys[active],
 				hovered: hovered && keys[hovered.index],
 				canGoUp,
-				marked: markedKeys
+				marked: markedKeys,
+				dpr
 			},
 			measurer
 		);
@@ -201,7 +207,7 @@
 	$effect(() => {
 		// The theme too (add-light-theme, D7): the same view in the colours of the other palette.
 		void [
-			width,
+			box,
 			height,
 			selected,
 			hovered,
@@ -218,6 +224,17 @@
 				draw();
 			}
 		});
+	});
+
+	// The stage's size, its place on the physical pixels and the pixel ratio (D1).
+	$effect(() => {
+		if (!stage) return;
+		const watch = watchBox(stage, (next) => (box = next));
+		measure = watch.measure;
+		return () => {
+			measure = () => {};
+			watch.stop();
+		};
 	});
 
 	$effect(() => {
@@ -267,8 +284,8 @@
 	}
 
 	function onpointermove(event: PointerEvent) {
-		if (!stage) return;
-		const rect = stage.getBoundingClientRect();
+		if (!frameEl) return;
+		const rect = frameEl.getBoundingClientRect();
 		const x = event.clientX - rect.left;
 		const hit = blockAt(hits, x, event.clientY - rect.top);
 		hovered = hit ? { index: hit.index, x } : undefined;
@@ -286,40 +303,53 @@
 	{onpointermove}
 	onpointerleave={() => (hovered = undefined)}
 >
-	<div class="stage" bind:this={stage} bind:clientWidth={width} style:height={`${height}px`}>
-		<canvas bind:this={canvas} aria-hidden="true" style:height={`${height}px`}></canvas>
-		<div class="layer">
-			{#each blocks as block (keys[block.index])}
-				<button
-					type="button"
-					class="block"
-					data-index={block.index}
-					data-key={keys[block.index]}
-					tabindex={block.index === active ? 0 : -1}
-					aria-current={selected !== undefined && block.index === active ? 'true' : undefined}
-					aria-label={blockLabel(block.index)}
-					style:left={`${block.px}px`}
-					style:top={`${block.py}px`}
-					style:width={`${block.pw}px`}
-					style:height={`${block.ph}px`}
-					onclick={() => activate(block.index)}
-					onkeydown={(event) => onkeydown(event, block.index)}
-					oncontextmenu={(event) => menuFromPointer(event, block.index)}
-				></button>
-			{/each}
+	<div class="stage" bind:this={stage} style:height={`${height}px`}>
+		<div
+			class="frame"
+			bind:this={frameEl}
+			style:transform={`translate(${box.left}px, ${box.top}px)`}
+			style:width={`${width}px`}
+			style:height={`${height}px`}
+		>
+			<canvas
+				bind:this={canvas}
+				aria-hidden="true"
+				style:width={`${box.cssWidth}px`}
+				style:height={`${box.cssHeight}px`}
+			></canvas>
+			<div class="layer">
+				{#each blocks as block (keys[block.index])}
+					<button
+						type="button"
+						class="block"
+						data-index={block.index}
+						data-key={keys[block.index]}
+						tabindex={block.index === active ? 0 : -1}
+						aria-current={selected !== undefined && block.index === active ? 'true' : undefined}
+						aria-label={blockLabel(block.index)}
+						style:left={`${block.px}px`}
+						style:top={`${block.py}px`}
+						style:width={`${block.pw}px`}
+						style:height={`${block.ph}px`}
+						onclick={() => activate(block.index)}
+						onkeydown={(event) => onkeydown(event, block.index)}
+						oncontextmenu={(event) => menuFromPointer(event, block.index)}
+					></button>
+				{/each}
+			</div>
+			{#if tip && hovered}
+				{@const b = blocks[hovered.index]}
+				<Tooltip
+					data-testid="icicle-tooltip"
+					name={tip.name}
+					size={tip.size}
+					path={tip.path}
+					anchor={{ left: b.px, top: b.py, right: b.px + b.pw, bottom: b.py + b.ph }}
+					pointerX={hovered.x}
+					bounds={{ width, height }}
+				/>
+			{/if}
 		</div>
-		{#if tip && hovered}
-			{@const b = blocks[hovered.index]}
-			<Tooltip
-				data-testid="icicle-tooltip"
-				name={tip.name}
-				size={tip.size}
-				path={tip.path}
-				anchor={{ left: b.px, top: b.py, right: b.px + b.pw, bottom: b.py + b.ph }}
-				pointerX={hovered.x}
-				bounds={{ width, height }}
-			/>
-		{/if}
 	</div>
 	<p class="visually-hidden" aria-live="polite" data-testid="icicle-announcer">{announcement}</p>
 </div>
@@ -335,9 +365,19 @@
 		position: relative;
 	}
 
+	.frame {
+		/* Moved onto a physical pixel with a transform: `left` / `top` are rounded to 1/64 px,
+		   which at 150 % puts the canvas between two physical pixels (fix-crisp-map-edges, D1). */
+		position: absolute;
+		top: 0;
+		left: 0;
+	}
+
 	canvas {
+		position: absolute;
+		top: 0;
+		left: 0;
 		display: block;
-		width: 100%;
 	}
 
 	.layer {

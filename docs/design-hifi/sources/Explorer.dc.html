@@ -1536,11 +1536,15 @@ class Component extends DCLogic {
       // It nests only with room for its children and for its name in the header (64 px).
       if (level > 0 && (iw < NEST || ih < NEST || w < 64)) return;
       r.header = true; r.kids = true;
-      const area = iw * ih;
+      // A dark GAP around the children on the four sides, as between siblings: laid out from one
+      // GAP in, each box gives up GAP for its next sibling, so the last one ends one GAP before
+      // the edge of the inside (fix-crisp-map-edges, version 53).
+      const area = (iw - GAP) * (ih - GAP);
+      if (area <= 0) return;
       const vals = kids.map((ch) => (ch._s / n._s) * area);
       const rest = area - vals.reduce((a, v) => a + v, 0);
       if (rest > area * 0.001) vals.push(rest);
-      const rects = this.squarify(vals, ix, iy, iw, ih);
+      const rects = this.squarify(vals, ix + GAP, iy + GAP, iw - GAP, ih - GAP);
       kids.forEach((ch, i) => {
         const q = rects[i];
         if (!q) return;
@@ -1573,8 +1577,10 @@ class Component extends DCLogic {
         width: ((r.w / W) * 100).toFixed(3), height: r.h.toFixed(1),
         // A folder with its children inside: a bright header strip and a dark inside.
         bg: r.kids ? scrim + ' left 3px top 20px / calc(100% - 6px) calc(100% - 23px) no-repeat, ' + fill : fill,
-        // The inner edge: the white ring when selected, 2 px on files and 1 px on folders.
-        ring: selected ? 'inset 0 0 0 3px var(--c-focus-ring)' : 'inset 0 0 0 ' + (n.file ? 2 : 1) + 'px var(--c-overlay-block-edge)',
+        // The inner edge, as in the icicle: the white ring when selected and 2 px on files. Not on
+        // folders since version 53 (fix-crisp-map-edges): a darker band between a block's colour
+        // and the dark gap read as a blurred edge.
+        ring: selected ? 'inset 0 0 0 3px var(--c-focus-ring)' : (n.file ? 'inset 0 0 0 2px var(--c-overlay-block-edge)' : 'none'),
         opacity: n.loose ? '0.55' : '1',
         filter: st.tip === n.id ? 'brightness(1.12)' : 'none',
         isFile: !!n.file,
