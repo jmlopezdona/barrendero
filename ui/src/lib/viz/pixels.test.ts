@@ -85,10 +85,12 @@ describe('canvasBox with the engine’s pixels (Chromium)', () => {
 	it('fills the stage without moving the canvas, with the bitmap the engine says', () => {
 		// WebView2 with Windows' text size at 105 %: a ratio of 2.1.
 		const rect = { left: 34.99256, top: 316.86758, width: 755.14142, height: 314.02533 };
-		const engine = { cssWidth: 755.14142, cssHeight: 314.02533, width: 1586, height: 660 };
+		const engine = { cssWidth: 1586 / 2.1, cssHeight: 659 / 2.1, width: 1586, height: 659 };
 		const box = canvasBox(rect, 2.1, engine);
-		expect(box).toMatchObject({ left: 0, top: 0, cssWidth: rect.width, cssHeight: rect.height });
-		expect([box.pixelWidth, box.pixelHeight]).toEqual([1586, 660]);
+		expect(box).toMatchObject({ left: 0, top: 0, width: rect.width, height: rect.height });
+		// A whole number of physical pixels: 1586 / 2.1, not the stage's 1585.8.
+		expect(box.cssWidth * 2.1).toBeCloseTo(1586, 9);
+		expect([box.pixelWidth, box.pixelHeight]).toEqual([1586, 659]);
 	});
 
 	it('uses a rounded size until the engine measures the canvas at the stage’s size', () => {

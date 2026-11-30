@@ -81,18 +81,22 @@ export function canvasBox(
 ): CanvasBox {
 	const d = dpr > 0 ? dpr : 1;
 	if (engine && trustsEngine(engine, d)) {
+		// The canvas stays where it is (the engine puts it on a physical pixel) and is a whole
+		// number of physical pixels big, so the bitmap is never stretched by a fraction of one.
 		const width = Math.max(rect.width, 0);
 		const height = Math.max(rect.height, 0);
+		const cssWidth = Math.round(width * d) / d;
+		const cssHeight = Math.round(height * d) / d;
 		// Measured at this size, give or take the 1/64 px layout rounds to.
 		const measured =
-			Math.abs(engine.cssWidth - width) < 0.02 && Math.abs(engine.cssHeight - height) < 0.02;
+			Math.abs(engine.cssWidth - cssWidth) < 0.02 && Math.abs(engine.cssHeight - cssHeight) < 0.02;
 		return {
 			width,
 			height,
 			left: 0,
 			top: 0,
-			cssWidth: width,
-			cssHeight: height,
+			cssWidth,
+			cssHeight,
 			pixelWidth: measured ? engine.width : Math.round(width * d),
 			pixelHeight: measured ? engine.height : Math.round(height * d),
 			dpr: d

@@ -64,10 +64,13 @@ export function drawTreemap(
 	metrics: Metrics,
 	measurer: Measurer
 ): void {
-	ctx.clearRect(0, 0, width, height);
+	// The whole map on physical pixels too: a fractional clip would cut the last column of
+	// pixels of a block whose edge was snapped outwards (fix-crisp-map-edges, D2).
+	const map = snapRect(0, 0, width, height, state.dpr ?? 1);
+	ctx.clearRect(0, 0, map.w, map.h);
 	ctx.save();
 	ctx.beginPath();
-	ctx.rect(0, 0, width, height);
+	ctx.rect(0, 0, map.w, map.h);
 	ctx.clip();
 	ctx.textBaseline = 'top';
 	for (const r of rects) {
