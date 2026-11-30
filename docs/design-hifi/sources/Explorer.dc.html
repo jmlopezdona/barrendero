@@ -27,6 +27,7 @@ a{color:var(--c-accent)}a:hover{color:var(--c-accent-hover)}
 .bz-tm:hover{filter:brightness(1.12)}
 .bz-tm:focus-visible{outline:2px solid var(--c-focus-ring);outline-offset:-2px}
 .bz-vt:hover{background:var(--c-bg-row-hover)}
+.bz-tips:hover{background:var(--c-bg-row-hover) !important}
 .bz-vt:focus-visible{outline:2px solid var(--c-focus-ring) !important;outline-offset:-2px}
 .bz-gear:hover{background:var(--c-bg-row-hover) !important;border-color:var(--c-border-hover) !important;color:var(--c-text-primary) !important}
 .bz-gear:focus-visible{outline:2px solid var(--c-focus-ring);outline-offset:2px}
@@ -181,6 +182,7 @@ a{color:var(--c-accent)}a:hover{color:var(--c-accent-hover)}
         </sc-for>
       </nav>
       <sc-if value="{{toggleOn}}" hint-placeholder-val="{{ false }}">
+        <div style="flex: 0 0 auto; display: flex; gap: 8px;">
         <div role="radiogroup" aria-label="Vista del mapa" style="flex: 0 0 auto; display: flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--c-bg-sunken); border: 1px solid var(--c-border);">
           <button type="button" role="radio" class="bz-vt" aria-checked="{{vt.treemap.checked}}" tabindex="{{vt.treemap.tab}}" onClick="{{vt.treemap.pick}}" style="display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: none; border-radius: 8px; background: {{vt.treemap.bg}}; color: {{vt.treemap.color}}; font: {{vt.treemap.weight}} 13px Inter, sans-serif; cursor: pointer; outline: {{vt.treemap.outline}}; outline-offset: -2px;">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1"></rect><rect width="7" height="5" x="14" y="3" rx="1"></rect><rect width="7" height="9" x="14" y="12" rx="1"></rect><rect width="7" height="5" x="3" y="16" rx="1"></rect></svg>
@@ -190,6 +192,19 @@ a{color:var(--c-accent)}a:hover{color:var(--c-accent-hover)}
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M21 9H3"></path><path d="M21 15H3"></path></svg>
             {{vt.icicle.label}}
           </button>
+        </div>
+        <sc-if value="{{tips.on}}" hint-placeholder-val="{{ false }}">
+          <div style="flex: 0 0 auto; display: flex; padding: 3px; border-radius: 10px; background: var(--c-bg-sunken); border: 1px solid var(--c-border);">
+            <button type="button" class="bz-tips" aria-label="Detalles al pasar el puntero" title="Detalles al pasar el puntero" aria-pressed="{{tips.pressed}}" onClick="{{tips.flip}}" style="display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: none; border-radius: 8px; background: {{tips.bg}}; color: {{tips.color}}; cursor: pointer; outline: {{tips.outline}}; outline-offset: -2px;">
+              <sc-if value="{{tips.active}}" hint-placeholder-val="{{ true }}">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"></path><path d="M7 11h10"></path><path d="M7 15h6"></path><path d="M7 7h8"></path></svg>
+              </sc-if>
+              <sc-if value="{{tips.off}}" hint-placeholder-val="{{ false }}">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 19H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.7.7 0 0 1 2 21.286V5a2 2 0 0 1 1.184-1.826"></path><path d="m2 2 20 20"></path><path d="M8.656 3H20a2 2 0 0 1 2 2v11.344"></path></svg>
+              </sc-if>
+            </button>
+          </div>
+        </sc-if>
         </div>
       </sc-if>
       </div>
@@ -864,7 +879,7 @@ a{color:var(--c-accent)}a:hover{color:var(--c-accent-hover)}
   </sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"tema":{"editor":"enum","options":["oscuro","claro"],"default":"oscuro"},"platform":{"editor":"enum","options":["macOS","Windows"],"default":"macOS","section":"Vista"},"scenario":{"editor":"enum","options":["inicial","marcadas","menu","confirmar","papelera","vaciar","definitivo","ficheros","nombres","profundo","un-hijo","miles","tooltip","cargando","parcial","sin-analisis","menu-fila","miles-fila","copiada","ya-no-esta","vacia","protegida","personal","menu-protegida","dentro","muchas","muchas-abierta","confirmar-definitivo","borrando","borrado-parcial","sin-papelera","oferta","rechazada","foco-borrado","deshacer","deshaciendo","restaurado","deshacer-fallos","vaciando","vaciada","vaciar-fallos","vaciar-sin-acceso","avisos","avisos-lista","avisos-concedido","avisos-relanzar","usuarios","ficheros-tip","reanalizar-tarjeta","reanalizando","reanalizada","reanalizada-ya-no","desfase","ia-menu","ia-preguntando","ia-informe","ia-guardado","ia-enviado","ia-sin-sesion","ia-no-instalado"],"default":"inicial","section":"Vista"},"alcance":{"editor":"enum","options":["completo","1.4b","1.5","2.1","2.2","2.3b","2.4","2.5","3.3b","3.3c","4.1b","4.2","3.5","3.4","4.4a"],"default":"completo","section":"Vista"},"vista":{"editor":"enum","options":["icicle","treemap"],"default":"icicle","section":"Vista"},"selector":{"editor":"enum","options":["reposo","foco"],"default":"reposo","section":"Vista"},"divisor":{"editor":"enum","options":["reposo","encima","arrastrando","foco"],"default":"reposo","section":"Vista"},"ai":{"editor":"boolean","default":false,"section":"Vista"},"$preview":{"width":1440,"height":1060}}'>
+<script type="text/x-dc" data-dc-script data-props='{"tema":{"editor":"enum","options":["oscuro","claro"],"default":"oscuro"},"platform":{"editor":"enum","options":["macOS","Windows"],"default":"macOS","section":"Vista"},"scenario":{"editor":"enum","options":["inicial","marcadas","menu","confirmar","papelera","vaciar","definitivo","ficheros","nombres","profundo","un-hijo","miles","tooltip","cargando","parcial","sin-analisis","menu-fila","miles-fila","copiada","ya-no-esta","vacia","protegida","personal","menu-protegida","dentro","muchas","muchas-abierta","confirmar-definitivo","borrando","borrado-parcial","sin-papelera","oferta","rechazada","foco-borrado","deshacer","deshaciendo","restaurado","deshacer-fallos","vaciando","vaciada","vaciar-fallos","vaciar-sin-acceso","avisos","avisos-lista","avisos-concedido","avisos-relanzar","usuarios","ficheros-tip","reanalizar-tarjeta","reanalizando","reanalizada","reanalizada-ya-no","desfase","ia-menu","ia-preguntando","ia-informe","ia-guardado","ia-enviado","ia-sin-sesion","ia-no-instalado"],"default":"inicial","section":"Vista"},"alcance":{"editor":"enum","options":["completo","1.4b","1.5","2.1","2.2","2.3b","2.4","2.5","3.3b","3.3c","4.1b","4.2","3.5","3.4","4.4a","4.2i"],"default":"completo","section":"Vista"},"vista":{"editor":"enum","options":["icicle","treemap"],"default":"icicle","section":"Vista"},"selector":{"editor":"enum","options":["reposo","foco","foco-detalles"],"default":"reposo","section":"Vista"},"detalles":{"editor":"enum","options":["activado","desactivado"],"default":"activado","section":"Vista"},"divisor":{"editor":"enum","options":["reposo","encima","arrastrando","foco"],"default":"reposo","section":"Vista"},"ai":{"editor":"boolean","default":false,"section":"Vista"},"$preview":{"width":1440,"height":1060}}'>
 // add-light-theme (3.6): every colour comes from the palette of the «tema» prop, by token name.
 const PALETTES = {
   oscuro: {
@@ -1653,6 +1668,18 @@ class Component extends DCLogic {
     };
     return { treemap: opt('treemap', 'Treemap'), icicle: opt('icicle', 'Icicle') };
   }
+  // add-tooltip-toggle (4.2i): the tooltip toggle, an IconButton in a track like the selector's.
+  // Pressed, the fill of the chosen option; not pressed, transparent with the crossed-out icon.
+  tipsVals(on) {
+    const active = (this.state.detalles ?? this.props.detalles ?? 'activado') === 'activado';
+    return {
+      on, active, off: !active, pressed: active ? 'true' : 'false',
+      bg: active ? 'var(--c-bg-raised)' : 'transparent',
+      color: active ? 'var(--c-text-primary)' : 'var(--c-text-secondary)',
+      outline: (this.props.selector ?? 'reposo') === 'foco-detalles' ? '2px solid var(--c-focus-ring)' : 'none',
+      flip: () => this.setState({ detalles: active ? 'desactivado' : 'activado' })
+    };
+  }
   renderScreen() {
     const st = this.state;
     const win = (this.props.platform ?? 'macOS') === 'Windows';
@@ -1679,7 +1706,9 @@ class Component extends DCLogic {
     // its dialog and notices, and the drift banner below the header.
     // add-ai-folder-explain (4.4a): 3.4 plus «¿Qué es esto?» (Claude through the user's Claude Code),
     // its dialog and the saved report's line on the selection card.
-    const t44 = alcance === '4.4a';
+    // add-tooltip-toggle (4.2i): 4.4a plus the tooltip toggle next to the selector.
+    const t42i = alcance === '4.2i';
+    const t44 = alcance === '4.4a' || t42i;
     const t34 = alcance === '3.4' || t44;
     const t35 = alcance === '3.5' || t34;
     const t42 = alcance === '4.2' || t35;
@@ -1794,6 +1823,10 @@ class Component extends DCLogic {
     }
 
     const toggleOn = t42;
+    // add-tooltip-toggle (4.2i): with the toggle off no block shows its tooltip; the block under
+    // the pointer is still highlighted.
+    const tips = this.tipsVals(t42i);
+    const tipsOff = t42i && !tips.active;
     const vista = toggleOn ? st.vista : 'icicle';
     const tmOn = vista === 'treemap';
     const tm = tmOn
@@ -1975,9 +2008,10 @@ class Component extends DCLogic {
       P,
       full, sugg, cartOn, ready, loading, noScan, liteReady: ready && !full,
       split: this.splitVals(),
-      toggleOn, tmOn, icicleOn: !tmOn, tm, vt: this.viewToggleVals(vista),
+      toggleOn, tmOn, icicleOn: !tmOn, tm: tipsOff ? { ...tm, tip: { ...tm.tip, show: false } } : tm, vt: this.viewToggleVals(vista),
+      tips,
       partial: ready && sc === 'parcial',
-      tip,
+      tip: tipsOff ? { ...tip, show: false } : tip,
       hint: cartOn ? 'Clic: entrar · clic derecho: acciones · Espacio: marcar' : panel ? 'Clic: entrar · clic derecho: acciones · Retroceso: subir' : 'Clic: entrar · flechas: moverse · Retroceso: subir',
       ai: !!this.props.ai,
       aiMenu: (full || t44) && (!!this.props.ai || sc.startsWith('ia-')) && !!st.menu && !!map[st.menu.id] && !map[st.menu.id].file && !map[st.menu.id].loose,

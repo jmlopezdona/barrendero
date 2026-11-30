@@ -83,7 +83,7 @@
 		align-self: flex-start;
 		gap: var(--bz-space-2);
 		padding: var(--bz-space-3);
-		border: var(--bz-stroke-1) solid var(--bz-border-default);
+		border: var(--bz-stroke-1) solid var(--bz-border);
 		border-radius: var(--bz-radius-10);
 		background: var(--bz-bg-sunken);
 	}

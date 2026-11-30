@@ -46,6 +46,11 @@
 		/** Accessible name of a block. */
 		blockLabel: (index: number) => string;
 		tooltip: (index: number) => Tip;
+		/**
+		 * Whether the block under the pointer shows its tooltip (add-tooltip-toggle, D3). Off, only
+		 * the tooltip goes: the block is still highlighted and answers the same. On by default.
+		 */
+		tooltips?: boolean;
 		/** Said by the screen reader when it changes («Mostrando Users»). */
 		announcement: string;
 		onselect: (index: number) => void;
@@ -73,6 +78,7 @@
 		label,
 		blockLabel,
 		tooltip,
+		tooltips = true,
 		announcement,
 		onselect,
 		onenter,
@@ -336,7 +342,9 @@
 		hovered = hit ? { index: hit.index, x, y } : undefined;
 	}
 
-	const tip = $derived(hovered && blocks[hovered.index] ? tooltip(hovered.index) : undefined);
+	const tip = $derived(
+		tooltips && hovered && blocks[hovered.index] ? tooltip(hovered.index) : undefined
+	);
 </script>
 
 <svelte:window onkeydown={(event) => event.key === 'Escape' && (hovered = undefined)} />

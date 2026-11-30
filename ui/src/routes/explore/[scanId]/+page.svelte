@@ -76,6 +76,8 @@
 	import Copy from '@lucide/svelte/icons/copy';
 	import Folder from '@lucide/svelte/icons/folder';
 	import LayoutDashboard from '@lucide/svelte/icons/layout-dashboard';
+	import MessageSquareOff from '@lucide/svelte/icons/message-square-off';
+	import MessageSquareText from '@lucide/svelte/icons/message-square-text';
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 	import Lock from '@lucide/svelte/icons/lock';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
@@ -172,6 +174,7 @@
 	import { settingsDialog } from '#lib/settings/state.svelte.ts';
 	import { currentBackendKind, getBackend, type NodeId } from '#lib/ipc/index.ts';
 	import { initialMapView, saveMapView, type MapView } from '#lib/explore/map-view.ts';
+	import { initialTooltips, saveTooltips } from '#lib/explore/map-tooltips.ts';
 	import { launchSearch } from '#lib/ipc/mock.ts';
 	import type {
 		ActionError,
@@ -470,6 +473,17 @@
 	 */
 	let mapView = $state<MapView>(initialMapView(launchSearch, currentBackendKind() === 'mock'));
 
+	/**
+	 * Whether the blocks of both maps show their tooltip (add-tooltip-toggle, D2): the toggle next to
+	 * the selector, remembered like the view; `?tips=` wins with the simulated backend.
+	 */
+	let tooltips = $state(initialTooltips(launchSearch, currentBackendKind() === 'mock'));
+
+	function toggleTooltips() {
+		tooltips = !tooltips;
+		saveTooltips(tooltips);
+	}
+
 	/** Levels each map asks for: the treemap has room for more than the icicle. */
 	const depthOf = (view: MapView) => (view === 'treemap' ? TREEMAP_DEPTH : DEPTH);
 
@@ -516,6 +530,7 @@
 				size: formatBytes(view.nodes[i].bytes, language),
 				path: nodePath(view, i, rootPath)
 			}),
+			tooltips,
 			announcement: t.explore.showing(focusName),
 			onselect: (i: number) => explorer?.select(i),
 			onenter: enter,
@@ -1332,16 +1347,27 @@
 							items={crumbs(view, rootName).map((c) => ({ id: String(c.id), label: c.label }))}
 							onselect={(id) => explorer?.focus(Number(id))}
 						/>
-						<ViewToggle
-							data-testid="map-view"
-							label={t.explore.mapView.label}
-							value={mapView}
-							options={[
-								{ value: 'treemap', label: t.explore.mapView.treemap, icon: LayoutDashboard },
-								{ value: 'icicle', label: t.explore.mapView.icicle, icon: Rows3 }
-							]}
-							onchange={chooseMapView}
-						/>
+						<div class="map-tools">
+							<ViewToggle
+								data-testid="map-view"
+								label={t.explore.mapView.label}
+								value={mapView}
+								options={[
+									{ value: 'treemap', label: t.explore.mapView.treemap, icon: LayoutDashboard },
+									{ value: 'icicle', label: t.explore.mapView.icicle, icon: Rows3 }
+								]}
+								onchange={chooseMapView}
+							/>
+							<IconButton
+								variant="track"
+								pressed={tooltips}
+								icon={tooltips ? MessageSquareText : MessageSquareOff}
+								label={t.explore.tooltips.label}
+								title={t.explore.tooltips.label}
+								data-testid="tooltip-toggle"
+								onclick={toggleTooltips}
+							/>
+						</div>
 					</div>
 					{#if mapView === 'treemap'}
 						<Treemap {...mapProps(view, summary.rootPath)} />
@@ -2165,11 +2191,18 @@
 	}
 
 	/* The breadcrumbs and the Treemap / Icicle selector (add-treemap-view): the path wraps to
-	   more lines before it pushes the selector, which does not shrink. */
+	   more lines before it pushes the selector, which does not shrink. Since add-tooltip-toggle
+	   (D4), the selector and the tooltip toggle go together, 8 px apart. */
 	.map-head {
 		display: flex;
 		align-items: flex-start;
 		gap: var(--bz-space-16);
+	}
+
+	.map-tools {
+		display: flex;
+		flex: none;
+		gap: var(--bz-space-8);
 	}
 
 	.map-head :global(nav) {

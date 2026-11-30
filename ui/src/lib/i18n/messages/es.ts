@@ -380,6 +380,11 @@ export const es = {
 		map: 'Mapa de carpetas',
 		/** Treemap / Icicle selector next to the breadcrumbs (add-treemap-view). */
 		mapView: { label: 'Vista del mapa', icicle: 'Icicle', treemap: 'Treemap' },
+		/**
+		 * The tooltip toggle next to the map view (add-tooltip-toggle): a fixed name, its state goes in
+		 * `aria-pressed`.
+		 */
+		tooltips: { label: 'Detalles al pasar el puntero' },
 		hint: 'Clic: entrar · clic derecho: acciones · Espacio: marcar',
 		/** «78,0 % del disco · Sistema». */
 		share: (percent: string, kind: string) => `${percent} del disco · ${kind}`,

@@ -43,6 +43,13 @@ export function findHardcoded(source: string): string[] {
 
 const components = readdirSync(DIR).filter((f) => f.endsWith('.svelte'));
 
+/** Every token declared in tokens.css (both themes declare the same names). */
+const TOKENS = new Set(
+	[...readFileSync(join(DIR, '../design/tokens.css'), 'utf8').matchAll(/(--bz-[\w-]+)\s*:/g)].map(
+		(m) => m[1]
+	)
+);
+
 describe('components use tokens only', () => {
 	it('finds the components', () => {
 		expect(components.length).toBeGreaterThan(0);
@@ -60,6 +67,17 @@ describe('components use tokens only', () => {
 			'px length 13px',
 			'rgb() colour rgba(0,0,0,.5)'
 		]);
+	});
+
+	// add-tooltip-toggle (D6): a misspelt token makes the browser drop the whole declaration (the
+	// ViewToggle had no border for that reason).
+	it.each(components)('%s only uses tokens that exist', (file) => {
+		const source = readFileSync(join(DIR, file), 'utf8');
+		const own = new Set([...source.matchAll(/(--bz-[\w-]+)\s*:/g)].map((m) => m[1]));
+		const missing = [...source.matchAll(/var\((--bz-[\w-]+)/g)]
+			.map((m) => m[1])
+			.filter((name) => !TOKENS.has(name) && !own.has(name));
+		expect(missing, `${file}: unknown tokens`).toEqual([]);
 	});
 
 	it.each(components)('%s has no hard-coded colours, lengths or durations', (file) => {

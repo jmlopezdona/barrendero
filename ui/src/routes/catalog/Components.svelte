@@ -14,6 +14,8 @@
 	import HardDrive from '@lucide/svelte/icons/hard-drive';
 	import LayoutDashboard from '@lucide/svelte/icons/layout-dashboard';
 	import Lock from '@lucide/svelte/icons/lock';
+	import MessageSquareOff from '@lucide/svelte/icons/message-square-off';
+	import MessageSquareText from '@lucide/svelte/icons/message-square-text';
 	import Rows3 from '@lucide/svelte/icons/rows-3';
 	import Settings from '@lucide/svelte/icons/settings';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -320,6 +322,8 @@
 	// ViewToggle (add-treemap-view): the Explorer's Treemap / Icicle selector, with the treemap first
 	// and chosen, as the Explorer opens without a preference (make-treemap-default-view).
 	let mapView = $state<'icicle' | 'treemap'>('treemap');
+	// Two-state IconButton in a track (add-tooltip-toggle): the Explorer's tooltip toggle.
+	let tips = $state(true);
 	const mapViews = [
 		{ value: 'treemap' as const, label: 'Treemap', icon: LayoutDashboard },
 		{ value: 'icicle' as const, label: 'Icicle', icon: Rows3 }
@@ -420,6 +424,32 @@
 				/>
 				<span class="note">
 					IconButton · size="default": 44 px con icono de 20 px (engranaje de Ajustes, 3.5)
+				</span>
+			</div>
+			<div class="row">
+				<IconButton
+					icon={tips ? MessageSquareText : MessageSquareOff}
+					label="Detalles al pasar el puntero"
+					title="Detalles al pasar el puntero"
+					variant="track"
+					pressed={tips}
+					data-testid="icon-button-pressed"
+					onclick={() => {
+						tips = !tips;
+						record(`Detalles: ${tips ? 'sí' : 'no'}`);
+					}}
+				/>
+				<IconButton
+					icon={MessageSquareOff}
+					label="Detalles al pasar el puntero (sin pulsar)"
+					variant="track"
+					pressed={false}
+					data-testid="icon-button-unpressed"
+					onclick={() => record('Sin pulsar')}
+				/>
+				<span class="note">
+					IconButton · variant="track" de dos estados (pressed): en una pista como la del
+					ViewToggle; pulsado en bg.raised (interruptor del tooltip, 4.2i)
 				</span>
 			</div>
 		</article>

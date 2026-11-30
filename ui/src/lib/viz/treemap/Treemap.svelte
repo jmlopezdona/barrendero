@@ -38,6 +38,11 @@
 		/** Accessible name of a block. */
 		blockLabel: (index: number) => string;
 		tooltip: (index: number) => Tip;
+		/**
+		 * Whether the block under the pointer shows its tooltip (add-tooltip-toggle, D3). Off, only
+		 * the tooltip goes: the block is still highlighted and answers the same. On by default.
+		 */
+		tooltips?: boolean;
 		/** Said by the screen reader when it changes («Mostrando Users»). */
 		announcement: string;
 		onselect: (index: number) => void;
@@ -65,6 +70,7 @@
 		label,
 		blockLabel,
 		tooltip,
+		tooltips = true,
 		announcement,
 		onselect,
 		onenter,
@@ -295,7 +301,9 @@
 			hit?.type === 'block' ? { index: hit.index, x, y } : hit ? { index: 0, x, y } : undefined;
 	}
 
-	const tip = $derived(hovered && rects[hovered.index]?.drawn ? tooltip(hovered.index) : undefined);
+	const tip = $derived(
+		tooltips && hovered && rects[hovered.index]?.drawn ? tooltip(hovered.index) : undefined
+	);
 	/** The focus's button covers only its header; its gap only selects it. */
 	const header = METRICS.header;
 </script>

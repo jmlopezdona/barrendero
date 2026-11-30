@@ -1,6 +1,11 @@
 <!--
   Icon-only button (add-base-components, D1). `label` is required: it is the accessible name,
   and the icon itself is hidden from screen readers.
+
+  With `pressed` it is a two-state (toggle) button: `aria-pressed` tells its state and the name
+  stays the same (add-tooltip-toggle, D1). The `track` variant draws it inside a sunken track
+  like the ViewToggle's, so it sits next to one as part of the same family: 36 px with a 14 px
+  icon in a 44 px track, with the chosen option's fill when pressed and the ring inside.
 -->
 <script lang="ts">
 	import type { Component } from 'svelte';
@@ -11,12 +16,14 @@
 		icon: Component<{ size?: number; strokeWidth?: number; class?: string }>;
 		/** Accessible name, e.g. «Cerrar». Required. */
 		label: string;
-		variant?: 'outline' | 'ghost';
+		variant?: 'outline' | 'ghost' | 'track';
 		/**
 		 * `dense`: 36 px with a 14 px icon (lists, dialogs). `default`: 44 px with a 20 px icon, as
 		 * tall as the header buttons (the Settings gear, add-language-setting).
 		 */
 		size?: 'dense' | 'default';
+		/** Two-state button: pressed or not, announced with `aria-pressed`. */
+		pressed?: boolean;
 	};
 
 	let {
@@ -25,20 +32,31 @@
 		variant = 'ghost',
 		size = 'dense',
 		type = 'button',
+		pressed,
 		...rest
 	}: Props = $props();
 </script>
 
-<button
-	{...rest}
-	{type}
-	class="icon-button"
-	data-variant={variant}
-	data-size={size}
-	aria-label={label}
->
-	<Icon {icon} size={size === 'default' ? '20' : '14'} />
-</button>
+{#snippet button(dense: boolean)}
+	<button
+		{...rest}
+		{type}
+		class="icon-button"
+		data-variant={variant}
+		data-size={dense ? 'dense' : size}
+		data-pressed={pressed}
+		aria-label={label}
+		aria-pressed={pressed}
+	>
+		<Icon {icon} size={!dense && size === 'default' ? '20' : '14'} />
+	</button>
+{/snippet}
+
+{#if variant === 'track'}
+	<span class="track">{@render button(true)}</span>
+{:else}
+	{@render button(false)}
+{/if}
 
 <style>
 	.icon-button {
@@ -78,6 +96,32 @@
 	.icon-button[data-variant='outline']:hover:not(:disabled) {
 		background: var(--bz-button-secondary-surface);
 		border-color: var(--bz-button-secondary-border-hover);
+	}
+
+	/* The track variant (add-tooltip-toggle, D1): the same track as the ViewToggle's. */
+	.track {
+		display: inline-flex;
+		flex: none;
+		padding: var(--bz-space-3);
+		border: var(--bz-stroke-1) solid var(--bz-border);
+		border-radius: var(--bz-radius-10);
+		background: var(--bz-bg-sunken);
+	}
+
+	.icon-button[data-pressed='true'] {
+		color: var(--bz-text-primary);
+	}
+
+	.icon-button[data-pressed='false'] {
+		color: var(--bz-text-secondary);
+	}
+
+	.icon-button[data-variant='track'][data-pressed='true'] {
+		background: var(--bz-bg-raised);
+	}
+
+	.icon-button[data-variant='track']:focus-visible {
+		outline-offset: calc(var(--bz-stroke-2) * -1);
 	}
 
 	.icon-button:disabled {

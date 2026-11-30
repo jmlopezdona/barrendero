@@ -337,6 +337,7 @@ export const en: Messages = {
 		},
 		map: 'Folder map',
 		mapView: { label: 'Map view', icicle: 'Icicle', treemap: 'Treemap' },
+		tooltips: { label: 'Details on hover' },
 		hint: 'Click: open · right-click: actions · Space: mark',
 		share: (percent, kind) => `${percent} of disk · ${kind}`,
 		selection: 'Selection',

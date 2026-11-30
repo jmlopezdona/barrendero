@@ -12,7 +12,7 @@ Al recorrer el mapa con el puntero, el tooltip de cada bloque (nombre, tamaño y
 - Desactivado, ningún bloque muestra tooltip. Todo lo demás sigue igual: resaltado con el puntero, clic, menú contextual, teclado, nombres accesibles de los bloques, tarjeta y lista.
 - La elección se recuerda entre arranques, como la vista del mapa (`localStorage`, sin Rust ni IPC). No va a Ajustes.
 - En el mock, `&tips=off` en la URL con la que se carga la app lo abre desactivado sin tocar lo recordado (como `&viz=`).
-- `IconButton` gana un estado pulsado opcional (`pressed`), para que el interruptor sea un componente base del catálogo y no un botón a medida.
+- `IconButton` gana un estado pulsado opcional (`pressed`) y una variante en pista (`track`, con el mismo aspecto que la pista del selector), para que el interruptor sea un componente base del catálogo y no un botón a medida.
 - Requisito nuevo RF-EXP-11 y decisión 29 en `docs/01-funcional.md` §7.
 - **Visible en capturas**: la cabecera del mapa gana un botón, así que cambian las capturas de referencia del Explorador (`-darwin` y `-win32`), las mesas del canvas que muestran el selector, las capturas de la web (`pnpm site:shots`) y las del README (`docs/images/explorer-{dark,light}.png`).
 
@@ -40,7 +40,7 @@ Ninguna.
 
 ## Impact
 
-- UI: `ui/src/lib/components/IconButton.svelte` (`pressed`), `ui/src/lib/viz/icicle/Icicle.svelte` y `ui/src/lib/viz/treemap/Treemap.svelte` (propiedad para no mostrar el tooltip), `ui/src/routes/explore/[scanId]/+page.svelte` (el interruptor en `.map-head`), un módulo puro nuevo `ui/src/lib/explore/map-tooltips.ts` (estado recordado, como `map-view.ts`), textos en `ui/src/lib/i18n/messages/es.ts` y `en.ts`, y el catálogo (`ui/src/routes/catalog/Components.svelte`).
+- UI: `ui/src/lib/components/IconButton.svelte` (`pressed`, variante `track`), `ui/src/lib/viz/icicle/Icicle.svelte` y `ui/src/lib/viz/treemap/Treemap.svelte` (propiedad para no mostrar el tooltip), `ui/src/routes/explore/[scanId]/+page.svelte` (el interruptor en `.map-head`), un módulo puro nuevo `ui/src/lib/explore/map-tooltips.ts` (estado recordado, como `map-view.ts`), textos en `ui/src/lib/i18n/messages/es.ts` y `en.ts`, y el catálogo (`ui/src/routes/catalog/Components.svelte`).
 - Pruebas: vitest del módulo nuevo, e2e del interruptor en `ui/e2e/` y de `IconButton` en `components.dev.test.ts`; capturas del Explorador regeneradas en los dos SO.
-- Sin Rust, IPC ni tokens nuevos (el estado pulsado usa `bg.raised`, `text.primary` y `text.secondary`, ya existentes).
+- Sin Rust, IPC ni tokens nuevos (la pista y el estado pulsado usan `bg.sunken`, `border.default`, `bg.raised`, `text.primary` y `text.secondary`, ya existentes).
 - Docs: `docs/01-funcional.md` (RF-EXP-11, decisión 29), `docs/02-arquitectura.md` (Explorador), `docs/03-planificacion.md` (fila 4.2i), `docs/04-diseno-ui.md` (`IconButton`, Explorador), canvas `docs/design-hifi/sources/Explorer.dc.html` con mesas nuevas y las del selector reexportadas, `README.md` y `docs/images/`, `site/` (capturas), `AGENTS.md` (`&tips=off` y la clave de `localStorage`).

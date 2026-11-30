@@ -189,6 +189,67 @@ test('the default IconButton is 44 px with a 20 px icon (add-language-setting)',
 	});
 });
 
+test.describe('two-state IconButton in a track (add-tooltip-toggle)', () => {
+	const pressed = (page: Page) => page.getByTestId('icon-button-pressed');
+
+	test('a click and Space change aria-pressed, and the name stays', async ({ page }) => {
+		const button = pressed(page);
+		await expect(button).toHaveAccessibleName('Detalles al pasar el puntero');
+		await expect(button).toHaveAttribute('aria-pressed', 'true');
+		await button.click();
+		await expect(button).toHaveAttribute('aria-pressed', 'false');
+		await expect(lastAction(page)).toHaveText('Detalles: no');
+		await expect(button).toHaveAccessibleName('Detalles al pasar el puntero');
+		await button.focus();
+		await page.keyboard.press('Space');
+		await expect(button).toHaveAttribute('aria-pressed', 'true');
+		await expect(lastAction(page)).toHaveText('Detalles: sí');
+		await page.keyboard.press('Enter');
+		await expect(button).toHaveAttribute('aria-pressed', 'false');
+	});
+
+	test('the track is as tall as the ViewToggle: 44 px, with a 36 px button and a 14 px icon', async ({
+		page
+	}) => {
+		const button = pressed(page);
+		const track = await button.locator('..').boundingBox();
+		expect([track!.width, track!.height]).toEqual([44, 44]);
+		const box = await button.boundingBox();
+		expect([box!.width, box!.height]).toEqual([36, 36]);
+		const icon = await button.locator('svg').boundingBox();
+		expect([icon!.width, icon!.height]).toEqual([14, 14]);
+		const toggle = await page.getByRole('radiogroup', { name: 'Vista del mapa' }).boundingBox();
+		expect(toggle!.height).toBe(44);
+	});
+
+	test("pressed: the chosen option's fill and the primary text; not pressed: transparent", async ({
+		page
+	}) => {
+		const chosen = page
+			.getByRole('radiogroup', { name: 'Vista del mapa' })
+			.getByRole('radio', { name: 'Treemap' });
+		const fill = await chosen.evaluate((e) => getComputedStyle(e).backgroundColor);
+		await expect(pressed(page)).toHaveCSS('background-color', fill);
+		const unpressed = page.getByTestId('icon-button-unpressed');
+		await expect(unpressed).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+		const primary = await chosen.evaluate((e) => getComputedStyle(e).color);
+		await expect(pressed(page)).toHaveCSS('color', primary);
+		await expect(unpressed).not.toHaveCSS('color', primary);
+	});
+
+	test('visual reference: pressed, not pressed and with the focus inside', async ({ page }) => {
+		const row = pressed(page).locator('../..');
+		await row.scrollIntoViewIfNeeded();
+		await expect(row).toHaveScreenshot('icon-button-track.png', { animations: 'disabled' });
+		await pressed(page).focus();
+		await page.keyboard.press('Shift+Tab');
+		await page.keyboard.press('Tab');
+		await expect(pressed(page)).toBeFocused();
+		await expect(pressed(page)).toHaveCSS('outline-offset', '-2px');
+		await expect(row).toHaveScreenshot('icon-button-track-focus.png', { animations: 'disabled' });
+	});
+});
+
 test('removing a chip reports it, with Enter too', async ({ page }) => {
 	await page.getByRole('button', { name: 'Quitar Caches' }).click();
 	await expect(lastAction(page)).toHaveText('Quitado: Caches');

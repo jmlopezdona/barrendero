@@ -1550,6 +1550,36 @@
       "w": 1280,
       "x": 2720,
       "y": 5400
+    },
+    "ExplorerDetalles.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.89 · Interruptor del tooltip activado, junto al selector",
+      "w": 1440,
+      "x": 1520,
+      "y": 52680
+    },
+    "ExplorerDetallesDesactivado.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.90 · Interruptor del tooltip desactivado: bloque resaltado sin tooltip",
+      "w": 1440,
+      "x": 0,
+      "y": 53860
+    },
+    "ExplorerDetallesFoco.dc.html": {
+      "expand": "fill",
+      "h": 1060,
+      "is_interactive": true,
+      "page": "estados",
+      "title": "3.91 · Interruptor del tooltip con el foco del teclado",
+      "w": 1440,
+      "x": 1520,
+      "y": 53860
     }
   },
   "createdOnFiles": {
@@ -1581,7 +1611,7 @@
       "kind": "title1",
       "maxW": 4080,
       "page": "estados",
-      "text": "Explorador — estados (3.1–3.8: borrado, hito 2 · 3.9–3.18: Explorador de 1.4b · 3.19–3.27: panel y menú de 1.5 · 3.28–3.32: rutas protegidas de 2.1 · 3.33–3.41: marcar para borrar de 2.2 · 3.42–3.53: confirmar y borrar de 2.3b · 3.54–3.58: deshacer de 2.4 · 3.59–3.63: vaciar la Papelera de 2.5 · 3.64–3.68: avisos del análisis de 3.3b · 3.69–3.73: ancho del panel de 3.3c · 3.74–3.80: treemap de 4.2 · 3.81: Ajustes de 3.5 · 3.82–3.88: volver a analizar una carpeta y desfase de 3.4)",
+      "text": "Explorador — estados (3.1–3.8: borrado, hito 2 · 3.9–3.18: Explorador de 1.4b · 3.19–3.27: panel y menú de 1.5 · 3.28–3.32: rutas protegidas de 2.1 · 3.33–3.41: marcar para borrar de 2.2 · 3.42–3.53: confirmar y borrar de 2.3b · 3.54–3.58: deshacer de 2.4 · 3.59–3.63: vaciar la Papelera de 2.5 · 3.64–3.68: avisos del análisis de 3.3b · 3.69–3.73: ancho del panel de 3.3c · 3.74–3.80: treemap de 4.2 · 3.81: Ajustes de 3.5 · 3.82–3.88: volver a analizar una carpeta y desfase de 3.4 · 3.89–3.91: interruptor del tooltip de 4.2i)",
       "x": 0,
       "y": -300
     },
@@ -1756,6 +1786,9 @@
     "ExplorerReanalizadaYaNo.dc.html",
     "ExplorerDesfase.dc.html",
     "ExplorerDesfaseWindows.dc.html",
+    "ExplorerDetalles.dc.html",
+    "ExplorerDetallesDesactivado.dc.html",
+    "ExplorerDetallesFoco.dc.html",
     "TemaSistema.dc.html",
     "TemaUnidades.dc.html",
     "TemaUnidadesWindows.dc.html",
