@@ -318,7 +318,7 @@ La pantalla SHALL mostrar la lista «Lo más grande encontrado hasta ahora» con
 - **THEN** sus barras usan los colores de Desarrollo, Multimedia y Sistema, los mismos que esas carpetas tendrán en el Explorador
 
 ### Requirement: Avisos del análisis
-La pantalla SHALL mostrar una sección «Avisos» con lo que no se recorre según el SO y, si hay carpetas sin permiso, sus avisos con «Ver lista», que abre un diálogo con las rutas agrupadas por motivo (RF-SCN-7). Las carpetas `restricted` de macOS MUST tener su propio aviso. Cada aviso MUST ofrecer el permiso que puede abrir sus carpetas mientras falte (RF-PER-1, RF-PER-2).
+La pantalla SHALL mostrar una sección «Avisos» con lo que no se recorre según el SO y, si hay carpetas sin permiso, sus avisos con «Ver lista», que abre un diálogo con las rutas agrupadas por motivo (RF-SCN-7). Ese diálogo MUST cerrarse con Esc, con la X o con «Cerrar» (su botón principal). Las carpetas `restricted` de macOS MUST tener su propio aviso. Cada aviso MUST ofrecer el permiso que puede abrir sus carpetas mientras falte (RF-PER-1, RF-PER-2).
 
 #### Scenario: Aviso de otros volúmenes en macOS
 - **WHEN** se analiza una unidad en macOS
@@ -331,7 +331,7 @@ La pantalla SHALL mostrar una sección «Avisos» con lo que no se recorre segú
 #### Scenario: Carpetas sin permiso
 - **WHEN** el análisis ha encontrado 37 carpetas sin permiso, ninguna por privacidad
 - **THEN** se muestra «37 carpetas sin permiso de lectura» con «Ver lista»
-- **AND** «Ver lista» abre un diálogo con las rutas, que se cierra con Esc y devuelve el foco a «Ver lista»
+- **AND** «Ver lista» abre un diálogo con las rutas, sin ningún botón resaltado, que se cierra con Esc, con la X o con «Cerrar» y devuelve el foco a «Ver lista»
 
 #### Scenario: Carpetas protegidas por macOS sin el permiso
 - **WHEN** en macOS sin «Acceso total al disco» el análisis ha encontrado 193 carpetas `restricted` y 4 `denied`
@@ -357,7 +357,6 @@ La pantalla SHALL mostrar una sección «Avisos» con lo que no se recorre segú
 #### Scenario: Sin carpetas sin permiso
 - **WHEN** no hay carpetas sin permiso
 - **THEN** no aparece ningún aviso de carpetas sin permiso
-
 ### Requirement: Cancelar o explorar parciales desde la pantalla
 La pantalla SHALL ofrecer «Cancelar», que para el análisis, descarta el árbol y vuelve a Unidades, y «Explorar resultados parciales», que lo para y abre los resultados con el árbol parcial; mientras se para, MUST mostrar el estado «Cancelando…» con ambos botones deshabilitados (RF-SCN-4).
 
