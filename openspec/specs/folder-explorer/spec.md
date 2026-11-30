@@ -52,18 +52,22 @@ Un fichero grande SHALL tomar el tipo de su extensión cuando está en la lista 
 - **THEN** el fichero es Documentos
 
 ### Requirement: Vista recortada desde un foco
-Dado un análisis abierto, una carpeta como foco y una profundidad de 2 a 5 niveles, el sistema SHALL devolver la lista plana de bloques visibles: el foco en el nivel 0 con posición 0 y ancho 1, y bajo cada bloque sus hijos, de mayor a menor, con posición y ancho relativos al foco proporcionales a su tamaño (RF-EXP-1).
+Dado un análisis abierto, una carpeta como foco y una profundidad de 2 a 8 niveles, el sistema SHALL devolver la lista plana de bloques visibles: el foco en el nivel 0 con posición 0 y ancho 1, y bajo cada bloque sus hijos, de mayor a menor, con posición y ancho relativos al foco proporcionales a su tamaño (RF-EXP-1).
 
 #### Scenario: Foco en la raíz con 4 niveles
 - **WHEN** se pide la vista de la raíz de `Macintosh HD` (776 GB) con profundidad 4 y `Users` mide 530 GB
 - **THEN** la vista tiene bloques en los niveles 0 a 3, el primero es la raíz con posición 0 y ancho 1, y `Users` está en el nivel 1 con posición 0 y ancho ≈ 0,683
+
+#### Scenario: Foco en la raíz con 8 niveles
+- **WHEN** se pide la vista de la raíz de `Macintosh HD` con profundidad 8
+- **THEN** la vista llega hasta el nivel 7 por las ramas lo bastante anchas, como `Users › jomalopez › Library › Developer › Xcode › DerivedData`
 
 #### Scenario: Hermanos contiguos
 - **WHEN** una carpeta de la vista tiene hijos visibles
 - **THEN** sus hijos aparecen en orden de tamaño descendente, el primero empieza en la posición de la carpeta y cada uno empieza donde termina el anterior
 
 #### Scenario: Profundidad fuera de rango
-- **WHEN** se pide una vista con profundidad 1 o 6
+- **WHEN** se pide una vista con profundidad 1 o 9
 - **THEN** la petición se rechaza con el motivo «profundidad no válida» y no se devuelve ninguna vista
 
 #### Scenario: Foco en un fichero
@@ -71,7 +75,7 @@ Dado un análisis abierto, una carpeta como foco y una profundidad de 2 a 5 nive
 - **THEN** la petición se rechaza con el motivo «no es una carpeta»
 
 ### Requirement: Recorte de bloques pequeños
-Los bloques más estrechos que la fracción mínima pedida SHALL omitirse junto con sus descendientes. La fracción no puede ser menor que el 0,3 % del foco, de modo que una vista con 5 niveles nunca supera los 1.400 bloques, tenga el árbol los nodos que tenga.
+Los bloques más estrechos que la fracción mínima pedida SHALL omitirse junto con sus descendientes. La fracción no puede ser menor que el 0,3 % del foco, de modo que una vista con 8 niveles nunca supera los 2.400 bloques, tenga el árbol los nodos que tenga.
 
 #### Scenario: Fracción demasiado pequeña
 - **WHEN** se pide una vista con una fracción mínima del 0,1 %
@@ -82,8 +86,8 @@ Los bloques más estrechos que la fracción mínima pedida SHALL omitirse junto 
 - **THEN** la vista no contiene ninguna de ellas, solo el foco
 
 #### Scenario: Árbol de millones de nodos
-- **WHEN** se pide la vista de la raíz de un árbol de 5 millones de nodos con profundidad 5
-- **THEN** la vista tiene como mucho 1.400 bloques
+- **WHEN** se pide la vista de la raíz de un árbol de 5 millones de nodos con profundidad 8
+- **THEN** la vista tiene como mucho 2.400 bloques
 
 ### Requirement: Bloque «Otros ficheros»
 Bajo cada carpeta de la vista, los ficheros sueltos que no llegan al umbral de fichero grande SHALL aparecer como un bloque «Otros ficheros», ordenado por tamaño con sus hermanos y sujeto al mismo recorte. Este bloque no es un nodo: no tiene identificador, hijos ni detalle, no puede ser foco y su tipo es el de su carpeta. El sistema lo marca como tal sin darle nombre, y la interfaz lo nombra en el idioma activo («Otros ficheros» / «Other files»).
@@ -190,7 +194,7 @@ Las peticiones de resumen, vista, detalle, hijos, carpetas sin permiso, mostrar 
 Calcular una vista SHALL tardar menos de 16 ms (un fotograma) en un árbol de 5 millones de nodos, en el MacBook y en el PC con Windows 11 de referencia, para que la navegación del icicle pueda ir a 60 fps (RNF-2).
 
 #### Scenario: Medición en ambas máquinas
-- **WHEN** se mide la vista de la raíz y de una carpeta profunda de un árbol sintético de 5 millones de nodos con profundidad 5, en compilación optimizada
+- **WHEN** se mide la vista de la raíz y de una carpeta profunda de un árbol sintético de 5 millones de nodos con profundidad 8, en compilación optimizada
 - **THEN** la mediana queda por debajo de 16 ms en macOS y en Windows 11
 
 ### Requirement: Explorador como destino de los resultados
@@ -209,7 +213,7 @@ Al terminar un análisis (completo o parado con «Explorar resultados parciales�
 - **THEN** se abre el Explorador con lo recorrido y la cabecera indica «Análisis parcial»
 
 ### Requirement: Icicle de arriba abajo
-El Explorador SHALL dibujar el foco como un icicle de 4 niveles: el foco ocupa todo el ancho en la fila superior y, bajo cada bloque, sus hijos visibles de mayor a menor con un ancho proporcional a su tamaño, tal como llegan en la vista del backend (RF-EXP-1). Los bloques demasiado estrechos MUST omitirse dejando su hueco. Cada bloque MUST mostrar su nombre y su tamaño cuando es lo bastante ancho para leerlos, y ningún texto cuando no lo es.
+El Explorador SHALL dibujar el foco como un icicle: el foco ocupa todo el ancho en la fila superior y, bajo cada bloque, sus hijos visibles de mayor a menor con un ancho proporcional a su tamaño, tal como llegan en la vista del backend, con las filas que indica «Alto y filas del icicle» (RF-EXP-1). Los bloques demasiado estrechos MUST omitirse dejando su hueco. Cada bloque MUST mostrar su nombre y su tamaño cuando es lo bastante ancho para leerlos, y ningún texto cuando no lo es.
 
 #### Scenario: Foco en la raíz
 - **WHEN** el foco es `Macintosh HD` (776 GB) y `Users` mide 530 GB
@@ -430,11 +434,15 @@ Cada bloque visible SHALL tener un elemento accesible equivalente que el lector 
 - **THEN** se anuncia «DerivedData, 41,2 GB, marcada»
 
 ### Requirement: Animación entre focos
-Al cambiar de foco, el icicle SHALL animar posiciones y anchos de los bloques desde la vista anterior a la nueva con la duración y curva de `motion.resize`; con «reducir movimiento» activo, MUST cambiar sin animación.
+Al cambiar de foco, el icicle SHALL animar posiciones y anchos de los bloques desde la vista anterior a la nueva con la duración y curva de `motion.resize`, y también el alto de las filas y las filas que aparecen o desaparecen; con «reducir movimiento» activo, MUST cambiar sin animación.
 
 #### Scenario: Entrar animado
 - **WHEN** el usuario entra en `Users` sin «reducir movimiento»
 - **THEN** `Users` crece hasta ocupar la fila superior en ≈ 450 ms
+
+#### Scenario: Cambia el número de filas
+- **WHEN** el icicle muestra 5 filas, el usuario entra en una carpeta cuya vista necesita 3 y no está activo «reducir movimiento»
+- **THEN** las filas sobrantes se desvanecen y las que quedan crecen hasta llenar el alto en ≈ 450 ms, sin saltos
 
 #### Scenario: Reducir movimiento
 - **WHEN** «reducir movimiento» está activo y el usuario entra en `Users`
@@ -557,7 +565,7 @@ Cuando el foco no es la raíz, el panel SHALL tener, en una línea propia encima
 - **THEN** el nombre del botón se recorta con puntos suspensivos y el nombre completo está en el `title` y en el nombre accesible
 
 ### Requirement: Explorador ajustado a la ventana
-El Explorador SHALL ocupar el alto de la ventana: la columna derecha no pasa de ese alto y la lista de hijos se desplaza dentro del panel, con al menos tres filas visibles. Con la ventana maximizada, la página MUST NOT tener scroll vertical; solo una ventana demasiado baja para el icicle lo tiene.
+El Explorador SHALL ocupar el alto de la ventana: la columna derecha no pasa de ese alto y la lista de hijos se desplaza dentro del panel, con al menos tres filas visibles. Con la ventana maximizada, la página MUST NOT tener scroll vertical; solo una ventana demasiado baja para el alto mínimo del mapa lo tiene.
 
 #### Scenario: Ventana maximizada con 2.000 hijos
 - **WHEN** la ventana mide 1440 × 900 y el foco es una carpeta con 2.000 subcarpetas
@@ -576,7 +584,7 @@ Cuando el mapa (con su ruta, su selector, la leyenda y la ayuda de uso) o el pan
 
 #### Scenario: Ventana baja con el icicle
 - **WHEN** la ventana mide 1280 × 600 y la vista es el icicle
-- **THEN** el icicle se ve entero con su leyenda y su ayuda de uso, la barra «Para borrar» empieza por debajo de ellos y la página se desplaza hasta la barra
+- **THEN** el icicle mide su alto mínimo, se ve entero con su leyenda y su ayuda de uso, la barra «Para borrar» empieza por debajo de ellos y la página se desplaza hasta la barra
 
 #### Scenario: Ventana estrecha con el panel bajo el mapa
 - **WHEN** la ventana mide 900 × 900, el panel está bajo el mapa y el foco tiene más hijos de los que caben en la lista
@@ -816,6 +824,7 @@ El acceso a los avisos de la cabecera SHALL abrir el diálogo «Avisos del anál
 #### Scenario: Abrir sin nada resaltado
 - **WHEN** el usuario abre el diálogo con un clic en el acceso de la cabecera
 - **THEN** el foco está en el diálogo, ni «Cerrar» ni las acciones de los avisos salen resaltados, y «Cerrar» se ve como botón principal
+
 ### Requirement: Permisos desde los avisos del Explorador
 Cada aviso de carpetas sin permiso del Explorador SHALL ofrecer el permiso que puede abrirlas mientras falte (RF-PER-1, RF-PER-2). Si el permiso ya está concedido, el aviso MUST sugerir reanalizar en lugar de ofrecer la acción del permiso.
 
@@ -917,7 +926,7 @@ El ancho elegido con el divisor SHALL guardarse en la UI como proporción del an
 - **THEN** el panel tiene el 25 % del ancho, entre 360 px y 720 px
 
 ### Requirement: Selector Icicle / Treemap
-El Explorador SHALL ofrecer, junto a la ruta de navegación, un selector «Treemap» / «Icicle», con el treemap como primera opción, que cambia el mapa dibujado sin cambiar nada más (RF-EXP-8): foco, selección, marcadas, tarjeta, lista, «Para borrar» y leyenda MUST quedar igual. Al cambiar, MUST pedir al backend solo la vista del mismo foco con la profundidad del mapa elegido (4 niveles el icicle, 5 el treemap).
+El Explorador SHALL ofrecer, junto a la ruta de navegación, un selector «Treemap» / «Icicle», con el treemap como primera opción, que cambia el mapa dibujado sin cambiar nada más (RF-EXP-8): foco, selección, marcadas, tarjeta, lista, «Para borrar» y leyenda MUST quedar igual. Al cambiar, MUST pedir al backend solo la vista del mismo foco con la profundidad del mapa elegido (8 niveles el icicle, 5 el treemap).
 
 #### Scenario: Pasar al treemap con una selección y marcadas
 - **WHEN** el foco es `Users`, la selección es `Library` y `Caches` está marcada, y el usuario elige «Treemap»
@@ -929,7 +938,11 @@ El Explorador SHALL ofrecer, junto a la ruta de navegación, un selector «Treem
 
 #### Scenario: Volver al icicle con un bloque que solo tiene el treemap
 - **WHEN** el foco es `Macintosh HD` en el treemap, la selección es `DerivedData` (quinto nivel) y el usuario elige «Icicle»
-- **THEN** el icicle muestra `Macintosh HD` como foco y la selección pasa a `Library`, su carpeta más cercana con bloque en el icicle
+- **THEN** el icicle muestra `Macintosh HD` como foco, al menos cinco filas y `DerivedData` con el anillo de seleccionado: el icicle tiene sitio para las filas de todo bloque del treemap
+
+#### Scenario: Pasar al treemap con un bloque que solo tiene el icicle
+- **WHEN** el foco es `Macintosh HD` en el icicle, la selección está en el séptimo nivel y el usuario elige «Treemap»
+- **THEN** el treemap muestra `Macintosh HD` como foco y la selección pasa a su carpeta más cercana con bloque en el treemap
 
 #### Scenario: Selector en inglés
 - **WHEN** el idioma activo es el inglés
@@ -1108,6 +1121,7 @@ Al volver a analizar una carpeta, el Explorador SHALL mostrar un diálogo modal 
 #### Scenario: Cancelar con Esc
 - **WHEN** el usuario pulsa Esc, la X o «Cancelar» durante el reanálisis
 - **THEN** se cancela, el diálogo se cierra, el icicle y la lista siguen como estaban y el foco vuelve a donde estaba
+
 ### Requirement: Resultado del reanálisis de una carpeta en el Explorador
 Al terminar el reanálisis, el Explorador SHALL actualizar el mapa, la lista, la tarjeta, la barra de la unidad y la cabecera con el árbol nuevo, y avisar del resultado: el tamaño de antes y el de ahora, o que la carpeta ya no existe. Un rechazo o un fallo MUST avisar con su motivo sin cambiar nada de lo que se ve.
 
@@ -1219,3 +1233,34 @@ Los bloques de carpeta del treemap SHALL dibujarse sin borde interior, de modo q
 #### Scenario: Fichero grande y selección
 - **WHEN** el treemap dibuja el fichero `entrevista-completa.mov` y la carpeta seleccionada `Users`
 - **THEN** el fichero lleva su borde interior y `Users` el anillo de seleccionado, como en el icicle
+
+### Requirement: Alto y filas del icicle
+El icicle SHALL ocupar el mismo alto que el treemap en la columna del mapa. Muestra las filas útiles: hasta la más profunda con algún bloque con sitio para su nombre, o hasta la del bloque seleccionado si está más abajo, sin bajar ninguna fila de su alto mínimo. La fila del foco MUST tener alto fijo y las demás MUST repartirse el resto. Al redimensionar, MUST recalcularse sin pedir otra vista.
+
+#### Scenario: Ventana maximizada en la raíz
+- **WHEN** la ventana mide 1440 × 900, la vista es el icicle y el foco es `Macintosh HD`
+- **THEN** el icicle llega hasta la leyenda como el treemap, la página no tiene scroll vertical y se ven más de 4 filas si hay bloques con nombre en ellas
+
+#### Scenario: Filas sin nombres
+- **WHEN** a partir de cierta fila ningún bloque tiene sitio para su nombre
+- **THEN** esa fila y las de debajo no se dibujan y las filas que quedan se estiran para llenar el alto
+
+#### Scenario: Carpeta con 2.000 hijos pequeños
+- **WHEN** el foco es una carpeta con 2.000 subcarpetas de igual tamaño
+- **THEN** el icicle muestra solo la fila del foco con su alto fijo y el resto del alto vacío, sin error
+
+#### Scenario: Ventana baja
+- **WHEN** la ventana mide 1280 × 600 y hay más filas útiles de las que caben a su alto mínimo
+- **THEN** el icicle mide su alto mínimo, muestra solo las filas que caben y ninguna fila mide menos que su alto mínimo
+
+#### Scenario: Selección en una fila que deja de caber
+- **WHEN** la selección está en la octava fila y el usuario reduce la ventana hasta que el icicle mide su alto mínimo y solo caben 6 filas
+- **THEN** la selección pasa a su carpeta más cercana con bloque en las filas visibles y la tarjeta la muestra
+
+#### Scenario: Arrastrar el divisor del panel
+- **WHEN** el usuario estrecha el mapa con el divisor del panel y una fila se queda sin bloques con sitio para su nombre
+- **THEN** el icicle deja de dibujar esa fila sin pedir otra vista al backend
+
+#### Scenario: Igual en macOS y en Windows 11
+- **WHEN** se abre el mismo análisis con el icicle en macOS y en Windows 11 con la ventana del mismo tamaño
+- **THEN** el icicle muestra las mismas filas con el mismo reparto del alto

@@ -30,7 +30,7 @@
 
 ## 6. Diseño validado y web
 
-- [ ] 6.1 Canvas: la mesa base `Explorer.dc.html` y las mesas `Explorer*.dc.html` con el icicle, con el icicle llenando la columna y las filas útiles (mismos datos del árbol simulado). Subir la versión del canvas. Verificación: el usuario valida las mesas nuevas.
+- [x] 6.1 Canvas: la mesa base `Explorer.dc.html` y las mesas `Explorer*.dc.html` con el icicle, con el icicle llenando la columna y las filas útiles (mismos datos del árbol simulado). Subir la versión del canvas. Verificación: el usuario valida las mesas nuevas. Validadas por el usuario el 2026-11-30.
 - [x] 6.2 Volver a exportar a `docs/design-hifi/` las capturas afectadas (al menos `03-explorador.png`, `03.11-foco-profundo.png`, `03.12-un-hijo.png`, `03.13-miles-de-hijos.png` y `03.18-windows.png`), usando un puerto libre (`curl` antes de exportar). Verificación: `design-coverage.test.ts` pasa y las capturas coinciden con la app en el mock.
 - [x] 6.3 Web: `pnpm site:shots --only icicle` y revisar la captura nueva en los dos temas y los dos idiomas (solo árbol `demo`). Los textos de `site/src/lib/i18n/{es,en}.ts` no cambian. Verificación: `site/e2e` pasa.
 
