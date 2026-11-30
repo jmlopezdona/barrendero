@@ -1,7 +1,9 @@
 # Dependabot (prepare-public-release, D5): monthly, with the minor and patch updates of each
-# ecosystem grouped in one pull request. CI is off (workflow_dispatch), so its pull requests are
-# tested locally like any other change (`pnpm lint`, `pnpm test`, `pnpm test:e2e`,
-# `pnpm audit:deps`). Security alerts and updates are a setting of the repository.
+# ecosystem grouped in one pull request. Major versions get no pull request: they are updated by
+# hand, in their own change, because they usually need code or tooling changes. CI is off
+# (workflow_dispatch), so its pull requests are tested locally like any other change (`pnpm lint`,
+# `pnpm test`, `pnpm test:e2e`, `pnpm audit:deps`). Security alerts and updates are a setting of
+# the repository.
 version: 2
 updates:
   - package-ecosystem: cargo
@@ -13,6 +15,8 @@ updates:
         update-types: [minor, patch]
     # specta and tauri-specta are pinned release candidates; they are updated by hand.
     ignore:
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
       - dependency-name: specta
       - dependency-name: specta-typescript
       - dependency-name: tauri-specta
@@ -24,6 +28,9 @@ updates:
     groups:
       npm-minor:
         update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions
     directory: /
@@ -32,3 +39,6 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+    ignore:
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]
