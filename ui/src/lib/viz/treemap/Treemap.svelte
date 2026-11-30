@@ -230,8 +230,8 @@
 
 	// The stage's size, its place on the physical pixels and the pixel ratio (D1).
 	$effect(() => {
-		if (!stage) return;
-		const watch = watchBox(stage, (next) => (box = next));
+		if (!stage || !canvas) return;
+		const watch = watchBox(stage, canvas, (next) => (box = next));
 		measure = watch.measure;
 		return () => {
 			measure = () => {};

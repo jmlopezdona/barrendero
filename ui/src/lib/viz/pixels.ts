@@ -4,6 +4,12 @@
 // Here: where to put the canvas and how big its bitmap is so that it is never rescaled, and how to
 // snap the edges of a block to physical pixels. Pure functions, plus `watchBox`, the only one that
 // touches the DOM.
+//
+// Two ways to fit the canvas, by engine (D1). Chromium (WebView2 on Windows) puts a canvas on a
+// physical pixel by itself and says how many it covers (`devicePixelContentBoxSize`): the canvas
+// fills the stage as it is and its bitmap is that size; moving it ourselves would put it half a
+// pixel off (seen with Windows' text size at 105 %, a ratio of 2.1). WebKit (macOS) does not say:
+// the canvas is moved onto the next physical pixel and sized in whole physical pixels.
 
 /** Where the canvas goes inside its stage and the size of its bitmap. */
 export type CanvasBox = {
@@ -43,17 +49,55 @@ function ceilPx(v: number): number {
 	return Math.abs(v - r) < EPSILON ? r : Math.ceil(v);
 }
 
+/** What the engine says a canvas covers: its CSS size then and the physical pixels of it. */
+export type EnginePixels = { cssWidth: number; cssHeight: number; width: number; height: number };
+
+/**
+ * Whether the engine's `devicePixelContentBoxSize` can be trusted: it is the CSS size times the
+ * ratio, give or take the pixel it rounds. An emulated ratio (Playwright's `deviceScaleFactor`)
+ * gives the CSS size instead.
+ */
+export function trustsEngine(px: EnginePixels, dpr: number): boolean {
+	return (
+		px.width > 0 &&
+		px.height > 0 &&
+		Math.abs(px.width - px.cssWidth * dpr) <= 1 &&
+		Math.abs(px.height - px.cssHeight * dpr) <= 1
+	);
+}
+
 /**
  * The canvas box for a stage at `rect` (viewport CSS px, with fractions) with `dpr` physical
- * pixels per CSS px. The canvas moves into the stage up to the next physical pixel and is a whole
- * number of physical pixels big, at least as big as the stage: it may stick out by less than one
- * physical pixel past the right and bottom edges, over the map's padding.
+ * pixels per CSS px. With `engine` (what the engine says the canvas covers, when it can be
+ * trusted), the canvas fills the stage and its bitmap is the engine's size once measured at the
+ * stage's size. Otherwise the canvas moves into the stage up to the next physical pixel and is a
+ * whole number of physical pixels big, at least as big as the stage: it may stick out by less than
+ * one physical pixel past the right and bottom edges, over the map's padding.
  */
 export function canvasBox(
 	rect: { left: number; top: number; width: number; height: number },
-	dpr: number
+	dpr: number,
+	engine?: EnginePixels
 ): CanvasBox {
 	const d = dpr > 0 ? dpr : 1;
+	if (engine && trustsEngine(engine, d)) {
+		const width = Math.max(rect.width, 0);
+		const height = Math.max(rect.height, 0);
+		// Measured at this size, give or take the 1/64 px layout rounds to.
+		const measured =
+			Math.abs(engine.cssWidth - width) < 0.02 && Math.abs(engine.cssHeight - height) < 0.02;
+		return {
+			width,
+			height,
+			left: 0,
+			top: 0,
+			cssWidth: width,
+			cssHeight: height,
+			pixelWidth: measured ? engine.width : Math.round(width * d),
+			pixelHeight: measured ? engine.height : Math.round(height * d),
+			dpr: d
+		};
+	}
 	const left = (ceilPx(rect.left * d) - rect.left * d) / d;
 	const top = (ceilPx(rect.top * d) - rect.top * d) / d;
 	const width = Math.max(rect.width, 0);
@@ -115,19 +159,22 @@ export function lineWidth(edge: number, dpr: number): number {
 
 /**
  * Calls `onchange` with the canvas box of `stage` now and whenever it changes: its size (a
- * `ResizeObserver`), its position on the physical pixel grid (scrolling) or the pixel ratio (the
- * window goes to another monitor). `measure` checks again on demand (before drawing: the map may
- * have moved without changing size); `stop` stops watching.
+ * `ResizeObserver`), its position on the physical pixel grid (scrolling), the pixel ratio (the
+ * window goes to another monitor) or the physical pixels the engine says `canvas` covers.
+ * `measure` checks again on demand (before drawing: the map may have moved without changing
+ * size); `stop` stops watching.
  */
 export function watchBox(
 	stage: HTMLElement,
+	canvas: HTMLCanvasElement,
 	onchange: (box: CanvasBox) => void
 ): { measure: () => void; stop: () => void } {
 	let current = EMPTY_BOX;
 	let media: MediaQueryList | undefined;
+	let engine: EnginePixels | undefined;
 	const measure = () => {
 		const dpr = window.devicePixelRatio || 1;
-		const next = canvasBox(stage.getBoundingClientRect(), dpr);
+		const next = canvasBox(stage.getBoundingClientRect(), dpr, engine);
 		if (sameBox(current, next)) return;
 		current = next;
 		onchange(next);
@@ -143,6 +190,25 @@ export function watchBox(
 	};
 	const observer = new ResizeObserver(measure);
 	observer.observe(stage);
+	// Chromium only: the physical pixels the canvas covers, measured at its CSS size then.
+	const pixels = new ResizeObserver((entries) => {
+		const entry = entries[0];
+		const device = entry?.devicePixelContentBoxSize?.[0];
+		const css = entry?.contentBoxSize?.[0];
+		if (!device || !css) return;
+		engine = {
+			cssWidth: canvas.getBoundingClientRect().width,
+			cssHeight: canvas.getBoundingClientRect().height,
+			width: device.inlineSize,
+			height: device.blockSize
+		};
+		measure();
+	});
+	try {
+		pixels.observe(canvas, { box: 'device-pixel-content-box' });
+	} catch {
+		// WebKit: no such box; the canvas is fitted by hand.
+	}
 	window.addEventListener('scroll', measure, { capture: true, passive: true });
 	window.addEventListener('resize', measure, { passive: true });
 	watchRatio();
@@ -151,6 +217,7 @@ export function watchBox(
 		measure,
 		stop: () => {
 			observer.disconnect();
+			pixels.disconnect();
 			window.removeEventListener('scroll', measure, { capture: true });
 			window.removeEventListener('resize', measure);
 			media?.removeEventListener('change', onRatio);

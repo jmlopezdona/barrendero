@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canvasBox, lineWidth, snap, snapRect } from './pixels.ts';
+import { canvasBox, lineWidth, snap, snapRect, trustsEngine } from './pixels.ts';
 
 /** `v × dpr` is a whole number (with float noise). */
 const whole = (v: number, dpr: number) => Math.abs(v * dpr - Math.round(v * dpr)) < 1e-6;
@@ -78,5 +78,35 @@ describe('lineWidth', () => {
 		expect(lineWidth(1, 1.5) * 1.5).toBe(2);
 		expect(lineWidth(2, 1.5) * 1.5).toBe(3);
 		expect(lineWidth(0.25, 1)).toBe(1);
+	});
+});
+
+describe('canvasBox with the engine’s pixels (Chromium)', () => {
+	it('fills the stage without moving the canvas, with the bitmap the engine says', () => {
+		// WebView2 with Windows' text size at 105 %: a ratio of 2.1.
+		const rect = { left: 34.99256, top: 316.86758, width: 755.14142, height: 314.02533 };
+		const engine = { cssWidth: 755.14142, cssHeight: 314.02533, width: 1586, height: 660 };
+		const box = canvasBox(rect, 2.1, engine);
+		expect(box).toMatchObject({ left: 0, top: 0, cssWidth: rect.width, cssHeight: rect.height });
+		expect([box.pixelWidth, box.pixelHeight]).toEqual([1586, 660]);
+	});
+
+	it('uses a rounded size until the engine measures the canvas at the stage’s size', () => {
+		const rect = { left: 0, top: 0, width: 800.3, height: 300 };
+		const before = { cssWidth: 801, cssHeight: 300, width: 1682, height: 630 };
+		const box = canvasBox(rect, 2.1, before);
+		expect([box.pixelWidth, box.pixelHeight]).toEqual([Math.round(800.3 * 2.1), 630]);
+	});
+
+	it('does not trust an emulated ratio, which reports CSS pixels', () => {
+		// Playwright's deviceScaleFactor 1.5: the engine says 990 for a 990 px canvas.
+		const engine = { cssWidth: 990, cssHeight: 419, width: 990, height: 419 };
+		expect(trustsEngine(engine, 1.5)).toBe(false);
+		const box = canvasBox({ left: 35, top: 317, width: 989.64, height: 419 }, 1.5, engine);
+		expect(box.left).toBeCloseTo(1 / 3);
+		expect(box.pixelWidth).toBe(1485);
+		expect(trustsEngine({ cssWidth: 755.238, cssHeight: 314, width: 1586, height: 660 }, 2.1)).toBe(
+			true
+		);
 	});
 });
