@@ -19,7 +19,7 @@ import {
 	type DrawTexts
 } from '../icicle/draw.ts';
 import { insideOf, labelOf, type Metrics, type Rect } from './layout.ts';
-import { lineWidth, snapRect } from '../pixels.ts';
+import { lineWidth, snap, snapRect } from '../pixels.ts';
 
 const UP = '↑ ';
 const HEADER_NAME_FONT = `${tokens.type.weight.semibold} ${tokens.type.size['12']}px ${tokens.type.family.sans}`;
@@ -27,13 +27,11 @@ const HEADER_SIZE_FONT = `${tokens.type.weight.medium} ${tokens.type.size['11']}
 const NAME_FONT = `${tokens.type.weight.semibold} ${tokens.type.size['13']}px ${tokens.type.family.sans}`;
 const SIZE_FONT = tokens.type.style['mono-sm'].font;
 const HEADER_PAD_X = tokens.space['8'];
-const HEADER_PAD_Y = tokens.space['3'];
 const HEADER_GAP = tokens.space['6'];
 const PAD_X = tokens.space['8'];
 const PAD_Y = tokens.space['6'];
 const LINE_GAP = tokens.space['2'];
 const NAME_LINE = tokens.type.size['13'] * tokens.type['line-height'].tight;
-const HEADER_LINE = tokens.type.size['12'] * tokens.type['line-height'].tight;
 const ICON = tokens.icon['12'];
 const ICON_GAP = tokens.space['4'];
 const RADIUS = tokens.treemap.radius;
@@ -123,8 +121,9 @@ function drawRect(
 	// on folders: a darker band between a block's colour and the dark gap around it reads as a
 	// blurred edge (fix-crisp-map-edges, D6); the dark gaps already tell the blocks apart.
 	const selected = state.selected === r.key;
+	const ring = selected ? lineWidth(RING, dpr) : 0;
 	if (selected || r.node.isFile) {
-		const edge = lineWidth(selected ? RING : EDGE, dpr);
+		const edge = selected ? ring : lineWidth(EDGE, dpr);
 		ctx.strokeStyle = selected ? state.palette.focus.ring : state.palette.overlay['block-edge'];
 		ctx.lineWidth = edge;
 		ctx.beginPath();
@@ -144,33 +143,44 @@ function drawRect(
 		ctx.rect(s.x, s.y, s.w, s.h);
 		ctx.clip();
 		ctx.fillStyle = state.palette.text['on-kind'];
-		if (label === 'header') drawHeader(ctx, r, texts, state, metrics, m);
-		else drawLeaf(ctx, r, label === 'two', texts, state, m);
+		if (label === 'header') {
+			// The part of the strip that shows: under the ring when selected, down to where the
+			// inside starts (on physical pixels, as the scrim).
+			const bottom = snap(r.y + metrics.header, dpr);
+			drawHeader(ctx, r, s.y + ring, bottom - s.y - ring, texts, state, m);
+		} else drawLeaf(ctx, r, label === 'two', texts, state, m);
 	}
 	ctx.restore();
 }
 
-/** «name · size» in one line in the header strip; the size only if it fits after the name. */
+/**
+ * «name · size» in one line in the header strip; the size only if it fits after the name. The
+ * line is centred by its capitals in the part of the strip that shows, from `top` and `height`
+ * px high, not by its line box (fix-treemap-header-text, D1, D2); name and size share the
+ * baseline.
+ */
 function drawHeader(
 	ctx: Ctx,
 	r: Rect,
+	top: number,
+	height: number,
 	texts: DrawTexts,
 	state: DrawState,
-	metrics: Metrics,
 	m: Measurer
 ) {
 	const room = r.w - HEADER_PAD_X * 2;
 	if (room <= 0) return;
-	const y = r.y + HEADER_PAD_Y + (metrics.header - HEADER_PAD_Y * 2 - HEADER_LINE) / 2;
 	const name = m.fit(HEADER_NAME_FONT, rectName(r, texts, state), room);
 	if (!name) return;
+	const baseline = snap(top + (height + m.capHeight(HEADER_NAME_FONT)) / 2, state.dpr ?? 1);
+	ctx.textBaseline = 'alphabetic';
 	ctx.font = HEADER_NAME_FONT;
-	ctx.fillText(name, r.x + HEADER_PAD_X, y);
+	ctx.fillText(name, r.x + HEADER_PAD_X, baseline);
 	const used = m.width(HEADER_NAME_FONT, name) + HEADER_GAP;
 	const size = texts.size(r.node.bytes);
 	if (used + m.width(HEADER_SIZE_FONT, size) <= room) {
 		ctx.font = HEADER_SIZE_FONT;
-		ctx.fillText(size, r.x + HEADER_PAD_X + used, y + 1);
+		ctx.fillText(size, r.x + HEADER_PAD_X + used, baseline);
 	}
 }
 

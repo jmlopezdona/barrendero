@@ -125,6 +125,27 @@ describe('drawIcicle', () => {
 		expect(m.fit('x', 'abcdefghij', 5)).toBe('');
 	});
 
+	it('measures the height of the capitals, by font, or takes Inter’s (fix-treemap-header-text)', () => {
+		const { ctx } = recorder();
+		let measured = 0;
+		(ctx as Record<string, unknown>).measureText = (text: string) => {
+			measured++;
+			return {
+				width: [...text].length * 7,
+				actualBoundingBoxAscent: ctx.font.includes('20px') ? 14.5 : 8.6
+			} as TextMetrics;
+		};
+		const m = new Measurer(ctx);
+		expect(m.capHeight('600 12px Inter')).toBe(8.6);
+		expect(m.capHeight('600 20px Inter')).toBe(14.5);
+		expect(m.capHeight('600 12px Inter')).toBe(8.6);
+		expect(measured).toBe(2);
+		// The recording context without `actualBoundingBoxAscent`: 0.72 × the size.
+		const plain = new Measurer(recorder().ctx);
+		expect(plain.capHeight('600 12px Inter')).toBeCloseTo(8.64);
+		expect(plain.capHeight('500 11px/1.2 "JetBrains Mono"')).toBeCloseTo(7.92);
+	});
+
 	it('names loose files in the active language', () => {
 		const blocks = toPx(geosOf(view), 1000, ROWS, 64, 40);
 		const other = { ...blocks[1], node: { ...blocks[1].node, other: true, name: '' } };

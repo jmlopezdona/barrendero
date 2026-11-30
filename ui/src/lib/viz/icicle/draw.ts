@@ -97,9 +97,19 @@ export function fileIcon(): Path2D[] | undefined {
 	return filePaths;
 }
 
+/** Inter's cap height as a fraction of the font size. */
+const CAP_RATIO = 0.72;
+
+/** The size in px of a CSS `font` shorthand («600 12px Inter, …»). */
+function fontSize(font: string): number {
+	const m = /(\d+(?:\.\d+)?)px/.exec(font);
+	return m ? Number(m[1]) : 0;
+}
+
 /** Text widths by font and text: labels repeat on every frame of an animation. */
 export class Measurer {
 	private cache = new Map<string, number>();
+	private caps = new Map<string, number>();
 	constructor(private ctx: Ctx) {}
 
 	width(font: string, text: string): number {
@@ -112,6 +122,22 @@ export class Measurer {
 			this.cache.set(key, w);
 		}
 		return w;
+	}
+
+	/**
+	 * Height of the capitals of `font` (the ascent of «H» as drawn), to centre a line by its
+	 * letters and not by its line box (fix-treemap-header-text, D1). Without
+	 * `actualBoundingBoxAscent`, Inter's cap height: 0.72 × the font size.
+	 */
+	capHeight(font: string): number {
+		let h = this.caps.get(font);
+		if (h === undefined) {
+			this.ctx.font = font;
+			const ascent = this.ctx.measureText('H').actualBoundingBoxAscent;
+			h = typeof ascent === 'number' && ascent > 0 ? ascent : CAP_RATIO * fontSize(font);
+			this.caps.set(font, h);
+		}
+		return h;
 	}
 
 	/** The text, cut with «…» to fit `max` px (empty if not even the ellipsis fits). */

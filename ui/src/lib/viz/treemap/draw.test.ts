@@ -4,7 +4,7 @@ import { MIN_FRACTION, MockTree, TREE_FIXTURES } from '#lib/ipc/mock-tree.ts';
 import type { View } from '#lib/ipc/types.ts';
 import { Measurer, type Ctx } from '../icicle/draw.ts';
 import { drawTreemap, rectName } from './draw.ts';
-import { insideOf, layoutTreemap, METRICS } from './layout.ts';
+import { insideOf, layoutTreemap, METRICS, type Rect } from './layout.ts';
 
 /** A context that records the calls; every character is 7 px wide. */
 function recorder() {
@@ -273,4 +273,75 @@ describe('drawTreemap on physical pixels (fix-crisp-map-edges)', () => {
 			expect(widths.every((w) => whole(w, dpr) && w * dpr >= 1)).toBe(true);
 		}
 	});
+});
+
+describe('drawTreemap header text (fix-treemap-header-text)', () => {
+	/** Capitals of 8.73 px, not a round number, as a real font measures them. */
+	const CAP = 8.73;
+	const headerTexts = (dpr: number, view: View, selected?: (rects: Rect[]) => string) => {
+		const { ctx, calls } = recorder();
+		const measure = ctx.measureText;
+		(ctx as Record<string, unknown>).measureText = (text: string) => ({
+			...(measure as (t: string) => TextMetrics)(text),
+			width: [...text].length * 7,
+			actualBoundingBoxAscent: CAP
+		});
+		const lines: { text: string; y: number; baseline: string }[] = [];
+		const fillText = ctx.fillText;
+		(ctx as Record<string, unknown>).fillText = (...args: unknown[]) => {
+			lines.push({ text: args[0] as string, y: args[2] as number, baseline: ctx.textBaseline });
+			(fillText as (...a: unknown[]) => void)(...args);
+		};
+		const rects = layoutTreemap(view, 989.64, 518.5, METRICS);
+		drawTreemap(
+			ctx,
+			rects,
+			989.64,
+			518.5,
+			texts,
+			{ palette: palettes.dark, canGoUp: true, selected: selected?.(rects), dpr },
+			METRICS,
+			new Measurer(ctx)
+		);
+		return { rects, lines, calls };
+	};
+	const usersView = () =>
+		mac.view(root.nodes.find((n) => n.name === 'Users')!.id!, 4, MIN_FRACTION);
+
+	for (const dpr of [2, 2.1]) {
+		const snap = (v: number) => Math.round(v * dpr) / dpr;
+		const ring = Math.max(1, Math.round(tokens.stroke['3'] * dpr)) / dpr;
+		const centred = (r: Rect, line: { y: number }, selected: boolean) => {
+			const top = snap(r.y) + (selected ? ring : 0);
+			const bottom = snap(r.y + METRICS.header);
+			const above = line.y - CAP - top;
+			const below = bottom - line.y;
+			expect(above).toBeGreaterThan(0);
+			expect(Math.abs(above - below)).toBeLessThanOrEqual(1 / dpr + 1e-9);
+			// On a physical pixel.
+			expect(Math.abs(line.y * dpr - Math.round(line.y * dpr))).toBeLessThan(1e-6);
+		};
+
+		it(`centres the capitals of a folder's header in its strip at ${dpr}×`, () => {
+			const { rects, lines } = headerTexts(dpr, root);
+			const users = rects.find((r) => r.drawn && r.nested && r.node.name === 'Users')!;
+			const i = lines.findIndex((l) => l.text === 'Users');
+			expect(i).toBeGreaterThan(0);
+			expect(lines[i].baseline).toBe('alphabetic');
+			centred(users, lines[i], false);
+			// The size on the same baseline.
+			expect(lines[i + 1].text).toMatch(/GB$/);
+			expect(lines[i + 1].y).toBe(lines[i].y);
+		});
+
+		it(`centres the selected focus's header under its ring at ${dpr}×`, () => {
+			const { rects, lines, calls } = headerTexts(dpr, usersView(), (rs) => rs[0].key);
+			expect(calls.some((c) => c.op === 'stroke' && c.stroke === palettes.dark.focus.ring)).toBe(
+				true
+			);
+			expect(lines[0].text).toBe('↑ Users');
+			centred(rects[0], lines[0], true);
+			expect(lines[1].y).toBe(lines[0].y);
+		});
+	}
 });

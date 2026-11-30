@@ -17,7 +17,7 @@ Dos causas, medidas en una captura ampliada del backend simulado:
 
 Cubre RF-EXP-8 (el treemap, «cada carpeta con sus hijos dentro lleva una cabecera con su nombre y su tamaño»).
 
-**Planificación**: arreglo intercalado por decisión del usuario el 2026-11-30, **4.2e `fix-treemap-header-text`** en el Hito 4 de `docs/03-planificacion.md`. Depende de 4.2 `add-treemap-view` y de 4.2d `fix-crisp-map-edges`, archivados. Tamaño S (una sesión).
+**Planificación**: arreglo intercalado por decisión del usuario el 2026-11-30, **4.2g `fix-treemap-header-text`** en el Hito 4 de `docs/03-planificacion.md`. Depende de 4.2 `add-treemap-view` y de 4.2d `fix-crisp-map-edges`, archivados. (Al implementarlo, 4.2e y 4.2f y las versiones 54 y 55 del canvas ya estaban usadas por `improve-dialog-close-and-focus` y `adapt-icicle-depth`: este change es 4.2g y la versión 56.) Tamaño S (una sesión).
 
 ## Capabilities
 
@@ -38,6 +38,6 @@ Ninguna.
 ## Impact
 
 - `ui/src/lib/viz/treemap/draw.ts` (`drawHeader`) y `draw.test.ts`; quizá `ui/src/lib/viz/icicle/draw.ts` si la medida de las mayúsculas se añade a `Measurer`, que comparten.
-- `docs/design-hifi/sources/Explorer.dc.html` (canvas versión 54) y las mesas que muestran el treemap, reexportadas y publicadas en claude.ai.
+- `docs/design-hifi/sources/Explorer.dc.html` (canvas versión 56) y las mesas que muestran el treemap, reexportadas y publicadas en claude.ai.
 - Capturas de referencia de Playwright del treemap en macOS y en Windows; capturas de la web (`pnpm site:shots`) y del README.
-- `docs/03-planificacion.md` (fila 4.2e), `docs/design-hifi/README.md` (versión 54) y `openspec/specs/folder-explorer/spec.md` (al archivar).
+- `docs/03-planificacion.md` (fila 4.2g), `docs/design-hifi/README.md` (versión 56) y `openspec/specs/folder-explorer/spec.md` (al archivar).

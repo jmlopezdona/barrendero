@@ -1604,7 +1604,9 @@ class Component extends DCLogic {
         twoLines: leafLabel && r.h >= 44,
         name: n.n,
         size: this.fmt(n._s),
-        pad: r.header ? '3px 8px 0' : r.w >= 40 && r.h >= 28 ? '6px 8px' : '0',
+        // The header's 14 px line centred in the part of the strip that shows: (20 - 14) / 2, or
+        // under the 3 px ring when selected (version 56, fix-treemap-header-text).
+        pad: r.header ? (selected ? '4.5px 8px 0' : '3px 8px 0') : r.w >= 40 && r.h >= 28 ? '6px 8px' : '0',
         aria: (n.file ? 'Fichero ' : '') + n.n + ', ' + this.fmt(n._s) + (n._p ? (n.file ? ', protegido' : ', protegida') : '') + (m ? (n.file ? ', marcado' : ', marcada') : ''),
         click: () => {
           if (r.level === 0) { const up = parent[n.id]; this.setState({ focus: up || n.id, sel: up || n.id, menu: null }); }
