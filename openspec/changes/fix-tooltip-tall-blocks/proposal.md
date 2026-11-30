@@ -10,7 +10,7 @@ La causa está en `placeTooltip` (`ui/src/lib/components/tooltip.ts`): coloca el
 
 - Cuando el tooltip no cabe ni debajo ni encima del bloque bajo el puntero, se coloca junto al puntero: debajo de él, separado por el mismo hueco que ahora, o encima si debajo no cabe. Nunca tapa el puntero y sigue entero dentro del mapa.
 - Los casos en los que cabe junto al bloque no cambian: debajo del bloque, empezando en el puntero, reflejado a la izquierda o arriba junto a los bordes.
-- Vale igual para el icicle y el treemap, que comparten el componente `Tooltip`. Sin Rust, IPC, tokens, textos ni cambios visuales en el canvas.
+- Vale igual para el icicle y el treemap, que comparten el componente `Tooltip`. Sin Rust, IPC, tokens ni textos. El canvas coloca igual el tooltip del treemap (versión 57, mesa 3.76 reexportada; decidido al implementar).
 
 Cubre RF-EXP-1 y RF-EXP-8 (el tooltip de los bloques del icicle y del treemap).
 

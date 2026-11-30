@@ -692,7 +692,7 @@
 					size="31,7 GB"
 					path="/private"
 					anchor={{ left: 0, top: 24, right: 120, bottom: 40 }}
-					pointerX={40}
+					pointer={{ x: 40, y: 32 }}
 					bounds={{ width: tipBoxWidth, height: tipBoxHeight }}
 				/>
 				<Tooltip
@@ -701,7 +701,7 @@
 					size="12,1 GB"
 					path="/Users/jomalopez/Downloads/Entrevistas/2024/Proyecto con un nombre largo/entrevista-completa.mov"
 					anchor={{ left: tipBoxWidth - 60, top: 24, right: tipBoxWidth, bottom: 100 }}
-					pointerX={tipBoxWidth - 20}
+					pointer={{ x: tipBoxWidth - 20, y: 60 }}
 					bounds={{ width: tipBoxWidth, height: tipBoxHeight }}
 				/>
 			</div>

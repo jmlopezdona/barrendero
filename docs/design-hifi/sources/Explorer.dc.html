@@ -1628,9 +1628,14 @@ class Component extends DCLogic {
       const r = tb._r;
       // Under the block, starting at the pointer (the middle of the block).
       // Mirrored to end at the pointer when it does not fit on the right (placeTooltip).
+      // Above the block when there is no room below it and, when the block leaves no room above or
+      // below (a file as tall as the map), just below or above the pointer (fix-tooltip-tall-blocks).
       const mid = ((r.x + r.w / 2) / W) * 100;
       const mirror = mid > 55;
-      tip = { show: true, top: (3 + r.y + r.h + 8).toFixed(0), left: mirror ? 'auto' : mid.toFixed(2) + '%', right: mirror ? (100 - mid).toFixed(2) + '%' : 'auto', name: tb.name, size: tb.size, path: this.pathOf(tb.id, map, parent, win) };
+      const TIP_H = 62, GAP = 6, py = r.y + r.h / 2;
+      const fits = (y) => y >= 0 && y + TIP_H <= H;
+      const y = [r.y + r.h + GAP, r.y - GAP - TIP_H, py + GAP, py - GAP - TIP_H].find(fits) ?? 0;
+      tip = { show: true, top: (3 + y).toFixed(0), left: mirror ? 'auto' : mid.toFixed(2) + '%', right: mirror ? (100 - mid).toFixed(2) + '%' : 'auto', name: tb.name, size: tb.size, path: this.pathOf(tb.id, map, parent, win) };
     }
     const at = (id) => { const b = blocks.find((x) => x.id === id); return b ? b._r : null; };
     return { h: H, blocks, tip, at };

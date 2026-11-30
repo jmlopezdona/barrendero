@@ -4,9 +4,9 @@
 // keyboard), growing right and down, and is mirrored on each axis when it does not fit, like the
 // tooltip: it is `placeTooltip` with the point as its anchor and no gap.
 
-import { placeTooltip, type Size, type TooltipPlacement } from './tooltip.ts';
+import { placeTooltip, type Point, type Size, type TooltipPlacement } from './tooltip.ts';
 
-export type Point = { x: number; y: number };
+export type { Point };
 
 /** A menu entry or a separator line. */
 export type MenuItem =
@@ -26,7 +26,7 @@ export type MenuItem =
 
 export function placeMenu(point: Point, size: Size, bounds: Size): TooltipPlacement {
 	const anchor = { left: point.x, right: point.x, top: point.y, bottom: point.y };
-	return placeTooltip(anchor, point.x, size, bounds, 0);
+	return placeTooltip(anchor, point, size, bounds, 0);
 }
 
 /**

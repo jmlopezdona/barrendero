@@ -230,6 +230,35 @@ test.describe('treemap', () => {
 		await expect(page).toHaveScreenshot('treemap-files.png', { animations: 'disabled' });
 	});
 
+	test('the tooltip of a folder as tall as the map goes next to the pointer (fix-tooltip-tall-blocks)', async ({
+		page
+	}) => {
+		await open(page, `${MAC}&viz=treemap`);
+		const users = (await block(page, 'Users').boundingBox())!;
+		const frame = (await canvasOf(page).boundingBox())!;
+		const tip = page.getByTestId('treemap-tooltip');
+		const GAP = 6; // space.6
+
+		// On its header: just below the pointer, not stuck to the top of the map over it.
+		const high = { x: users.x + 120, y: users.y + 8 };
+		await page.mouse.move(high.x, high.y);
+		await expect(tip).toContainText('/Users');
+		await expect(tip).toHaveAttribute('data-side-y', 'below');
+		let box = (await tip.boundingBox())!;
+		expect(box.y).toBeGreaterThan(high.y);
+		expect(box.y - high.y).toBeLessThanOrEqual(GAP + 1);
+
+		// On its bottom edge, with no room below the pointer: just above it, inside the map.
+		const low = { x: users.x + 120, y: users.y + users.height - 2 };
+		await page.mouse.move(low.x, low.y);
+		await expect(tip).toHaveAttribute('data-side-y', 'above');
+		await expect(tip).toContainText('/Users');
+		box = (await tip.boundingBox())!;
+		expect(box.y + box.height).toBeLessThan(low.y);
+		expect(low.y - (box.y + box.height)).toBeLessThanOrEqual(GAP + 1);
+		expect(box.y).toBeGreaterThanOrEqual(frame.y - 1);
+	});
+
 	test('keyboard: one Tab stop, arrows, Enter, Backspace and Space', async ({ page }) => {
 		await open(page, `${MAC}&viz=treemap`);
 		await block(page, 'Macintosh HD').focus();

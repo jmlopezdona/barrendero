@@ -56,19 +56,20 @@ El hueco entre puntero y tooltip en (3) y (4) es el mismo `gap` que con el bloqu
 
 ### D3. Sin cambios en el canvas
 
-El canvas (`docs/design-hifi/sources/Explorer.dc.html`) coloca el tooltip con posiciones fijas por escenario, y ningún escenario usa un bloque que llene el mapa. No se toca ni se reexporta nada.
+El canvas (`docs/design-hifi/sources/Explorer.dc.html`) coloca el tooltip con posiciones fijas por escenario. **Al implementar** se vio que la mesa 3.76 (`ficheros-tip`) sí tiene un bloque que llena el foco y dibuja el tooltip bajo el mapa, saliéndose de él, algo que la app no ha hecho nunca (antes lo pegaba arriba; ahora, bajo el puntero). Por decisión del usuario (2026-11-30), el canvas pasa a colocar el tooltip del treemap con la misma regla que la app, con el puntero en el centro del bloque y 6 px de hueco: canvas versión 57, mesa 3.76 reexportada (3.74 y 3.75 salieron idénticas como control) y publicada en el canvas de claude.ai.
 
 ## Risks / Trade-offs
 
 - [El tooltip parpadea entre arriba y abajo del puntero al moverlo cerca del límite de (3)] → El cambio ocurre en un solo píxel y solo en bloques altos; es el mismo comportamiento que el reflejo horizontal actual. Si molesta, se puede añadir histéresis después.
 - [El tooltip tapa contenido del bloque bajo el puntero en (3) y (4)] → Inevitable si el bloque ocupa todo el mapa; la spec lo recoge («si el bloque no le deja sitio»).
-- [Las capturas de referencia cambian sin querer] → Las pruebas de `placeTooltip` fijan que (1) y (2) dan lo mismo que antes; `pnpm test:e2e` sin capturas actualizadas lo confirma.
+- [Las capturas de referencia cambian sin querer] → Las pruebas de `placeTooltip` fijan que (1) y (2) dan lo mismo que antes; `pnpm test:e2e` lo confirma. **Al implementar** cambió una, y con razón: `treemap-files.png` (mesa 3.76). El fichero `entrevista-completa.mov` llena el alto del foco `Downloads`, así que el tooltip estaba pegado arriba, tapando la cabecera y el nombre del fichero; ahora va bajo el puntero. Se regeneró la captura `-darwin`; la `-win32` se regenera en el PC.
 
 ## Impacto en docs/
 
 - `docs/04-diseno-ui.md` §2, fila `Tooltip`: «debajo del bloque, alineado con el puntero y reflejado a la izquierda o arriba si no cabe» pasa a añadir «y, si el bloque no le deja sitio, debajo o encima del puntero», con la referencia a 4.2h.
 - `docs/03-planificacion.md`: fila nueva 4.2h `fix-tooltip-tall-blocks` en el Hito 4 y su nota en la lista de orden; al archivar, ✅.
 - `docs/01-funcional.md`: ninguno; RF-EXP-1 y RF-EXP-8 ya incluyen el tooltip y no dicen dónde va.
-- `docs/02-arquitectura.md`: ninguno; sin IPC, modelo de datos ni módulos nuevos.
-- `docs/design-hifi/`: ninguno (D3).
+- `docs/02-arquitectura.md`: el punto 7 (**Tooltip**) del Explorador describe dónde se coloca; añade el caso del bloque sin sitio. Sin IPC, modelo de datos ni módulos nuevos. (Se vio al revisar docs/ en la tarea 3.3: el design decía «ninguno».)
+- `ui/src/lib/components/menu.ts`: `placeMenu` también usa `placeTooltip`; pasa el punto entero. Como su ancla es el propio punto, los pasos nuevos dan lo mismo que antes (se vio al compilar).
+- `docs/design-hifi/`: al implementar (D3), `sources/Explorer.dc.html` (versión 57), `03.76-treemap-ficheros.png` y el README (nota de la versión 57).
 - `docs/05-desarrollo.md`, `README.md`, `site/`: ninguno; no cambia lo que hace la app ni sus capturas.

@@ -1,13 +1,14 @@
 <!--
   Tooltip (add-icicle-explorer, D3): name, size and path of a block, below the block under the
-  pointer and mirrored when it does not fit (`placeTooltip`). Positioned in the coordinates of
+  pointer and mirrored when it does not fit; next to the pointer when the block leaves no room
+  (`placeTooltip`). Positioned in the coordinates of
   its closest positioned ancestor, which gives `bounds`. Never takes the pointer: it must not
   steal hover or clicks from what is under it.
 -->
 <script lang="ts">
 	import { truncateMiddle } from '#lib/format/path.ts';
 	import { tokens } from '#lib/design/tokens.ts';
-	import { placeTooltip, type Rect, type Size } from './tooltip.ts';
+	import { placeTooltip, type Point, type Rect, type Size } from './tooltip.ts';
 
 	type Props = {
 		name: string;
@@ -17,18 +18,19 @@
 		path: string;
 		/** The block under the pointer. */
 		anchor: Rect;
-		pointerX: number;
+		/** The pointer, in the same coordinates as `anchor` and `bounds`. */
+		pointer: Point;
 		bounds: Size;
 		maxPathChars?: number;
 		[key: `data-${string}`]: unknown;
 	};
 
-	let { name, size, path, anchor, pointerX, bounds, maxPathChars = 44, ...rest }: Props = $props();
+	let { name, size, path, anchor, pointer, bounds, maxPathChars = 44, ...rest }: Props = $props();
 
 	let width = $state(0);
 	let height = $state(0);
 	const place = $derived(
-		placeTooltip(anchor, pointerX, { width, height }, bounds, tokens.space['6'])
+		placeTooltip(anchor, pointer, { width, height }, bounds, tokens.space['6'])
 	);
 </script>
 

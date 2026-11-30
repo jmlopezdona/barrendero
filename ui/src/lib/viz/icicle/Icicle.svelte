@@ -128,7 +128,7 @@
 	/** Canvas, buttons and tooltip, on a physical pixel: what the layout's coordinates are from. */
 	let frameEl = $state<HTMLDivElement>();
 	let measure = () => {};
-	let hovered = $state<{ index: number; x: number } | undefined>();
+	let hovered = $state<{ index: number; x: number; y: number } | undefined>();
 	let fontsReady = $state(false);
 
 	/** How many rows are shown and how tall they are, once nothing moves. */
@@ -331,8 +331,9 @@
 		if (!frameEl) return;
 		const rect = frameEl.getBoundingClientRect();
 		const x = event.clientX - rect.left;
-		const hit = blockAt(hits, x, event.clientY - rect.top);
-		hovered = hit ? { index: hit.index, x } : undefined;
+		const y = event.clientY - rect.top;
+		const hit = blockAt(hits, x, y);
+		hovered = hit ? { index: hit.index, x, y } : undefined;
 	}
 
 	const tip = $derived(hovered && blocks[hovered.index] ? tooltip(hovered.index) : undefined);
@@ -392,7 +393,7 @@
 					size={tip.size}
 					path={tip.path}
 					anchor={{ left: b.px, top: b.py, right: b.px + b.pw, bottom: b.py + b.ph }}
-					pointerX={hovered.x}
+					pointer={{ x: hovered.x, y: hovered.y }}
 					bounds={{ width, height }}
 				/>
 			{/if}
