@@ -52,7 +52,7 @@ Alternativas: (a) en (3) poner el tooltip pegado al borde inferior del mapa: pue
 
 ### D2. Mismo hueco
 
-El hueco entre puntero y tooltip en (3) y (4) es el mismo `gap` que con el bloque (`space.6`). El puntero del sistema mide unos 16–20 px hacia abajo desde su punta, así que en (3) puede rozar el tooltip: se acepta, porque el tooltip no captura el puntero (`pointer-events: none`) y es lo que hacen los tooltips nativos. Sin tokens nuevos.
+El hueco entre puntero y tooltip en (3) y (4) es el mismo `gap` que con el bloque (`space.6`). **Al implementar** (comprobación en la app real de macOS) el hueco encima del puntero medía 4 px: `Tooltip.svelte` se medía con `bind:clientWidth/Height`, que no cuentan su borde de 1 px, así que el tooltip era 2 px más alto y más ancho de lo que creía `placeTooltip`. El error ya existía encima del bloque y al reflejarse a la izquierda. Por decisión del usuario (2026-11-30) se arregla aquí: se mide con `bind:offsetWidth/Height` y la prueba e2e de 2.2 exige el hueco de `space.6` (±1 px) por los dos lados. `ContextMenu` mide igual y queda fuera de este change. El puntero del sistema mide unos 16–20 px hacia abajo desde su punta, así que en (3) puede rozar el tooltip: se acepta, porque el tooltip no captura el puntero (`pointer-events: none`) y es lo que hacen los tooltips nativos. Sin tokens nuevos.
 
 ### D3. Sin cambios en el canvas
 
@@ -70,6 +70,7 @@ El canvas (`docs/design-hifi/sources/Explorer.dc.html`) coloca el tooltip con po
 - `docs/03-planificacion.md`: fila nueva 4.2h `fix-tooltip-tall-blocks` en el Hito 4 y su nota en la lista de orden; al archivar, ✅.
 - `docs/01-funcional.md`: ninguno; RF-EXP-1 y RF-EXP-8 ya incluyen el tooltip y no dicen dónde va.
 - `docs/02-arquitectura.md`: el punto 7 (**Tooltip**) del Explorador describe dónde se coloca; añade el caso del bloque sin sitio. Sin IPC, modelo de datos ni módulos nuevos. (Se vio al revisar docs/ en la tarea 3.3: el design decía «ninguno».)
+- `ui/src/lib/components/Tooltip.svelte`: se mide con su borde (`bind:offsetWidth/Height`, D2); ningún documento de `docs/` describe cómo se mide, así que no cambia nada más. Las capturas de referencia no cambiaron en macOS.
 - `ui/src/lib/components/menu.ts`: `placeMenu` también usa `placeTooltip`; pasa el punto entero. Como su ancla es el propio punto, los pasos nuevos dan lo mismo que antes (se vio al compilar).
 - `docs/design-hifi/`: al implementar (D3), `sources/Explorer.dc.html` (versión 57), `03.76-treemap-ficheros.png` y el README (nota de la versión 57).
 - `docs/05-desarrollo.md`, `README.md`, `site/`: ninguno; no cambia lo que hace la app ni sus capturas.

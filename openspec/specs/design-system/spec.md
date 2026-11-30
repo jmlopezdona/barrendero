@@ -459,7 +459,7 @@ El componente de leyenda SHALL mostrar una lista de elementos, cada uno con una 
 - **THEN** la sección «Componentes» muestra la leyenda con y sin el elemento de fichero
 
 ### Requirement: Tooltip
-El componente de tooltip SHALL mostrar un nombre, un tamaño en monoespaciada y una ruta recortada por el centro, sobre `bg.raised` con `shadow.menu`, en una posición dada. MUST colocarse dentro de los límites que se le indiquen, desplazándose al otro lado del punto si no cabe, y MUST tener `role="tooltip"`.
+El componente de tooltip SHALL mostrar un nombre, un tamaño en monoespaciada y una ruta recortada por el centro, sobre `bg.raised` con `shadow.menu`, en una posición dada. MUST colocarse dentro de los límites que se le indiquen, desplazándose al otro lado del punto si no cabe, y MUST tener `role="tooltip"`. Si no cabe ni debajo ni encima del bloque que se le da, MUST colocarse debajo o encima del punto, sin taparlo.
 
 #### Scenario: Junto al borde derecho
 - **WHEN** se coloca a 20 px del borde derecho de sus límites
@@ -468,6 +468,10 @@ El componente de tooltip SHALL mostrar un nombre, un tamaño en monoespaciada y 
 #### Scenario: Ruta larga
 - **WHEN** la ruta no cabe en el ancho máximo
 - **THEN** se recorta por el centro con puntos suspensivos y conserva el principio y el nombre final
+
+#### Scenario: Bloque tan alto como sus límites
+- **WHEN** el bloque que se le da ocupa todo el alto de sus límites y el punto está en su mitad superior
+- **THEN** aparece debajo del punto, separado por el hueco, sin taparlo y entero dentro de los límites
 
 ### Requirement: Fila de carpeta
 El componente de fila de carpeta SHALL mostrar una muestra de color de un token, el nombre recortado con puntos suspensivos (completo en el `title` y para el lector de pantalla), el tamaño en monoespaciada, una barra con la proporción recibida (0–1) en el color del token y, a la derecha, un icono decorativo de carpeta o de fichero. No tiene textos propios ni botones ni llama al backend: avisa con callbacks de selección, apertura y menú contextual.
