@@ -358,8 +358,8 @@ openspec/specs/
    - la 9.3 en el Mac: Safari y Chrome, VoiceOver en un botón desactivado, «Reducir movimiento» y 375 px de ancho;
    - la parte manual de la 9.4 en Windows: Edge, los dos temas y Narrador.
 
-42. ~~4.2c `fix-short-window-layout`~~ → hecho y archivado el 2026-11-30, intercalado por decisión del usuario: en una ventana baja o estrecha, la barra «Para borrar» ya no tapa el mapa ni el panel; la página se desplaza y la barra queda al final (detalle en la fila 4.2c). En el Mac pasan `lint`, `test` y `test:e2e` (414 pruebas, sin capturas cambiadas; las 5 nuevas de `layout.test.ts` fallan sin el arreglo). Validado a mano por el usuario en el Mac.
-   - **Pendiente en Windows** (tarea 5.3): `pnpm tauri dev` a 1366 × 768 con la barra de tareas y con el escalado al 150 % (la barra nunca tapa el mapa ni el panel, la página se desplaza, Tab llega a «Revisar y borrar…» y maximizada no hay scroll), y `pnpm test:e2e` en el PC.
+42. ~~4.2c `fix-short-window-layout`~~ → hecho y archivado el 2026-11-30, intercalado por decisión del usuario: en una ventana baja o estrecha, la barra «Para borrar» ya no tapa el mapa ni el panel; la página se desplaza y la barra queda al final (detalle en la fila 4.2c). En el Mac pasan `lint`, `test` y `test:e2e` (414 pruebas, sin capturas cambiadas; las 5 nuevas de `layout.test.ts` fallan sin el arreglo). Validado a mano por el usuario en el Mac. En el PC con Windows pasa `test:e2e` (414 pruebas, también las 5 de `layout.test.ts`, sin capturas `-win32` cambiadas).
+   - **Pendiente en Windows** (tarea 5.3): `pnpm tauri dev` a 1366 × 768 con la barra de tareas y con el escalado al 150 % (la barra nunca tapa el mapa ni el panel, la página se desplaza, Tab llega a «Revisar y borrar…» y maximizada no hay scroll).
 
    No cambia el orden del resto.
 
