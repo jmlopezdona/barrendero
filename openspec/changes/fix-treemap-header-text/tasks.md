@@ -22,5 +22,5 @@
 
 - [x] 4.1 `pnpm lint`, `pnpm test` y `pnpm test:e2e` en verde en macOS.
 - [x] 4.2 Comprobación manual en macOS con `pnpm tauri dev` y el análisis real del usuario: las cabeceras del treemap centradas, también la del foco seleccionado al entrar en una carpeta, en los dos temas.
-- [ ] 4.3 Comprobación manual en Windows 11 (pc-juegos) con `pnpm tauri dev` en una rama: lo mismo que en la 4.2, y `pnpm test:e2e` allí, regenerando solo las capturas `-win32` que fallen y revisándolas.
+- [x] 4.3 Comprobación manual en Windows 11 (pc-juegos) con `pnpm tauri dev` en una rama: lo mismo que en la 4.2, y `pnpm test:e2e` allí, regenerando solo las capturas `-win32` que fallen y revisándolas.
 - [x] 4.4 `openspec validate fix-treemap-header-text --strict` sin errores.
