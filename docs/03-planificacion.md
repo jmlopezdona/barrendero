@@ -360,7 +360,7 @@ openspec/specs/
    - que el selector de idioma mantenga la sección que se ve;
    - un interruptor de tema claro / oscuro.
 
-   La publicación de la 0.9.0 destapó que una Release no puede desplegar desde su etiqueta en el entorno `github-pages`: `site.yml` relanza ahora el despliegue sobre `main`, lo que se comprobará con la próxima Release. **Quedan por hacer a mano**, para 3.12 `prepare-v1`:
+   La publicación de la 0.9.0 destapó que una Release no puede desplegar desde su etiqueta en el entorno `github-pages`: `site.yml` relanza ahora el despliegue sobre `main`, lo que se comprobó con la Release 0.9.1 (2026-11-30): la web volvió a publicarse sola y sus botones llevan a la 0.9.1. **Quedan por hacer a mano**, para 3.12 `prepare-v1`:
    - la 9.3 en el Mac: Safari y Chrome, VoiceOver en un botón desactivado, «Reducir movimiento» y 375 px de ancho;
    - la parte manual de la 9.4 en Windows: Edge, los dos temas y Narrador.
 
