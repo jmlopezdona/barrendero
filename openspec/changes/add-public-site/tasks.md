@@ -152,8 +152,8 @@
   - «Reducir movimiento» quita las animaciones;
   - a 375 px de ancho.
 - [ ] 9.4 Comprobación manual en Windows 11 (el PC con Windows):
-  - `pnpm lint`, `pnpm test` y `pnpm test:e2e` pasan, con las capturas de referencia `-win32` generadas;
-  - en Edge, botón de Windows destacado, los dos temas según el modo de aplicaciones, y Narrador en los botones de descarga.
+  - hecho (2026-11-30, en `5caa224`): `pnpm lint`, `pnpm test` y `pnpm test:e2e` pasan (409 pruebas de la app y 23 de la web), con las capturas de referencia `-win32` de la web generadas y revisadas;
+  - pendiente: en Edge, botón de Windows destacado, los dos temas según el modo de aplicaciones, y Narrador en los botones de descarga.
 - [x] 9.5 Ejecutar `openspec validate add-public-site --strict` y verificar que pasa.
 
 ## Workflow follow-up
