@@ -251,7 +251,10 @@ test.describe('the section of Claude', () => {
 		const sent = page.getByRole('dialog', { name: 'Lo que se envió a Claude' });
 		await expect(sent).toContainText('"task": "analyzeDrive"');
 		await expect(sent).toContainText('ruleSuggestions');
-		await sent.getByRole('button', { name: 'Cerrar' }).click();
+		// The bottom «Cerrar» is the primary button; the X shares its name (improve-dialog-close-and-focus).
+		const close = sent.getByRole('button', { name: 'Cerrar', exact: true }).last();
+		await expect(close).toHaveAttribute('data-variant', 'primary');
+		await close.click();
 		await expect(sent).toHaveCount(0);
 	});
 

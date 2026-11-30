@@ -1548,7 +1548,7 @@
 					? d.deletingHelp
 					: undefined}
 			icon={deletion.step === 'result' || deletion.step === 'rejected' ? CircleAlert : undefined}
-			initialFocus="[data-cancel]"
+			closeLabel={t.common.close}
 			locked={deletion.step === 'deleting'}
 			contentKey={deletion.step}
 			returnFocus={focusFallback}
@@ -1607,7 +1607,7 @@
 			{/if}
 			{#snippet actions()}
 				{#if deletion.step === 'confirm'}
-					<Button data-cancel onclick={() => explorer?.closeDeletion()}>{d.cancel}</Button>
+					<Button onclick={() => explorer?.closeDeletion()}>{d.cancel}</Button>
 					<Button
 						variant={deletion.mode === 'trash' ? 'primary' : 'danger'}
 						onclick={confirmDelete}
@@ -1618,18 +1618,18 @@
 					{#if deletion.offer.length > 0}
 						<Button tone="danger" onclick={() => explorer?.offerPermanent()}>{d.offer}</Button>
 					{/if}
-					<Button data-cancel onclick={() => explorer?.closeDeletion()}>{d.close}</Button>
+					<Button variant="primary" onclick={() => explorer?.closeDeletion()}>{d.close}</Button>
 				{:else if deletion.step === 'rejected'}
 					{#if deletion.error.code === 'scanNotOpen'}
 						<Button onclick={back}>{t.common.backToDrives}</Button>
 					{/if}
-					<Button data-cancel onclick={() => explorer?.closeDeletion()}>{d.close}</Button>
+					<Button variant="primary" onclick={() => explorer?.closeDeletion()}>{d.close}</Button>
 				{/if}
 			{/snippet}
 		</Dialog>
 
 		{#snippet emptyActions()}
-			<Button data-cancel onclick={() => explorer?.closeEmpty()}>{d.cancel}</Button>
+			<Button onclick={() => explorer?.closeEmpty()}>{d.cancel}</Button>
 			{#if rows?.access}
 				<Button variant="danger" onclick={confirmEmpty}>{d.emptyConfirm(trashName)}</Button>
 			{:else}
@@ -1648,7 +1648,7 @@
 			description={rows?.access === false
 				? d.noAccessText(trashName, t.os.fileManager[os])
 				: d.emptyText}
-			initialFocus="[data-cancel]"
+			closeLabel={t.common.close}
 			locked={empty.step === 'emptying'}
 			contentKey={empty.step}
 			returnFocus={focusFallback}
@@ -1692,7 +1692,7 @@
 			open={rescanShown && rescanProgress !== undefined}
 			size="sm"
 			title={rescanProgress?.title ?? ''}
-			initialFocus="[data-cancel]"
+			closeLabel={t.common.close}
 			onclose={() => explorer?.cancelRescan()}
 		>
 			{#if rescanProgress}
@@ -1704,7 +1704,7 @@
 				</div>
 			{/if}
 			{#snippet actions()}
-				<Button data-cancel onclick={() => explorer?.cancelRescan()}>
+				<Button onclick={() => explorer?.cancelRescan()}>
 					{t.explore.folderRescan.cancel}
 				</Button>
 			{/snippet}
@@ -1715,7 +1715,7 @@
 			size="md"
 			title={t.explore.notices.title}
 			description={t.explore.notices.intro}
-			initialFocus="[data-close]"
+			closeLabel={t.common.close}
 			onclose={() => (noticesOpen = false)}
 		>
 			<div class="scan-notices" data-testid="explore-notices">
@@ -1746,7 +1746,7 @@
 				<Notice variant="info" title={skipped.title}>{skipped.text}</Notice>
 			</div>
 			{#snippet actions()}
-				<Button data-close onclick={() => (noticesOpen = false)}>{t.common.close}</Button>
+				<Button variant="primary" onclick={() => (noticesOpen = false)}>{t.common.close}</Button>
 			{/snippet}
 		</Dialog>
 
@@ -1757,12 +1757,12 @@
 			iconTone="accent"
 			title={t.permissions.relaunchTitle}
 			description={t.explore.notices.relaunchText}
-			initialFocus="[data-cancel]"
+			closeLabel={t.common.close}
 			locked={relaunching}
 			onclose={() => (relaunchOpen = false)}
 		>
 			{#snippet actions()}
-				<Button data-cancel disabled={relaunching} onclick={() => (relaunchOpen = false)}>
+				<Button disabled={relaunching} onclick={() => (relaunchOpen = false)}>
 					{t.permissions.cancel}
 				</Button>
 				<Button variant="primary" loading={relaunching} onclick={relaunch}>

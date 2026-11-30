@@ -39,16 +39,25 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.describe('opening Settings', () => {
-	test('from the gear of Drives: focus on the chosen option, Esc gives it back', async ({
+	test('from the gear of Drives: focus on the dialog, Tab from the X, Esc gives it back', async ({
 		page
 	}) => {
 		await page.goto('/?lang=es');
 		await gear(page).click();
 		await expect(dialog(page)).toBeVisible();
 		await expect(dialog(page).getByRole('heading', { name: 'General' })).toBeVisible();
+		// improve-dialog-close-and-focus: the focus is on the dialog, no option highlighted.
+		await expect(dialog(page)).toBeFocused();
+		// The focus stays inside: Tab goes to the X, to the group, to «Apariencia» (add-light-theme),
+		// to «Usar Claude» (add-ai-folder-explain), to «Cerrar» and back to the X.
+		const [x, close] = [
+			dialog(page).getByRole('button', { name: 'Cerrar', exact: true }).first(),
+			dialog(page).getByRole('button', { name: 'Cerrar', exact: true }).last()
+		];
+		await page.keyboard.press('Tab');
+		await expect(x).toBeFocused();
+		await page.keyboard.press('Tab');
 		await expect(option(page, 'Igual que el sistema (Español)')).toBeFocused();
-		// The focus stays inside: Tab goes from the group to «Apariencia» (add-light-theme), to
-		// «Usar Claude» (add-ai-folder-explain), to «Cerrar» and back.
 		await page.keyboard.press('Tab');
 		await expect(
 			dialog(page)
@@ -58,19 +67,23 @@ test.describe('opening Settings', () => {
 		await page.keyboard.press('Tab');
 		await expect(dialog(page).getByRole('checkbox', { name: 'Usar Claude' })).toBeFocused();
 		await page.keyboard.press('Tab');
-		await expect(dialog(page).getByRole('button', { name: 'Cerrar' })).toBeFocused();
+		await expect(close).toBeFocused();
+		await expect(close).toHaveAttribute('data-variant', 'primary');
 		await page.keyboard.press('Tab');
-		await expect(option(page, 'Igual que el sistema (Español)')).toBeFocused();
+		await expect(x).toBeFocused();
 		await page.keyboard.press('Escape');
 		await expect(dialog(page)).toBeHidden();
 		await expect(gear(page)).toBeFocused();
 	});
 
-	test('«Cerrar» closes it too', async ({ page }) => {
+	test('«Cerrar» and the X close it too', async ({ page }) => {
 		await page.goto('/?lang=es');
-		await gear(page).click();
-		await dialog(page).getByRole('button', { name: 'Cerrar' }).click();
-		await expect(dialog(page)).toBeHidden();
+		for (const which of ['last', 'first'] as const) {
+			await gear(page).click();
+			await dialog(page).getByRole('button', { name: 'Cerrar', exact: true })[which]().click();
+			await expect(dialog(page)).toBeHidden();
+			await expect(gear(page)).toBeFocused();
+		}
 	});
 
 	test('from the gear of the Explorer, keeping focus, selection and marks', async ({ page }) => {
@@ -250,6 +263,9 @@ test('Windows 11 (06.2)', async ({ page }) => {
 test('the focus on an option (06.4)', async ({ page }) => {
 	await page.goto('/?lang=es');
 	await gear(page).click();
+	// The dialog opens with nothing focused: Tab goes to the X and then to the language.
+	await page.keyboard.press('Tab');
+	await page.keyboard.press('Tab');
 	await page.keyboard.press('ArrowDown');
 	await expect(option(page, 'Español')).toBeFocused();
 	await expect(page.locator('html')).toHaveAttribute('lang', 'es');

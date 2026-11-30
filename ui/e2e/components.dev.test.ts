@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 // Base components in the catalog against `vite dev` (add-base-components, D7). The catalog shows
 // every component with its variants and writes the actions they report to «Última acción».
@@ -50,6 +50,27 @@ test.describe('Button', () => {
 		await expect(close).toBeVisible();
 		await expect(close.locator(':scope > [aria-hidden="true"]')).toHaveCount(1);
 		await expect(page.getByRole('button', { name: 'Abrir carpeta' })).toBeVisible();
+	});
+
+	test('the neutral secondary has its own fill and border in both themes (improve-dialog-close-and-focus)', async ({
+		page
+	}) => {
+		const secondary = page.getByRole('button', { name: 'Secundario', exact: true });
+		const outline = page.getByRole('button', { name: 'Abrir carpeta' });
+		// A toned secondary sits on a coloured surface and keeps it (no fill of its own).
+		const toned = page.getByRole('button', { name: 'Abrir Ajustes del Sistema' }).first();
+		const looks = async (fill: string, border: string) => {
+			await expect(secondary).toHaveCSS('background-color', fill);
+			await expect(secondary).toHaveCSS('border-top-color', border);
+			await expect(outline).toHaveCSS('background-color', fill);
+			await expect(outline).toHaveCSS('border-top-color', border);
+			await expect(toned).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+		};
+		// Dark: button.secondary-surface gray.750, button.secondary-border gray.560.
+		await looks('rgb(46, 51, 60)', 'rgb(90, 96, 107)');
+		await page.getByRole('radio', { name: 'Claro' }).check();
+		// Light: gray.80 and gray.250, a grey fill on the white bg.surface.
+		await looks('rgb(223, 226, 231)', 'rgb(173, 179, 187)');
 	});
 
 	test('a button with an icon: hidden icon before the text, cut when narrow (update-panel-navigation)', async ({
@@ -272,24 +293,85 @@ test.describe('Dialog', () => {
 		return { opener, dialog };
 	};
 
-	test('moves the focus inside and announces its title', async ({ page }) => {
+	// improve-dialog-close-and-focus: the focus goes to the dialog itself, never to a button.
+	const nothingFocusedInside = async (dialog: Locator) => {
+		await expect(dialog).toBeFocused();
+		expect(await dialog.evaluate((d) => d.querySelector(':focus') === null)).toBe(true);
+	};
+
+	test('moves the focus to the dialog itself and announces its title', async ({ page }) => {
 		const { dialog } = await openConfirm(page);
-		await expect(dialog.getByRole('button', { name: 'Cancelar' })).toBeFocused();
+		await nothingFocusedInside(dialog);
 		await expect(dialog).toHaveAccessibleDescription('Revisa la lista antes de confirmar.');
 	});
 
-	test('Tab cycles inside the dialog', async ({ page }) => {
+	test('opened with a click, nothing inside is focused or highlighted', async ({ page }) => {
+		await page.getByRole('button', { name: 'Confirmar borrado' }).click();
+		const dialog = page.getByRole('dialog', { name: 'Borrar 3 elementos · 82,7 GB' });
+		await nothingFocusedInside(dialog);
+		await expect(dialog.getByRole('button', { name: 'Cancelar' })).toHaveCSS(
+			'outline-style',
+			'none'
+		);
+		// The dialog itself paints no ring either.
+		await expect(dialog).toHaveCSS('outline-style', 'none');
+	});
+
+	test('Enter right after opening does nothing', async ({ page }) => {
 		const { dialog } = await openConfirm(page);
+		await page.keyboard.press('Enter');
+		await expect(dialog).toBeVisible();
+		await expect(lastAction(page)).toHaveText('—');
+	});
+
+	test('Tab cycles inside the dialog, starting at the X', async ({ page }) => {
+		const { dialog } = await openConfirm(page);
+		const close = dialog.getByRole('button', { name: 'Cerrar', exact: true });
 		const confirm = dialog.getByRole('button', { name: 'Mover a la Papelera' });
+		await page.keyboard.press('Tab');
+		await expect(close).toBeFocused();
+		await expect(close).toHaveCSS('outline-width', '2px');
+		await page.keyboard.press('Tab');
+		await expect(dialog.getByRole('radio', { name: /Mover a la Papelera/ })).toBeFocused();
+		await page.keyboard.press('Tab');
+		await expect(dialog.getByRole('button', { name: 'Cancelar' })).toBeFocused();
 		await page.keyboard.press('Tab');
 		await expect(confirm).toBeFocused();
 		await page.keyboard.press('Tab');
-		await expect(dialog.getByRole('radio', { name: /Mover a la Papelera/ })).toBeFocused();
+		await expect(close).toBeFocused();
 		await page.keyboard.press('Shift+Tab');
 		await expect(confirm).toBeFocused();
 		for (let i = 0; i < 6; i++) {
 			await page.keyboard.press('Tab');
 			expect(await dialog.evaluate((d) => d.contains(document.activeElement))).toBe(true);
+		}
+	});
+
+	test('Shift+Tab from the dialog goes to the last element', async ({ page }) => {
+		const { dialog } = await openConfirm(page);
+		await page.keyboard.press('Shift+Tab');
+		await expect(dialog.getByRole('button', { name: 'Mover a la Papelera' })).toBeFocused();
+	});
+
+	test('the X at the top right does what Esc does', async ({ page }) => {
+		const { opener, dialog } = await openConfirm(page);
+		const close = dialog.getByRole('button', { name: 'Cerrar', exact: true });
+		const [closeBox, dialogBox] = await Promise.all([close.boundingBox(), dialog.boundingBox()]);
+		// Top right: its right edge near the dialog's, above the title's baseline.
+		expect(dialogBox!.x + dialogBox!.width - (closeBox!.x + closeBox!.width)).toBeLessThan(30);
+		expect(closeBox!.y - dialogBox!.y).toBeLessThan(30);
+		await close.click();
+		await expect(dialog).toBeHidden();
+		await expect(opener).toBeFocused();
+		await expect(lastAction(page)).toHaveText('Diálogo cancelado');
+	});
+
+	test('the X works with Enter and Space', async ({ page }) => {
+		for (const key of ['Enter', 'Space']) {
+			const { dialog } = await openConfirm(page);
+			await page.keyboard.press('Tab');
+			await page.keyboard.press(key);
+			await expect(dialog).toBeHidden();
 		}
 	});
 
@@ -322,6 +404,8 @@ test.describe('Dialog', () => {
 		const dialog = page.getByRole('dialog', { name: 'Moviendo a la Papelera…' });
 		await expect(dialog).toBeVisible();
 		await expect(dialog).toHaveAttribute('aria-busy', 'true');
+		// No X while locked (improve-dialog-close-and-focus).
+		await expect(dialog.getByRole('button', { name: 'Cerrar', exact: true })).toHaveCount(0);
 		await page.keyboard.press('Escape');
 		await expect(dialog).toBeVisible();
 		await expect(lastAction(page)).toHaveText('—');
@@ -915,7 +999,8 @@ test.describe('visual references', () => {
 		await page.getByRole('button', { name: 'Vaciar sin acceso' }).click();
 		const dialog = page.getByRole('dialog');
 		await expect(dialog).toHaveAccessibleName('Vacía la Papelera desde Finder');
-		await expect(dialog.getByRole('button', { name: 'Cancelar' })).toBeFocused();
+		// improve-dialog-close-and-focus: the dialog itself, not «Cancelar».
+		await expect(dialog).toBeFocused();
 		const icon = dialog.locator('[data-tone="accent"]');
 		await expect(icon).toHaveCSS('background-color', 'rgb(58, 51, 38)');
 		await expect(icon).toHaveCSS('color', 'rgb(245, 181, 68)');

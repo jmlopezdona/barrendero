@@ -156,7 +156,8 @@
 		background: var(--bz-bg-raised);
 	}
 
-	.row:has(> .option:focus-visible) {
+	/* Not after a click: see lib/focus/modality.ts (improve-dialog-close-and-focus, D7). */
+	:global(html:not([data-input='pointer'])) .row:has(> .option:focus-visible) {
 		box-shadow: var(--bz-shadow-row-focus);
 	}
 

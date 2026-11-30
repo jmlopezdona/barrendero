@@ -79,7 +79,8 @@ test('the confirmation lists the paths, with the Trash selected (03.42)', async 
 		/\/Users\/jomalopez\/Library\/Caches.*29,4\sGB/
 	]);
 	await expect(confirm.getByRole('radio', { name: /Mover a la Papelera/ })).toBeChecked();
-	await expect(confirm.getByRole('button', { name: 'Cancelar' })).toBeFocused();
+	// improve-dialog-close-and-focus: the focus is on the dialog, not on «Cancelar».
+	await expect(confirm).toBeFocused();
 	await expect(confirm.getByRole('button', { name: 'Mover a la Papelera' })).toBeVisible();
 	await screenshot(page, 'delete-confirm.png');
 
@@ -90,6 +91,34 @@ test('the confirmation lists the paths, with the Trash selected (03.42)', async 
 	await review(page).click();
 	await confirm.getByRole('button', { name: 'Cancelar' }).click();
 	await expect(confirm).toBeHidden();
+	await expect(chips(page)).toHaveCount(2);
+	expect(await deleted(page)).toEqual([]);
+});
+
+test('Enter right after opening deletes nothing, also with ⌘⌫ (improve-dialog-close-and-focus)', async ({
+	page
+}) => {
+	await markLibrary(page);
+	await review(page).click();
+	await page.keyboard.press('Enter');
+	await expect(dialog(page)).toBeVisible();
+	await page.keyboard.press('Escape');
+	await row(page, 'Developer').focus();
+	await page.keyboard.press('Meta+Backspace');
+	await expect(dialog(page)).toBeFocused();
+	await page.keyboard.press('Enter');
+	await expect(dialog(page)).toBeVisible();
+	expect(await deleted(page)).toEqual([]);
+});
+
+test('the X closes the confirmation without deleting (improve-dialog-close-and-focus)', async ({
+	page
+}) => {
+	await markLibrary(page);
+	await review(page).click();
+	await dialog(page).getByRole('button', { name: 'Cerrar', exact: true }).click();
+	await expect(dialog(page)).toBeHidden();
+	await expect(review(page)).toBeFocused();
 	await expect(chips(page)).toHaveCount(2);
 	expect(await deleted(page)).toEqual([]);
 });
@@ -236,6 +265,12 @@ test('a deletion with problems shows the result and keeps marked what failed (03
 	await expect(dialog(page).getByRole('button', { name: 'Eliminar definitivamente…' })).toHaveCount(
 		0
 	);
+	// A new step of the same dialog: the focus goes back to the dialog, nothing highlighted, and
+	// «Cerrar» is the primary button (improve-dialog-close-and-focus).
+	await expect(dialog(page)).toBeFocused();
+	await expect(
+		dialog(page).getByRole('button', { name: 'Cerrar', exact: true }).last()
+	).toHaveAttribute('data-variant', 'primary');
 	await screenshot(page, 'delete-partial.png');
 	await page.keyboard.press('Escape');
 	await expect(dialog(page)).toBeHidden();
@@ -276,7 +311,11 @@ test('a request refused by the backend deletes nothing and keeps the marks (03.4
 		'«Caches» está protegida: Barrendero no la borra. No se ha tocado ningún elemento; tus marcas siguen como estaban.'
 	);
 	await screenshot(page, 'delete-rejected.png');
-	await dialog(page).getByRole('button', { name: 'Cerrar' }).click();
+	// «Cerrar» is the primary button of the refusal; the X does the same (improve-dialog-close-and-focus).
+	await expect(
+		dialog(page).getByRole('button', { name: 'Cerrar', exact: true }).last()
+	).toHaveAttribute('data-variant', 'primary');
+	await dialog(page).getByRole('button', { name: 'Cerrar', exact: true }).first().click();
 	await expect(chips(page)).toHaveCount(2);
 	await expect(page.getByTestId('selection-card')).toContainText(/201\sGB/);
 	expect(await deleted(page)).toEqual([]);

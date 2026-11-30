@@ -1356,7 +1356,7 @@
 		bind:open={confirmOpen}
 		title="Borrar 3 elementos · 82,7 GB"
 		description="Revisa la lista antes de confirmar."
-		initialFocus="[data-cancel]"
+		closeLabel="Cerrar"
 		onclose={() => record('Diálogo cancelado')}
 	>
 		<ul class="paths">
@@ -1387,7 +1387,7 @@
 			]}
 		/>
 		{#snippet actions()}
-			<Button data-cancel onclick={() => (confirmOpen = false)}>Cancelar</Button>
+			<Button onclick={() => (confirmOpen = false)}>Cancelar</Button>
 			<Button
 				variant={deleteMode === 'trash' ? 'primary' : 'danger'}
 				onclick={() => {
@@ -1406,7 +1406,7 @@
 		icon={Trash2}
 		title="¿Vaciar la Papelera de Macintosh HD?"
 		description="Se eliminará todo lo que contiene, no solo lo que has movido con Barrendero. No se puede deshacer."
-		initialFocus="[data-cancel]"
+		closeLabel="Cerrar"
 		onclose={() => record('Diálogo cancelado')}
 	>
 		<dl class="totals">
@@ -1418,7 +1418,7 @@
 			<dd class="total bz-mono accent">115 GB</dd>
 		</dl>
 		{#snippet actions()}
-			<Button data-cancel onclick={() => (emptyOpen = false)}>Cancelar</Button>
+			<Button onclick={() => (emptyOpen = false)}>Cancelar</Button>
 			<Button
 				variant="danger"
 				onclick={() => {
@@ -1438,7 +1438,7 @@
 		iconTone="accent"
 		title="Vacía la Papelera desde Finder"
 		description="Sin «Acceso total al disco», Barrendero no puede ver ni vaciar la Papelera de este disco. Ábrela en Finder y vacíala allí."
-		initialFocus="[data-cancel]"
+		closeLabel="Cerrar"
 		onclose={() => record('Diálogo cancelado')}
 	>
 		<dl class="totals">
@@ -1446,7 +1446,7 @@
 			<dd class="bz-mono">108 GB</dd>
 		</dl>
 		{#snippet actions()}
-			<Button data-cancel onclick={() => (noAccessOpen = false)}>Cancelar</Button>
+			<Button onclick={() => (noAccessOpen = false)}>Cancelar</Button>
 			<Button
 				variant="primary"
 				onclick={() => {
@@ -1462,6 +1462,7 @@
 	<Dialog
 		bind:open={lockedOpen}
 		locked
+		closeLabel="Cerrar"
 		title="Moviendo a la Papelera…"
 		description="Puedes seguir mirando el disco; el diálogo se cierra al terminar."
 		onclose={() => record('Diálogo cancelado')}
@@ -1483,6 +1484,7 @@
 		bind:open={goneOpen}
 		size="sm"
 		title="Quien lo abrió ya no está"
+		closeLabel="Cerrar"
 		returnFocus={() => fallback}
 		onclose={() => {
 			openerGone = false;
@@ -1491,6 +1493,7 @@
 	>
 		{#snippet actions()}
 			<Button
+				variant="primary"
 				onclick={() => {
 					goneOpen = false;
 					openerGone = false;

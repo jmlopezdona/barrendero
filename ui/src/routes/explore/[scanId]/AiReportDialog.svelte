@@ -145,7 +145,7 @@
 	icon={CircleHelp}
 	iconTone="accent"
 	size="lg"
-	initialFocus="[data-initial]"
+	closeLabel={t.common.close}
 	contentKey={view.kind}
 	onclose={close}
 >
@@ -214,7 +214,7 @@
 	{/if}
 	{#snippet actions()}
 		{#if view.kind === 'asking'}
-			<Button data-initial onclick={close}>{t.ai.cancel}</Button>
+			<Button onclick={close}>{t.ai.cancel}</Button>
 		{:else if view.kind === 'report'}
 			{@const shown = view.report}
 			<span class="left">
@@ -223,21 +223,16 @@
 				</Button>
 			</span>
 			<Button variant="secondary" onclick={again}>{t.ai.askAgain}</Button>
-			<Button data-initial variant="primary" onclick={close}>{t.ai.close}</Button>
+			<Button variant="primary" onclick={close}>{t.ai.close}</Button>
 		{:else if view.kind === 'sent'}
 			{@const shown = view.report}
-			<Button
-				data-initial
-				variant="secondary"
-				onclick={() => (view = { kind: 'report', report: shown })}
-			>
+			<Button variant="primary" onclick={() => (view = { kind: 'report', report: shown })}>
 				{t.ai.backToReport}
 			</Button>
 		{:else if view.kind === 'error'}
 			<Button variant="secondary" onclick={close}>{t.ai.close}</Button>
 			{#if view.error.primary === 'settings'}
 				<Button
-					data-initial
 					variant="primary"
 					onclick={() => {
 						close();
@@ -247,7 +242,7 @@
 					{t.ai.openSettings}
 				</Button>
 			{:else}
-				<Button data-initial variant="primary" onclick={again}>{t.ai.retry}</Button>
+				<Button variant="primary" onclick={again}>{t.ai.retry}</Button>
 			{/if}
 		{/if}
 	{/snippet}

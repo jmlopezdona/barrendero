@@ -148,7 +148,7 @@ test.describe('notices of Analizando', () => {
 		]);
 		await expect(dialog.getByRole('listitem').first()).toHaveText('~/Library/Mail');
 		await expect(dialog.getByRole('listitem')).toHaveCount(197);
-		await expect(dialog.getByRole('button', { name: 'Cerrar' })).toBeFocused();
+		await expect(dialog).toBeFocused();
 		await screenshot(page, 'permissions-scan-list.png');
 		await dialog.getByRole('button', { name: 'Abrir Ajustes del Sistema' }).click();
 		expect(await actions(page)).toEqual(['openPermissionSettings']);
@@ -178,7 +178,7 @@ test.describe('notices of Analizando', () => {
 		const dialog = page.getByRole('dialog', { name: '¿Abrir Barrendero como administrador?' });
 		await expect(dialog).toContainText('Se detendrá el análisis en curso');
 		await expect(dialog).toContainText('las unidades de red conectadas pueden no aparecer');
-		await expect(dialog.getByRole('button', { name: 'Cancelar' })).toBeFocused();
+		await expect(dialog).toBeFocused();
 		await screenshot(page, 'permissions-relaunch.png');
 		await page.keyboard.press('Escape');
 		await expect(dialog).toBeHidden();

@@ -25,6 +25,13 @@ body {
 	outline-offset: var(--bz-stroke-2);
 }
 
+/* After a click (data-input, lib/focus/modality.ts), the focus the app moves by itself is not
+   painted: WebKit would paint it on a button focused from code. Any key brings it back
+   (improve-dialog-close-and-focus, D7). `!important` wins over the components' own rings. */
+html[data-input='pointer'] :focus-visible {
+	outline: none !important;
+}
+
 /* Monospace text (sizes, paths, counters) with tabular figures so numbers keep their width. */
 .bz-mono {
 	font-family: var(--bz-type-family-mono);

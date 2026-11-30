@@ -11,10 +11,18 @@
 
   add-empty-trash: `iconTone` `accent` draws the icon box in the accent colour, for a dialog that
   does not delete anything (the Trash cannot be read: it is opened in Finder instead).
+
+  improve-dialog-close-and-focus: a close button («X», named `closeLabel`) at the top right does
+  exactly what Esc does and is not drawn while `locked`. On opening, and when `contentKey` changes,
+  the focus goes to the dialog itself: no button or option is focused or highlighted (WebKit would
+  paint the focus ring on a button focused from code), and Enter does nothing. Tab is handled here
+  in full, so the first Tab reaches the X in WebKit and in WebView2 alike.
 -->
 <script lang="ts">
 	import { tick, type Component, type Snippet } from 'svelte';
+	import X from '@lucide/svelte/icons/x';
 	import Icon from './Icon.svelte';
+	import IconButton from './IconButton.svelte';
 
 	type Props = {
 		open?: boolean;
@@ -26,15 +34,15 @@
 		/** Colour of the icon box: `danger` (deleting) or `accent` (nothing is deleted). */
 		iconTone?: 'danger' | 'accent';
 		size?: 'sm' | 'md' | 'lg';
-		/** CSS selector, inside the dialog, of the element that gets the focus when it opens. */
-		initialFocus?: string;
-		/** Called when the dialog asks to close (Esc). The owner sets `open` to false. */
+		/** Accessible name of the close button at the top right («Cerrar» / «Close»). */
+		closeLabel: string;
+		/** Called when the dialog asks to close (Esc or the X). The owner sets `open` to false. */
 		onclose?: () => void;
-		/** Esc does nothing (e.g. while deleting). */
+		/** Esc does nothing and there is no X (e.g. while deleting). */
 		locked?: boolean;
 		/** Where the focus goes on close if the element that opened the dialog is gone. */
 		returnFocus?: () => HTMLElement | null | undefined;
-		/** Changing it while open moves the focus as on opening (the content changed). */
+		/** Changing it while open puts the focus back on the dialog (the content changed). */
 		contentKey?: unknown;
 		children?: Snippet;
 		actions?: Snippet;
@@ -47,7 +55,7 @@
 		icon,
 		iconTone = 'danger',
 		size = 'md',
-		initialFocus,
+		closeLabel,
 		onclose,
 		locked = false,
 		returnFocus,
@@ -74,13 +82,10 @@
 		);
 	}
 
+	// The dialog itself, never a button: nothing is highlighted and Enter confirms nothing. The
+	// title (aria-labelledby) and the description are what a screen reader announces.
 	function focusInside() {
-		if (!dialog) return;
-		const target =
-			(initialFocus && dialog.querySelector<HTMLElement>(initialFocus)) ||
-			focusables()[0] ||
-			dialog;
-		target.focus();
+		dialog?.focus();
 	}
 
 	$effect(() => {
@@ -113,27 +118,34 @@
 		opener = null;
 	}
 
-	function handleCancel(event: Event) {
-		// Esc: let the owner decide, so `open` stays the single source of truth.
-		event.preventDefault();
+	// Esc and the X: let the owner decide, so `open` stays the single source of truth.
+	function requestClose() {
 		if (locked) return;
 		open = false;
 		onclose?.();
 	}
 
+	function handleCancel(event: Event) {
+		event.preventDefault();
+		requestClose();
+	}
+
+	// Every Tab moves through the dialog's own list, wrapping around: WebKit skips buttons with
+	// Tab unless macOS has keyboard navigation turned on, and from the focused <dialog> the browser
+	// could leave for the window's chrome. Arrow keys inside a radio group stay with the browser.
 	function handleKeydown(event: KeyboardEvent) {
 		if (event.key !== 'Tab') return;
+		event.preventDefault();
 		const items = focusables();
 		if (items.length === 0) return;
-		const first = items[0];
-		const last = items[items.length - 1];
-		if (event.shiftKey && document.activeElement === first) {
-			event.preventDefault();
-			last.focus();
-		} else if (!event.shiftKey && document.activeElement === last) {
-			event.preventDefault();
-			first.focus();
-		}
+		const index = items.indexOf(document.activeElement as HTMLElement);
+		const next =
+			index === -1
+				? event.shiftKey
+					? items.length - 1
+					: 0
+				: (index + (event.shiftKey ? -1 : 1) + items.length) % items.length;
+		items[next].focus();
 	}
 </script>
 
@@ -156,6 +168,11 @@
 				<h2 id={`${id}-title`}>{title}</h2>
 				{#if description}<p id={`${id}-description`}>{description}</p>{/if}
 			</div>
+			{#if !locked}
+				<span class="close">
+					<IconButton icon={X} label={closeLabel} onclick={requestClose} />
+				</span>
+			{/if}
 		</div>
 		{@render children?.()}
 		{#if actions}<div class="actions">{@render actions()}</div>{/if}
@@ -228,8 +245,17 @@
 
 	.heading {
 		display: flex;
+		flex: 1;
 		flex-direction: column;
 		gap: var(--bz-space-6);
+		min-width: 0;
+	}
+
+	/* Top right, pulled into the padding so that the title keeps its width and position. */
+	.close {
+		flex: none;
+		margin-top: calc(var(--bz-space-8) * -1);
+		margin-right: calc(var(--bz-space-8) * -1);
 	}
 
 	h2 {

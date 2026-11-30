@@ -57,7 +57,10 @@ test.describe('access in the header', () => {
 		await access(page).focus();
 		await page.keyboard.press('Enter');
 		await expect(dialog(page)).toBeVisible();
-		await expect(dialog(page).getByRole('button', { name: 'Cerrar' })).toBeFocused();
+		await expect(dialog(page)).toBeFocused();
+		await expect(
+			dialog(page).getByRole('button', { name: 'Cerrar', exact: true }).last()
+		).toHaveAttribute('data-variant', 'primary');
 		await page.keyboard.press('Escape');
 		await expect(dialog(page)).toBeHidden();
 		await expect(access(page)).toBeFocused();
@@ -180,7 +183,7 @@ test.describe('Windows 11', () => {
 		await rest.getByRole('button', { name: 'Ejecutar como administrador' }).click();
 		const confirm = page.getByRole('dialog', { name: '¿Abrir Barrendero como administrador?' });
 		await expect(confirm).toContainText('Podrás volver a abrir este análisis desde Unidades');
-		await expect(confirm.getByRole('button', { name: 'Cancelar' })).toBeFocused();
+		await expect(confirm).toBeFocused();
 		await screenshot(page, 'explore-notices-relaunch.png');
 
 		await confirm.getByRole('button', { name: 'Cancelar' }).click();

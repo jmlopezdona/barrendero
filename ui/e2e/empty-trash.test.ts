@@ -118,10 +118,18 @@ test('the confirmation lists what was moved, what was there and what will be fre
 	await expect(d.getByTestId('empty-totals')).toHaveText(
 		/Movido ahora con Barrendero\s*108\sGB\s*Ya estaba en la Papelera\s*6,8\sGB\s*Se liberarán\s*115\sGB/
 	);
-	await expect(d.getByRole('button', { name: 'Cancelar' })).toBeFocused();
+	await expect(d).toBeFocused();
 	await screenshot(page, 'empty-confirm.png');
 	// Cancelling asks nothing.
 	await page.keyboard.press('Escape');
+	await expect(d).toBeHidden();
+	expect(await trashActions(page)).toEqual([]);
+	await expect(noticeEmpty(page)).toBeVisible();
+	// improve-dialog-close-and-focus: Enter right after opening empties nothing, and the X cancels.
+	await noticeEmpty(page).click();
+	await page.keyboard.press('Enter');
+	await expect(d).toBeVisible();
+	await d.getByRole('button', { name: 'Cerrar', exact: true }).click();
 	await expect(d).toBeHidden();
 	expect(await trashActions(page)).toEqual([]);
 	await expect(noticeEmpty(page)).toBeVisible();

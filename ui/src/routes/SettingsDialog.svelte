@@ -151,6 +151,7 @@
 	open={settingsDialog.open}
 	contentKey={model !== null}
 	title={t.settings.title}
+	closeLabel={t.common.close}
 	size="lg"
 	onclose={() => settingsDialog.close()}
 >
@@ -261,7 +262,7 @@
 		</section>
 	{/if}
 	{#snippet actions()}
-		<Button variant="secondary" onclick={() => settingsDialog.close()}>{t.common.close}</Button>
+		<Button variant="primary" onclick={() => settingsDialog.close()}>{t.common.close}</Button>
 	{/snippet}
 </Dialog>
 

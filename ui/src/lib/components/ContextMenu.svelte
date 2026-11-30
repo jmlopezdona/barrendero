@@ -247,8 +247,10 @@
 		transition: background-color var(--bz-motion-fast-duration);
 	}
 
+	/* Opened with a right click, the first item is focused but not highlighted until the keyboard
+	   moves (lib/focus/modality.ts, improve-dialog-close-and-focus, D7). */
 	.item:hover:not(:disabled),
-	.item:focus-visible {
+	:global(html:not([data-input='pointer'])) .item:focus-visible {
 		background: var(--bz-bg-menu-hover);
 	}
 

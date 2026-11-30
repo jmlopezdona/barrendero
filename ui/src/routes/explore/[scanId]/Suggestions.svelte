@@ -422,7 +422,7 @@
 	open={sentJson !== null}
 	title={dt.sentTitle}
 	size="lg"
-	initialFocus="[data-initial]"
+	closeLabel={t.common.close}
 	onclose={() => (sentJson = null)}
 >
 	<div class="sent" data-testid="claude-sent">
@@ -430,7 +430,7 @@
 		<pre class="json bz-mono">{sentJson}</pre>
 	</div>
 	{#snippet actions()}
-		<Button data-initial variant="secondary" onclick={() => (sentJson = null)}>{t.ai.close}</Button>
+		<Button variant="primary" onclick={() => (sentJson = null)}>{t.ai.close}</Button>
 	{/snippet}
 </Dialog>
 

@@ -206,7 +206,7 @@ test.describe('Scanning in English', () => {
 			'31 folders without read permission',
 			'6 folders protected by macOS'
 		]);
-		await expect(dialog.getByRole('button', { name: 'Close' })).toBeVisible();
+		await expect(dialog.getByRole('button', { name: 'Close', exact: true })).toHaveCount(2);
 		await expectEnglish(page);
 	});
 
@@ -527,7 +527,8 @@ test.describe('Permissions in English (add-permissions-onboarding)', () => {
 		await page.goto(`${WINDOWS_C}?drives=windows&perm=missing&at=47&lang=en`);
 		await page.getByRole('button', { name: 'Run as administrator' }).click();
 		const dialog = page.getByRole('dialog', { name: 'Open Barrendero as administrator?' });
-		await expect(dialog.getByRole('button')).toHaveText(['Cancel', 'Open as administrator']);
+		await expect(dialog.getByRole('button', { name: 'Close', exact: true })).toBeVisible();
+		await expect(dialog.getByRole('button')).toHaveText(['', 'Cancel', 'Open as administrator']);
 		await expectEnglish(page);
 		await expectNoOverflow(page);
 	});
@@ -544,7 +545,7 @@ test.describe('Scan notices in the Explorer in English (add-explorer-scan-notice
 		const dialog = page.getByRole('dialog', { name: 'Scan notices' });
 		await expect(dialog.getByTestId('explore-notice-restricted')).toContainText('and scan again');
 		await expect(dialog.getByRole('button', { name: 'Open System Settings' })).toBeVisible();
-		await expect(dialog.getByRole('button', { name: 'Close' })).toBeVisible();
+		await expect(dialog.getByRole('button', { name: 'Close', exact: true })).toHaveCount(2);
 		await expectEnglish(page);
 		await expectNoOverflow(page);
 	});
@@ -654,7 +655,7 @@ test.describe('Scanning a folder again and the drift in English (add-folder-resc
 		await page.getByTestId('selection-rescan').click();
 		const dialog = page.getByRole('dialog', { name: 'Rescanning “Users”' });
 		await expect(dialog).toContainText(/files · /);
-		await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+		await expect(dialog).toBeFocused();
 		await expectEnglish(page);
 		await expectNoOverflow(page);
 		const status = page.getByTestId('explore-notice').getByRole('status');

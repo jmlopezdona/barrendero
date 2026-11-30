@@ -5,7 +5,8 @@ import { defineConfig, devices } from '@playwright/test';
 //
 // Two servers: `vite preview` serves the production build (what Tauri ships) and `vite dev`
 // serves the development-only pages such as /catalog (add-design-tokens, D7). The dev server
-// uses port 5174 so it does not clash with a `pnpm dev` already running on 5173.
+// uses port 5174 so it does not clash with a `pnpm dev` already running on 5173, and skips
+// Vite 8's lock of one dev server per project.
 const PREVIEW = 'http://localhost:4173';
 const DEV = 'http://localhost:5174';
 // The app follows the browser's language in the mock (add-i18n-foundation, D9): the tests and
@@ -62,7 +63,9 @@ export default defineConfig({
 			reuseExistingServer: !process.env.CI
 		},
 		{
-			command: 'pnpm dev --port 5174',
+			// --bypass-lock: Vite 8 refuses a second dev server of the same project, and a `pnpm dev`
+			// or `pnpm tauri dev` may be running on 5173 while the tests run.
+			command: 'pnpm dev --port 5174 --bypass-lock',
 			url: DEV,
 			env: { VITE_BACKEND: 'mock' },
 			reuseExistingServer: !process.env.CI

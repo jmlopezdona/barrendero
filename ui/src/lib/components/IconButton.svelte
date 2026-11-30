@@ -64,8 +64,10 @@
 		border-radius: var(--bz-radius-10);
 	}
 
+	/* Same fill and border as the neutral secondary Button (improve-dialog-close-and-focus, D4). */
 	.icon-button[data-variant='outline'] {
-		border-color: var(--bz-border-strong);
+		background: var(--bz-button-secondary-surface);
+		border-color: var(--bz-button-secondary-border);
 	}
 
 	.icon-button:hover:not(:disabled) {
@@ -74,11 +76,17 @@
 	}
 
 	.icon-button[data-variant='outline']:hover:not(:disabled) {
-		border-color: var(--bz-border-hover);
+		background: var(--bz-button-secondary-surface);
+		border-color: var(--bz-button-secondary-border-hover);
 	}
 
 	.icon-button:disabled {
 		color: var(--bz-text-disabled);
 		cursor: not-allowed;
+	}
+
+	.icon-button[data-variant='outline']:disabled {
+		background: transparent;
+		border-color: var(--bz-border);
 	}
 </style>

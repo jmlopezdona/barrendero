@@ -159,12 +159,28 @@ test.describe('the report', () => {
 		await expect(dialog(page).getByTestId('ai-asking')).toContainText(
 			'Preguntando a Claude (Opus)…'
 		);
-		await expect(dialog(page).getByRole('button', { name: 'Cancelar' })).toBeFocused();
+		// improve-dialog-close-and-focus: the focus is on the dialog, nothing highlighted.
+		await expect(dialog(page)).toBeFocused();
 		await screenshot(page, 'ai-asking.png');
 		await page.keyboard.press('Escape');
 		await expect(dialog(page)).toBeHidden();
 		await row(page, 'jomalopez').click({ button: 'right' });
 		await page.keyboard.press('Escape');
+		await expect(cardAi(page)).toHaveCount(0);
+	});
+
+	test('the X cancels the question like «Cancelar» (improve-dialog-close-and-focus)', async ({
+		page
+	}) => {
+		await open(page, `${MAC}&aiOn&aiDelay=3000`);
+		await enter(page, 'Users');
+		await ask(page, 'jomalopez');
+		await expect(dialog(page).getByTestId('ai-asking')).toBeVisible();
+		await dialog(page).getByRole('button', { name: 'Cerrar', exact: true }).click();
+		await expect(dialog(page)).toBeHidden();
+		// Nothing was saved: after the time the answer would have taken, the card has no report.
+		await page.waitForTimeout(3500);
+		await row(page, 'jomalopez').click();
 		await expect(cardAi(page)).toHaveCount(0);
 	});
 
@@ -189,7 +205,7 @@ test.describe('the report', () => {
 		// RF-AI-3: nothing to tick, and «Para borrar» does not change.
 		await expect(dialog(page).getByRole('checkbox')).toHaveCount(0);
 		await screenshot(page, 'ai-report.png');
-		await dialog(page).getByRole('button', { name: 'Cerrar' }).click();
+		await dialog(page).getByRole('button', { name: 'Cerrar', exact: true }).last().click();
 		await expect(cartTotal(page)).toHaveText(/^0\sB$/);
 		// Saved: the card offers it now.
 		await expect(cardAi(page)).toHaveText('Informe de Claude · ahora');
@@ -255,7 +271,7 @@ test.describe('errors', () => {
 		await expect(error).toContainText('Claude Code no tiene la sesión iniciada');
 		await expect(error).toContainText('Abre Terminal');
 		await expect(error).toContainText('Not logged in · Please run /login');
-		await expect(dialog(page).getByRole('button', { name: 'Reintentar' })).toBeFocused();
+		await expect(dialog(page)).toBeFocused();
 		await screenshot(page, 'ai-not-logged-in.png');
 	});
 

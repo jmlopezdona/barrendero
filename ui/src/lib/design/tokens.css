@@ -46,6 +46,9 @@
 	--bz-badge-review-text: #F6B06A;
 	--bz-badge-neutral-surface: #2A2E36;
 	--bz-badge-neutral-text: #C3C8CF;
+	--bz-button-secondary-surface: #2E333C;
+	--bz-button-secondary-border: #5A606B;
+	--bz-button-secondary-border-hover: #6B717A;
 	--bz-focus-ring: #FFFFFF;
 	--bz-overlay-scrim: rgba(5,6,8,.72);
 	--bz-overlay-block-edge: rgba(11,13,16,.32);
@@ -249,6 +252,9 @@
 		--bz-badge-review-text: #874A0B;
 		--bz-badge-neutral-surface: #E9EBEF;
 		--bz-badge-neutral-text: #343A43;
+		--bz-button-secondary-surface: #DFE2E7;
+		--bz-button-secondary-border: #ADB3BB;
+		--bz-button-secondary-border-hover: #8A919C;
 		--bz-focus-ring: #16191E;
 		--bz-overlay-scrim: rgba(22,25,30,.42);
 		--bz-overlay-block-edge: rgba(11,13,16,.32);
@@ -313,6 +319,9 @@
 	--bz-badge-review-text: #874A0B;
 	--bz-badge-neutral-surface: #E9EBEF;
 	--bz-badge-neutral-text: #343A43;
+	--bz-button-secondary-surface: #DFE2E7;
+	--bz-button-secondary-border: #ADB3BB;
+	--bz-button-secondary-border-hover: #8A919C;
 	--bz-focus-ring: #16191E;
 	--bz-overlay-scrim: rgba(22,25,30,.42);
 	--bz-overlay-block-edge: rgba(11,13,16,.32);

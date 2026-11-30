@@ -89,7 +89,11 @@ test('permission notices by reason and «Ver lista» (02.2, 02.3)', async ({ pag
 	]);
 	await expect(dialog.getByRole('listitem').first()).toHaveText('/Users/invitado');
 	await expect(dialog.getByRole('button', { name: 'Abrir Ajustes del Sistema' })).toHaveCount(0);
-	await expect(dialog.getByRole('button', { name: 'Cerrar' })).toBeFocused();
+	await expect(dialog).toBeFocused();
+	await expect(dialog.getByRole('button', { name: 'Cerrar', exact: true }).last()).toHaveAttribute(
+		'data-variant',
+		'primary'
+	);
 	await screenshot(page, 'scan-unreadable-list.png');
 	await page.keyboard.press('Escape');
 	await expect(dialog).toBeHidden();

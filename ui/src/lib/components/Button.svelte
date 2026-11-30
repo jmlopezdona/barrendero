@@ -140,13 +140,18 @@
 		color: var(--bz-text-disabled);
 	}
 
-	/* Secondary: bordered, tinted by the surface it sits on */
+	/* Secondary: bordered. The neutral one has its own fill so that it reads as a button on any
+	   background (improve-dialog-close-and-focus, D4); the toned ones are tinted by the coloured
+	   surface they sit on. */
 	.button[data-variant='secondary'] {
-		border-color: var(--bz-border-strong);
 		font-weight: var(--bz-type-weight-medium);
 	}
-	.button[data-variant='secondary']:hover:not(:disabled, [aria-busy]) {
-		border-color: var(--bz-border-hover);
+	.button[data-variant='secondary'][data-tone='default'] {
+		background: var(--bz-button-secondary-surface);
+		border-color: var(--bz-button-secondary-border);
+	}
+	.button[data-variant='secondary'][data-tone='default']:hover:not(:disabled, [aria-busy]) {
+		border-color: var(--bz-button-secondary-border-hover);
 	}
 	.button[data-variant='secondary'][data-tone='accent'] {
 		border-color: var(--bz-accent-border-strong);
@@ -190,6 +195,7 @@
 
 	.button[data-variant='secondary']:disabled,
 	.button[data-variant='ghost']:disabled {
+		background: transparent;
 		border-color: var(--bz-border);
 		color: var(--bz-text-disabled);
 	}

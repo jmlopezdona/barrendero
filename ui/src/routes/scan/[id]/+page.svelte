@@ -441,7 +441,7 @@
 	size="sm"
 	title={listTitle}
 	description={t.scan.unreadableListDescription}
-	initialFocus="[data-close]"
+	closeLabel={t.common.close}
 	onclose={() => (listOpen = false)}
 >
 	<UnreadableList
@@ -455,7 +455,7 @@
 				{listAction === 'openSettings' ? t.permissions.openSettings : t.permissions.runAsAdmin}
 			</Button>
 		{/if}
-		<Button data-close onclick={() => (listOpen = false)}>{t.common.close}</Button>
+		<Button variant="primary" onclick={() => (listOpen = false)}>{t.common.close}</Button>
 	{/snippet}
 </Dialog>
 
@@ -466,12 +466,12 @@
 	iconTone="accent"
 	title={t.permissions.relaunchTitle}
 	description={t.permissions.relaunchText}
-	initialFocus="[data-cancel]"
+	closeLabel={t.common.close}
 	locked={relaunching}
 	onclose={() => (relaunchOpen = false)}
 >
 	{#snippet actions()}
-		<Button data-cancel disabled={relaunching} onclick={() => (relaunchOpen = false)}>
+		<Button disabled={relaunching} onclick={() => (relaunchOpen = false)}>
 			{t.permissions.cancel}
 		</Button>
 		<Button variant="primary" loading={relaunching} onclick={relaunch}>

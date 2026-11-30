@@ -212,16 +212,23 @@ test('the same confirmation, one row per suggestion, and Cancel deletes nothing 
 	await expect(rows.nth(1)).toContainText('node_modules');
 	await expect(rows.nth(1)).toContainText('~/Development · 3 carpetas');
 	await expect(dialog(page).getByRole('radio', { name: /Mover a la Papelera/ })).toBeChecked();
-	await expect(dialog(page).getByRole('button', { name: 'Cancelar' })).toBeFocused();
+	await expect(dialog(page)).toBeFocused();
 	await screenshot(page, '04.5-confirmar.png');
 	await page.keyboard.press('Escape');
 	await expect(dialog(page)).toHaveCount(0);
 	expect(await deleted(page)).toEqual([]);
 	await expect(card(page, 'Xcode DerivedData')).toBeChecked();
 
-	// ⌘⌫ opens it too.
+	// ⌘⌫ opens it too; Enter right after opening and the X delete nothing
+	// (improve-dialog-close-and-focus).
 	await page.keyboard.press('Meta+Backspace');
 	await expect(dialog(page)).toHaveAccessibleName('Borrar 4 sugerencias · 95,1 GB');
+	await page.keyboard.press('Enter');
+	await expect(dialog(page)).toBeVisible();
+	await dialog(page).getByRole('button', { name: 'Cerrar', exact: true }).click();
+	await expect(dialog(page)).toHaveCount(0);
+	expect(await deleted(page)).toEqual([]);
+	await expect(card(page, 'Xcode DerivedData')).toBeChecked();
 });
 
 test('moving them to the Trash: undo, the suggestions again, and the cart', async ({ page }) => {
@@ -278,7 +285,13 @@ test('the guard of the backend rejects a protected node: nothing is deleted', as
 	await expect(dialog(page)).toHaveAccessibleName('No se ha borrado nada');
 	await expect(dialog(page).getByTestId('delete-rejected')).toContainText('DerivedData');
 	expect(await deleted(page)).toEqual([]);
-	await dialog(page).getByRole('button', { name: 'Cerrar' }).click();
+	// «Cerrar» is the primary button; the X closes it too (improve-dialog-close-and-focus).
+	await expect(
+		dialog(page).getByRole('button', { name: 'Cerrar', exact: true }).last()
+	).toHaveAttribute('data-variant', 'primary');
+	await dialog(page).getByRole('button', { name: 'Cerrar', exact: true }).first().click();
+	await expect(dialog(page)).toHaveCount(0);
+	expect(await deleted(page)).toEqual([]);
 	await expect(card(page, 'Xcode DerivedData')).toBeChecked();
 	await expect(summary(page).getByRole('status')).toContainText('95,1 GB');
 });
@@ -331,7 +344,7 @@ test('macOS without Full Disk Access: what was left out, and the card without a 
 	await expect(
 		dialog(page).getByRole('button', { name: 'Abrir Ajustes del Sistema' })
 	).toBeVisible();
-	await dialog(page).getByRole('button', { name: 'Cerrar' }).click();
+	await dialog(page).getByRole('button', { name: 'Cerrar', exact: true }).last().click();
 	await expect(dialog(page)).toHaveCount(0);
 	await expect(link).toBeFocused();
 });

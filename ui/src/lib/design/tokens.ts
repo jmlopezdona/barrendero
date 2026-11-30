@@ -351,6 +351,11 @@ export const palettes = {
 				"text": "#C3C8CF"
 			}
 		},
+		"button": {
+			"secondary-surface": "#2E333C",
+			"secondary-border": "#5A606B",
+			"secondary-border-hover": "#6B717A"
+		},
 		"focus": {
 			"ring": "#FFFFFF"
 		},
@@ -440,6 +445,11 @@ export const palettes = {
 				"text": "#343A43"
 			}
 		},
+		"button": {
+			"secondary-surface": "#DFE2E7",
+			"secondary-border": "#ADB3BB",
+			"secondary-border-hover": "#8A919C"
+		},
 		"focus": {
 			"ring": "#16191E"
 		},
@@ -481,7 +491,7 @@ export const descriptions: Readonly<Record<string, string>> = {
 	"bg.code": "Caja de ruta",
 	"bg.inverse": "Toast claro",
 	"border.default": "Bordes de tarjeta",
-	"border.strong": "Botón secundario",
+	"border.strong": "Borde fuerte: tooltip, menú, diálogo y radios",
 	"border.hover": "Borde con el puntero encima",
 	"border.inverse": "Botón secundario del toast claro",
 	"text.primary": "Texto principal",
@@ -514,6 +524,9 @@ export const descriptions: Readonly<Record<string, string>> = {
 	"badge.safe.surface": "Badge «Seguro»",
 	"badge.review.surface": "Badge «Revisar»",
 	"badge.neutral.surface": "Badges «Protegida», «Fichero» e «IA»",
+	"button.secondary-surface": "Relleno del botón secundario (improve-dialog-close-and-focus)",
+	"button.secondary-border": "Borde del botón secundario",
+	"button.secondary-border-hover": "Borde del botón secundario con el puntero encima",
 	"focus.ring": "Anillo de foco y bloque seleccionado",
 	"overlay.scrim": "Velo del diálogo",
 	"overlay.block-edge": "Borde interior de bloques de fichero",

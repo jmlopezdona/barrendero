@@ -126,7 +126,7 @@ test.describe('the rescan', () => {
 		await menu(page).getByRole('menuitem', { name: RESCAN }).click();
 		await expect(dialog(page)).toBeVisible();
 		await expect(dialog(page)).toContainText('/Users/jomalopez/Development/personal/web-portfolio');
-		await expect(dialog(page).getByRole('button', { name: 'Cancelar' })).toBeFocused();
+		await expect(dialog(page)).toBeFocused();
 		await expect(dialog(page)).toContainText(/ficheros · /);
 		await screenshot(page, 'rescan-dialog.png');
 		const status = notice(page).getByRole('status');
@@ -165,6 +165,22 @@ test.describe('the rescan', () => {
 		await expect(cardRescan(page)).toBeFocused();
 		await expect(notice(page).getByRole('status')).toHaveCount(0);
 		await expect(notice(page).getByRole('alert')).toHaveCount(0);
+		expect(await card(page).textContent()).toBe(before);
+	});
+
+	test('the X cancels like Esc (improve-dialog-close-and-focus)', async ({ page }) => {
+		await open(page, `${MAC}&rescanDelay=4000`);
+		await enter(page, 'Users', 'jomalopez', 'Development', 'personal');
+		await block(page, 'web-portfolio').click();
+		const before = await card(page).textContent();
+		await cardRescan(page).click();
+		await expect(dialog(page)).toBeFocused();
+		await dialog(page).getByRole('button', { name: 'Cerrar', exact: true }).click();
+		await expect(dialog(page)).toBeHidden();
+		await expect(cardRescan(page)).toBeFocused();
+		// Cancelled: no toast after the time the rescan would have taken.
+		await page.waitForTimeout(4500);
+		await expect(notice(page).getByRole('status')).toHaveCount(0);
 		expect(await card(page).textContent()).toBe(before);
 	});
 
