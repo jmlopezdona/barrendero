@@ -571,6 +571,17 @@ El Explorador SHALL ocupar el alto de la ventana: la columna derecha no pasa de 
 - **WHEN** el idioma activo es el inglés y el foco es `Library`
 - **THEN** el panel se titula «Inside Library» y la fila de ficheros sueltos es «Other files»
 
+### Requirement: Ventana baja o estrecha
+Cuando el mapa (con su ruta, su selector, la leyenda y la ayuda de uso) o el panel bajo el mapa no caben en la ventana, la página SHALL desplazarse y la barra «Para borrar» MUST quedar debajo de ellos, sin tapar el mapa ni el panel.
+
+#### Scenario: Ventana baja con el icicle
+- **WHEN** la ventana mide 1280 × 600 y la vista es el icicle
+- **THEN** el icicle se ve entero con su leyenda y su ayuda de uso, la barra «Para borrar» empieza por debajo de ellos y la página se desplaza hasta la barra
+
+#### Scenario: Ventana estrecha con el panel bajo el mapa
+- **WHEN** la ventana mide 900 × 900, el panel está bajo el mapa y el foco tiene más hijos de los que caben en la lista
+- **THEN** la barra «Para borrar» empieza por debajo del panel, la página se desplaza hasta ella, el panel no pasa del alto de la ventana y la lista se desplaza dentro del panel
+
 ### Requirement: Filas del panel
 Cada fila del panel SHALL mostrar el color de su tipo, el nombre (recortado con puntos suspensivos si no cabe, completo para el lector de pantalla), un candado tras el nombre si está protegido (nombre accesible «Protegida»), el tamaño, una barra con su proporción respecto al foco y, a la derecha, un icono decorativo: de carpeta en toda carpeta y de fichero en un fichero grande. Las filas MUST NOT tener botones propios para entrar.
 
@@ -977,6 +988,10 @@ El treemap SHALL ocupar el alto que queda en la columna del mapa con la ventana 
 #### Scenario: Ventana maximizada
 - **WHEN** la ventana mide 1440 × 900 y la vista es el treemap
 - **THEN** el treemap llega hasta la leyenda y la página no tiene scroll vertical
+
+#### Scenario: Ventana baja
+- **WHEN** la ventana mide 1280 × 600 y la vista es el treemap
+- **THEN** el treemap mide su alto mínimo, la leyenda y la ayuda de uso quedan debajo, la barra «Para borrar» empieza por debajo de ellas y la página se desplaza hasta la barra
 
 #### Scenario: Arrastrar el divisor del panel
 - **WHEN** el usuario arrastra el divisor del panel con el treemap a la vista
